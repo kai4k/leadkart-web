@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
-import { MarketplaceLeadDetailDto } from '#lib/api/generated/openapi-zod.ts';
+import { CheckoutLineDto, MarketplaceLeadDetailDto } from '#lib/api/generated/openapi-zod.ts';
 
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown as QueryClient,
@@ -131,7 +131,7 @@ describe('the picked member', () => {
 	});
 
 	it('is in the body of the cart checkout', async () => {
-		gw.checkout.mockResolvedValue([{ lead_id: LEAD, result: 'requested' }]);
+		gw.checkout.mockResolvedValue([fake(CheckoutLineDto, { lead_id: LEAD, result: 'requested' })]);
 		show(CartSheet as never, cartProps());
 		await pickAsha();
 		byTestId('checkout')!.click();
@@ -143,7 +143,9 @@ describe('the picked member', () => {
 	});
 
 	it('is not claimed for a cart line an earlier request holds', async () => {
-		gw.checkout.mockResolvedValue([{ lead_id: LEAD, result: 'purchase_pending' }]);
+		gw.checkout.mockResolvedValue([
+			fake(CheckoutLineDto, { lead_id: LEAD, result: 'purchase_pending' })
+		]);
 		show(CartSheet as never, cartProps());
 		await pickAsha();
 		byTestId('checkout')!.click();
