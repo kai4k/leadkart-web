@@ -32,10 +32,12 @@ export interface EnterScopeTarget {
 }
 
 /**
- * Where an entry lands in the scope tree: the profile, or the settings (the lifecycle actions: every operator
- * call into a company runs inside its scope, so Go receives the reason; ADR 0076 P3, review G4 I-1).
+ * Where an entry lands in the scope tree: the profile, the settings (the lifecycle actions) or the marketplace
+ * allowance (every operator call into a company runs inside its scope, so Go receives the reason; ADR 0076 P3,
+ * review G4 I-1).
  */
-export type ScopeLanding = 'operator/scope/profile' | 'operator/scope/settings';
+export type ScopeLanding =
+	'operator/scope/profile' | 'operator/scope/settings' | 'operator/scope/marketplace';
 
 /**
  * Is `target` the company the operator belongs to (their capabilities' `tenant_slug`)? Unknown means no.

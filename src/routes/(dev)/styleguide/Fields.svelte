@@ -19,12 +19,14 @@
 		type DateRange,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import PickList from '#lib/components/form/PickList.svelte';
 	import LineAdder from '#lib/components/form/LineAdder.svelte';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import MoneyChoiceFields from '#lib/components/form/MoneyChoiceFields.svelte';
 	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
 	import RefundFields from '#lib/components/form/RefundFields.svelte';
+	import TimeField from '#lib/components/form/TimeField.svelte';
 	import Switch from '#lib/components/form/Switch.svelte';
 	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
@@ -104,6 +106,7 @@
 	let radios = $state({ normal: 'email', invalid: '', disabled: 'email' });
 	let checks = $state({ normal: true, invalid: false, disabled: true });
 	let segment = $state('week');
+	let times = $state({ normal: '10:30', invalid: '' });
 	let combos = $state<Record<State, string | null>>({
 		normal: 'ravi',
 		invalid: null,
@@ -335,6 +338,20 @@
 	</div>
 
 	{@render row(
+		'TimeField',
+		'A half hour of the working day, picked from a list; the value is HH:MM.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each ['normal', 'invalid'] as const as s (s)}
+			<TimeField
+				label="Call back from"
+				error={err(s, 'Pick a time.') ?? undefined}
+				bind:value={times[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row(
 		'DateRangePicker',
 		'Two typed groups, start and end, and one range calendar; an end before the start is invalid, and an impossible date is an error on its own side.'
 	)}
@@ -360,6 +377,22 @@
 				error={err(s, 'Add at least two tags.')}
 				disabled={s === 'disabled'}
 				bind:value={tags[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row('PickList', 'Several choices from a searchable list, each with its own Remove.')}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<PickList
+				label="Companies"
+				name="styleguide-picks-{s}"
+				options={companyOptions.map((c) => ({ value: c.id, label: c.label }))}
+				value={picked[s]}
+				onValueChange={(next) => (picked[s] = next)}
+				labelOf={(id) => companyOptions.find((c) => c.id === id)?.label ?? id}
+				error={err(s, 'Pick at least one company.')}
+				disabled={s === 'disabled'}
 			/>
 		{/each}
 	</div>

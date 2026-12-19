@@ -10,6 +10,7 @@ import {
 	appForPath,
 	appHref,
 	appSections,
+	routeForPath,
 	visibleApps,
 	visibleCreates,
 	type NavRouteKey
@@ -41,6 +42,7 @@ describe('visibleApps', () => {
 			'leads',
 			'orders',
 			'payments',
+			'marketplace',
 			'stock',
 			'dispatch',
 			'purchase',
@@ -53,6 +55,7 @@ describe('visibleApps', () => {
 			'leads',
 			'orders',
 			'payments',
+			'marketplace',
 			'stock',
 			'dispatch',
 			'purchase',
@@ -130,6 +133,65 @@ describe('visibleApps', () => {
 
 	it('the approve permission alone opens no Team route, so no Team app', () => {
 		expect(keys(caps([P.identityRolesApprove]))).toEqual(['home', 'settings']);
+	});
+});
+
+describe('Marketplace and Supply', () => {
+	const MARKET = [P.marketplaceLeadsBrowse];
+
+	it('marketplace shows for a holder of browse in their own company', () => {
+		expect(keys(caps(MARKET))).toContain('marketplace');
+		expect(keys(caps([P.marketplaceWalletRead]))).toContain('marketplace');
+		expect(keys(caps([P.marketplacePurchasesRead]))).toContain('marketplace');
+		// buying alone opens nothing: the storefront needs browse, the other views their reads
+		expect(keys(caps([P.marketplaceLeadsPurchase]))).not.toContain('marketplace');
+		expect(keys(OWNER)).toContain('marketplace');
+	});
+
+	it('marketplace is absent in a scope', () => {
+		expect(keys(SUPER_USER, true)).not.toContain('marketplace');
+		expect(keys(caps(MARKET), true)).not.toContain('marketplace');
+	});
+
+	it('supply is never shown in a company context', () => {
+		const staff = caps([P.platformUnverifiedContactsManage]);
+		expect(keys(staff)).toContain('supply');
+		expect(keys(staff, true)).not.toContain('supply');
+		// a company's own people never hold a platform name, so no company dock has it
+		for (const c of [OWNER, NEW_TENANT_ADMIN, SALES_MANAGER, TEAM_LEAD, SALES_EXECUTIVE])
+			expect(keys(c)).not.toContain('supply');
+		expect(keys(caps([P.platformMarketplaceCatalogueManage]))).toContain('supply');
+		// Pilots opens companies: the entitlements permission alone opens nothing
+		expect(keys(caps([P.platformLeadEntitlementsManage]))).not.toContain('supply');
+		expect(keys(caps([P.platformLeadEntitlementsManage, P.platformTenantsView]))).toContain(
+			'supply'
+		);
+	});
+
+	it("a manager's tab bar keeps Leads and Orders above Marketplace", () => {
+		const rank = (k: string) => APPS.find((a) => a.key === k)!.phonePriority;
+		expect(rank('leads')).toBeGreaterThan(rank('marketplace'));
+		expect(rank('orders')).toBeGreaterThan(rank('marketplace'));
+		expect(rank('supply')).toBeLessThan(rank('settings'));
+	});
+
+	it('the guard resolves /marketplace/browse and /supply/queue/<id> to their root entries', () => {
+		const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+		expect(routeForPath('/marketplace/browse')?.href).toBe('/marketplace');
+		expect(routeForPath(`/marketplace/purchases/${id}`)?.href).toBe('/marketplace');
+		expect(routeForPath('/supply/queue')?.href).toBe('/supply');
+		expect(routeForPath(`/supply/queue/${id}`)?.href).toBe('/supply');
+		expect(appForPath('/supply/tiers')?.key).toBe('supply');
+		expect(appForPath('/marketplace/wallet')?.key).toBe('marketplace');
+	});
+
+	it('each app has an icon, and Buy leads is offered only to a buyer', () => {
+		expect(APP_ICONS.marketplace).toBeDefined();
+		expect(APP_ICONS.supply).toBeDefined();
+		expect(
+			visibleCreates(caps([...MARKET, P.marketplaceLeadsPurchase]), false).map((c) => c.label)
+		).toContain('Buy leads');
+		expect(visibleCreates(caps(MARKET), false).map((c) => c.label)).not.toContain('Buy leads');
 	});
 });
 

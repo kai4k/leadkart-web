@@ -5,13 +5,16 @@
  */
 import type { BulkAction } from '#lib/components/data/BulkActionBar.svelte';
 import type { BulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
-import { AlarmClock, Flame, Layers, UserCog } from '#lib/icons/index.ts';
+import { AlarmClock, Flame, Layers, UserCog, Users } from '#lib/icons/index.ts';
 import type { BulkChangeResult } from './schemas';
 
-export type LeadBulkKind = 'reassign' | 'stage' | 'temperature' | 'follow-up';
+export type LeadBulkKind = 'reassign' | 'distribute' | 'stage' | 'temperature' | 'follow-up';
 
-/** What the caller may do: `crm.leads.manage` changes leads, `crm.leads.assign` hands them over. */
-export type LeadBulkAccess = { manage: boolean; assign: boolean };
+/**
+ * What the caller may do: `crm.leads.manage` changes leads, `crm.leads.assign` hands them over. `distribute` is on in the
+ * Unassigned view only (the pool is what gets shared out) and needs the assign permission too.
+ */
+export type LeadBulkAccess = { manage: boolean; assign: boolean; distribute?: boolean };
 
 export function leadBulkActions(
 	access: LeadBulkAccess,
@@ -31,6 +34,9 @@ export function leadBulkActions(
 	});
 	return [
 		...(access.assign ? [action('reassign', 'Reassign', 'Reassign', UserCog)] : []),
+		...(access.assign && access.distribute
+			? [action('distribute', 'Hand out evenly', 'Hand out', Users)]
+			: []),
 		...(access.manage
 			? [
 					action('stage', 'Change stage', 'Stage', Layers),

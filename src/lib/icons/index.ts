@@ -107,6 +107,7 @@ export {
 	ShieldCheck,
 	ShoppingBag,
 	ShoppingCart,
+	Store,
 	Tag,
 	Trash2,
 	TrendingUp,
@@ -121,6 +122,7 @@ export {
 	UserMinus,
 	UserPlus,
 	Users,
+	Wallet,
 	UsersRound,
 	X,
 	XCircle

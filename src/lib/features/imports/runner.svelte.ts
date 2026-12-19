@@ -61,6 +61,7 @@ export interface Runner {
 /** What an import of each kind changes in the cache: the kind's lists. A kind joins when it imports. */
 const LISTS: Partial<Record<ImportKindKey, () => QueryKey[]>> = {
 	users: () => [sharedKeys.memberLists(), sharedKeys.memberNames(), sharedKeys.memberSearches()],
+	platform_contacts: () => [queryRoots.supply],
 	suppliers: () => [queryRoots.purchase],
 	products: () => [queryRoots.inventory],
 	batches: () => [queryRoots.inventory],

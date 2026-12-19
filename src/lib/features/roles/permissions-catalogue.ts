@@ -67,24 +67,36 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'platform'
 	},
 	{
-		name: 'platform.marketplace.browse',
-		description: 'Browse leads on the marketplace',
+		name: 'platform.lead_entitlements.manage',
+		description: "Set a company's free lead allowance",
 		group: 'platform'
 	},
 	{
-		name: 'platform.marketplace.purchase',
-		description: 'Buy marketplace leads with credits',
+		name: 'platform.marketplace_catalogue.manage',
+		description: 'Run the marketplace catalogue and its tiers',
 		group: 'platform'
 	},
+
+	// --- Marketplace (tenant plane) ---
 	{
-		name: 'platform.lead_credits.read',
-		description: 'Read the lead-credit balance',
-		group: 'platform'
+		name: 'marketplace.leads.browse',
+		description: 'Browse verified leads on the marketplace',
+		group: 'marketplace'
 	},
 	{
-		name: 'platform.lead_credits.topup',
-		description: 'Credit a tenant lead-credit balance',
-		group: 'platform'
+		name: 'marketplace.leads.purchase',
+		description: 'Buy marketplace leads',
+		group: 'marketplace'
+	},
+	{
+		name: 'marketplace.purchases.read',
+		description: "Read the company's marketplace purchases",
+		group: 'marketplace'
+	},
+	{
+		name: 'marketplace.wallet.read',
+		description: "Read the company's lead allowance and statement",
+		group: 'marketplace'
 	},
 
 	// --- Identity (tenant-scoped) ---
@@ -160,6 +172,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'crm.leads.import',
 		description: 'Import leads and their follow-ups from a workbook',
+		group: 'crm'
+	},
+	{
+		name: 'crm.distribution_rules.manage',
+		description: 'Set how new leads are handed out',
 		group: 'crm'
 	},
 	{ name: 'crm.leads.read', description: 'View assigned leads', group: 'crm' },
@@ -440,7 +457,8 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 	'platform.impersonation.manage',
 	'platform.tenants.ownership',
 	'platform.unverified_contacts.manage',
-	'platform.lead_credits.topup',
+	'platform.lead_entitlements.manage',
+	'platform.marketplace_catalogue.manage',
 	'platform.audit.view',
 	'identity.tenants.suspend',
 	'identity.tenants.activate'

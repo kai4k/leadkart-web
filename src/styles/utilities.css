@@ -340,6 +340,12 @@
 .app-payments {
 	--app-accent: var(--app-payments);
 }
+.app-marketplace {
+	--app-accent: var(--app-marketplace);
+}
+.app-supply {
+	--app-accent: var(--app-supply);
+}
 .app-reports {
 	--app-accent: var(--app-reports);
 }

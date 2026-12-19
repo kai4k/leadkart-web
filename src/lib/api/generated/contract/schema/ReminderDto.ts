@@ -15,7 +15,7 @@ export const ReminderDto = /*#__PURE__*/ z
 		responsible_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		created_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		source_call_log_id: /*#__PURE__*/ z.string().uuid().optional(),
-		type: /*#__PURE__*/ z.enum(['callback', 'mature_lead', 'manual']),
+		type: /*#__PURE__*/ z.enum(['callback', 'mature_lead', 'manual', 'first_call']),
 		state: /*#__PURE__*/ z.enum(['pending', 'sent', 'cancelled']),
 		due_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		notes: /*#__PURE__*/ z.string().optional(),

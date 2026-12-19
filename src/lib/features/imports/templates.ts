@@ -1,6 +1,6 @@
 /**
  * The template file each kind of import offers ("Download the template"): its headers and example rows. The files in
- * `static/import-templates/` are written from these. Only the kinds that import today have one: the team's, and each
+ * `static/import-templates/` are written from these. Only the kinds that import today have one: the team's, LeadKart's contacts, and each
  * workbook kind's, which is its v1 sheet (`WORKBOOK_SHEETS`: named as it, its columns' headers, its example rows), so
  * the templates side by side make a v1 workbook.
  */
@@ -40,6 +40,54 @@ export const TEMPLATES = {
 			['Arjun', 'Patel', 'arjun.patel@example.com', 'MR', 'meera.sharma@example.com', '9876500002']
 		]
 	},
+	contacts: {
+		file: '/import-templates/contacts.xlsx',
+		sheet: 'Contacts',
+		headers: [
+			'Contact name',
+			'Mobile',
+			'Email',
+			'PIN code',
+			'City',
+			'District',
+			'State',
+			'Address',
+			'Drug licence',
+			'GST',
+			'GST number',
+			'PAN',
+			'PAN number',
+			'Business type',
+			'Medicine system',
+			'Product ranges',
+			'Dosage forms',
+			'Expected order',
+			'Wants to buy'
+		],
+		example: [
+			[
+				'Ramesh Gupta',
+				'9876500011',
+				'ramesh.gupta@example.com',
+				'302001',
+				'Jaipur',
+				'Jaipur',
+				'Rajasthan',
+				'12 MI Road',
+				'Yes',
+				'No',
+				'',
+				'No',
+				'',
+				'PCD',
+				'Allopathic',
+				'Cardiac, Diabetic',
+				'Tablet, Syrup',
+				'Up to ₹25,000',
+				'Within a month'
+			]
+		]
+	},
 	suppliers: /*#__PURE__*/ workbookTemplate('suppliers'),
 	products: /*#__PURE__*/ workbookTemplate('products'),
 	batches: /*#__PURE__*/ workbookTemplate('batches'),
@@ -48,7 +96,7 @@ export const TEMPLATES = {
 	// the leads workbook's sheets share one file (`LEADS_TEMPLATE_SHEETS` adds its Read me and Team)
 	leads: /*#__PURE__*/ workbookTemplate('leads'),
 	lead_follow_ups: /*#__PURE__*/ workbookTemplate('lead_follow_ups')
-} satisfies Partial<Record<'users' | WorkbookSheetKey, Template>>;
+} satisfies Partial<Record<'users' | 'contacts' | WorkbookSheetKey, Template>>;
 
 /** One sheet of a template file: its name, its first row (the header row; a Read me's first label) and the rows under it. */
 export type TemplateSheet = Pick<Template, 'sheet' | 'headers' | 'example'>;

@@ -105,6 +105,14 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 		expect(window.sessionStorage.getItem('lk_read:other')).toBeNull();
 	});
 
+	it('the marketplace cart clears with the rest: sign-out never leaves a cart for the next person', () => {
+		window.sessionStorage.setItem('lk_mkt_cart:co-1', '["a"]');
+		window.sessionStorage.setItem('lk_mkt_cart:co-2', '["b"]');
+		clearUserBrowserState();
+		expect(window.sessionStorage.getItem('lk_mkt_cart:co-1')).toBeNull();
+		expect(window.sessionStorage.getItem('lk_mkt_cart:co-2')).toBeNull();
+	});
+
 	it('logout clears the browser query cache too', async () => {
 		const client = renderQueryClient();
 		client.setQueryData(['me', 'capabilities'], { email: 'previous@example.com' });

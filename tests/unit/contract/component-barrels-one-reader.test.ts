@@ -73,6 +73,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'form:Switch': {
 		file: 'form/Switch.svelte',
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/company-settings/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
@@ -109,6 +110,15 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/purchase/**',
 			DEV
 		]
+	},
+	'form:TimeField': {
+		file: 'form/TimeField.svelte',
+		// a callback's time: lead reminders and follow-ups, and a supply verification call
+		readers: ['src/lib/features/leads/**', 'src/lib/features/operator/supply/**', DEV]
+	},
+	'form:PickList': {
+		file: 'form/PickList.svelte',
+		readers: ['src/lib/features/leads/**', DEV] // picking a distribution's members
 	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	// the register layout of a list: the catalogue until the accounts lists adopt it (W3 lists plans 4 and 6)
@@ -153,6 +163,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/ImportAction.svelte',
 		// the apps with an import page: Team, Stock, Payments, Purchase, Leads; and company settings (Import a workbook)
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/users/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/payments/**',

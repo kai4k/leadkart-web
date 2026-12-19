@@ -51,12 +51,14 @@ const PURCHASE_PAGES = [
 
 const OWN_ALL_TENANT_PAGES = [
 	'/home',
+	'/marketplace',
 	'/settings/tenant',
 	'/settings/users',
 	'/settings/roles',
 	'/leads',
 	// each app's Import inbox (the workbook importer's held rows), by its import permission
 	'/leads/import-inbox',
+	'/leads/rules',
 	'/orders',
 	'/payments',
 	'/payments/import-inbox',
@@ -100,6 +102,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/leads/rules',
 				'/orders',
 				'/payments',
 				'/inventory',
@@ -118,6 +121,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/leads/rules',
 				'/orders',
 				'/payments',
 				'/reports/targets',
@@ -161,6 +165,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			SUPER_USER,
 			[
 				'/home',
+				'/marketplace',
+				'/supply',
 				'/operator/tenants',
 				'/operator/persons',
 				// the People app's second view, offered by its own access rule (SectionNav reads it)
@@ -171,6 +177,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/roles',
 				'/leads',
 				'/leads/import-inbox',
+				'/leads/rules',
 				'/orders',
 				'/payments',
 				'/payments/import-inbox',
@@ -192,6 +199,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/operator/scope/roles',
 				'/operator/scope/activity',
 				'/operator/scope/settings',
+				'/operator/scope/marketplace',
 				'/leads',
 				'/orders',
 				'/payments',
@@ -469,6 +477,37 @@ describe('meetsAccess: the one permission rule behind canSee', () => {
 	it('the scope entry is what may enter (or stay in) a tenant context: platform.tenants.view', () => {
 		expect(meetsAccess(OPERATOR_ONE_PERMISSION, NAV_ROUTES.scope)).toBe(true);
 		expect(meetsAccess(NEW_TENANT_ADMIN, NAV_ROUTES.scope)).toBe(false);
+	});
+});
+
+describe('the entitlement pages need both permissions', () => {
+	const both = [P.platformLeadEntitlementsManage, P.platformTenantsView];
+	const sees = (
+		route: (typeof NAV_ROUTES)[keyof typeof NAV_ROUTES],
+		inContext: boolean,
+		...grants: string[]
+	) => canSee(persona({ grants, isPlatform: true }), route, inContext);
+
+	it.each([
+		['/operator/scope/marketplace', 'scopeMarketplace', true],
+		['/supply/pilots', 'supplyPilots', false]
+	] as const)('%s', (href, key, inContext) => {
+		const route = NAV_ROUTES[key];
+		expect(routeForPath(href)).toBe(route);
+		for (const only of both) expect(sees(route, inContext, only)).toBe(false);
+		expect(sees(route, inContext, ...both)).toBe(true);
+	});
+
+	it('Supply opens for a pilots manager only when they can also enter a company', () => {
+		for (const only of both) expect(sees(NAV_ROUTES.supply, false, only)).toBe(false);
+		expect(sees(NAV_ROUTES.supply, false, ...both)).toBe(true);
+	});
+
+	it('the pages of Supply are not apps of their own', () => {
+		for (const key of ['supplyUpload', 'supplyPilots'] as const) {
+			expect(NAV_ROUTES[key].hidden).toBe(true);
+			expect(appForPath(NAV_ROUTES[key].href)?.key).toBe('supply');
+		}
 	});
 });
 

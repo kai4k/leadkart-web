@@ -116,6 +116,11 @@ describe('FOLLOW_UPS_LIST', () => {
 
 	it('offers every reminder type the contract has', () => {
 		const type = FOLLOW_UPS_LIST.fields.find((f) => f.key === 'type');
-		expect(type?.options?.map((o) => o.value)).toEqual(['callback', 'mature_lead', 'manual']);
+		expect(type?.options?.map((o) => o.value)).toEqual([
+			'callback',
+			'mature_lead',
+			'manual',
+			'first_call'
+		]);
 	});
 });

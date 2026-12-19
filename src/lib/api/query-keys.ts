@@ -16,6 +16,9 @@ export const queryRoots = {
 	payments: ['payments'],
 	tasks: ['tasks'],
 	dispatch: ['dispatch'],
+	/** A company's marketplace: the storefront, its purchases and its lead account. A buy changes all three. */
+	marketplace: ['marketplace'],
+	supply: ['supply'],
 	/** The supplier side: every list and detail of every Purchase document, one root so a write can name a slice of it. */
 	purchase: ['purchase'],
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */

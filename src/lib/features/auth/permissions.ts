@@ -25,7 +25,12 @@ export const P = {
 	platformRolesView: 'platform.roles.view',
 	platformRolesManage: 'platform.roles.manage',
 	platformImpersonationManage: 'platform.impersonation.manage',
-	platformMarketplacePurchase: 'platform.marketplace.purchase',
+	/** LeadKart staff: the supply console (contacts, uploads). Platform-reserved. */
+	platformUnverifiedContactsManage: 'platform.unverified_contacts.manage',
+	/** LeadKart staff: set a company's free lead allowance. Platform-reserved. */
+	platformLeadEntitlementsManage: 'platform.lead_entitlements.manage',
+	/** LeadKart staff: the marketplace catalogue and its tiers. Platform-reserved. */
+	platformMarketplaceCatalogueManage: 'platform.marketplace_catalogue.manage',
 	/** The platform-access trail (what LeadKart staff did inside companies). Platform-reserved. */
 	platformAuditView: 'platform.audit.view',
 
@@ -74,6 +79,14 @@ export const P = {
 	crmLeadsManage: 'crm.leads.manage',
 	/** Import the company's leads and their follow-ups (admin tier). */
 	crmLeadsImport: 'crm.leads.import',
+
+	// Marketplace (tenant plane since 2026-12-17: Go moved the routes out of /platform).
+	marketplaceLeadsBrowse: 'marketplace.leads.browse',
+	marketplaceLeadsPurchase: 'marketplace.leads.purchase',
+	marketplacePurchasesRead: 'marketplace.purchases.read',
+	marketplaceWalletRead: 'marketplace.wallet.read',
+	/** How a company hands out new leads (the Rules view of Leads). */
+	crmDistributionRulesManage: 'crm.distribution_rules.manage',
 
 	// Orders.
 	ordersQuotationsRead: 'orders.quotations.read',
@@ -167,7 +180,7 @@ export type Permission = (typeof P)[keyof typeof P];
  *     routes are writable (`SCOPE_WRITABLE_MODULES`) and only the platform-wide and own-inbox groups ignore
  *     the header (`SCOPE_IGNORED_MODULES`, `authn/scope_policy.go`), so the tenant plane is every other
  *     module (crm, orders, inventory, purchase, company settings, ...), derived, never listed;
- *   - 403 `forbidden` to every READ of the tenant plane and to `platform.lead_credits.read` for a
+ *   - 403 `forbidden` to every READ of the tenant plane for a
  *     NON-super operator (a tenant-plane grant never counts in another tenant; only a platform
  *     equivalent does, which `ACTION` lists name: `companySettingsRead` and `dataCompletenessView`
  *     are the tenant-plane reads Go opens so): only a super user reads the rest in another tenant;
@@ -189,7 +202,6 @@ export type Permission = (typeof P)[keyof typeof P];
 export const SCOPE_WRITABLE_MODULES: ReadonlySet<string> = new Set(['identity']);
 /** The permission modules of Go's header-ignoring route groups (`scopeIgnoreTable`; pinned the same way). */
 export const SCOPE_IGNORED_MODULES: ReadonlySet<string> = new Set(['platform', 'notifications']);
-const NON_SUPER_BLOCKED_READS: ReadonlySet<string> = new Set(['platform.lead_credits.read']);
 const PLATFORM_RESERVED_IDENTITY: ReadonlySet<string> = new Set([
 	P.identityTenantsSuspend,
 	P.identityTenantsActivate
@@ -197,7 +209,7 @@ const PLATFORM_RESERVED_IDENTITY: ReadonlySet<string> = new Set([
 const SCOPE_UNSUPPORTED: ReadonlySet<string> = new Set([
 	P.identityMetaRequestPermissionElevation,
 	P.identityRolesApprove,
-	P.platformMarketplacePurchase
+	P.marketplaceLeadsPurchase
 ]);
 
 export function isBlockedInTenantContext(permission: string, isSuperUser = false): boolean {
@@ -207,8 +219,7 @@ export function isBlockedInTenantContext(permission: string, isSuperUser = false
 	const action = parts[parts.length - 1];
 	if (SCOPE_WRITABLE_MODULES.has(module))
 		return !isSuperUser && !PLATFORM_RESERVED_IDENTITY.has(permission);
-	if (SCOPE_IGNORED_MODULES.has(module))
-		return !isSuperUser && NON_SUPER_BLOCKED_READS.has(permission);
+	if (SCOPE_IGNORED_MODULES.has(module)) return false;
 	// the tenant plane: read-only under X-Tenant-Id
 	const isRead = action === 'read' || action === 'read_all' || action === 'view';
 	return isRead ? !isSuperUser : true;

@@ -255,7 +255,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
-			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, a leads bulk change (crm/leads/{stage-changes,temperature-changes,reminder-additions}) or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm, a receipt refund, a receipt or order cancel, an order refund, a refund or application reversal, a supplier payment cancel, a try-again of a receipt, a receipt cancellation, an order cancellation or a stock release, or a dismissal of a failed order step; a UUID only); pure, no I/O.',
+			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, a leads bulk change (crm/leads/{stage-changes,temperature-changes,reminder-additions}), a marketplace purchase or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm, a receipt refund, a receipt or order cancel, an order refund, a refund or application reversal, a supplier payment cancel, a try-again of a receipt, a receipt cancellation, an order cancellation or a stock release, or a dismissal of a failed order step; a UUID only); pure, no I/O.',
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#clearImpersonation':
@@ -583,6 +583,8 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// helpers no longer pass asOperator (goFetch now refuses it on a write; the session routes need none). No new
 	// import, cookie or answer; the header comment's item 9 says the same. Re-read in full after prettier; hash
 	// computed from the file (sha256, CRLF normalised).
+	// W2 marketplace (2026-12-17): the marketplace and the lead wallet left /platform (Go BFF_API_CHANGES 5au); bearerFor has no
+	// platform case any more: every /v1/platform/* route goes out as the operator. The file is unchanged (no pin, no hash).
 	// Correlation review (2026-12-17, production lane web Task 3, spec call 3, pre-flight F-B1): exactly two additions.
 	// (1) upstreamHeaders gets x-correlation-id = event.locals.correlationId (the BFF's own id, set first in the handle
 	// sequence from crypto.randomUUID() or the edge's UUID x-request-id behind ADDRESS_HEADER), beside the other headers

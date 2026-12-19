@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fake, fakeLead, fakeReminder } from '../../../support/fake/vitest.ts';
+import { TIME_SLOTS } from '#lib/utils/business-time.ts';
 import { LeadCallDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import type { CrmLeadDto, ReminderDto } from '#lib/features/leads/schemas.ts';
 import {
@@ -11,7 +12,6 @@ import {
 	leadViews,
 	locationLabel,
 	offersOwnerFilter,
-	REMINDER_TIMES,
 	reminderDueAt,
 	reminderRow,
 	stageLabel,
@@ -220,9 +220,9 @@ describe('the list query', () => {
 
 describe('setting a reminder', () => {
 	it('offers half-hour slots from 8:00 am to 7:30 pm, written the way people say them', () => {
-		expect(REMINDER_TIMES[0]).toEqual({ value: '08:00', label: '8:00 am' });
-		expect(REMINDER_TIMES.find((t) => t.value === '12:30')?.label).toBe('12:30 pm');
-		expect(REMINDER_TIMES.at(-1)).toEqual({ value: '19:30', label: '7:30 pm' });
+		expect(TIME_SLOTS[0]).toEqual({ value: '08:00', label: '8:00 am' });
+		expect(TIME_SLOTS.find((t) => t.value === '12:30')?.label).toBe('12:30 pm');
+		expect(TIME_SLOTS.at(-1)).toEqual({ value: '19:30', label: '7:30 pm' });
 	});
 
 	it('turns the picked date and time into the instant Go stores', () => {

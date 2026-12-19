@@ -41,6 +41,8 @@
 		options?: FilterBarOption[];
 		/** Optional placeholder for `text` fields. */
 		placeholder?: string;
+		/** `text`: the most characters Go takes; longer stays in the field, says why and is not written */
+		maxLength?: number;
 		/** `multi-select` with no fixed options: typed values become chips (places: city, district, pincode) */
 		freeEntry?: boolean;
 		/** `number`: the bounds of the one whole number (a positive integer unless `min` says otherwise) */
@@ -88,6 +90,9 @@
 				);
 			} else if (field.type === 'date') {
 				add(field.key, isDateOnly);
+			} else if (field.type === 'text' && field.maxLength !== undefined) {
+				const max = field.maxLength;
+				add(field.key, (value) => value.length <= max);
 			} else if (field.type === 'multi-select' && field.freeEntry) {
 				add(field.key, isEntry);
 			} else if ((field.type === 'select' || field.type === 'multi-select') && field.options) {
@@ -137,7 +142,7 @@
 	 *   unchosen options are disabled and the list says so.
 	 * - `date-range`: `DateRangePicker` (typed or picked); the URL keys are `{key}_from` and `{key}_to`,
 	 *   written together in ONE navigation. A URL value that is no calendar date is not handed to the picker.
-	 * - `text`: `TextField`. `boolean`: a checkbox.
+	 * - `text`: `TextField` (over `maxLength` it says so and is not written). `boolean`: a checkbox.
 	 * - `amount-range`: two rupee fields ("Amount from", "Amount to"); the URL keys `{key}_min` and `{key}_max` hold
 	 *   whole paise (Go's `<f>_min`, `<f>_max`). Each bound is the other's limit: an end below the start stays in
 	 *   its field, says why and is not written (Go's `invalid_<f>_range`).
@@ -185,6 +190,11 @@
 
 	function setScalar(key: string, value: string) {
 		urlFilters?.setFilter(key as Key, value as Value);
+	}
+
+	function setText(field: FilterBarField, value: string) {
+		if (field.maxLength !== undefined && value.length > field.maxLength) return;
+		setScalar(field.key, value);
 	}
 
 	function toggleMulti(field: FilterBarField, value: string) {
@@ -320,7 +330,8 @@
 						label={field.label}
 						value={valueOf(field.key)}
 						placeholder={field.placeholder}
-						oninput={(e) => setScalar(field.key, (e.currentTarget as HTMLInputElement).value)}
+						maxlength={field.maxLength}
+						oninput={(e) => setText(field, (e.currentTarget as HTMLInputElement).value)}
 					/>
 				{:else if field.type === 'date-range'}
 					<DateRangePicker

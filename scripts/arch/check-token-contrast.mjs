@@ -84,6 +84,8 @@ const APPS = [
 	'dispatch',
 	'purchase',
 	'payments',
+	'marketplace',
+	'supply',
 	'reports',
 	'team',
 	'settings',

@@ -6,13 +6,13 @@
 	 */
 	import { Alert, DescriptionList } from '#lib/components/ui/index.ts';
 	import { Combobox, DatePicker, FormDialog, TextareaField } from '#lib/components/form/index.ts';
+	import TimeField from '#lib/components/form/TimeField.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import { createMemberPicker } from '#lib/features/users/index.ts';
 	import { createReminderMutation } from '../queries';
 	import { createReminderSchema } from '../schemas';
 	import { reminderDueAt } from '../view-models';
-	import ReminderTimeField from './ReminderTimeField.svelte';
 
 	type Props = { leadId: string; open: boolean; onOpenChange: (open: boolean) => void };
 	let { leadId, open = $bindable(false), onOpenChange }: Props = $props();
@@ -71,7 +71,7 @@
 				required
 				error={form.errors.due_date}
 			/>
-			<ReminderTimeField bind:value={form.values.due_time} error={form.errors.due_time} />
+			<TimeField bind:value={form.values.due_time} error={form.errors.due_time} />
 		</div>
 		<TextareaField
 			label="Note (optional)"

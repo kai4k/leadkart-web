@@ -190,7 +190,7 @@
 	const openBulk = (kind: LeadBulkKind) => {
 		const refused = bulkLimitError(
 			picked.count,
-			kind === 'reassign' ? BULK_REASSIGN_LIMIT : BULK_CHANGE_LIMIT
+			kind === 'reassign' || kind === 'distribute' ? BULK_REASSIGN_LIMIT : BULK_CHANGE_LIMIT
 		);
 		if (refused) toast.error(refused);
 		else bulk = kind;
@@ -199,7 +199,8 @@
 		leadBulkActions(
 			{
 				manage: session.canAny(...ACTION.leadManage),
-				assign: session.canAny(...ACTION.leadAssign)
+				assign: session.canAny(...ACTION.leadAssign),
+				distribute: view === 'unassigned'
 			},
 			openBulk
 		)
@@ -211,6 +212,7 @@
 	const loadBulkStage = () => import('./BulkStageDialog.svelte');
 	const loadBulkTemperature = () => import('./BulkTemperatureDialog.svelte');
 	const loadBulkReminder = () => import('./BulkReminderDialog.svelte');
+	const loadDistribute = () => import('./DistributeDialog.svelte');
 	const loadLeadHandover = (): Promise<{
 		default: Component<{
 			open: boolean;
@@ -414,6 +416,21 @@
 		open: bulk === 'follow-up',
 		onOpenChange: closeBulk,
 		onDone: bulkDone
+	}}
+/>
+<LazyComponent
+	load={loadDistribute}
+	when={bulk === 'distribute'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		open: bulk === 'distribute',
+		onOpenChange: closeBulk,
+		ids: pickedIds,
+		rows: leads.items,
+		onDone: (left: string[]) => {
+			picked.clear();
+			for (const id of left) picked.toggle(id);
+		}
 	}}
 />
 <LazyComponent
