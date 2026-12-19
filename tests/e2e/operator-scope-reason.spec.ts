@@ -12,7 +12,8 @@ import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './h
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { mockOrigin } from './helpers/worker-ports';
 import { animationsEnded } from './helpers/settle';
-
+import { fake } from '../support/fake/playwright.ts';
+import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
  * without X-Tenant-Scope-Reason (400 `tenant_scope_reason_required`); the BFF keeps the reason in the signed,
@@ -390,7 +391,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 			tenant_id: TEST_TENANT_ID,
 			tenant_slug: TEST_TENANT_SLUG
 		});
-		const entitlement = {
+		const entitlement = fake(EntitlementDto, {
 			tenant_id: ACME.id,
 			company_name: 'Acme Pharma',
 			slug: ACME.slug,
@@ -403,7 +404,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 			used_today: 0,
 			set_at: '2026-12-01T00:00:00Z',
 			set_by_person_id: null
-		};
+		});
 		const path = `/api/v1/platform/lead-entitlements/${ACME.id}`;
 		await registerMocks([
 			{

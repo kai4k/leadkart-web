@@ -2,6 +2,12 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { fake } from '../support/fake/playwright.ts';
+import {
+	CatalogueLeadDetailDto,
+	TierDto,
+	UnverifiedContactDto
+} from '#lib/api/generated/contract/platform.ts';
 
 /**
  * Staff Supply app (marketplace spec 2.4): a queue of contacts, one record with its calls, and the refusals that
@@ -11,7 +17,7 @@ import { TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const AT = '2026-12-18T09:00:00Z';
 
-const CONTACT = {
+const CONTACT = fake(UnverifiedContactDto, {
 	id: ID,
 	contact_name: 'Ramesh Kumar',
 	business_name: 'Kumar Medicals',
@@ -26,7 +32,7 @@ const CONTACT = {
 	publishing: false,
 	platform_lead_id: null,
 	duplicates: []
-};
+});
 
 async function staff(page: Page) {
 	await signInAsTier(page, {
@@ -89,7 +95,7 @@ test('do not contact needs a reason', async ({ page }) => {
 });
 
 const LEAD_ID = '00000000-0000-4000-8000-0000000000e1';
-const LEAD = {
+const LEAD = fake(CatalogueLeadDetailDto, {
 	id: LEAD_ID,
 	source_contact_id: ID,
 	contact_name: 'Ramesh Kumar',
@@ -124,16 +130,16 @@ const LEAD = {
 	public_note: '',
 	do_not_contact: false,
 	buyers: []
-};
+});
 const TIERS = {
 	items: [
-		{
+		fake(TierDto, {
 			code: 'standard',
 			default_sale_limit: 6,
 			base_price_paisa: 50000,
 			updated_at: AT,
 			updated_by: null
-		}
+		})
 	]
 };
 

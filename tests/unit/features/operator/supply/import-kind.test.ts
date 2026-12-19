@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '#lib/api/client.ts';
-import { ContactUploadDto } from '#lib/api/generated/contract/platform.ts';
+import {
+	ContactUploadApprovalDto,
+	ContactUploadDto,
+	ContactUploadStateCountsDto
+} from '#lib/api/generated/contract/platform.ts';
 import { TEMPLATES } from '#lib/features/imports/index.ts';
 import { contactsImportKind } from '#lib/features/operator/supply/import-kind.ts';
 import { uploadSchema } from '#lib/features/operator/supply/schemas.ts';
@@ -99,10 +103,16 @@ describe('the contacts upload', () => {
 	it('approve once, then read-only', () => {
 		const upload = (over: Record<string, unknown>) =>
 			uploadSchema.parse({ ...fake(ContactUploadDto), approval: null, ...over });
-		const counts = { new: 3, in_call: 0, busy: 0, verified: 2, rejected: 0 };
+		const counts = fake(ContactUploadStateCountsDto, {
+			new: 3,
+			in_call: 0,
+			busy: 0,
+			verified: 2,
+			rejected: 0
+		});
 		expect(uploadApproval(upload({ state: 'open' }))).toEqual({ canApprove: true });
 
-		const approval = {
+		const approval = fake(ContactUploadApprovalDto, {
 			tier: 'priority',
 			sale_limit: 4,
 			price_override_paisa: null,
@@ -110,7 +120,7 @@ describe('the contacts upload', () => {
 			by: '00000000-0000-4000-8000-000000000002',
 			at: '2026-12-19T10:00:00Z',
 			approved_count: 2
-		};
+		});
 		expect(
 			uploadApproval(upload({ state: 'approving', approval, created: 5, state_counts: counts }))
 		).toEqual({ canApprove: false, progress: 'Approving… 2 of 5 verified' });
