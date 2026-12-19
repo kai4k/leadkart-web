@@ -87,6 +87,22 @@ const CODES = [
 	'entitlement_ended',
 	'paid_mode_unavailable',
 	'purchase_not_found',
+	// the Supply console: contacts, uploads, catalogue and company allowances (Go 2.1-2.12)
+	'contact_duplicate',
+	'do_not_contact',
+	'contact_not_editable',
+	'contact_already_terminal',
+	'upload_not_yours',
+	'consent_required',
+	'consent_declined',
+	'invalid_tier',
+	'invalid_sale_limit',
+	'invalid_price',
+	'limit_below_buyers',
+	'already_unlisted',
+	'already_listed',
+	'duplicate_in_import',
+	'invalid_entitlement',
 	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
 	'credit_note_limit_reached',
 	// receivables: the credit gate at confirm, and the credit account of a customer

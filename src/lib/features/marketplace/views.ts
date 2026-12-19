@@ -2,7 +2,7 @@
  * The views of the Marketplace app, each with the permission that reads it (Go's gate behind it): the section nav
  * lists only the views the caller may open. One root nav entry guards the app (`nav.ts`); this table decides the rest.
  */
-import { P } from '#lib/features/auth/permissions.ts';
+import { P } from '#lib/features/auth/index.ts';
 
 export type MarketView = 'browse' | 'purchases' | 'wallet';
 

@@ -1,0 +1,162 @@
+/**
+ * The Supply console as Go sends it to LeadKart's own people (`/v1/platform/unverified-contacts`, `/platform/catalogue`).
+ * Response schemas strip what the contract does not name; the form schemas are what the dialogs validate.
+ */
+import { z } from 'zod';
+import { mobileField } from '#lib/api/request-schema.ts';
+import { checkGstin, checkPan, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
+import {
+	ContactDetailDto,
+	type LogVerificationCallRequest,
+	type RejectUnverifiedContactRequest,
+	type VerifyUnverifiedContactRequest,
+	ContactHolderDto,
+	DoNotContactDto,
+	ListContactCallsResponse,
+	ListUnverifiedContactsResponse,
+	LogVerificationCallResponse,
+	TierDto,
+	UnverifiedContactDto,
+	VerificationCallDto
+} from '#lib/api/generated/contract/platform.ts';
+
+export const contactRowSchema = UnverifiedContactDto.strip();
+export type ContactRow = z.output<typeof contactRowSchema>;
+export type ContactState = ContactRow['state'];
+
+export const contactListResponseSchema = ListUnverifiedContactsResponse.extend({
+	items: z.array(contactRowSchema)
+}).strip();
+
+/** One contact in full: the row, every field typed in, its duplicates, its do-not-contact mark. */
+export const contactDetailSchema = z
+	.object({
+		...UnverifiedContactDto.shape,
+		...ContactDetailDto.def.right.shape,
+		do_not_contact_mark: DoNotContactDto.strip(),
+		duplicates: z.array(ContactHolderDto.strip())
+	})
+	.strip();
+export type ContactDetail = z.output<typeof contactDetailSchema>;
+
+export const callSchema = VerificationCallDto.strip();
+export type ContactCall = z.output<typeof callSchema>;
+export const callListResponseSchema = ListContactCallsResponse.extend({
+	items: z.array(callSchema)
+}).strip();
+
+export const logCallResponseSchema = LogVerificationCallResponse.strip();
+
+export const tierSchema = TierDto.strip();
+export type Tier = z.output<typeof tierSchema>;
+export type TierCode = Tier['code'];
+export const tierListSchema = z.array(tierSchema);
+
+export type LogCallBody = z.input<typeof LogVerificationCallRequest>;
+export type CallOutcome = LogCallBody['outcome'];
+export type VerifyBody = z.input<typeof VerifyUnverifiedContactRequest>;
+export type RejectBody = z.input<typeof RejectUnverifiedContactRequest>;
+
+export type ContactListParams = {
+	state?: ContactState[];
+	callback_due?: boolean;
+	state_geo?: string;
+	city?: string;
+	created_from?: string;
+	created_to?: string;
+	q?: string;
+	sort?: string;
+	page_size?: number;
+};
+
+// ── Forms ───────────────────────────────────────────────────────────
+
+/** Rupees as typed, or empty. Go takes 0 to 1,00,000 rupees. */
+const optionalRupees = z
+	.string()
+	.refine((v) => v.trim() === '' || /^\d{1,6}(\.\d{1,2})?$/.test(v.trim()), 'form.invalid')
+	.refine((v) => v.trim() === '' || Number(v) <= 100_000, 'form.tooLarge');
+
+const saleLimit = z
+	.number({ error: 'form.required' })
+	.int('form.invalid')
+	.min(1, 'form.tooSmall')
+	.max(50, 'form.tooLarge');
+
+export const verifyContactSchema = z.object({
+	tier: z.enum(['standard', 'priority', 'premium'], { error: 'form.required' }),
+	sale_limit: saleLimit,
+	price_override: optionalRupees,
+	gst_verified: z.boolean(),
+	consent_given: z.literal(true, { error: 'form.errors.consentRequired' }),
+	public_note: z.string().max(500, 'form.tooLong')
+});
+
+export const rejectContactSchema = z.object({
+	reason_code: z.enum(
+		['wrong_number', 'not_a_buyer', 'no_consent', 'duplicate', 'unreachable', 'other'],
+		{ error: 'form.required' }
+	),
+	reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong')
+});
+
+export const logCallSchema = z
+	.object({
+		outcome: z.enum(['verified', 'rejected', 'busy', 'no_answer', 'wrong_number'], {
+			error: 'form.required'
+		}),
+		notes: z.string().max(2000, 'form.tooLong'),
+		consent: z.enum(['', 'yes', 'no']),
+		callback_date: z.string(),
+		callback_from: z.string(),
+		callback_to: z.string()
+	})
+	.superRefine((v, ctx) => {
+		if (v.outcome !== 'busy') return;
+		for (const key of ['callback_date', 'callback_from', 'callback_to'] as const)
+			if (!v[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'form.required' });
+		if (v.callback_from && v.callback_to && v.callback_to <= v.callback_from)
+			ctx.addIssue({ code: 'custom', path: ['callback_to'], message: 'form.errors.endAfterStart' });
+	});
+
+const required = (max: number) =>
+	z.string().trim().min(1, 'form.required').max(max, 'form.tooLong');
+
+/** Left empty, a field is not sent. */
+const omittable = (check?: (value: string) => string | null) =>
+	z
+		.string()
+		.trim()
+		.max(300, 'form.tooLong')
+		.superRefine((v, ctx) => {
+			const code = check?.(v);
+			if (code) ctx.addIssue({ code: 'custom', message: code });
+		})
+		.transform((v) => v || undefined);
+
+/** One contact as typed: the Add and Edit sheets, and the shape `CreateUnverifiedContactRequest` takes. */
+export const contactFormSchema = z.object({
+	contact_name: required(200).min(2, 'form.tooShort'),
+	mobile_e164: mobileField,
+	email: z.union([z.literal(''), z.email('form.invalid')]).transform((v) => v || undefined),
+	pincode: z.string().regex(PIN_PATTERN, 'form.invalid'),
+	city: required(100),
+	district: required(100),
+	state: required(100),
+	street: omittable(),
+	has_drug_licence: z.boolean(),
+	has_gst: z.boolean(),
+	gst_number: omittable(checkGstin),
+	has_pan: z.boolean(),
+	pan_number: omittable(checkPan),
+	business_type: z.enum(['PCD', 'ThirdParty'], { error: 'form.required' }),
+	medicine_system: z.enum(['Allopathic', 'Ayurvedic'], { error: 'form.required' }),
+	product_ranges: z.array(z.string()),
+	dosage_forms: z.array(z.string()),
+	order_value: z.enum(['Below5000', 'Upto25000', 'Upto50000', 'Above50000'], {
+		error: 'form.required'
+	}),
+	buy_timeline: z.enum(['WithinWeek', 'Within15Days', 'WithinMonth'], { error: 'form.required' })
+});
+export type ContactFormValues = z.input<typeof contactFormSchema>;
+export type ContactFormBody = z.output<typeof contactFormSchema>;

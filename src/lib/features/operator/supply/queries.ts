@@ -1,0 +1,58 @@
+/** TanStack Query reads for the Supply console. Keys are `['supply', ...]`. */
+import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import * as api from './api';
+import type { ContactCall, ContactListParams, ContactRow } from './schemas';
+
+export const supplyKeys = {
+	all: queryRoots.supply,
+	contactsRoot: () => [...supplyKeys.all, 'contacts'] as const,
+	contacts: (params: ContactListParams) => [...supplyKeys.contactsRoot(), params] as const,
+	contact: (id: string) => [...supplyKeys.all, 'contact', id] as const,
+	calls: (id: string) => [...supplyKeys.all, 'calls', id] as const,
+	tiers: () => [...supplyKeys.all, 'tiers'] as const
+};
+
+type PageRead = { cursor: string | undefined; signal: AbortSignal };
+
+export const contactsRead = (params: ContactListParams, via?: LoadTransport) => ({
+	queryKey: supplyKeys.contacts(params),
+	queryFn: ({ cursor, signal }: PageRead) => api.listContacts({ ...params, cursor }, signal, via)
+});
+
+export function contactsList(
+	getParams: () => ContactListParams,
+	enabled: () => boolean = () => true
+): InfiniteList<ContactRow> {
+	return createInfiniteList<ContactRow>({ read: () => contactsRead(getParams()), enabled });
+}
+
+/** While Go is publishing a verified contact the pane re-reads it, until its lead exists. */
+const PUBLISH_POLL_MS = 2000;
+
+export function contactQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: supplyKeys.contact(getId()),
+		queryFn: ({ signal }) => api.getContact(getId(), signal),
+		refetchInterval: (query) => (query.state.data?.publishing ? PUBLISH_POLL_MS : false)
+	}));
+}
+
+export function callsList(getId: () => string): InfiniteList<ContactCall> {
+	return createInfiniteList<ContactCall>({
+		read: () => ({
+			queryKey: supplyKeys.calls(getId()),
+			queryFn: ({ cursor, signal }: PageRead) => api.listCalls(getId(), cursor, signal)
+		})
+	});
+}
+
+export function tiersQuery(enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: supplyKeys.tiers(),
+		queryFn: ({ signal }) => api.listTiers(signal),
+		enabled: enabled()
+	}));
+}
