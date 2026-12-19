@@ -22,6 +22,7 @@ export function dispositionName(header: string | null): string | undefined {
 	const plain = PLAIN.exec(header);
 	return (
 		baseName(extended === undefined ? undefined : decode(extended.trim())) ??
-		baseName(plain?.[1] ?? plain?.[2])
+		// a quoted name's `\x` is the character `x`, not a path separator
+		baseName(plain?.[1]?.replace(/\\(.)/g, '$1') ?? plain?.[2])
 	);
 }

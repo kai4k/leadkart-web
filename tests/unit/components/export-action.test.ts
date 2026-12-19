@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { DownloadedFile } from '#lib/api/client.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { DownloadCutOffError } from '#lib/api/errors.ts';
 import ExportAction from '#lib/components/data/ExportAction.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
 import { caps } from '../../support/go-personas.ts';
@@ -64,7 +64,7 @@ describe('ExportAction', () => {
 	});
 
 	it('a stream cut after its headers toasts the cut-off copy and saves nothing', async () => {
-		const cut = () => Promise.reject(ApiError.transport(new TypeError('terminated')));
+		const cut = () => Promise.reject(new DownloadCutOffError(new TypeError('terminated')));
 		render({ files: [{ ...csv, load: cut }] });
 		button()!.click();
 		await vi.waitFor(() =>
@@ -87,6 +87,27 @@ describe('ExportAction', () => {
 		expect(button()!.getAttribute('aria-haspopup')).toBe('menu');
 		await openMenu();
 		expect(items().map((i) => i.textContent?.trim())).toEqual(['CSV', 'Excel']);
+	});
+
+	it('by keyboard: focus stays in the menu while a file is fetched, and Escape closes it', async () => {
+		const chosen = vi.fn(never);
+		render({ files: [{ ...csv, load: chosen }, xlsx] });
+		button()!.focus(); // a keyboard user is on the button: Escape has to hand focus back
+		await openMenu();
+		await vi.waitFor(() => expect(document.activeElement).toBe(items()[0]));
+		const press = (key: string) => {
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+			);
+			flushSync();
+		};
+		press('Enter');
+		await vi.waitFor(() => expect(items()[0]!.getAttribute('aria-busy')).toBe('true'));
+		expect(chosen).toHaveBeenCalledOnce();
+		expect(document.activeElement).toBe(items()[0]);
+		press('Escape');
+		await vi.waitFor(() => expect(items()).toEqual([]));
+		await vi.waitFor(() => expect(document.activeElement).toBe(button()));
 	});
 
 	it('choosing Excel starts the xlsx fetch and marks it busy', async () => {

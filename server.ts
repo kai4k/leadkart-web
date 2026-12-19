@@ -53,6 +53,21 @@ function answersHealth(req: IncomingMessage, res: ServerResponse): boolean {
 	return true;
 }
 
+/**
+ * A file's headers leave as soon as they are written. Behind compression they would wait for the compressor's first
+ * output, so a download whose source dies early would reach the browser as no answer at all (read as "offline"), not
+ * as a file cut off.
+ */
+function sendFileHeadersAtOnce(res: ServerResponse): void {
+	const writeHead = res.writeHead;
+	res.writeHead = ((...args: Parameters<typeof writeHead>) => {
+		writeHead.apply(res, args);
+		if (String(res.getHeader('content-disposition') ?? '').startsWith('attachment'))
+			res.flushHeaders();
+		return res;
+	}) as typeof writeHead;
+}
+
 /** `/healthz` first, then compression in front of `handler`, and a plain 404 for what neither answers. */
 export function compressed(
 	handler: Middleware,
@@ -66,6 +81,7 @@ export function compressed(
 				res.end();
 				return;
 			}
+			sendFileHeadersAtOnce(res);
 			handler(req, res, () => {
 				res.statusCode = 404;
 				res.end();

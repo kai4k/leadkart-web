@@ -62,7 +62,8 @@
 	/** A free-entry value: any text with something in it. */
 	const isEntry = (value: string): boolean => value.trim() !== '' && value.length <= 100;
 
-	const rangeKeys = (field: FilterBarField) =>
+	/** The two URL keys a `date-range` field writes: the chips read the same ones. */
+	export const rangeKeys = (field: FilterBarField) =>
 		field.urlKeys ?? { from: `${field.key}_from`, to: `${field.key}_to` };
 
 	/**

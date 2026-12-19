@@ -32,7 +32,15 @@ function handler(req: IncomingMessage, res: ServerResponse, next: () => void): v
 			{ 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
 			PAGE
 		);
-	else if (req.url === '/raw')
+	else if (req.url === '/api/cut.csv') {
+		// a file whose source dies after a first part too small to leave the compressor
+		res.writeHead(200, {
+			'content-type': 'text/csv',
+			'content-disposition': 'attachment; filename="cut.csv"'
+		});
+		res.write('challan_no\n');
+		setTimeout(() => res.destroy(), 50); // compression drops a write callback
+	} else if (req.url === '/raw')
 		answer(200, { 'content-type': 'text/html', 'cache-control': 'no-transform' }, PAGE);
 	else next();
 }
@@ -51,16 +59,18 @@ async function get(path: string, acceptEncoding?: string) {
 		await once(server, 'listening');
 	}
 	const { port } = server.address() as AddressInfo;
-	const res = await new Promise<IncomingMessage>((resolve) =>
-		http.get(
-			{
-				port,
-				host: '127.0.0.1',
-				path,
-				headers: acceptEncoding ? { 'accept-encoding': acceptEncoding } : {}
-			},
-			resolve
-		)
+	const res = await new Promise<IncomingMessage>((resolve, reject) =>
+		http
+			.get(
+				{
+					port,
+					host: '127.0.0.1',
+					path,
+					headers: acceptEncoding ? { 'accept-encoding': acceptEncoding } : {}
+				},
+				resolve
+			)
+			.on('error', reject)
 	);
 	const chunks: Buffer[] = [];
 	for await (const chunk of res) chunks.push(chunk as Buffer);
@@ -97,6 +107,10 @@ describe('the production server', () => {
 		const res = await get('/api/export.xlsx', 'gzip, deflate, br');
 		expect(res.headers['content-encoding']).toBeUndefined();
 		expect(res.body.toString()).toBe(PAGE);
+	});
+
+	it("sends a file's headers at once, so a cut one reads as cut off and not as unreachable", async () => {
+		await expect(get('/api/cut.csv', 'br')).rejects.toThrow(/aborted/);
 	});
 
 	it('answers 404 for what the handler passes on', async () => {

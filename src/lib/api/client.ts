@@ -13,6 +13,7 @@
 import { z } from 'zod';
 import {
 	ApiError,
+	DownloadCutOffError,
 	DownloadTooLargeError,
 	DownloadTooLongError,
 	isApiError,
@@ -220,6 +221,7 @@ async function send(
 	let response: Response;
 	let text = '';
 	let blob: Blob | undefined;
+	let receivingFile = false;
 	try {
 		response = await (via?.fetch ?? fetch)(
 			`/api${path.startsWith('/') ? path : `/${path}`}${buildQueryString(opts.query)}`,
@@ -237,6 +239,7 @@ async function send(
 		// answer is a small JSON body: it is read under the normal deadline.
 		if (asBlob && response.ok) {
 			stopTimer();
+			receivingFile = true;
 			blob = await readBlobBody(
 				response,
 				{
@@ -269,6 +272,7 @@ async function send(
 			throw cause;
 		// The deadline's own signal decides, not the rejection reason (a stalled body read may reject with anything).
 		if (timedOut()) throw new TimeoutError();
+		if (receivingFile) throw new DownloadCutOffError(cause);
 		throw ApiError.transport(cause);
 	} finally {
 		dispose();

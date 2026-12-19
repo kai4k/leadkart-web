@@ -241,6 +241,14 @@
 		open = false;
 	}
 
+	/** A named period that reaches past `minValue` / `maxValue` is offered but cannot be taken. */
+	function outOfBounds(key: PeriodPresetKey): boolean {
+		const { start, end } = presetRange(key, countedFrom());
+		return Boolean(
+			(minValue && start.compare(minValue) < 0) || (maxValue && end.compare(maxValue) > 0)
+		);
+	}
+
 	const editableSegments = () => [
 		...(frame?.querySelectorAll<HTMLElement>('[data-segment]:not([data-segment="literal"])') ?? [])
 	];
@@ -354,6 +362,7 @@
 								size="sm"
 								class="aria-pressed:bg-muted justify-start"
 								aria-pressed={chosen === preset.key}
+								disabled={outOfBounds(preset.key)}
 								onclick={() => choosePreset(preset.key)}
 							>
 								{preset.label}

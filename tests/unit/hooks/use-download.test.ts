@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { DownloadedFile } from '#lib/api/client.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError, DownloadCutOffError, describeError } from '#lib/api/errors.ts';
 import { createDownload } from '#lib/hooks/use-download.svelte.ts';
 import { inRoot } from './root.svelte.ts';
 
@@ -50,7 +50,7 @@ describe('createDownload', () => {
 		const second = vi.fn();
 		await value.start('xlsx', second, 'own.xlsx');
 		expect(second).not.toHaveBeenCalled();
-		fail(ApiError.transport(new TypeError('cut')));
+		fail(new DownloadCutOffError(new TypeError('cut')));
 		await first;
 		expect(value.busy).toBeNull();
 		expect(save).not.toHaveBeenCalled();
@@ -76,6 +76,26 @@ describe('createDownload', () => {
 		const busy = answered(429, 'export_busy', {}, { 'retry-after': '5' });
 		await value.start('csv', failing(busy), 'own.csv');
 		expect(toastMock.error).toHaveBeenCalledWith('Other downloads are running: try again in 5 s');
+		dispose();
+	});
+
+	it('only the export limit says other downloads are running', async () => {
+		const { value, dispose } = make();
+		const limited = answered(429, 'rate_limited', {}, { 'retry-after': '5' });
+		await value.start('csv', failing(limited), 'own.csv');
+		expect(toastMock.error).toHaveBeenCalledExactlyOnceWith(describeError(limited));
+		expect(describeError(limited)).not.toMatch(/Other downloads/);
+		dispose();
+	});
+
+	it('says "cut off" only for a file that had started', async () => {
+		const { value, dispose } = make();
+		await value.start('csv', failing(new DownloadCutOffError(new TypeError('cut'))), 'own.csv');
+		expect(toastMock.error).toHaveBeenLastCalledWith('The download was cut off: try again');
+		const offline = ApiError.transport(new TypeError('Failed to fetch'));
+		await value.start('csv', failing(offline), 'own.csv');
+		expect(toastMock.error).toHaveBeenLastCalledWith(describeError(offline));
+		expect(describeError(offline)).not.toMatch(/cut off/);
 		dispose();
 	});
 

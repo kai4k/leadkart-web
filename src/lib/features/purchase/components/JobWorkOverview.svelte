@@ -86,6 +86,7 @@
 				variant="secondary"
 				disabled={!ready || (file.busy !== null && file.busy !== '4')}
 				loading={file.busy === '4'}
+				focusableWhileLoading
 				onclick={() => download('4')}
 			>
 				Download table 4 (CSV)
@@ -94,6 +95,7 @@
 				variant="secondary"
 				disabled={!ready || (file.busy !== null && file.busy !== '5A')}
 				loading={file.busy === '5A'}
+				focusableWhileLoading
 				onclick={() => download('5A')}
 			>
 				Download table 5A (CSV)

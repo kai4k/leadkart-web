@@ -13,6 +13,7 @@ import {
 import {
 	DownloadTooLargeError,
 	DownloadTooLongError,
+	DownloadCutOffError,
 	NetworkError,
 	TimeoutError
 } from '#lib/api/errors.ts';
@@ -243,6 +244,7 @@ describe('api.getFile: the name Go sent', () => {
 	it.each([
 		['attachment; filename="a.csv"; filename*=UTF-8\'\'b%20c.csv', 'b c.csv'],
 		['attachment; filename="../..\\\\etc/passwd"', 'passwd'],
+		['attachment; filename="stock \\"A\\".csv"', 'stock "A".csv'],
 		["attachment; filename*=UTF-8''..%2F..%2Fx.csv", 'x.csv'],
 		["attachment; filename*=UTF-8''%E0%A4; filename=ok.csv", 'ok.csv']
 	])('reads %s as %s', async (disposition, name) => {
@@ -256,7 +258,7 @@ describe('api.getFile: the name Go sent', () => {
 		}
 	);
 
-	it('a body cut mid-stream throws NetworkError', async () => {
+	it('a body cut mid-stream throws DownloadCutOffError, a NetworkError', async () => {
 		const stream = new ReadableStream<Uint8Array>({
 			start(c) {
 				c.enqueue(new TextEncoder().encode('a,b'));
@@ -266,6 +268,15 @@ describe('api.getFile: the name Go sent', () => {
 			}
 		});
 		vi.stubGlobal('fetch', () => Promise.resolve(new Response(stream, { status: 200 })));
-		await expect(api.getFile('/v1/x/export', 'text/csv')).rejects.toBeInstanceOf(NetworkError);
+		const cut = await api.getFile('/v1/x/export', 'text/csv').catch((e: unknown) => e);
+		expect(cut).toBeInstanceOf(DownloadCutOffError);
+		expect(cut).toBeInstanceOf(NetworkError);
+	});
+
+	it('a request that never got an answer is no cut-off file', async () => {
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+		const offline = await api.getFile('/v1/x/export', 'text/csv').catch((e: unknown) => e);
+		expect(offline).toBeInstanceOf(NetworkError);
+		expect(offline).not.toBeInstanceOf(DownloadCutOffError);
 	});
 });

@@ -15,7 +15,7 @@
 	import { Icon, X } from '#lib/icons/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import type { FilterBarField } from './FilterBar.svelte';
+	import { rangeKeys, type FilterBarField } from './FilterBar.svelte';
 
 	/**
 	 * FilterChips — horizontal flex of removable chips, one per active
@@ -41,10 +41,10 @@
 
 	let { urlFilters, extra = [], fields, class: className = '' }: Props = $props();
 
-	// the URL keys of the bar's fields (a date range writes `{key}_from` and `{key}_to`, an amount range `{key}_min` and
+	// the URL keys of the bar's fields (a date range's are `rangeKeys`, an amount range writes `{key}_min` and
 	// `{key}_max`; a member field is page state, its chips come as `extra`) and each select's labels
 	const urlKeysOf = (f: FilterBarField): string[] => {
-		if (f.type === 'date-range') return [`${f.key}_from`, `${f.key}_to`];
+		if (f.type === 'date-range') return Object.values(rangeKeys(f));
 		if (f.type === 'amount-range') return [`${f.key}_min`, `${f.key}_max`];
 		if (f.type === 'member') return [];
 		return [f.key];

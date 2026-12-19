@@ -248,7 +248,7 @@ describe('validateFixture: a file answer is only what Go declares for that statu
 
 	it('accepts the declared type, parameters and all, as text or as chunks', () => {
 		expect(csv({})).toBeNull();
-		expect(csv({ text: undefined, chunks: [{ text: 'a' }] })).toBeNull();
+		expect(csv({ text: undefined, chunks: ['a'] })).toBeNull();
 	});
 
 	it('refuses a non-JSON type the route does not declare', () => {
@@ -288,7 +288,7 @@ describe('validateFixture: a file answer is only what Go declares for that statu
 
 	it('refuses `body` beside a file, and `text` beside `chunks`', () => {
 		expect(csv({ body: {} })).toMatch(/cannot also have a `body`/);
-		expect(csv({ chunks: [{ text: 'b' }] })).toMatch(/both `text` and `chunks`/);
+		expect(csv({ chunks: ['b'] })).toMatch(/both `text` and `chunks`/);
 	});
 
 	it('allows a JSON file only on an export route that declares it (`format=json`)', () => {

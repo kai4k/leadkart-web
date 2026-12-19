@@ -524,6 +524,14 @@ export class NetworkError extends ApiError {
 	}
 }
 
+/** The connection dropped after a download had begun: the file is incomplete. */
+export class DownloadCutOffError extends NetworkError {
+	constructor(cause: unknown) {
+		super(cause);
+		this.name = 'DownloadCutOffError';
+	}
+}
+
 /** AbortController fired before the server responded. */
 export class TimeoutError extends ApiError {
 	constructor() {

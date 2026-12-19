@@ -6,6 +6,7 @@ import FilterBar, {
 	filterAccept,
 	type FilterBarField
 } from '#lib/components/data/FilterBar.svelte';
+import FilterChips from '#lib/components/data/FilterChips.svelte';
 import DateRangePicker from '#lib/components/form/DateRangePicker.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
@@ -53,6 +54,20 @@ describe('period presets on a date range', () => {
 		await vi.waitFor(() => expect(button('Last quarter')).toBeUndefined());
 	});
 
+	it('disables a preset that reaches outside minValue / maxValue', () => {
+		render(DateRangePicker, {
+			label: 'Period',
+			presets: ['today', 'this-quarter', 'last-quarter', 'last-fy'],
+			today: new CalendarDate(2026, 4, 10),
+			minValue: new CalendarDate(2026, 1, 1),
+			maxValue: new CalendarDate(2026, 4, 10)
+		});
+		press('Open calendar, Period');
+		expect(
+			['Today', 'Last quarter', 'This quarter', 'Last FY'].map((name) => button(name)!.disabled)
+		).toEqual([false, false, true, true]);
+	});
+
 	it('offers none unless asked', () => {
 		render(DateRangePicker, { label: 'Period' });
 		press('Open calendar, Period');
@@ -83,5 +98,40 @@ describe('period presets on a date range', () => {
 		press('Last month');
 		expect(setMany).toHaveBeenCalledExactlyOnceWith({ from: '2026-11-01', to: '2026-11-30' });
 		expect(Object.keys(filterAccept([field]))).toEqual(['from', 'to']);
+	});
+});
+
+describe('the chips of a date range with its own URL keys', () => {
+	const field: FilterBarField = {
+		key: 'period',
+		label: 'Period',
+		type: 'date-range',
+		urlKeys: { from: 'from', to: 'to' }
+	};
+	const filters = () => ({
+		activeChips: [
+			{ key: 'from', label: 'From', value: '2026-10-01' },
+			{ key: 'to', label: 'To', value: '2026-10-31' }
+		],
+		schema: { from: {}, to: {} },
+		setMany: vi.fn(),
+		clearValue: vi.fn(),
+		clearAll: vi.fn()
+	});
+
+	it('shows one per end and removes it', () => {
+		const urlFilters = filters();
+		render(FilterChips, { fields: [field], urlFilters });
+		press('Remove From filter: 2026-10-01');
+		expect(urlFilters.clearValue).toHaveBeenCalledExactlyOnceWith('from', '2026-10-01');
+		expect(document.body.textContent).toContain('2026-10-31');
+	});
+
+	it('clears both ends with "Clear all"', () => {
+		const urlFilters = filters();
+		render(FilterChips, { fields: [field], urlFilters });
+		press('Clear all');
+		expect(urlFilters.setMany).toHaveBeenCalledExactlyOnceWith({ from: undefined, to: undefined });
+		expect(urlFilters.clearAll).not.toHaveBeenCalled();
 	});
 });
