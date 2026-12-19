@@ -321,7 +321,11 @@ export async function stepUp(
 		setAccessCookie(cookies, parsed.data.access_token);
 		return { ok: true };
 	}
-	const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+	// Go's refusal is problem+json: pass its type through
+	const headers = new Headers({
+		'content-type': resp.headers.get('content-type') ?? 'application/json',
+		'cache-control': 'no-store'
+	});
 	const retryAfter = resp.headers.get('retry-after');
 	if (retryAfter !== null) headers.set('retry-after', retryAfter);
 	return { ok: false, response: new Response(await resp.text(), { status: resp.status, headers }) };

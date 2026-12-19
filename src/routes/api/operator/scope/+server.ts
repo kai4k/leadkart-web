@@ -3,7 +3,7 @@
  *
  *   POST   /api/operator/scope  { slug, reason?, code? }
  *                                          Entering another company with two-step sign-in in force and no
- *                                            step-up in the last 5 minutes needs `code`: without it 403
+ *                                            step-up in the last 4.5 minutes needs `code`: without it 403
  *                                            `step_up_required`; a refused code is Go's answer as it is.
  *                                          → resolve slug→UUID server-side, store
  *                                            {id, slug, display_name} and the reason in the
@@ -86,8 +86,11 @@ const reasonRefused = (problem: ScopeReasonProblem): Response =>
 		{ reason: [problem] }
 	);
 
-/** Go's freshness for the calls that enter another company (StepUpFreshFor). */
-const STEP_UP_FRESH_MS = 5 * 60_000;
+/**
+ * Go's freshness for the calls that enter another company (StepUpFreshFor, 5 minutes) less a margin for the two
+ * clocks: asking for a code a little early is harmless, skipping it means Go refuses and the person is asked again.
+ */
+const STEP_UP_FRESH_MS = 4.5 * 60_000;
 const steppedUpRecently = (at: string | null): boolean =>
 	at !== null && Date.now() - Date.parse(at) < STEP_UP_FRESH_MS;
 

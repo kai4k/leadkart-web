@@ -35,7 +35,9 @@ export const load: PageServerLoad = async ({ cookies, setHeaders }) => {
 		if (next) return { state: 'done' as const, next };
 		redirect(303, '/signin');
 	}
-	// Go keeps one pending secret per challenge, so a reload shows the same one
+	// A GET that calls Go with a POST, safe to repeat: Go creates the pending factor on the first call and answers the
+	// SAME one on every later call with this mfa_token (openapi: login/mfa/enrolment), so a reload or a preload shows
+	// the same secret and changes nothing more. Nothing links here: only a redirect from a sign-in step arrives.
 	const call = await callGoForAction(() =>
 		goAuthFetch('/v1/auth/login/mfa/enrolment', { body: { mfa_token: token } })
 	);

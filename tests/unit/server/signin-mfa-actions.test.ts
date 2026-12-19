@@ -253,7 +253,7 @@ describe('setup', () => {
 		stubFetch(() => Promise.resolve(json(200, { recovery_codes: CODES, ...body })));
 
 	it('setup load: same challenge twice → same secret and no-store', async () => {
-		stubFetch(() =>
+		const go = stubFetch(() =>
 			Promise.resolve(
 				json(200, fake(MfaSecretResponse, { secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' }))
 			)
@@ -262,6 +262,10 @@ describe('setup', () => {
 		const first = at(cookies);
 		const a = await run(setupLoad, first);
 		const b = await run(setupLoad, at(cookies));
+		// the load is repeatable only because it sends Go nothing but the challenge: Go keys the one pending factor on it
+		expect(go.mock.calls.map(([url, init]) => [new URL(url).pathname, init.body])).toEqual(
+			Array(2).fill(['/api/v1/auth/login/mfa/enrolment', JSON.stringify({ mfa_token: 'chal' })])
+		);
 		expect(a).toEqual(b);
 		expect(a).toEqual({ state: 'enrol', secret: 'JBSWY3DP', otpauthUri: 'otpauth://totp/x' });
 		expect(first.setHeaders).toHaveBeenCalledWith({ 'cache-control': 'no-store' });

@@ -489,7 +489,9 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// .../enrolment/confirmation {mfa_token, code} with X-Device-Token; the session is written by establishSession
 	// (or the company choice parked) and only the recovery codes and the next path are returned: no token reaches
 	// the page. Nothing logged.
-	'(auth)/signin/setup/+page.server.ts': '6dc486452ad417952a57ecdd',
+	// Comment-only review (2026-12-19, PL-WebB review M3), re-read in full: the load says why its POST is safe to
+	// repeat. No code, import, call or cookie changed.
+	'(auth)/signin/setup/+page.server.ts': 'd8cdaf5336194b4740031964',
 	// New (2026-12-07, ADR 0079, BFF_API_CHANGES 5m parts 2 and 3), read in full. Go calls: load, sign-in mode POST
 	// /v1/auth/login/companies (goAuthFetch, the parked token in the body); load, switch mode GET capabilities
 	// (loadCapabilities); action, sign-in mode POST /v1/auth/login/company (goAuthFetch, token + membership_id);
@@ -673,7 +675,9 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// POST /v1/auth/step-up, the access cookie replaced); a refusal is answered as Go gave it and no scope cookie is
 	// signed. The code is never logged. Own company, DELETE and the other Go calls unchanged; no new local import. Hash
 	// computed from the file with a scratch sha256 script (CRLF normalised).
-	'api/operator/scope/+server.ts': '5c3bb2696d1909278b51fb57',
+	// Review (2026-12-19, PL-WebB review M6), re-read in full: STEP_UP_FRESH_MS is 4.5 minutes (a margin under Go 5 for
+	// the two clocks) and its comments say so. No call, cookie, import or callee changed.
+	'api/operator/scope/+server.ts': '758e28ef5f23dff300dee6d0',
 	// New (2026-12-19, production lane web Task 6): POST only. In order: sessionEnded (401), assertCsrf (403), the access
 	// cookie (503 while a renewal is pending, else 401), body.code a non-empty string (400), then stepUp: 204 with the new
 	// access cookie, or Go's refusal as JSON (an outage through upstreamJsonError). The code is never logged and never in
@@ -831,6 +835,31 @@ describe('unguarded files: the server functions each may reference are pinned', 
 			}
 		}
 	});
+});
+
+/**
+ * Server modules that hold session and cookie writes moved OUT of the unguarded routes: the routes' pins no longer
+ * see those calls, so the module carries its own reviewed hash, under the same rule as the files above.
+ */
+const SHARED_REVIEWED: Record<string, string> = {
+	// New row (2026-12-19, PL-WebB review M11), read in full. No Go call of its own. Writes: clearAuthCookies then
+	// setCompanyChoice/setChoiceRef (company choice) or setMfaChallenge/setMfaRef (second factor), each then a 303 to
+	// a fixed path with the checked `next`; establishSession + clearMfaChallenge on 200; clearMfaChallenge +
+	// setSigninNotice on an expired challenge. No token in any returned value; nothing logged.
+	'src/lib/server/signin-continuation.ts': 'f7abc6676b8222c8f187d327'
+};
+
+describe('server modules behind unguarded files: the reviewed hash', () => {
+	it.each(Object.entries(SHARED_REVIEWED))(
+		'%s: any edit is acknowledged on purpose',
+		(path, reviewed) => {
+			const now = contentHash(readFileSync(join(process.cwd(), path), 'utf8'));
+			expect(
+				now,
+				`${path} changed since it was reviewed. Read it (every cookie, every redirect), then set its hash in SHARED_REVIEWED to ${now}`
+			).toBe(reviewed);
+		}
+	);
 });
 
 describe('unguarded files: what they may import, and the reviewed hash', () => {

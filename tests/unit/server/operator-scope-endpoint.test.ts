@@ -487,6 +487,12 @@ describe('POST /api/operator/scope: the second factor', () => {
 		expect(stepUp).not.toHaveBeenCalled();
 	});
 
+	it('asks again just before Go window closes, so the two clocks cannot cause a second prompt', async () => {
+		operator({ step_up_at: new Date(Date.now() - (4 * 60_000 + 45_000)).toISOString() });
+		expect(await json(await post())).toMatchObject({ body: { error: 'step_up_required' } });
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
 	it('a step-up of the last five minutes is enough', async () => {
 		operator({ step_up_at: new Date(Date.now() - 60_000).toISOString() });
 		expect((await post()).status).toBe(200);

@@ -78,6 +78,17 @@ describe('POST /api/auth/step-up', () => {
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 
+	it('passes Go problem+json content type through', async () => {
+		go.mockResolvedValue(
+			new Response(JSON.stringify({ error: 'mfa_code_invalid' }), {
+				status: 403,
+				headers: { 'content-type': 'application/problem+json' }
+			})
+		);
+		const res = await post().response;
+		expect(res.headers.get('content-type')).toBe('application/problem+json');
+	});
+
 	it('keeps Go wait of a 429', async () => {
 		go.mockResolvedValue(
 			Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '30' } })
