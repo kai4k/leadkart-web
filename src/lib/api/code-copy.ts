@@ -271,6 +271,7 @@ const CODES = [
 	'order_not_awaiting_token',
 	'order_stock_release_pending',
 	'order_token_withdrawn',
+	'advance_not_met',
 	'order_not_packed',
 	'cheque_order_cancelled',
 	'no_invoice',

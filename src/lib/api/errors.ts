@@ -43,6 +43,9 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	results?: unknown;
 	/** 413 `file_too_large` (the BFF's own, `#lib/server/body-limits.ts`): the upload path's cap in bytes. */
 	max_bytes?: number;
+	/** 409 `advance_not_met` and 422 `below_advance`: the advance due, and what is recorded of it. */
+	required_paise?: number;
+	paid_paise?: number;
 	/** 422 `missing_field` (Go's completeness problem): the record and the field the action needs; parsed before use. */
 	missing?: unknown;
 	/** 409 `contact_duplicate`: the record that already holds the number. */
@@ -137,6 +140,8 @@ function copyValuesOf(body: ApiErrorBody | null): Record<string, string> | undef
 		out.computed = formatMoney(body?.computed_total_paise);
 	if (Number.isSafeInteger(body?.tolerance_paise))
 		out.tolerance = formatMoney(body?.tolerance_paise);
+	if (Number.isSafeInteger(body?.required_paise)) out.required = formatMoney(body?.required_paise);
+	if (Number.isSafeInteger(body?.paid_paise)) out.paid = formatMoney(body?.paid_paise);
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 

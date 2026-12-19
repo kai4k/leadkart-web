@@ -251,6 +251,19 @@ describe('record receipt sheet', () => {
 		expect(field.getAttribute('aria-invalid')).toBe('true');
 	});
 
+	it('a token below the advance is said on the amount, with the sum', async () => {
+		open({ earmarkOrderId: id(9) });
+		amount('100');
+		world.rejects.recordReceipt = refused(422, {
+			error: 'validation_failed',
+			errors: { amount_paise: ['below_advance'] },
+			required_paise: 50_000
+		});
+		await submit(() =>
+			expect(document.body.textContent).toContain('At least ₹500.00 (the advance due)')
+		);
+	});
+
 	it('order_not_awaiting_token says the order no longer waits and keeps the sheet open', async () => {
 		const { onOpenChange } = open({ earmarkOrderId: id(9) });
 		amount('500');

@@ -54,7 +54,7 @@ const retries = vi.hoisted(() => {
 		mutateAsync: vi.fn(async () => {}),
 		reset: () => {}
 	});
-	return { token: step(), stock: step(), cancel: step(), step };
+	return { token: step(), stock: step(), cancel: step(), confirm: step(), step };
 });
 const mutation = vi.hoisted(() => () => ({
 	isPending: false,
@@ -73,7 +73,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	creditNotesQuery: () => q.creditNotes,
 	writeOffsQuery: () => q.writeOffs,
 	postWriteOffMutation: mutation,
-	confirmOrderMutation: mutation,
+	confirmOrderMutation: () => retries.confirm,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
@@ -88,6 +88,7 @@ const receipts = vi.hoisted(() => ({ items: [] as unknown[], more: false }));
 vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	recordReceiptMutation: mutation,
+	loadRecordReceiptSheet: () => import('../../stubs/PropsJson.svelte'),
 	retryReceiptMutation: () => retries.token,
 	receiptsList: () => ({
 		get items() {
@@ -145,7 +146,8 @@ beforeEach(() => {
 	q.paymentsEnabled = [];
 	q.invoiceError = null;
 	receipts.items = [];
-	for (const r of [retries.token, retries.stock, retries.cancel]) r.mutateAsync.mockClear();
+	for (const r of [retries.token, retries.stock, retries.cancel, retries.confirm])
+		r.mutateAsync.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -603,5 +605,104 @@ describe('what the order waits for by event', () => {
 			'RCT-0007 was cancelled on 10 Dec 2026, but this order did not follow.'
 		);
 		expect(note?.querySelector('a')?.getAttribute('href')).toContain('/payments/');
+	});
+});
+
+describe('the advance and the dispatch gate', () => {
+	const short = (over: Record<string, unknown> = {}) =>
+		fakeOrder({
+			...order('quotation_approved'),
+			advance: {
+				mode: 'percent',
+				required_paise: 50_000,
+				paid_paise: 10_000,
+				met: false,
+				waived: false
+			},
+			...over
+		});
+	const named = (name: string) =>
+		[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+	const allow = (...more: string[]) => (held.set = new Set([...held.set, ...more]));
+	const tray = () => target.querySelector('[data-testid="advance-tray"]');
+
+	it('says what is received of the advance, and opens the sheet prefilled with the shortfall', async () => {
+		allow(P.ordersPaymentsRecord);
+		q.order = ready(short());
+		render();
+		expect(tray()?.textContent).toContain('100');
+		named('Record advance')!.click();
+		flushSync();
+		const sheet = () =>
+			document.body.querySelector('[data-probe-json]')?.getAttribute('data-probe-json') ?? '';
+		await vi.waitFor(() => expect(sheet()).toContain(`"earmarkOrderId":"${U(10)}"`));
+		expect(sheet()).toContain('"amountPaise":40000');
+	});
+
+	it('confirms without the advance with the reason, for a caller who may override', async () => {
+		allow(P.ordersOrdersManage, P.ordersCreditOverride);
+		q.order = ready(short());
+		render();
+		named('Confirm without advance')!.click();
+		flushSync();
+		const reason = document.body.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+			'[name="reason"]'
+		)!;
+		reason.value = 'Trusted buyer';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		named('Confirm order')!.click();
+		await vi.waitFor(() =>
+			expect(retries.confirm.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				override_reason: 'Trusted buyer'
+			})
+		);
+	});
+
+	it('offers no confirm without advance to a caller who may not override', () => {
+		allow(P.ordersOrdersManage);
+		q.order = ready(short());
+		render();
+		expect(named('Confirm without advance')).toBeUndefined();
+	});
+
+	it('at token_paid and short, links the receipt to cancel first', () => {
+		allow(P.ordersOrdersManage, P.ordersPaymentsRecord);
+		q.order = ready(
+			short({
+				state: 'token_paid',
+				token: {
+					kind: 'receipt',
+					receipt_id: U(40),
+					number: 'RCT-0007',
+					amount_paise: 10_000,
+					applied_paise: 0,
+					earmark: 'held',
+					applying: false,
+					stalled: false
+				}
+			})
+		);
+		render();
+		expect(tray()?.querySelector('a')?.getAttribute('href')).toContain('/payments/');
+		expect(named('Record advance')).toBeUndefined();
+	});
+
+	it('says what dispatch waits for on an invoiced order', () => {
+		q.order = ready(
+			fakeOrder({
+				...order('invoiced'),
+				dispatch_gate: {
+					rule: 'full_payment',
+					met: false,
+					needed_paise: 140_000,
+					counted_paise: 50_000,
+					cheques_in_hand_paise: 0
+				} as never
+			})
+		);
+		render();
+		expect(target.querySelector('[data-testid="dispatch-gate-tray"]')).not.toBeNull();
 	});
 });

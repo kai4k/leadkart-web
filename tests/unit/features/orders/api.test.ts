@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	approveQuotation,
+	confirmOrder,
 	createQuotation,
 	generateInvoice,
 	getPricingRules,
@@ -16,6 +17,7 @@ import {
 	postWriteOff,
 	requestDiscountApproval
 } from '#lib/features/orders/api.ts';
+import type { ApiError } from '#lib/api/errors.ts';
 import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
 import {
 	CreatedIdResponse,
@@ -153,5 +155,13 @@ describe('discount approvals and write-offs', () => {
 		expect(String(f.mock.calls[1]![0])).toBe(
 			`/api/v1/orders/orders/${U(1)}/write-offs?cursor=c2&page_size=200`
 		);
+	});
+});
+
+describe('a confirm refused for a short advance', () => {
+	it('carries the amounts for its copy', async () => {
+		answer({ error: 'advance_not_met', required_paise: 50_000, paid_paise: 10_000 }, 409);
+		const e = await confirmOrder(U(1)).catch((x: unknown) => x);
+		expect((e as ApiError).copyValues).toMatchObject({ required: '₹500.00', paid: '₹100.00' });
 	});
 });

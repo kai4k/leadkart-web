@@ -42,7 +42,8 @@ const ordersKeys = {
 	pricingRules: () => [...root, 'pricing-rules'] as const,
 	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
 	// the Payments > Customers list: under the orders root, so every money move re-reads it
-	customerAccountList: () => [...root, 'customer-account-list'] as const
+	customerAccountList: () => [...root, 'customer-account-list'] as const,
+	customerAccounts: () => [...root, 'customer-account'] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -226,6 +227,12 @@ function orderWrite<V extends { id: string }>(
 	});
 }
 
+const CONFIRM_BEHIND: ReadonlySet<string> = new Set([
+	'order_stock_release_pending',
+	'order_token_withdrawn',
+	'advance_not_met'
+]);
+
 export const confirmOrderMutation = () =>
 	orderWrite(
 		(v: { id: string; override_reason?: string }) =>
@@ -234,13 +241,12 @@ export const confirmOrderMutation = () =>
 				v.override_reason ? { credit_override_reason: v.override_reason } : {}
 			),
 		'Order confirmed',
-		() => [],
+		// a confirm moves what the customer owes
+		() => [ordersKeys.customerAccounts()],
 		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
 		true,
-		// its stock is still being released, or its token was taken back: the order is behind the screen
-		(error) =>
-			isApiError(error) &&
-			(error.code === 'order_stock_release_pending' || error.code === 'order_token_withdrawn')
+		// its stock is still being released, its advance is short or was taken back: the order is behind the screen
+		(error) => isApiError(error) && CONFIRM_BEHIND.has(error.code ?? '')
 	);
 
 export const packOrderMutation = () =>
