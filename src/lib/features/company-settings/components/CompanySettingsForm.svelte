@@ -10,12 +10,12 @@
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import FormOutcome from '#lib/components/form/FormOutcome.svelte';
 	import { TextareaField } from '#lib/components/form/index.ts';
-	import { Button, Card } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Card } from '#lib/components/ui/index.ts';
 	import { P } from '#lib/features/auth/index.ts';
 	import { useLeaveGuard } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import type { PatchCompanySettings, CompanySettings } from '../schemas';
 	import { createSettingsForm } from '../settings-form.svelte.ts';
-	import { mayChange, REASON_MAX, settingGroups } from '../view-models';
+	import { mayChange, noMoneyCheck, REASON_MAX, settingGroups, shownField } from '../view-models';
 	import SettingField from './SettingField.svelte';
 
 	type Props = {
@@ -59,7 +59,13 @@
 			<Card.Content>
 				<div class="stack">
 					{#each group.fields as field (field.option.key)}
-						<SettingField {field} {form} disabled={!mayChange(field.option, held)} />
+						{@const shown = shownField(field, form.draft)}
+						{#if shown}
+							<SettingField field={shown} {form} disabled={!mayChange(shown.option, held)} />
+						{/if}
+						{#if field.option.key === 'payment.advance_mode' && noMoneyCheck(form.draft)}
+							<Alert variant="tray" tone="neutral">{$_('pages.tenant.rules.noMoneyCheck')}</Alert>
+						{/if}
 					{/each}
 				</div>
 			</Card.Content>

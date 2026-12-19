@@ -1735,7 +1735,8 @@
 				"version": "Version {version}. A change is recorded in the history with who made it.",
 				"reason": "Reason for the change",
 				"reasonHint": "Required for tax, document and compliance rules. It goes on the record.",
-				"discard": "Discard changes"
+				"discard": "Discard changes",
+				"noMoneyCheck": "Orders will confirm with no money check."
 			},
 			"tabs": {
 				"profile": "Profile",

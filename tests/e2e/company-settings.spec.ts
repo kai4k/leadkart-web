@@ -46,6 +46,8 @@ test.describe('Company settings: business rules', () => {
 		await open(page);
 		await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible();
 		await expect(page.getByLabel('Largest discount')).toHaveValue('20');
+		// Go reads none of the fulfilment settings yet (in_use false): no group, no dead switch
+		await expect(page.getByRole('heading', { name: 'Fulfilment' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 	});
 
