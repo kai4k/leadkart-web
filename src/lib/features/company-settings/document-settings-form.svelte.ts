@@ -115,5 +115,3 @@ export function createDocumentSettingsForm(o: DocumentSettingsFormOptions) {
 		reset
 	};
 }
-
-export type DocumentSettingsForm = ReturnType<typeof createDocumentSettingsForm>;

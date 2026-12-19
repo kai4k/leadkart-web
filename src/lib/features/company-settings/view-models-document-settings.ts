@@ -13,7 +13,7 @@ export const COPY_KINDS = [
 ] as const;
 
 export const COPIES = 3;
-export const COPY_MAX = 40;
+const COPY_MAX = 40;
 
 const TEXT_MAX = {
 	email: 254,
