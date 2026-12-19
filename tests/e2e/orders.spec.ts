@@ -257,7 +257,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}`,
 				status: 200,
-				body: order(1, 'confirmed')
+				body: order(1, 'confirmed', { stock_state: 'held' })
 			},
 			{
 				method: 'POST',
@@ -558,6 +558,14 @@ async function serveOrder(
 		}
 	]);
 }
+/** A 50% advance of the ₹1,000 asked before confirming, `paid` of it received. */
+const advanceOf = (paid: number) => ({
+	mode: 'percent' as const,
+	required_paise: 50_000,
+	paid_paise: paid,
+	met: paid >= 50_000,
+	waived: false
+});
 /** What order 1 received: its kind and amount are what the balance counts. */
 const payment = (kind: z.output<typeof PaymentDto>['kind'], amount: number) =>
 	fakePayment({ id: U(80), order_id: U(1), kind, amount_paise: amount });
@@ -606,10 +614,10 @@ const sentTo = async (suffix: string) =>
 
 // RW2-M24: every money write of an order, each with the body Go takes and the answer it gives (ADR 0074)
 test.describe('Orders: the money writes', () => {
-	test('a token is a receipt for the order, in paise, and the order Go moves by event fills the page', async ({
+	test('an advance is a receipt for the order, in paise, and the order Go moves by event fills the page', async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'quotation_approved'));
+		await serveOrder(order(1, 'quotation_approved', { advance: advanceOf(0) }));
 		await registerMocks([
 			{
 				method: 'POST',
@@ -619,7 +627,7 @@ test.describe('Orders: the money writes', () => {
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record token' }).click();
+		await page.getByRole('button', { name: 'Record advance' }).click();
 		await page.getByLabel('Amount').fill('500');
 		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
 		// the order takes the receipt as its token a moment later: the next read of it is token_paid
@@ -648,15 +656,17 @@ test.describe('Orders: the money writes', () => {
 	test('choosing Cheque hands the customer to the cheque register, and neither the name nor the amount is in the address', async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'quotation_approved', { customer_name: 'Gupta Pharma' }));
+		await serveOrder(
+			order(1, 'quotation_approved', { customer_name: 'Gupta Pharma', advance: advanceOf(0) })
+		);
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf() },
 			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() }
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record token' }).click();
+		await page.getByRole('button', { name: 'Record advance' }).click();
 		await page.getByLabel('Amount').fill('500');
-		await page.getByRole('heading', { name: 'Record token' }).click(); // leave the field: its amount is read
+		await page.getByRole('heading', { name: 'Record advance' }).click(); // leave the field: its amount is read
 		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
 		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
 		await expect(sheet).toBeVisible();
@@ -1454,5 +1464,131 @@ test.describe('Orders: fit', () => {
 			await open(page, `/orders/orders/${U(1)}`);
 			await screen.expectScreen(page, page.getByTestId('order-detail'));
 		});
+	}
+});
+
+const shortStock = (state: 'short' | 'awaiting' | 'held') => ({
+	stock_state: state,
+	stock: {
+		state,
+		stalled: false,
+		shortfalls:
+			state === 'short'
+				? [
+						{
+							product_id: U(50),
+							sku: 'PCM-650',
+							description: 'Paracetamol 650',
+							requested_quantity: 10,
+							available_quantity: 4
+						}
+					]
+				: []
+	}
+});
+
+test.describe('Orders: credit sales, the advance and the stock', () => {
+	const read = (o: z.output<typeof OrderDto>) => ({
+		method: 'GET' as const,
+		path: `/api/v1/orders/orders/${o.id}`,
+		status: 200,
+		body: o
+	});
+	const answers = (step: string, o: z.output<typeof OrderDto>) => ({
+		method: 'POST' as const,
+		path: `/api/v1/orders/orders/${o.id}/${step}`,
+		status: 200,
+		body: o
+	});
+
+	test('a credit sale confirms with no advance step', async ({ page }) => {
+		const due = { ...advanceOf(0), required_paise: 0, met: true };
+		await serveOrder(order(1, 'quotation_approved', { advance: due }));
+		await registerMocks([answers('confirm', order(1, 'confirmed', { advance: due }))]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const detail = page.getByTestId('order-detail');
+		await expect(detail.getByText('Advance paid')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Record advance' })).toHaveCount(0);
+		await registerMocks([read(order(1, 'confirmed', { advance: due }))]);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+	});
+
+	test('an advance due is recorded from the order, then confirmed', async ({ page }) => {
+		await serveOrder(order(1, 'quotation_approved', { advance: advanceOf(0) }));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/orders/receipts',
+				status: 201,
+				body: fake(CreatedNumberResponse, { id: U(83), number: 'RCT-0001' })
+			},
+			answers('confirm', order(1, 'confirmed'))
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await expect(page.getByTestId('advance-tray')).toContainText('received');
+		await page.getByRole('button', { name: 'Record advance' }).click();
+		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
+		await registerMocks([read(order(1, 'token_paid', { advance: advanceOf(50_000) }))]);
+		await page.getByRole('button', { name: 'Record receipt' }).click();
+		await expect(page.getByText('Receipt RCT-0001 recorded')).toBeVisible();
+		// the sheet opened with what is still due
+		expect((await sentTo('/orders/receipts')).amount_paise).toBe(50_000);
+		await registerMocks([read(order(1, 'confirmed'))]);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+	});
+
+	test('confirm without advance asks a reason', async ({ page }) => {
+		await serveOrder(order(1, 'quotation_approved', { advance: advanceOf(0) }));
+		await registerMocks([answers('confirm', order(1, 'confirmed'))]);
+		await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
+		await page.getByRole('button', { name: 'Confirm without advance' }).click();
+		const dialog = page.getByRole('alertdialog');
+		await dialog.getByLabel('Why confirm anyway?').fill('Trusted buyer');
+		await dialog.getByRole('button', { name: 'Confirm order' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+		expect(await sentTo('/confirm')).toMatchObject({ credit_override_reason: 'Trusted buyer' });
+	});
+
+	test('a short order shows its lines and tries again', async ({ page }) => {
+		await serveOrder(order(1, 'confirmed', shortStock('short')));
+		await registerMocks([
+			answers('stock-reservations', order(1, 'confirmed', shortStock('awaiting')))
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const tray = page.getByTestId('stock-tray');
+		await expect(tray).toContainText('4 of 10 in stock');
+		await expect(page.getByRole('button', { name: 'Pack order' })).toBeDisabled();
+		await registerMocks([read(order(1, 'confirmed', shortStock('held')))]);
+		await tray.getByRole('button', { name: 'Try again' }).click();
+		await expect(page.getByRole('button', { name: 'Pack order' })).toBeEnabled();
+	});
+
+	test('orders list filters short stock', async ({ page }) => {
+		await serveOrder(order(1, 'confirmed', shortStock('short')));
+		await open(page, '/orders/orders?stock=short');
+		await expect(
+			page.getByTestId('orders-list').getByRole('link').getByText('Stock short')
+		).toBeVisible();
+		const list = (await listMockCalls()).find((c) => c.path === '/api/v1/orders/orders');
+		expect(list!.query).toContain('stock=short');
+	});
+
+	const trays = [
+		['advance', order(1, 'quotation_approved', { advance: advanceOf(10_000) })],
+		['stock', order(1, 'confirmed', shortStock('short'))]
+	] as const;
+	for (const screen of SCREEN_SAMPLES) {
+		for (const [name, o] of trays) {
+			test(`the order with the ${name} tray, ${screen.name}: ${screen.promise}`, async ({
+				page
+			}) => {
+				await serveOrder(o);
+				await page.setViewportSize({ width: screen.width, height: screen.height });
+				await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
+				await screen.expectScreen(page, page.getByTestId('order-detail'));
+			});
+		}
 	}
 });
