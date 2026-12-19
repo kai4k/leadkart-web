@@ -449,6 +449,17 @@
 		"allRead": "All notifications marked read",
 		"showOlder": "Show older",
 		"loading": "Loading notifications",
+		"filter": {
+			"label": "Filter notifications by kind",
+			"all": "All",
+			"sales": "Sales",
+			"work": "Work",
+			"stock": "Stock",
+			"money": "Money",
+			"account": "Account",
+			"none": "No notices of this kind",
+			"showAll": "Show all"
+		},
 		"couldntLoad": "Couldn't load your notifications",
 		"empty": {
 			"title": "You're all caught up",
@@ -1848,6 +1859,7 @@
 	},
 	"targets": {
 		"app": "Reports",
+		"search": "Search targets by name",
 		"pageTitle": "Targets · LeadKart",
 		"views": {
 			"label": "Targets views",
@@ -1863,7 +1875,9 @@
 		},
 		"empty": {
 			"title": "No targets yet",
-			"description": "Targets of your team appear here once they are set."
+			"description": "Targets of your team appear here once they are set.",
+			"filtered": "No targets match these filters",
+			"outsideTeam": "That member is not in your targets tree"
 		},
 		"pick": {
 			"title": "Pick a member",

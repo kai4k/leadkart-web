@@ -9,12 +9,11 @@
 	import { _ } from 'svelte-i18n';
 	import type { InfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 	import type { BulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
-	import AppPebble from '#lib/components/ui/AppPebble.svelte';
 	import type { AppKey } from '#lib/config/nav.ts';
-	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { focusListRegion } from './focus-list';
 	import BulkActionBar, { type BulkAction } from './BulkActionBar.svelte';
 	import PagedList from './PagedList.svelte';
+	import PaneHeader from './PaneHeader.svelte';
 	import PaneRow from './PaneRow.svelte';
 	import {
 		createKeyboardListNav,
@@ -117,9 +116,8 @@
 	</PaneRow>
 {/snippet}
 
-<!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
-	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). An open filter bar
-	 with many fields scrolls inside the header, which never takes more than 60% of the pane, so the rows stay reachable. -->
+<!-- The header (PaneHeader) stays above the rows and the rows scroll in a region of their own: a sticky header inside the
+	 scroller covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
 
 <section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
 	<!-- one polite live region that outlives the bar: a region that mounts with its text is often not read the first time -->
@@ -128,20 +126,7 @@
 			{barInline ? $_('list.selected', { values: { count: selection.count } }) : ''}
 		</p>
 	{/if}
-	<header
-		class="bg-card border-border flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b p-3"
-	>
-		<div class="flex items-center gap-2">
-			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />
-			<h2
-				bind:this={heading}
-				tabindex="-1"
-				class="h6 focus-visible:ring-ring min-w-0 flex-1 truncate outline-none focus-visible:ring-2"
-			>
-				{title}
-			</h2>
-			{#if action}{@render action()}{/if}
-		</div>
+	<PaneHeader {app} {title} {action} bind:heading>
 		<!-- while rows are selected the bulk bar takes the toolbar's place in the same footprint (one row, no added height);
 			 on a phone the bar is the tab bar's (it stays mounted here to claim that place) and the toolbar stays -->
 		{#if selection && selection.count > 0}
@@ -150,7 +135,7 @@
 		{#if !barInline && toolbar}
 			{@render toolbar()}
 		{/if}
-	</header>
+	</PaneHeader>
 
 	{#if register && list.items.length > 0}
 		<div class="min-h-0 flex-1 overflow-y-auto p-3">{@render register()}</div>

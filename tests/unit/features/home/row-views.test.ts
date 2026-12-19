@@ -588,7 +588,7 @@ describe('the keyed cards', () => {
 		expect(card.title).toBe('Sales against target');
 		expect(card.meta).toBe('November, day 24 of 30');
 		expect(card.headline?.value).toBe('₹18.4L');
-		expect(card.meters[0]).toMatchObject({ label: 'Goal ₹24L', valueLabel: '77%' });
+		expect(card.meters[0]).toMatchObject({ label: 'Goal ₹24L', valueLabel: '76%' });
 		expect(card.note).toContain('₹5.6L to go');
 		expect(card.note).toContain('₹2L ahead of last month');
 

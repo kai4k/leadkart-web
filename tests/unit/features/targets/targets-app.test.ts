@@ -37,6 +37,7 @@ vi.mock('#lib/features/auth/index.ts', () => ({
 		}
 	}
 }));
+vi.mock('#lib/features/users/index.ts', () => ({ nameMemberFilters: () => {} }));
 const queries = vi.hoisted(() => ({
 	targetsBoardQuery: (getRange: () => unknown) => {
 		h.range = getRange();
@@ -50,6 +51,10 @@ vi.mock('#lib/features/targets/components/SetTargetsGrid.svelte', async () => ({
 	default: (await import('../../stubs/Empty.svelte')).default
 }));
 
+import { createListState } from '#lib/hooks/index.ts';
+import { TARGETS_LIST } from '#lib/features/targets/list-config.ts';
+import MemberFieldStub from '../../stubs/MemberFieldStub.svelte';
+import { page } from '$app/state';
 import TargetsApp from '#lib/features/targets/components/TargetsApp.svelte';
 import { SalesTargetNode, SalesTargetsResponse } from '#lib/api/generated/index.ts';
 import { ApiError, AuthError } from '#lib/api/errors.ts';
@@ -223,5 +228,77 @@ describe('Set targets', () => {
 		open('set');
 		expect(target.querySelector('[data-testid="targets-list"]')).toBeNull();
 		expect(text()).not.toContain('Pick a member');
+	});
+});
+
+describe('the toolbar over the tree', () => {
+	const team = () => [
+		node({ membership_id: U(1), name: 'Priya Nair', depth: 0 }),
+		node({ membership_id: U(2), name: 'Ravi Kumar', depth: 1 })
+	];
+	afterEach(() => {
+		page.url = new URL('http://localhost/reports/targets/month');
+	});
+	const mountWithList = () => {
+		const listState = createListState(TARGETS_LIST);
+		component = mount(TargetsApp as never, {
+			target,
+			props: { view: 'month', listState, memberField: MemberFieldStub }
+		});
+		flushSync();
+		return listState;
+	};
+	const teamControl = () => {
+		[...target.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim().startsWith('Filters'))!
+			.click();
+		flushSync();
+		return document.querySelector('[data-testid="member-field"]') !== null;
+	};
+	const announced = () =>
+		[...target.querySelectorAll('[role="status"]')].map((s) => s.textContent?.trim()).join('');
+
+	it('offers the team filter to a caller with someone under them, and not otherwise', () => {
+		h.board.data = boardOf(team());
+		mountWithList();
+		expect(teamControl()).toBe(true);
+		unmount(component!);
+		target.innerHTML = '';
+		document.body.querySelectorAll('[data-slot]').forEach((e) => e.remove());
+		h.board.data = boardOf([team()[0]]);
+		mountWithList();
+		expect(teamControl()).toBe(false);
+	});
+
+	it('says why a picked member outside the tree shows nothing', () => {
+		h.board.data = boardOf(team());
+		const list = mountWithList();
+		list.page!.set('team', U(9));
+		flushSync();
+		expect(text()).toContain('not in your targets tree');
+		expect(announced()).toContain('not in your targets tree');
+	});
+
+	it('announces a filtered-empty list, and nothing while rows show', () => {
+		h.board.data = boardOf(team());
+		const list = mountWithList();
+		expect(announced()).toBe('');
+		list.search.value = 'zzz';
+		flushSync();
+		expect(announced()).toBe('No targets match these filters');
+	});
+
+	it('the month and quarter links keep the band and the sort', () => {
+		page.url = new URL('http://localhost/reports/targets/month?band=above&sort=name%3Aasc');
+		h.permissions = [P.ordersOrdersRead, P.ordersTargetsManage];
+		open();
+		const hrefs = [...target.querySelectorAll('nav[aria-label="Targets views"] a')].map((a) =>
+			a.getAttribute('href')
+		);
+		expect(hrefs).toEqual([
+			'/reports/targets/month?band=above&sort=name%3Aasc',
+			'/reports/targets/quarter?band=above&sort=name%3Aasc',
+			'/reports/targets/set'
+		]);
 	});
 });

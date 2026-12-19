@@ -54,6 +54,7 @@ export { default as BackLink } from './BackLink.svelte';
 export { default as ContactActions } from './ContactActions.svelte';
 export { default as ListRow } from './ListRow.svelte';
 export { default as ListPane } from './ListPane.svelte';
+export { default as PaneHeader } from './PaneHeader.svelte';
 export { default as OneTimeSecret } from './OneTimeSecret.svelte';
 export { default as StatusListRow } from './StatusListRow.svelte';
 export type { StatusRow } from './status-row';

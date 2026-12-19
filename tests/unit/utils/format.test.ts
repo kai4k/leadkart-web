@@ -187,6 +187,9 @@ describe('percentOf (what share of a target is reached)', () => {
 	it('rounds to whole percent, never caps, and has none without a positive whole', () => {
 		expect(percentOf(51, 65)).toBe(78);
 		expect(percentOf(112, 100)).toBe(112);
+		// rounded down: 99.6% of a target is not the target met
+		expect(percentOf(99_600_000, 100_000_000)).toBe(99);
+		expect(percentOf(29, 100)).toBe(29);
 		expect(percentOf(5, 0)).toBeNull();
 		expect(percentOf(5, null)).toBeNull();
 	});

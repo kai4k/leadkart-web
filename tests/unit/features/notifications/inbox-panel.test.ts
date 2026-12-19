@@ -13,6 +13,7 @@ vi.mock('$app/paths', async () => ({
 import InboxPanel from '#lib/features/notifications/components/InboxPanel.svelte';
 import { groupByDay } from '#lib/features/notifications/view-models.ts';
 import { UserPlus } from '#lib/icons/index.ts';
+import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import { fakeNotification } from '../../../support/fake/vitest.ts';
 
 let target: HTMLElement;
@@ -62,7 +63,11 @@ function render(props: Partial<ComponentProps<typeof InboxPanel>> = {}) {
 	};
 	component = mount(InboxPanel, {
 		target,
-		props: { groups: sampleGroups(), phase: 'ready', unread: 1, ...handlers, ...props }
+		// by descriptor: a test's getter and setter stay live (a spread would read them once)
+		props: Object.defineProperties(
+			{ groups: sampleGroups(), phase: 'ready' as const, unread: 1, ...handlers },
+			Object.getOwnPropertyDescriptors(props)
+		)
 	});
 	flushSync();
 	return handlers;
@@ -198,5 +203,78 @@ describe('the inbox panel', () => {
 		expect(target.querySelector('li a')).toBeNull();
 		expect(target.querySelectorAll('li')).toHaveLength(1);
 		expect(UserPlus).toBeDefined();
+	});
+
+	const chip = (name: string) =>
+		[
+			...target.querySelectorAll<HTMLButtonElement>(
+				'[aria-label="Filter notifications by kind"] button'
+			)
+		].find((b) => b.textContent?.trim() === name)!;
+
+	it('category chips filter the loaded notices', () => {
+		render();
+		expect(chip('All')).toBeDefined();
+		// only the kinds that are loaded are offered
+		expect(chip('Money')).toBeUndefined();
+		chip('Work').click();
+		flushSync();
+		expect(target.querySelectorAll('li')).toHaveLength(1);
+		expect(target.querySelector('li')?.textContent).toContain('A task is overdue');
+		// a day with no notice of that kind has no heading
+		expect([...target.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual([
+			'Yesterday'
+		]);
+		chip('All').click();
+		flushSync();
+		expect(target.querySelectorAll('li')).toHaveLength(2);
+	});
+
+	it('offers no chips when every loaded notice is one kind', () => {
+		render({ groups: sampleGroups().slice(0, 1) });
+		expect(target.querySelector('[aria-label="Filter notifications by kind"]')).toBeNull();
+	});
+
+	it('loads no older ones by scrolling while a kind is chosen, only by the button', async () => {
+		// the host watches this element to load more as it scrolls into view
+		let sentinel: HTMLElement | null = null;
+		render({
+			hasMore: true,
+			get sentinelRef() {
+				return sentinel;
+			},
+			set sentinelRef(el) {
+				sentinel = el;
+			}
+		});
+		await tick();
+		expect(sentinel).not.toBeNull();
+		chip('Work').click();
+		flushSync();
+		await tick();
+		expect(sentinel).toBeNull();
+		expect(target.textContent).toContain('Show older');
+		chip('All').click();
+		flushSync();
+		await tick();
+		expect(sentinel).not.toBeNull();
+	});
+
+	it('announces that no loaded notice is of the chosen kind', () => {
+		const groups = sampleGroups();
+		const props = reactiveProps({ groups });
+		render({
+			get groups() {
+				return props.groups;
+			}
+		});
+		const said = () =>
+			[...target.querySelectorAll('[role="status"]')].map((s) => s.textContent?.trim()).join('');
+		chip('Work').click();
+		flushSync();
+		expect(said()).toBe('');
+		props.groups = groups.slice(0, 1);
+		flushSync();
+		expect(said()).toBe('No notices of this kind');
 	});
 });
