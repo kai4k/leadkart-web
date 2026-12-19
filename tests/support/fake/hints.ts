@@ -151,7 +151,6 @@ const TABLE: ReadonlyArray<readonly [RegExp, Hint]> = [
 	[/^street$/, ({ f }) => `${f.number.int({ min: 1, max: 240 })}, Station Road`],
 	[/^(gst_number|gstin)$/, ({ record }) => gstin(record.place.stateCode, record.pan)],
 	[/^(pan|pan_number)$/, ({ record }) => record.pan],
-	[/^drug_licence_number$/, ({ record, f }) => `20B-${record.place.stateCode}-${digits(f, 6)}`],
 	[/^manufacturing_licence_number$/, ({ f }) => `HP/MNB/${int(2015, 2025)({ f })}/${digits(f, 4)}`],
 	[/^slug$/, ({ record }) => kebab(record.maker)],
 	[/^time_zone$/, () => 'Asia/Kolkata'],

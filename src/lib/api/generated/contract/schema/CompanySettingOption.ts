@@ -16,6 +16,7 @@ export const CompanySettingOption = /*#__PURE__*/ z
 		max: /*#__PURE__*/ z.number().int().optional(),
 		max_items: /*#__PURE__*/ z.number().int().optional(),
 		default: /*#__PURE__*/ z.unknown(),
-		permission: /*#__PURE__*/ z.enum(['manage', 'tax.manage'])
+		permission: /*#__PURE__*/ z.enum(['manage', 'tax.manage']),
+		in_use: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

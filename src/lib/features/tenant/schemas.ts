@@ -44,8 +44,7 @@ export const updateTenantProfileSchema = z.object({
 
 export const updateTenantStatutorySchema = z.object({
 	gst_number: z.string(),
-	pan_number: z.string(),
-	drug_licence_number: z.string()
+	pan_number: z.string()
 });
 
 export const updateTenantAdminContactSchema = z.object({

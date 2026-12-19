@@ -5,12 +5,10 @@
  */
 import {
 	checkAddress,
-	checkDrugLicence,
 	checkGstin,
 	checkGstinMatchesPan,
 	checkPan,
 	checkPhone,
-	tidyDrugLicence,
 	tidyIdentifier,
 	tidyPhone,
 	tidyPincode,
@@ -25,8 +23,7 @@ const keep = (errors: Values, field: string, code: string | null) => {
 
 export const STATUTORY_TIDY: Record<string, (text: string) => string> = {
 	gst_number: tidyIdentifier,
-	pan_number: tidyIdentifier,
-	drug_licence_number: tidyDrugLicence
+	pan_number: tidyIdentifier
 };
 
 export function validateStatutory(v: Values): Values {
@@ -35,11 +32,6 @@ export function validateStatutory(v: Values): Values {
 	const pan = tidyIdentifier(v.pan_number ?? '');
 	keep(errors, 'gst_number', checkGstin(gst));
 	keep(errors, 'pan_number', checkPan(pan));
-	keep(
-		errors,
-		'drug_licence_number',
-		checkDrugLicence(tidyDrugLicence(v.drug_licence_number ?? ''))
-	);
 	// Go answers a mismatch with a field-less `tenant_invalid`; the PAN is the field to fix or confirm
 	if (!errors.pan_number) keep(errors, 'pan_number', checkGstinMatchesPan(gst, pan));
 	return errors;

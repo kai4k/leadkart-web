@@ -344,13 +344,7 @@ describe('fake builders send what Go sends', () => {
 
 	it('fakeTenantDto omits empty optionals and has no admin_email (removed from Go TenantDto)', () => {
 		const t = fakeTenantDto({ gst_number: '' }) as unknown as Record<string, unknown>;
-		for (const k of [
-			'gst_number',
-			'pan_number',
-			'drug_licence_number',
-			'admin_phone',
-			'admin_email'
-		])
+		for (const k of ['gst_number', 'pan_number', 'admin_phone', 'admin_email'])
 			expect(t, k).not.toHaveProperty(k);
 		expect(fakeTenantDto({ gst_number: '27AAAPL1234C1Z1' }).gst_number).toBe('27AAAPL1234C1Z1');
 	});

@@ -7,8 +7,11 @@
 import { z } from 'zod';
 import { CancellationDto } from './CancellationDto';
 import { HeldMoneyDto } from './HeldMoneyDto';
+import { OrderAdvanceDto } from './OrderAdvanceDto';
+import { OrderDispatchGateDto } from './OrderDispatchGateDto';
 import { OrderLineItemDto } from './OrderLineItemDto';
 import { OrderReceivableDto } from './OrderReceivableDto';
+import { OrderStockDto } from './OrderStockDto';
 import { OrderTokenDto } from './OrderTokenDto';
 import { ReceiptEffectDto } from './ReceiptEffectDto';
 import { StalledReceiptDto } from './StalledReceiptDto';
@@ -18,6 +21,8 @@ export const OrderDto = /*#__PURE__*/ z
 		id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
 		number_display: /*#__PURE__*/ z.string(),
+		stock_state: /*#__PURE__*/ z.enum(['none', 'awaiting', 'held', 'short']),
+		stock: /*#__PURE__*/ OrderStockDto.optional(),
 		approved_quotation_id: /*#__PURE__*/ z.string().uuid(),
 		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
 		customer_name: /*#__PURE__*/ z.string(),
@@ -62,6 +67,8 @@ export const OrderDto = /*#__PURE__*/ z
 		receipt_effects: /*#__PURE__*/ z.array(ReceiptEffectDto).optional(),
 		cancellation: /*#__PURE__*/ CancellationDto.optional(),
 		held_money: /*#__PURE__*/ HeldMoneyDto.optional(),
+		advance: /*#__PURE__*/ OrderAdvanceDto.optional(),
+		dispatch_gate: /*#__PURE__*/ OrderDispatchGateDto.optional(),
 		stock_release: /*#__PURE__*/ z
 			.object({
 				requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }),

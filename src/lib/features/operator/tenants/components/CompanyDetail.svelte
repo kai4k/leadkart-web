@@ -45,8 +45,7 @@
 			? [{ label: 'Suspended', value: formatDate(company.suspended_at) }]
 			: []),
 		{ label: 'GSTIN', value: company.gst_number, mono: true },
-		{ label: 'PAN', value: company.pan_number, mono: true },
-		{ label: 'Drug licence', value: company.drug_licence_number, mono: true }
+		{ label: 'PAN', value: company.pan_number, mono: true }
 	]);
 </script>
 

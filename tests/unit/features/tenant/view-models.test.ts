@@ -148,7 +148,7 @@ describe('tenantSectionValues (what a section form shows, as the body its action
 		});
 		expect(
 			tenantSectionValues('statutory', { ...BASE_TENANT, gst_number: '27AAAPL1234C1Z1' })
-		).toEqual({ gst_number: '27AAAPL1234C1Z1', pan_number: '', drug_licence_number: '' });
+		).toEqual({ gst_number: '27AAAPL1234C1Z1', pan_number: '' });
 	});
 	it('the admin contact nests its address', () => {
 		expect(

@@ -44,7 +44,6 @@ const tenant = fakeTenant(
 		status: 'active',
 		gst_number: '',
 		pan_number: '',
-		drug_licence_number: '',
 		admin_phone: '',
 		admin_address: { street: '', city: '', district: '', state: '', state_code: '', pincode: '' }
 	},
@@ -133,14 +132,14 @@ describe('statutory form', () => {
 	it('submit with an invalid value is cancelled: nothing is sent, the first invalid field takes focus', async () => {
 		await render(TenantStatutoryForm);
 		type('gst_number', '29abcpe1234f1z');
-		type('drug_licence_number', 'x');
+		type('pan_number', 'x');
 		const cancel = vi.fn();
 		h.submit!({ formElement: target.querySelector('form')!, cancel });
 		flushSync();
 		await tick();
 		await tick();
 		expect(cancel).toHaveBeenCalledTimes(1);
-		expect(invalidNames()).toEqual(['gst_number', 'drug_licence_number']);
+		expect(invalidNames()).toEqual(['gst_number', 'pan_number']);
 		expect(document.activeElement).toBe(input('gst_number'));
 	});
 

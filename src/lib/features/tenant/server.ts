@@ -63,8 +63,7 @@ export const TENANT_SECTIONS = {
 		schema: updateTenantStatutorySchema,
 		full: (b: UpdateTenantStatutoryInput) => ({
 			gst_number: blank(b.gst_number),
-			pan_number: blank(b.pan_number),
-			drug_licence_number: blank(b.drug_licence_number)
+			pan_number: blank(b.pan_number)
 		})
 	},
 	'admin-contact': {

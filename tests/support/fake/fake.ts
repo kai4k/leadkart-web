@@ -236,6 +236,8 @@ const NODES: Readonly<Record<string, (schema: z.ZodType, def: Def, at: At, w: Wa
 	null: () => null,
 	undefined: () => undefined,
 	void: () => undefined,
+	// the contract's only custom node is `z.instanceof(File)`: a multipart upload's file
+	custom: () => new File(['fake'], 'upload.png', { type: 'image/png' }),
 	unknown: (_schema, _def, _at, w) => w.f.word.sample(),
 	any: (_schema, _def, _at, w) => w.f.word.sample(),
 	object: (_schema, def, at, w) => anObject(def, at, w),

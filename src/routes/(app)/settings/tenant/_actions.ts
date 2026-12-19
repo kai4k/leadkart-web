@@ -45,8 +45,7 @@ const SECTION_FORMS: { [S in TenantSection]: (fd: FormData) => TenantSectionBodi
 	profile: (fd) => ({ legal_name: text(fd, 'legal_name'), display_name: text(fd, 'display_name') }),
 	statutory: (fd) => ({
 		gst_number: text(fd, 'gst_number'),
-		pan_number: text(fd, 'pan_number'),
-		drug_licence_number: text(fd, 'drug_licence_number')
+		pan_number: text(fd, 'pan_number')
 	}),
 	'admin-contact': (fd) => ({
 		phone: text(fd, 'phone'),

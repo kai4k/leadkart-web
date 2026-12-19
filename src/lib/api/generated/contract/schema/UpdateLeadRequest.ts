@@ -21,6 +21,8 @@ export const UpdateLeadRequest = /*#__PURE__*/ z
 		address_line1: /*#__PURE__*/ z.string().max(200),
 		address_line2: /*#__PURE__*/ z.string().max(200),
 		drug_licence_numbers: /*#__PURE__*/ z.string().max(200),
-		contact_person: /*#__PURE__*/ z.string().max(200)
+		contact_person: /*#__PURE__*/ z.string().max(200),
+		email: /*#__PURE__*/ z.string().max(254),
+		pan_number: /*#__PURE__*/ z.string()
 	})
 	.partial();

@@ -10,7 +10,6 @@ export const UpdateTenantStatutoryRequest = /*#__PURE__*/ z
 	.object({
 		gst_number: /*#__PURE__*/ z.string(),
 		pan_number: /*#__PURE__*/ z.string(),
-		drug_licence_number: /*#__PURE__*/ z.string(),
 		expected_version: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

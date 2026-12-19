@@ -14,7 +14,8 @@ type OptionIn = Pick<Option, 'key' | 'kind' | 'default'> &
 const manage = (o: OptionIn): Option => ({
 	...o,
 	group: o.key.split('.')[0] ?? '',
-	permission: 'manage'
+	permission: 'manage',
+	in_use: true
 });
 const tax = (o: OptionIn): Option => ({ ...manage(o), permission: 'tax.manage' });
 

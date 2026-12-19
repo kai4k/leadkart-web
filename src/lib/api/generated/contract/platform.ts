@@ -34,6 +34,7 @@ export { PlatformStatsDeltas } from './schema/PlatformStatsDeltas';
 export { PlatformStatsResponse } from './schema/PlatformStatsResponse';
 export { CreateImpersonationSessionRequest } from './schema/CreateImpersonationSessionRequest';
 export { CreateImpersonationSessionResponse } from './schema/CreateImpersonationSessionResponse';
+export { ReplayedImpersonationSessionResponse } from './schema/ReplayedImpersonationSessionResponse';
 export { ImpersonationSessionDto } from './schema/ImpersonationSessionDto';
 export { ListImpersonationSessionsResponse } from './schema/ListImpersonationSessionsResponse';
 export { ContactImportRow } from './schema/ContactImportRow';

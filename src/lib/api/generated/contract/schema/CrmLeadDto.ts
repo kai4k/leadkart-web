@@ -49,6 +49,8 @@ export const CrmLeadDto = /*#__PURE__*/ z
 		address_line2: /*#__PURE__*/ z.string().max(200).optional(),
 		drug_licence_numbers: /*#__PURE__*/ z.string().max(200).optional(),
 		contact_person: /*#__PURE__*/ z.string().max(200).optional(),
+		email: /*#__PURE__*/ z.string().max(254).optional(),
+		pan_number: /*#__PURE__*/ z.string().optional(),
 		extra_profile: /*#__PURE__*/ z.object({}).partial().passthrough().optional(),
 		assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		assigned_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),

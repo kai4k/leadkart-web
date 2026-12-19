@@ -48,7 +48,6 @@
 					items={[
 						{ label: 'GSTIN', value: tenant.gst_number },
 						{ label: 'PAN', value: tenant.pan_number },
-						{ label: 'Drug licence', value: tenant.drug_licence_number },
 						{ label: 'Phone', value: tenant.admin_phone },
 						{ label: 'Slug', render: slug }
 					]}

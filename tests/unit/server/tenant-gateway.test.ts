@@ -119,8 +119,8 @@ const FULL_BODIES: Record<TenantSection, { sent: unknown; keys: string[] }> = {
 		keys: ['legal_name', 'display_name']
 	},
 	statutory: {
-		sent: { gst_number: '', pan_number: '', drug_licence_number: '' },
-		keys: ['gst_number', 'pan_number', 'drug_licence_number']
+		sent: { gst_number: '', pan_number: '' },
+		keys: ['gst_number', 'pan_number']
 	},
 	'admin-contact': {
 		sent: {

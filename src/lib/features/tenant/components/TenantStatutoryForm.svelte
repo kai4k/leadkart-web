@@ -7,7 +7,7 @@
 	import { tenantSectionValues } from '../view-models.ts';
 
 	/**
-	 * TenantStatutoryForm — edits GSTIN + PAN + drug licence number
+	 * TenantStatutoryForm — edits GSTIN + PAN
 	 * via the statutory form action on /settings/tenant/statutory.
 	 */
 	type Props = { tenant: Tenant; form?: ActionFormResult };
@@ -40,16 +40,6 @@
 			format="pan"
 			value={String(value('pan_number') ?? base.pan_number)}
 			error={fieldError('pan_number')}
-		/>
-
-		<TextField
-			label="Drug licence number"
-			name="drug_licence_number"
-			hint="Issued by the State Drug Controller. 8 to 30 capital letters, digits, dashes, slashes or spaces (e.g. KA-W-22B-12345)."
-			format="code"
-			autocapitalize="characters"
-			value={String(value('drug_licence_number') ?? base.drug_licence_number)}
-			error={fieldError('drug_licence_number')}
 		/>
 	{/snippet}
 </TenantSectionForm>

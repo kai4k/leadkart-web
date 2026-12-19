@@ -22,7 +22,6 @@ export const TenantDto = /*#__PURE__*/ z
 		suspended_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		gst_number: /*#__PURE__*/ z.string().optional(),
 		pan_number: /*#__PURE__*/ z.string().optional(),
-		drug_licence_number: /*#__PURE__*/ z.string().optional(),
 		admin_phone: /*#__PURE__*/ z.string().optional(),
 		admin_address: AdminAddressDto,
 		password_policy: PasswordPolicyDto,

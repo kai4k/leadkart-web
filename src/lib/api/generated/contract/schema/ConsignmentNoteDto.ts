@@ -42,7 +42,8 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 					'order_not_dispatchable',
 					'order_stock_not_held',
 					'order_stock_mismatch',
-					'order_stock_expired'
+					'order_stock_expired',
+					'payment_gate_not_met'
 				]),
 				failed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 			})
