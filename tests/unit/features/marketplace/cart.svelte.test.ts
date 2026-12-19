@@ -53,6 +53,18 @@ describe('the cart', () => {
 		expect(readCart('co-1')).toEqual([]);
 	});
 
+	// a checkout answered after Browse was left removes through the old instance, whose list is behind
+	it('a removal by a cart that was left keeps what the cart on screen added since', () => {
+		const old = cart();
+		old.add([id(1), id(2)]);
+		const stopOld = stop!;
+		const current = cart();
+		current.add([id(3)]);
+		old.remove(id(1));
+		expect(readCart('co-1')).toEqual([id(2), id(3)]);
+		stopOld();
+	});
+
 	it('keeps only what a checkout left, and clears on sign-out', () => {
 		const c = cart();
 		c.add([id(1), id(2), id(3)]);

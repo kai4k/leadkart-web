@@ -58,7 +58,17 @@ export function createCart(getCompanyId: () => string): Cart {
 			if (taken.length > 0) set([...ids, ...taken]);
 			return { added: taken.length, left: fresh.length - taken.length };
 		},
-		remove: (id) => set(ids.filter((x) => x !== id)),
+		// a checkout answered after its screen was left removes through this cart, whose list may be behind what the
+		// cart now on screen wrote: only the removed id is taken out of storage
+		remove(id) {
+			ids = ids.filter((x) => x !== id);
+			const company = getCompanyId();
+			if (company)
+				writeCart(
+					company,
+					readCart(company).filter((x) => x !== id)
+				);
+		},
 		keepOnly: (keep) => set(ids.filter((x) => keep.includes(x))),
 		clear: () => set([])
 	};

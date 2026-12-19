@@ -14,6 +14,7 @@
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { createBuyFlow } from '../buy-flow.svelte';
+	import { EARLIER_REQUEST_TEXT } from '../checkout';
 	import { leadDetailQuery } from '../queries';
 	import { purchaseSettled, purchaseStatus, toLeadDetail } from '../view-models';
 	import QuoteBreakdown from './QuoteBreakdown.svelte';
@@ -87,6 +88,7 @@
 					data-testid="purchase-status"
 				>
 					<span>{status.text}</span>
+					{#if flow.assigneeKept}<span>{EARLIER_REQUEST_TEXT}</span>{/if}
 					{#if status.crmLeadId && canOpenLeads}
 						<Button size="sm" variant="secondary" href={leadsPath(status.crmLeadId)}>
 							Open in Leads

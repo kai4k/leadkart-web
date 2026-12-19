@@ -42,6 +42,16 @@ describe('the buy', () => {
 		expect(onUnknown).toHaveBeenCalledOnce();
 	});
 
+	it('a member picked on a press Go answers purchase_pending is said not to have been applied', async () => {
+		const pending = () => Promise.reject(new ApiError(409, undefined, 'purchase_pending'));
+		const picked = createBuyCore({ request: pending, watch: watch(), onUnknown: vi.fn() });
+		await picked.buy('lead-1', 'm-2');
+		expect(picked.assigneeKept).toBe(true);
+		const none = createBuyCore({ request: pending, watch: watch(), onUnknown: vi.fn() });
+		await none.buy('lead-1');
+		expect(none.assigneeKept).toBe(false);
+	});
+
 	it('a refusal shows its sentence and frees the button', async () => {
 		const core = createBuyCore({
 			request: () => Promise.reject(new ApiError(409, undefined, 'lead_sold_out')),

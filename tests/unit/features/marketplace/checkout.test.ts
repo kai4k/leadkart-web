@@ -32,6 +32,16 @@ describe('the outcomes of a checkout answer', () => {
 		expect(o).toMatchObject({ kind: 'requested' });
 	});
 
+	// a retry with another assignee is answered `purchase_pending`: the line must not read as this press's request
+	it('a line an earlier request already holds is marked so; one requested now is not', () => {
+		const [pending, now] = lineOutcomes([
+			fakeLine({ lead_id: A, result: 'purchase_pending' }),
+			fakeLine({ lead_id: B, result: 'requested', purchase_id: P })
+		]);
+		expect(pending).toMatchObject({ earlier: true });
+		expect(now).not.toHaveProperty('earlier');
+	});
+
 	it('a line Go answered for good leaves the cart; a refusal for today stays', () => {
 		const out = lineOutcomes([
 			fakeLine({ lead_id: A, result: 'requested', purchase_id: P }),

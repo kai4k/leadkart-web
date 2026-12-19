@@ -23,6 +23,8 @@ export interface BuyCore {
 	readonly error: string | null;
 	/** Go says the buy is already going through (a lost answer): shown as Confirming… */
 	readonly confirming: boolean;
+	/** a member was picked on a press Go answered `purchase_pending`: the earlier request's member stands */
+	readonly assigneeKept: boolean;
 	buy(leadId: string, assignTo?: string): Promise<boolean>;
 }
 
@@ -36,6 +38,7 @@ export function createBuyCore(deps: {
 	let requesting = $state(false);
 	let error = $state<string | null>(null);
 	let confirming = $state(false);
+	let assigneeKept = $state(false);
 
 	return {
 		get requesting() {
@@ -46,6 +49,9 @@ export function createBuyCore(deps: {
 		},
 		get confirming() {
 			return confirming;
+		},
+		get assigneeKept() {
+			return assigneeKept;
 		},
 		async buy(leadId, assignTo) {
 			if (requesting) return false;
@@ -58,6 +64,7 @@ export function createBuyCore(deps: {
 			} catch (e) {
 				if (e instanceof ApiError && e.code === 'purchase_pending') {
 					confirming = true;
+					assigneeKept = Boolean(assignTo);
 					deps.onUnknown();
 					return true;
 				}
@@ -76,6 +83,7 @@ export interface BuyFlow {
 	readonly requesting: boolean;
 	readonly error: string | null;
 	readonly confirming: boolean;
+	readonly assigneeKept: boolean;
 	readonly watch: PurchaseWatch;
 	ask(): void;
 	cancel(): void;
@@ -115,6 +123,9 @@ export function createBuyFlow(): BuyFlow {
 		},
 		get confirming() {
 			return core.confirming;
+		},
+		get assigneeKept() {
+			return core.assigneeKept;
 		},
 		watch,
 		ask() {

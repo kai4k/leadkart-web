@@ -3,7 +3,7 @@
 	 * What a checkout did, one line per lead: requested (Go confirms it in a moment), or refused with the sentence. "Confirmed in My purchases" is said only to a buyer who can open it.
 	 */
 	import { Alert } from '#lib/components/ui/index.ts';
-	import type { LineOutcome } from '../checkout';
+	import { EARLIER_REQUEST_TEXT, type LineOutcome } from '../checkout';
 	import CartLine from './CartLine.svelte';
 
 	let {
@@ -12,12 +12,11 @@
 	}: { outcomes: readonly LineOutcome[]; canSeePurchases: boolean } = $props();
 
 	const requested = $derived(outcomes.filter((o) => o.kind === 'requested').length);
-	const noteOf = (o: LineOutcome): string =>
-		o.kind === 'refused'
-			? o.text
-			: canSeePurchases
-				? 'Requested. It will be confirmed in My purchases.'
-				: 'Requested. It will be confirmed in a moment.';
+	const noteOf = (o: LineOutcome): string => {
+		if (o.kind === 'refused') return o.text;
+		const lead = o.earlier ? EARLIER_REQUEST_TEXT : 'Requested.';
+		return `${lead} It will be confirmed in ${canSeePurchases ? 'My purchases' : 'a moment'}.`;
+	};
 </script>
 
 <div class="flex flex-col gap-3" data-testid="checkout-result">
