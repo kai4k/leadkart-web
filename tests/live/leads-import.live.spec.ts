@@ -5,6 +5,7 @@ import {
 	expect,
 	expectClean,
 	liveName,
+	livePhone,
 	signedInAsOwnPerson,
 	test,
 	watchPage
@@ -52,8 +53,8 @@ function leadsWorkbook(run: string) {
 		wb,
 		utils.aoa_to_sheet([
 			['Source key', 'Name', 'Mobile', 'Stage', 'Temperature'],
-			[lead(1), liveName('lead one'), '9810000011', 'interested', 'hot'],
-			[lead(2), liveName('lead two'), '9810000012', 'contacted', 'warm']
+			[lead(1), liveName('lead one'), livePhone(lead(1)), 'interested', 'hot'],
+			[lead(2), liveName('lead two'), livePhone(lead(2)), 'contacted', 'warm']
 		]),
 		'Leads'
 	);
