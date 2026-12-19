@@ -363,7 +363,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/file-stream.ts#IMAGE_TYPES': 'The types a stored file may answer with: data.',
 		'src/lib/server/file-stream.ts#PDF_TYPES': 'The type a document may answer with: data.',
 		'src/lib/server/file-stream.ts#streamFile':
-			"Go's body under a pinned type and a sandbox CSP: no Go call, no cookie.",
+			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
 		'src/lib/server/go.ts#goFetch': 'The one GET to Go: a document or a file.',
 		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.',
 		'src/lib/server/scope-context.ts#pageShowsContext':
@@ -373,7 +373,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	'd/[token]/+server.ts': {
 		'src/lib/server/file-stream.ts#PDF_TYPES': 'The type a share link may answer with: data.',
 		'src/lib/server/file-stream.ts#streamFile':
-			"Go's body under a pinned type and a sandbox CSP: no Go call, no cookie.",
+			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
 		'src/lib/server/go.ts#fetchSharedDocument':
 			'The one GET to Go, with no session: the client address and nothing else (go.ts).',
 		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.'
@@ -734,14 +734,14 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// New (W1 documents): GET only; two path shapes, else 404 without a call; session, Sec-Fetch-Site and the ctx
 	// fingerprint checked before the one goFetch; no cookie written; no-store. Read in full after prettier.
 	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
-	// sandbox CSP); a Go 403 and a closed tab have their own answers. Same single GET, no cookie written, no new header
+	// default-src none CSP, sandboxed for images); a Go 403 and a closed tab have their own answers. Same single GET, no cookie written, no new header
 	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
 	'open/[...path]/+server.ts': '2031a4ac3a100f3ba5d0be89',
 	// New (W1 documents, public share link): GET only; the token shape is checked before any call; the call to
 	// Go through go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; no-store, noindex, no-referrer.
 	// Read in full after prettier.
 	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
-	// sandbox CSP); a Go 403 and a closed tab have their own answers. Same single GET, no cookie written, no new header
+	// default-src none CSP); a Go refusal and a closed tab have their own answers. Same single GET, no cookie written, no new header
 	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
 	'd/[token]/+server.ts': 'fe7edd218bce0b4ac4b866c0'
 };

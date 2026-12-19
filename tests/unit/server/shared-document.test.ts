@@ -72,9 +72,9 @@ describe('GET /d/[token]', () => {
 		expect(res.headers.get('referrer-policy')).toBe('no-referrer');
 	});
 
-	it('sandboxes the PDF', async () => {
+	it('gives the PDF no sandbox, which blanks the viewer', async () => {
 		const res = await call();
-		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
 	});
 
 	it('sends the client address, never a cookie or Authorization, and sets no cookie', async () => {

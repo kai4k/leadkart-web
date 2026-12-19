@@ -147,9 +147,9 @@ describe('GET /open/…', () => {
 		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
 	});
 
-	it('sandboxes the PDF', async () => {
+	it('gives the PDF no sandbox, which blanks the viewer', async () => {
 		const res = await call(`documents/purchase-order/${id}`);
-		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
 		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
 	});
 

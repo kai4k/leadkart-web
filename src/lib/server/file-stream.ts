@@ -1,6 +1,7 @@
 /**
- * Go's file, streamed on this origin. Only a type the route expects goes out, and it goes out sandboxed: bytes that
- * turned out to be HTML or SVG must never run as a page of ours (`+server` responses get no CSP from Kit).
+ * Go's file, streamed on this origin. Only a type the route expects goes out, never sniffed, and all but a PDF go out
+ * sandboxed (a sandbox blanks some browsers' PDF viewers): bytes that turned out to be HTML or SVG must never run as
+ * a page of ours (`+server` responses get no CSP from Kit).
  */
 export const PDF_TYPES = ['application/pdf'];
 export const IMAGE_TYPES = ['image/png', 'image/jpeg'];
@@ -12,7 +13,8 @@ export function streamFile(
 	extra: Record<string, string> = {}
 ): Response | null {
 	const type = upstream.headers.get('content-type');
-	if (type === null || !types.includes(type.split(';')[0].trim().toLowerCase())) {
+	const media = type?.split(';')[0].trim().toLowerCase();
+	if (type === null || media === undefined || !types.includes(media)) {
 		void upstream.body?.cancel();
 		return null;
 	}
@@ -21,7 +23,9 @@ export function streamFile(
 		'content-type': type,
 		'cache-control': 'private, no-store',
 		'x-content-type-options': 'nosniff',
-		'content-security-policy': "default-src 'none'; sandbox"
+		'content-security-policy': PDF_TYPES.includes(media)
+			? "default-src 'none'"
+			: "default-src 'none'; sandbox"
 	});
 	const disposition = upstream.headers.get('content-disposition');
 	if (disposition !== null) headers.set('content-disposition', disposition);
