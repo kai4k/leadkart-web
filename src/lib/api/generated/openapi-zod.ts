@@ -321,6 +321,7 @@ import { BulkImportOpeningReceivablesRequest } from './contract/schema/BulkImpor
 import { ApplicationLineDto } from './contract/schema/ApplicationLineDto';
 import { RecordReceiptRequest } from './contract/schema/RecordReceiptRequest';
 import { CreatedNumberResponse } from './contract/schema/CreatedNumberResponse';
+import { BelowAdvanceProblem } from './contract/schema/BelowAdvanceProblem';
 import { sort__11 } from './contract/schema/sort__11';
 import { ReceiptRowDto } from './contract/schema/ReceiptRowDto';
 import { ListReceiptsResponse } from './contract/schema/ListReceiptsResponse';
@@ -359,11 +360,16 @@ import { BounceChequeRequest } from './contract/schema/BounceChequeRequest';
 import { ReturnChequeRequest } from './contract/schema/ReturnChequeRequest';
 import { ChequeNoticeRequest } from './contract/schema/ChequeNoticeRequest';
 import { ChequeComplaintRequest } from './contract/schema/ChequeComplaintRequest';
+import { StockShortfallDto } from './contract/schema/StockShortfallDto';
+import { StockGapDto } from './contract/schema/StockGapDto';
+import { OrderStockDto } from './contract/schema/OrderStockDto';
 import { OrderReceivableDto } from './contract/schema/OrderReceivableDto';
 import { OrderTokenDto } from './contract/schema/OrderTokenDto';
 import { StalledReceiptDto } from './contract/schema/StalledReceiptDto';
 import { ReceiptEffectDto } from './contract/schema/ReceiptEffectDto';
 import { CancellationDto } from './contract/schema/CancellationDto';
+import { OrderAdvanceDto } from './contract/schema/OrderAdvanceDto';
+import { OrderDispatchGateDto } from './contract/schema/OrderDispatchGateDto';
 import { OrderDto } from './contract/schema/OrderDto';
 import { ListOrdersResponse } from './contract/schema/ListOrdersResponse';
 import { ConfirmOrderRequest } from './contract/schema/ConfirmOrderRequest';
@@ -833,6 +839,7 @@ export {
 	ApplicationLineDto,
 	RecordReceiptRequest,
 	CreatedNumberResponse,
+	BelowAdvanceProblem,
 	sort__11,
 	ReceiptRowDto,
 	ListReceiptsResponse,
@@ -871,11 +878,16 @@ export {
 	ReturnChequeRequest,
 	ChequeNoticeRequest,
 	ChequeComplaintRequest,
+	StockShortfallDto,
+	StockGapDto,
+	OrderStockDto,
 	OrderReceivableDto,
 	OrderTokenDto,
 	StalledReceiptDto,
 	ReceiptEffectDto,
 	CancellationDto,
+	OrderAdvanceDto,
+	OrderDispatchGateDto,
 	OrderDto,
 	ListOrdersResponse,
 	ConfirmOrderRequest,
@@ -1346,6 +1358,7 @@ export const schemas = {
 	ApplicationLineDto,
 	RecordReceiptRequest,
 	CreatedNumberResponse,
+	BelowAdvanceProblem,
 	sort__11,
 	ReceiptRowDto,
 	ListReceiptsResponse,
@@ -1384,11 +1397,16 @@ export const schemas = {
 	ReturnChequeRequest,
 	ChequeNoticeRequest,
 	ChequeComplaintRequest,
+	StockShortfallDto,
+	StockGapDto,
+	OrderStockDto,
 	OrderReceivableDto,
 	OrderTokenDto,
 	StalledReceiptDto,
 	ReceiptEffectDto,
 	CancellationDto,
+	OrderAdvanceDto,
+	OrderDispatchGateDto,
 	OrderDto,
 	ListOrdersResponse,
 	ConfirmOrderRequest,
@@ -17308,6 +17326,11 @@ A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x
 				name: 'placed_to',
 				type: 'Query',
 				schema: z.string().optional()
+			},
+			{
+				name: 'stock',
+				type: 'Query',
+				schema: z.literal('short').optional()
 			}
 		],
 		response: ListOrdersResponse,
@@ -17732,7 +17755,18 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/orders/orders/:orderId/confirm',
 		alias: 'postApiv1ordersordersOrderIdconfirm',
-		description: `Runs the credit gate first (only when the company turned &#x60;credit.enabled&#x60; on), inside the
+		description: `The company&#x27;s advance comes first. &#x60;payment.advance_mode&#x60; says what the order owes before it is
+confirmed: &#x60;none&#x60; nothing (the default: a credit sale confirms straight from &#x60;quotation_approved&#x60;,
+with no token), &#x60;any_amount&#x60; any token at all, &#x60;percent&#x60; that share of the grand total rounded up,
+&#x60;fixed&#x60; that sum capped at the total. The advance paid is what the order&#x27;s token money still pays.
+Short and with no reason: 409 &#x60;advance_not_met&#x60; with &#x60;required_paise&#x60; and &#x60;paid_paise&#x60;; a
+&#x60;credit_override_reason&#x60; from a caller with &#x60;orders.credit.override&#x60; waives it (without the right
+403 &#x60;credit_override_denied&#x60;). One reason waives the advance and a credit hold together and is
+recorded once; with nothing short it is ignored. A token receipt still &#x60;pending&#x60; does not hold a confirm
+back: the order then refuses that token and the money stays on the customer&#x27;s account
+(&#x60;earmark_reason: order_not_awaiting_token&#x60;).
+
+Then runs the credit gate (only when the company turned &#x60;credit.enabled&#x60; on), inside the
 confirm transaction with the customer&#x27;s credit lock held: the customer&#x27;s exposure (open
 receivables plus orders confirmed but not yet invoiced, net of their payments and, confirmed or
 packed, the token receipts they hold, less the customer&#x27;s credit to apply: receipts on account and receivables below
@@ -17811,7 +17845,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid state transition; &#x60;credit_hold&#x60; (the body then also carries &#x60;reasons&#x60;, &#x60;exposure_paise&#x60; (net of the credit to apply), &#x60;limit_paise&#x60; and &#x60;credit_to_apply_paise&#x60;); &#x60;order_stock_release_pending&#x60; — the order went back to quotation and Inventory has not released its stock yet (the order read shows &#x60;stock_release&#x60;); try again once it is gone; or &#x60;order_token_withdrawn&#x60; — the money that paid the token_paid order&#x27;s token was taken away (its token receipt cancelled, or its cheque line returned after clearance) and the order&#x27;s own step is still on its way; the order&#x27;s token money is no longer there, so it cannot be confirmed until a token is in place again or the order is changed; refetch it`,
+				description: `Invalid state transition; &#x60;advance_not_met&#x60; (the body then also carries &#x60;required_paise&#x60; and &#x60;paid_paise&#x60;); &#x60;credit_hold&#x60; (the body then also carries &#x60;reasons&#x60;, &#x60;exposure_paise&#x60; (net of the credit to apply), &#x60;limit_paise&#x60; and &#x60;credit_to_apply_paise&#x60;); &#x60;order_stock_release_pending&#x60; — the order went back to quotation and Inventory has not released its stock yet (the order read shows &#x60;stock_release&#x60;); try again once it is gone; or &#x60;order_token_withdrawn&#x60; — the money that paid the token_paid order&#x27;s token was taken away (its token receipt cancelled, or its cheque line returned after clearance) and the order&#x27;s own step is still on its way; the order&#x27;s token money is no longer there, so it cannot be confirmed until a token is in place again or the order is changed; refetch it`,
 				schema: CreditHoldProblem
 			},
 			{
@@ -18177,7 +18211,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;invoice_already_exists&#x60; — the order is invoiced already. &#x60;order_not_packed&#x60; — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. &#x60;order_stock_expired&#x60; — a held batch is past its printed expiry. &#x60;number_series_full&#x60; — the company&#x27;s invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays &#x60;packed&#x60;; a shorter &#x60;doc.invoice_prefix&#x60; leaves room for more. Otherwise &#x60;invalid_state_transition&#x60;.`,
+				description: `&#x60;invoice_already_exists&#x60; — the order is invoiced already. &#x60;order_not_packed&#x60; — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. &#x60;order_stock_expired&#x60; — a held batch is past its printed expiry. &#x60;order_stock_not_held&#x60; — nothing is held for the packed order; no number is taken. &#x60;number_series_full&#x60; — the company&#x27;s invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays &#x60;packed&#x60;; a shorter &#x60;doc.invoice_prefix&#x60; leaves room for more. Otherwise &#x60;invalid_state_transition&#x60;.`,
 				schema: ErrorResponse
 			},
 			{
@@ -18269,7 +18303,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;invalid_state_transition&#x60; — the order is not &#x60;confirmed&#x60; (an order already &#x60;packed&#x60; answers 200 as it is: the pack is idempotent, the first pack&#x27;s carrier, boxes and moment stay, and nothing is published). &#x60;order_stock_expired&#x60; — the order holds units on a batch past its printed expiry month (judged on the company&#x27;s business day): expired stock is never sold, so the order stays &#x60;confirmed&#x60;, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold.`,
+				description: `&#x60;invalid_state_transition&#x60; — the order is not &#x60;confirmed&#x60; (an order already &#x60;packed&#x60; answers 200 as it is: the pack is idempotent, the first pack&#x27;s carrier, boxes and moment stay, and nothing is published). &#x60;order_stock_expired&#x60; — the order holds units on a batch past its printed expiry month (judged on the company&#x27;s business day): expired stock is never sold, so the order stays &#x60;confirmed&#x60;, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold. &#x60;order_stock_not_held&#x60; — Inventory has not answered &#x60;held&#x60; for the order yet, or answered &#x60;short&#x60;: nothing is published and no number is taken.`,
 				schema: ErrorResponse
 			},
 			{
@@ -18556,6 +18590,89 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 409,
 				description: `&#x60;not_pending&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/orders/:orderId/stock-reservations',
+		alias: 'postApiv1ordersordersOrderIdstockReservations',
+		description: `For a &#x60;confirmed&#x60; order whose stock is not held. A &#x60;short&#x60; order asks under a new request (after a goods receipt); an &#x60;awaiting&#x60; order sends the same request again (the Try again of &#x60;stock.stalled&#x60;; nothing is held twice). Inventory answers later, &#x60;held&#x60; or &#x60;short&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'orderId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: OrderDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;order_stock_not_short&#x60; — the order is not &#x60;confirmed&#x60; with stock state &#x60;short&#x60; or &#x60;awaiting&#x60; (held, or past confirmation).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19580,9 +19697,11 @@ an &#x60;order_id&#x60; outside the caller&#x27;s lead scope is 404 &#x60;order_
 &#x60;lead_not_found&#x60;, and a line&#x27;s target that is not there or of a customer outside it 404
 &#x60;credit_target_not_found&#x60; on &#x60;errors[&quot;applications[i].target_id&quot;]&#x60;. Refusals: 404 &#x60;order_not_found&#x60;,
 &#x60;credit_target_not_found&#x60;; 409 &#x60;order_not_awaiting_token&#x60; (the order is past its token),
-&#x60;payment_duplicate_reference&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60; (a bill that owes nothing), &#x60;order_settling&#x60; (an invoice of an order that is cancelled and not settled yet), &#x60;receivable_opening&#x60; (an invoice whose
+&#x60;payment_duplicate_reference&#x60; (with &#x60;errors.reference &#x3D; [&quot;duplicate&quot;]&#x60;), &#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60; (a bill that owes nothing), &#x60;order_settling&#x60; (an invoice of an order that is cancelled and not settled yet), &#x60;receivable_opening&#x60; (an invoice whose
 receivable opens a moment later: try again); 422 &#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;,
-&#x60;validation_failed&#x60; (&#x60;errors.applications &#x3D; [not_allowed]&#x60; with an &#x60;order_id&#x60;, &#x60;errors.method&#x60;), a text past its
+&#x60;validation_failed&#x60; (&#x60;errors.applications &#x3D; [not_allowed]&#x60; with an &#x60;order_id&#x60;, &#x60;errors.method&#x60;,
+&#x60;errors.amount_paise &#x3D; [below_advance]&#x60; with &#x60;required_paise&#x60;: a token below the advance the order owes under
+&#x60;payment.advance_mode&#x60;), a text past its
 limit (&#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;). A refused line names itself:
 &#x60;errors[&quot;applications[i].&lt;field&gt;&quot;] &#x3D; [code]&#x60;. A refusal writes nothing and takes no number. Answers 201
 &#x60;{id, number}&#x60;. Gate &#x60;orders.payments.record&#x60;.
@@ -19640,8 +19759,8 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the field (&#x60;errors.method &#x3D; [not_allowed]&#x60; for &#x60;order_transfer&#x60;, &#x60;[invalid]&#x60; for a method outside the set; &#x60;errors.amount_paise &#x3D; [too_small]&#x60;; &#x60;errors[&quot;applications[i].target_kind&quot;] &#x3D; [invalid]&#x60;, &#x60;errors[&quot;applications[i].target_id&quot;] &#x3D; [duplicate | not_allowed]&#x60; (one target twice, the receipt itself); &#x60;errors.applications &#x3D; [not_allowed]&#x60; with an &#x60;order_id&#x60;; &#x60;[invalid_id]&#x60; on an id; &#x60;errors.received_on &#x3D; [required]&#x60;), &#x60;cheque_payment_use_register&#x60;, &#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;, &#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;`,
-				schema: ErrorResponse
+				description: `&#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the field (&#x60;errors.method &#x3D; [not_allowed]&#x60; for &#x60;order_transfer&#x60;, &#x60;[invalid]&#x60; for a method outside the set; &#x60;errors.amount_paise &#x3D; [too_small]&#x60;; &#x60;errors[&quot;applications[i].target_kind&quot;] &#x3D; [invalid]&#x60;, &#x60;errors[&quot;applications[i].target_id&quot;] &#x3D; [duplicate | not_allowed]&#x60; (one target twice, the receipt itself); &#x60;errors.applications &#x3D; [not_allowed]&#x60; with an &#x60;order_id&#x60;; &#x60;[invalid_id]&#x60; on an id; &#x60;errors.received_on &#x3D; [required]&#x60;; &#x60;errors.amount_paise &#x3D; [below_advance]&#x60; with &#x60;required_paise&#x60;, a token below the order&#x27;s advance), &#x60;cheque_payment_use_register&#x60;, &#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;, &#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;`,
+				schema: BelowAdvanceProblem
 			},
 			{
 				status: 429,

@@ -26348,9 +26348,11 @@ export interface paths {
 		 *     `lead_not_found`, and a line's target that is not there or of a customer outside it 404
 		 *     `credit_target_not_found` on `errors["applications[i].target_id"]`. Refusals: 404 `order_not_found`,
 		 *     `credit_target_not_found`; 409 `order_not_awaiting_token` (the order is past its token),
-		 *     `payment_duplicate_reference`, `exceeds_outstanding`, `target_not_open` (a bill that owes nothing), `order_settling` (an invoice of an order that is cancelled and not settled yet), `receivable_opening` (an invoice whose
+		 *     `payment_duplicate_reference` (with `errors.reference = ["duplicate"]`), `exceeds_outstanding`, `target_not_open` (a bill that owes nothing), `order_settling` (an invoice of an order that is cancelled and not settled yet), `receivable_opening` (an invoice whose
 		 *     receivable opens a moment later: try again); 422 `not_same_party`, `applied_before_document`, `date_in_future`,
-		 *     `validation_failed` (`errors.applications = [not_allowed]` with an `order_id`, `errors.method`), a text past its
+		 *     `validation_failed` (`errors.applications = [not_allowed]` with an `order_id`, `errors.method`,
+		 *     `errors.amount_paise = [below_advance]` with `required_paise`: a token below the advance the order owes under
+		 *     `payment.advance_mode`), a text past its
 		 *     limit (`reference_too_long`, `notes_too_long`). A refused line names itself:
 		 *     `errors["applications[i].<field>"] = [code]`. A refusal writes nothing and takes no number. Answers 201
 		 *     `{id, number}`. Gate `orders.payments.record`.
@@ -26475,13 +26477,13 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `validation_failed` with `errors` keyed by the field (`errors.method = [not_allowed]` for `order_transfer`, `[invalid]` for a method outside the set; `errors.amount_paise = [too_small]`; `errors["applications[i].target_kind"] = [invalid]`, `errors["applications[i].target_id"] = [duplicate | not_allowed]` (one target twice, the receipt itself); `errors.applications = [not_allowed]` with an `order_id`; `[invalid_id]` on an id; `errors.received_on = [required]`), `cheque_payment_use_register`, `not_same_party`, `applied_before_document`, `date_in_future`, `reference_too_long`, `notes_too_long` */
+				/** @description `validation_failed` with `errors` keyed by the field (`errors.method = [not_allowed]` for `order_transfer`, `[invalid]` for a method outside the set; `errors.amount_paise = [too_small]`; `errors["applications[i].target_kind"] = [invalid]`, `errors["applications[i].target_id"] = [duplicate | not_allowed]` (one target twice, the receipt itself); `errors.applications = [not_allowed]` with an `order_id`; `[invalid_id]` on an id; `errors.received_on = [required]`; `errors.amount_paise = [below_advance]` with `required_paise`, a token below the order's advance), `cheque_payment_use_register`, `not_same_party`, `applied_before_document`, `date_in_future`, `reference_too_long`, `notes_too_long` */
 				422: {
 					headers: {
 						[name: string]: unknown;
 					};
 					content: {
-						'application/json': components['schemas']['ErrorResponse'];
+						'application/json': components['schemas']['BelowAdvanceProblem'];
 					};
 				};
 				429: components['responses']['TooManyRequests'];
@@ -30240,6 +30242,8 @@ export interface paths {
 					customer?: string;
 					placed_from?: string;
 					placed_to?: string;
+					/** @description Only orders whose stock Inventory could not hold in full (`stock_state` = `short`). Anything else is 400 `invalid_filter` with `errors.stock` = `["not_allowed"]`. */
+					stock?: 'short';
 				};
 				header?: {
 					/**
@@ -30449,8 +30453,19 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Confirm an order (token_paid → confirmed)
-		 * @description Runs the credit gate first (only when the company turned `credit.enabled` on), inside the
+		 * Confirm an order (token_paid, or quotation_approved when no advance is due, → confirmed)
+		 * @description The company's advance comes first. `payment.advance_mode` says what the order owes before it is
+		 *     confirmed: `none` nothing (the default: a credit sale confirms straight from `quotation_approved`,
+		 *     with no token), `any_amount` any token at all, `percent` that share of the grand total rounded up,
+		 *     `fixed` that sum capped at the total. The advance paid is what the order's token money still pays.
+		 *     Short and with no reason: 409 `advance_not_met` with `required_paise` and `paid_paise`; a
+		 *     `credit_override_reason` from a caller with `orders.credit.override` waives it (without the right
+		 *     403 `credit_override_denied`). One reason waives the advance and a credit hold together and is
+		 *     recorded once; with nothing short it is ignored. A token receipt still `pending` does not hold a confirm
+		 *     back: the order then refuses that token and the money stays on the customer's account
+		 *     (`earmark_reason: order_not_awaiting_token`).
+		 *
+		 *     Then runs the credit gate (only when the company turned `credit.enabled` on), inside the
 		 *     confirm transaction with the customer's credit lock held: the customer's exposure (open
 		 *     receivables plus orders confirmed but not yet invoiced, net of their payments and, confirmed or
 		 *     packed, the token receipts they hold, less the customer's credit to apply: receipts on account and receivables below
@@ -30576,7 +30591,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid state transition; `credit_hold` (the body then also carries `reasons`, `exposure_paise` (net of the credit to apply), `limit_paise` and `credit_to_apply_paise`); `order_stock_release_pending` — the order went back to quotation and Inventory has not released its stock yet (the order read shows `stock_release`); try again once it is gone; or `order_token_withdrawn` — the money that paid the token_paid order's token was taken away (its token receipt cancelled, or its cheque line returned after clearance) and the order's own step is still on its way; the order's token money is no longer there, so it cannot be confirmed until a token is in place again or the order is changed; refetch it */
+				/** @description Invalid state transition; `advance_not_met` (the body then also carries `required_paise` and `paid_paise`); `credit_hold` (the body then also carries `reasons`, `exposure_paise` (net of the credit to apply), `limit_paise` and `credit_to_apply_paise`); `order_stock_release_pending` — the order went back to quotation and Inventory has not released its stock yet (the order read shows `stock_release`); try again once it is gone; or `order_token_withdrawn` — the money that paid the token_paid order's token was taken away (its token receipt cancelled, or its cheque line returned after clearance) and the order's own step is still on its way; the order's token money is no longer there, so it cannot be confirmed until a token is in place again or the order is changed; refetch it */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -30712,7 +30727,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a batch past its printed expiry month (judged on the company's business day): expired stock is never sold, so the order stays `confirmed`, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold. */
+				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a batch past its printed expiry month (judged on the company's business day): expired stock is never sold, so the order stays `confirmed`, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold. `order_stock_not_held` — Inventory has not answered `held` for the order yet, or answered `short`: nothing is published and no number is taken. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -30723,6 +30738,140 @@ export interface paths {
 				};
 				/** @description Refused before the order changes state, with the rules the consignment note enforces: `carrier_name_required`, `carrier_name_too_long` (over 200 characters), `box_count_invalid` (not above 0), `weight_grams_invalid` (not above 0), `expected_delivery_not_in_future`. Otherwise validation (`validation_failed`).; `carrier_name_invalid_characters` — a control (NUL, CR, LF, TAB), direction-override or invisible character in the carrier name (a NUL used to pass and then fail the consignment note on every attempt) */
 				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/orders/{orderId}/stock-reservations': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Ask Inventory again to hold a short order
+		 * @description For a `confirmed` order whose stock is not held. A `short` order asks under a new request (after a goods receipt); an `awaiting` order sends the same request again (the Try again of `stock.stalled`; nothing is held twice). Inventory answers later, `held` or `short`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					orderId: components['parameters']['OrderId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The order, now awaiting the answer, as `GET /orders/orders/{orderId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OrderDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `order_stock_not_short` — the order is not `confirmed` with stock state `short` or `awaiting` (held, or past confirmation). */
+				409: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -30947,7 +31096,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is past its printed expiry. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
+				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is past its printed expiry. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -46691,6 +46840,24 @@ export interface components {
 			 * @description The customer's credit not applied to any bill yet; it also covers the overdue part.
 			 */
 			credit_to_apply_paise?: number;
+			/**
+			 * Format: int64
+			 * @description Only on `advance_not_met`: the advance the order owes before it is confirmed.
+			 */
+			required_paise?: number;
+			/**
+			 * Format: int64
+			 * @description Only on `advance_not_met`: the advance its token money still pays.
+			 */
+			paid_paise?: number;
+		};
+		/** @description The 422 of a receipt. A token (`order_id`) below the advance its order owes is `validation_failed` with `errors.amount_paise = [below_advance]`, and the body also carries `required_paise` (absent on the other 422s). */
+		BelowAdvanceProblem: components['schemas']['ErrorResponse'] & {
+			/**
+			 * Format: int64
+			 * @description Only on `below_advance`: the least the token must be.
+			 */
+			required_paise?: number;
 		};
 		/** @description The 409 of an order cancel, and of a token receipt's cancel with `order: cancel_order`. On `order_has_cheques_in_hand` the ErrorResponse problem also carries `cheques` (absent on the other 409 codes): the cheques allocated to the order not cleared yet, to hand back or allocate elsewhere first. */
 		ChequesInHandProblem: components['schemas']['ErrorResponse'] & {
@@ -46967,6 +47134,8 @@ export interface components {
 			 * @enum {string}
 			 */
 			permission: 'manage' | 'tax.manage';
+			/** @description Whether the server reads the setting yet. `false`: changing it has no effect; hide or disable the control. */
+			in_use: boolean;
 		};
 		CompanySettingsDto: {
 			/** Format: uuid */
@@ -50991,7 +51160,7 @@ export interface components {
 			/** @description Present only while the note is `dispatch_failed`: why the last attempt was refused; cleared by the next attempt */
 			dispatch_failure?: {
 				/**
-				 * @description Orders refuses the first two, Inventory the other three; a closed list
+				 * @description Orders refuses order_not_invoiced, order_not_dispatchable and payment_gate_not_met (the company dispatch rule asks money the order has not received), Inventory the three stock codes; a closed list
 				 * @enum {string}
 				 */
 				code:
@@ -50999,7 +51168,8 @@ export interface components {
 					| 'order_not_dispatchable'
 					| 'order_stock_not_held'
 					| 'order_stock_mismatch'
-					| 'order_stock_expired';
+					| 'order_stock_expired'
+					| 'payment_gate_not_met';
 				/** Format: date-time */
 				failed_at: string;
 			};
@@ -51821,6 +51991,13 @@ export interface components {
 			 * @example SO-1042
 			 */
 			number_display: string;
+			/**
+			 * @description What Inventory answered about the order's stock, on every read: `none` before confirm (and after the order is sent back), `awaiting` until the answer arrives, `held`, or `short`. Pack and the invoice refuse until `held` (409 `order_stock_not_held`).
+			 * @enum {string}
+			 */
+			stock_state: 'none' | 'awaiting' | 'held' | 'short';
+			/** @description Explains `stock_state`: on the single read and the order write answers; absent from the list. */
+			stock?: components['schemas']['OrderStockDto'];
 			/** Format: uuid */
 			approved_quotation_id: string;
 			/** Format: uuid */
@@ -51892,6 +52069,10 @@ export interface components {
 			cancellation?: components['schemas']['CancellationDto'];
 			/** @description The money the order holds that a cancel decides, and the choices the cancel accepts for it now (AC3b): on the single read and the order write answers to a caller holding `orders.payments.read`; absent when nothing is held, or the order cannot be cancelled (cancelled, completed, dispatching). The web shows `choices` and computes none. */
 			held_money?: components['schemas']['HeldMoneyDto'];
+			/** @description The advance the company asks on this order and what is paid towards it: on the single read and the order write answers once the order has left quotation; absent from the list. */
+			advance?: components['schemas']['OrderAdvanceDto'];
+			/** @description Whether the company's dispatch rule is met: on the same reads once the order is invoiced. */
+			dispatch_gate?: components['schemas']['OrderDispatchGateDto'];
 			/** @description Present while the order, sent back to quotation, waits for Inventory to release its stock (apply credit plan 2 T8): it cannot be confirmed until then (409 `order_stock_release_pending`). Pending is visible and never timed out: `stalled` says it has waited past the saga's stall time. On the single read and the order write answers and on the list row (read from the order's own row), so a stalled release shows in the list. */
 			stock_release?: {
 				/** Format: date-time */
@@ -51912,6 +52093,74 @@ export interface components {
 			};
 			/** @description On a confirm answer only, when the company warns instead of blocking: why the customer is over its credit rules. */
 			credit_warnings?: ('over_limit' | 'overdue' | 'on_hold')[];
+		};
+		/** @description The advance of one order. `required_paise` is the amount kept when the order was confirmed, or the live policy's before that. `paid_paise` is the money that pays the order's token. `met` is true when the paid money covers the required amount or the advance was waived at confirm. */
+		OrderAdvanceDto: {
+			/**
+			 * @description The company's `payment.advance_mode` as it reads now.
+			 * @enum {string}
+			 */
+			mode: 'none' | 'any_amount' | 'percent' | 'fixed';
+			/** Format: int64 */
+			required_paise: number;
+			/** Format: int64 */
+			paid_paise: number;
+			met: boolean;
+			/** @description Confirmed past the advance with a credit override. */
+			waived: boolean;
+		};
+		/** @description The stock of one confirmed order. `shortfalls` and `gap` explain a `short` answer (`shortfalls` is empty otherwise). `stalled` is true when an `awaiting` answer has waited past the saga's stall time; `POST .../stock-reservations` asks again. */
+		OrderStockDto: {
+			/** @enum {string} */
+			state: 'none' | 'awaiting' | 'held' | 'short';
+			/**
+			 * Format: date-time
+			 * @description When Inventory was last asked.
+			 */
+			requested_at?: string;
+			shortfalls: components['schemas']['StockShortfallDto'][];
+			/** @description Present when a batch would serve the order once its missing field is filled. */
+			gap?: components['schemas']['StockGapDto'];
+			stalled: boolean;
+		};
+		/** @description A line Inventory could not hold in full, named from the order's own line. */
+		StockShortfallDto: {
+			/** Format: uuid */
+			product_id: string;
+			sku: string;
+			description: string;
+			/** Format: int64 */
+			requested_quantity: number;
+			/** Format: int64 */
+			available_quantity: number;
+		};
+		StockGapDto: {
+			/** Format: uuid */
+			batch_id: string;
+			batch_number: string;
+			/** @description The batch field to fill. */
+			field: string;
+		};
+		/** @description The dispatch gate of an invoiced order: whether the company's rule lets the goods leave. */
+		OrderDispatchGateDto: {
+			/** @enum {string} */
+			rule: 'none' | 'advance_met' | 'full_payment';
+			met: boolean;
+			/**
+			 * Format: int64
+			 * @description `advance_met`: the advance due. `full_payment`: what the invoice still owes. `none`: 0.
+			 */
+			needed_paise: number;
+			/**
+			 * Format: int64
+			 * @description What counts towards `needed_paise`: under `advance_met` the larger of the advance paid and the money paid on the invoice by any route, plus, when cheques in hand meet the gate, the order's share of them; `full_payment` counts only that share.
+			 */
+			counted_paise: number;
+			/**
+			 * Format: int64
+			 * @description The order's share of cheques in hand or deposited, whether or not it counts.
+			 */
+			cheques_in_hand_paise: number;
 		};
 		/** @description The money that pays an order's token (apply credit, the token saga): a receipt earmarked to the order, or a cleared cheque line's payment. A receipt is recorded `pending`; the order takes it as its token by event (`token_paid`) and it is `held`; once the order's invoice is issued it is `applied` to the invoice, up to what the invoice still owes (the rest stays on the customer's account). A receipt the order refused is `released` (its money is the customer's credit) and no longer the order's token. Pending is visible and never timed out: `stalled` says it has waited past the saga's stall time. */
 		OrderTokenDto: {

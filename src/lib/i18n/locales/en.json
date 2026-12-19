@@ -1482,6 +1482,7 @@
 			"post:/orders/orders/{}/pack": "Packed an order",
 			"post:/orders/orders/{}/invoice": "Invoiced an order",
 			"post:/orders/orders/{}/cancel": "Cancelled an order",
+			"post:/orders/orders/{}/stock-reservations": "Asked for an order's stock again",
 			"post:/orders/orders/{}/complete": "Completed an order",
 			"post:/orders/orders/{}/payments": "Recorded a refund on an order",
 			"post:/orders/receipts": "Recorded a customer receipt",

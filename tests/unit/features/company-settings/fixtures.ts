@@ -10,8 +10,9 @@ type Option = z.output<typeof CompanySettingOption>;
 type Settings = z.output<typeof CompanySettingsDto>;
 
 type OptionIn = Pick<Option, 'key' | 'kind' | 'default'> &
-	Partial<Pick<Option, 'options' | 'min' | 'max' | 'max_items'>>;
+	Partial<Pick<Option, 'options' | 'min' | 'max' | 'max_items' | 'in_use'>>;
 const manage = (o: OptionIn): Option => ({
+	in_use: true,
 	...o,
 	group: o.key.split('.')[0] ?? '',
 	permission: 'manage'
@@ -32,26 +33,29 @@ export const OPTIONS: Option[] = [
 	}),
 	manage({
 		key: 'fulfilment.shortage_allowed',
+		in_use: false,
 		kind: 'enum_set',
 		options: [...SHORTAGE],
 		default: [...SHORTAGE]
 	}),
 	manage({
 		key: 'fulfilment.shortage_default',
+		in_use: false,
 		kind: 'enum',
 		options: [...SHORTAGE],
 		default: 'hold'
 	}),
-	manage({ key: 'fulfilment.hold_keeps_available', kind: 'bool', default: false }),
+	manage({ key: 'fulfilment.hold_keeps_available', in_use: false, kind: 'bool', default: false }),
 	tax({
 		key: 'fulfilment.invoice_timing',
+		in_use: false,
 		kind: 'enum',
 		options: ['at_pack', 'at_dispatch'],
 		default: 'at_dispatch'
 	}),
 	manage({ key: 'pricing.discount_enabled', kind: 'bool', default: true }),
 	manage({ key: 'pricing.discount_max_bps', kind: 'int', min: 0, max: 10000, default: 2000 }),
-	tax({ key: 'tax.annual_return_filed', kind: 'date_map', default: {} }),
+	tax({ key: 'tax.annual_return_filed', in_use: false, kind: 'date_map', default: {} }),
 	tax({ key: 'doc.invoice_prefix', kind: 'code', default: 'INV' }),
 	tax({ key: 'doc.credit_note_prefix', kind: 'code', default: 'CDN' }),
 	manage({
