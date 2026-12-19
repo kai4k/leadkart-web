@@ -39,10 +39,6 @@ export const CONTACT_FILTER_FIELDS: FilterBarField[] = [
 	{ key: 'created', label: 'Added', type: 'date-range' }
 ];
 
-export const QUEUE_URL_FILTERS: UrlFiltersSchema<ContactUrlFilters> = {
-	callback_due: { type: 'string', label: 'Callback due' }
-};
-
 export const CONTACT_URL_FILTERS: UrlFiltersSchema<ContactUrlFilters> = {
 	state: { type: 'string[]', label: 'Status' },
 	callback_due: { type: 'string', label: 'Callback due' },
@@ -51,5 +47,4 @@ export const CONTACT_URL_FILTERS: UrlFiltersSchema<ContactUrlFilters> = {
 	created_to: { type: 'string', label: 'Added to' }
 };
 
-export const QUEUE_URL_ACCEPT: UrlFilterAccept = filterAccept(QUEUE_FILTER_FIELDS);
 export const CONTACT_URL_ACCEPT: UrlFilterAccept = filterAccept(CONTACT_FILTER_FIELDS);

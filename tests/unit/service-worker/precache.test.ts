@@ -170,6 +170,7 @@ describe('the filtered static list, compared with an independently written expec
 		expect(statics.filter((f) => !isPrecached(f))).toEqual([
 			'android-chrome-512x512.png',
 			'import-templates/batches.xlsx',
+			'import-templates/contacts.xlsx',
 			'import-templates/customers.xlsx',
 			'import-templates/leads.xlsx',
 			'import-templates/medicines.xlsx',

@@ -29,6 +29,7 @@ import {
 	UserCog,
 	Users,
 	Store,
+	Upload,
 	UsersRound,
 	type LucideIcon
 } from '#lib/icons/index.ts';
@@ -81,6 +82,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	roleNew: ShieldCheck,
 	team: Users,
 	teamImport: Users,
+	supplyUpload: Upload,
 	roles: ShieldCheck,
 	leads: Users,
 	orders: ShoppingCart,

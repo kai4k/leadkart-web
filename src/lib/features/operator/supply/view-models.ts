@@ -9,11 +9,12 @@ import {
 	ORDER_VALUE_LABEL,
 	profileLabel
 } from '#lib/utils/lead-profile-labels.ts';
-import { formatDateTime, formatMoneyWhole } from '#lib/utils/format.ts';
+import { formatDate, formatDateTime, formatMoneyWhole } from '#lib/utils/format.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import type { SupplyView } from './views';
 import type {
+	ApproveUploadBody,
 	CallOutcome,
 	ContactFormValues,
 	ContactCall,
@@ -21,6 +22,7 @@ import type {
 	ContactListParams,
 	ContactRow,
 	ContactState,
+	ContactUpload,
 	LogCallBody,
 	RejectBody,
 	Tier,
@@ -85,14 +87,16 @@ export function contactListParams(
 ): ContactListParams {
 	const typed = (search ?? '').trim().slice(0, SEARCH_MAX);
 	const q = typed.length >= 2 ? typed : undefined;
+	// the queue has one filter of its own (callbacks due): what else a URL holds is not its
+	const own: typeof f = view === 'queue' ? { callback_due: f.callback_due } : f;
 	const state = view === 'queue' ? QUEUE_STATES : (f.state as ContactState[] | undefined);
 	const out: ContactListParams = {
 		state: state?.length ? state : undefined,
-		callback_due: f.callback_due === 'true' ? true : undefined,
-		state_geo: f.state_geo || undefined,
-		city: f.city || undefined,
-		created_from: f.created_from || undefined,
-		created_to: f.created_to || undefined,
+		callback_due: own.callback_due === 'true' ? true : undefined,
+		state_geo: own.state_geo || undefined,
+		city: own.city || undefined,
+		created_from: own.created_from || undefined,
+		created_to: own.created_to || undefined,
 		q,
 		// a search is answered in Go's order for it (by name, or the number's holders): any other sort is refused
 		sort: q ? undefined : sort || undefined
@@ -160,6 +164,23 @@ export function verifyDefaults(tiers: readonly Tier[], code: string) {
 export const tierOptions = (tiers: readonly Tier[]) =>
 	tiers.map((t) => ({ value: t.code, label: TIER_LABEL[t.code] }));
 
+/** The tier, sale limit and price override as typed, as Go takes them (no override: the tier's price). */
+function tierTermsBody(v: { tier: TierCode; sale_limit: number; price_override: string }) {
+	const rupees = v.price_override.trim();
+	return {
+		tier: v.tier,
+		sale_limit: v.sale_limit,
+		...(rupees ? { price_override_paisa: rupeesToPaise(Number(rupees)) } : {})
+	};
+}
+
+export const approveUploadBody = (v: {
+	tier: TierCode;
+	sale_limit: number;
+	price_override: string;
+	reason: string;
+}): ApproveUploadBody => ({ ...tierTermsBody(v), reason: v.reason.trim() });
+
 export function verifyBody(v: {
 	tier: TierCode;
 	sale_limit: number;
@@ -168,12 +189,9 @@ export function verifyBody(v: {
 	consent_given: boolean;
 	public_note: string;
 }): VerifyBody {
-	const rupees = v.price_override.trim();
 	const note = v.public_note.trim();
 	return {
-		tier: v.tier,
-		sale_limit: v.sale_limit,
-		...(rupees ? { price_override_paisa: rupeesToPaise(Number(rupees)) } : {}),
+		...tierTermsBody(v),
 		gst_verified: v.gst_verified,
 		consent_given: v.consent_given,
 		...(note ? { public_note: note } : {})
@@ -224,7 +242,6 @@ export function callEntry(call: ContactCall, by: (membershipId: string) => strin
 	};
 }
 
-/** The contact or lead a `contact_duplicate` refusal names. */
 /** The Add and Edit forms' starting values: the contact's own, or an empty form. The choices start unpicked. */
 export function contactFormValues(c?: ContactDetail): ContactFormValues {
 	const pick = <T extends string>(wire: string | undefined) => (wire ?? '') as T;
@@ -273,5 +290,72 @@ export function contactFacts(c: ContactDetail) {
 		fact('Products', c.product_ranges?.join(', ')),
 		fact('Dosage forms', c.dosage_forms?.join(', ')),
 		fact('Added', formatDateTime(c.created_at))
+	];
+}
+
+// ── Uploads ─────────────────────────────────────────────────────────
+
+const UPLOAD_STATE: Record<ContactUpload['state'], { label: string; tone: BadgeVariant }> = {
+	open: { label: 'Open', tone: 'outline' },
+	approving: { label: 'Approving', tone: 'warning' },
+	approved: { label: 'Approved', tone: 'success' }
+};
+
+export const uploadBadge = (u: ContactUpload) => UPLOAD_STATE[u.state];
+
+const contactsAdded = (u: ContactUpload) => `${u.created} of ${u.rows} rows added`;
+
+export function toUploadRow(u: ContactUpload) {
+	return {
+		id: u.id,
+		name: u.file_name,
+		sub: contactsAdded(u),
+		uploaded: formatDate(u.uploaded_at),
+		...uploadBadge(u)
+	};
+}
+
+/** An upload is approved once; while Go verifies its contacts one by one, how far it has got. */
+export function uploadApproval(u: ContactUpload): { canApprove: boolean; progress?: string } {
+	if (u.state === 'open') return { canApprove: true };
+	if (u.state !== 'approving' || !u.state_counts) return { canApprove: false };
+	return {
+		canApprove: false,
+		progress: `Approving… ${u.state_counts.verified} of ${u.created} verified`
+	};
+}
+
+/** Its contacts by the state each is in. */
+export const uploadStateFacts = (u: ContactUpload) =>
+	u.state_counts
+		? (Object.keys(CONTACT_STATE_LABEL) as ContactState[]).map((state) => ({
+				label: CONTACT_STATE_LABEL[state],
+				value: String(u.state_counts?.[state] ?? 0)
+			}))
+		: [];
+
+export function uploadFacts(u: ContactUpload, by: (membershipId: string) => string) {
+	return [
+		{ label: 'Uploaded by', value: by(u.uploaded_by_membership_id) },
+		{ label: 'Uploaded', value: formatDateTime(u.uploaded_at) },
+		{ label: 'Contacts', value: contactsAdded(u) }
+	];
+}
+
+export function approvalFacts(
+	approval: NonNullable<ContactUpload['approval']>,
+	by: (membershipId: string) => string
+) {
+	const override = approval.price_override_paisa;
+	return [
+		{ label: 'Tier', value: profileLabel(TIER_LABEL, approval.tier) },
+		{
+			label: 'Sale limit',
+			value: approval.sale_limit === null ? 'The tier limit' : String(approval.sale_limit)
+		},
+		{ label: 'Price', value: override === null ? 'The tier price' : formatMoneyWhole(override) },
+		{ label: 'Approved by', value: by(approval.by) },
+		{ label: 'Approved', value: formatDateTime(approval.at) },
+		{ label: 'Reason', value: approval.reason }
 	];
 }

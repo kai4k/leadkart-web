@@ -11,7 +11,8 @@ export interface SupplyViewDef {
 
 const SUPPLY_VIEWS: readonly SupplyViewDef[] = [
 	{ id: 'queue', label: 'Queue', anyOf: [P.platformUnverifiedContactsManage] },
-	{ id: 'contacts', label: 'Contacts', anyOf: [P.platformUnverifiedContactsManage] }
+	{ id: 'contacts', label: 'Contacts', anyOf: [P.platformUnverifiedContactsManage] },
+	{ id: 'uploads', label: 'Uploads', anyOf: [P.platformUnverifiedContactsManage] }
 ];
 
 export const supplyViewsFor = (canAny: (...permissions: string[]) => boolean): SupplyViewDef[] =>

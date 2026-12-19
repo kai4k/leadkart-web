@@ -5,9 +5,6 @@ import {
 	CONTACT_FILTER_FIELDS,
 	CONTACT_URL_ACCEPT,
 	CONTACT_URL_FILTERS,
-	QUEUE_FILTER_FIELDS,
-	QUEUE_URL_ACCEPT,
-	QUEUE_URL_FILTERS,
 	type ContactUrlFilters
 } from './filter-fields';
 
@@ -21,18 +18,21 @@ export const SUPPLY_QUEUE_SORT: ListSortSpec = {
 	options: [...BY_ADDED, { value: 'callback_at:asc', label: 'Callback soonest' }]
 };
 
-export const SUPPLY_QUEUE_LIST: ListConfig<ContactUrlFilters> = {
-	key: 'platform.unverified_contacts',
-	fields: QUEUE_FILTER_FIELDS,
-	url: QUEUE_URL_FILTERS,
-	accept: QUEUE_URL_ACCEPT,
-	sort: SUPPLY_QUEUE_SORT
-};
-
+/**
+ * The queue and the contacts are one Go list, so one config: the queue offers more sorts, and shows fewer of the
+ * filters (`QUEUE_FILTER_FIELDS`).
+ */
 export const SUPPLY_CONTACTS_LIST: ListConfig<ContactUrlFilters> = {
 	key: 'platform.unverified_contacts',
 	fields: CONTACT_FILTER_FIELDS,
 	url: CONTACT_URL_FILTERS,
 	accept: CONTACT_URL_ACCEPT,
-	sort: SUPPLY_CONTACTS_SORT
+	sort: (view) => (view === 'queue' ? SUPPLY_QUEUE_SORT : SUPPLY_CONTACTS_SORT)
+};
+
+export const SUPPLY_UPLOADS_SORT: ListSortSpec = {
+	options: [
+		{ value: 'uploaded_at:desc', label: 'Newest' },
+		{ value: 'uploaded_at:asc', label: 'Oldest first' }
+	]
 };

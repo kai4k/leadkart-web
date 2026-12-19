@@ -5,7 +5,14 @@
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import * as api from './api';
 import { supplyKeys } from './queries';
-import type { ContactDetail, LogCallBody, RejectBody, VerifyBody } from './schemas';
+import type {
+	ApproveUploadBody,
+	ContactDetail,
+	ContactFormBody,
+	LogCallBody,
+	RejectBody,
+	VerifyBody
+} from './schemas';
 
 const contactWrite = <V>(
 	id: () => string,
@@ -44,5 +51,21 @@ export const logCallMutation = (id: () => string) =>
 	createResourceMutation({
 		fn: (body: LogCallBody) => api.logCall(id(), body),
 		invalidate: () => [supplyKeys.contact(id()), supplyKeys.calls(id()), supplyKeys.contactsRoot()],
+		inlineErrors: true
+	});
+
+export const createContactMutation = () =>
+	createResourceMutation({
+		fn: (body: ContactFormBody) => api.createContact(body),
+		invalidate: () => [supplyKeys.contactsRoot()],
+		inlineErrors: true
+	});
+
+export const approveUploadMutation = (id: () => string) =>
+	createResourceMutation({
+		fn: (body: ApproveUploadBody) => api.approveUpload(id(), body),
+		writes: (_vars, answer) => (answer ? [[supplyKeys.upload(id()), answer]] : []),
+		invalidate: () => [supplyKeys.uploadsRoot(), supplyKeys.contactsRoot()],
+		invalidateOnError: () => [supplyKeys.upload(id()), supplyKeys.uploadsRoot()],
 		inlineErrors: true
 	});

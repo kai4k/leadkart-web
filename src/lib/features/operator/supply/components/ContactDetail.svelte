@@ -6,10 +6,9 @@
 	import { resolve } from '$app/paths';
 	import { LinkedRecords } from '#lib/components/data/index.ts';
 	import PagedTimeline from '#lib/components/data/PagedTimeline.svelte';
-	import { loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
-	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { Phone } from '#lib/icons/index.ts';
@@ -183,27 +182,22 @@
 	{/snippet}
 </QueryState>
 
-<LazyComponent
-	load={loadReasonConfirmDialog}
-	when={marking !== undefined}
-	onerror={() => (marking = undefined)}
-	props={{
-		open: marking !== undefined,
-		onOpenChange: (next: boolean) => {
-			if (!next) marking = undefined;
-		},
-		title: confirm.title,
-		description: confirm.description,
-		variant: confirm.variant,
-		confirmLabel: confirm.confirmLabel,
-		reasonLabel: 'Reason',
-		reasonRequired: true,
-		reasonMaxLength: 500,
-		messages: {
-			failed: 'The mark could not be changed. Try again.',
-			forbidden: 'You cannot change this mark.',
-			notFound: 'This contact is no longer available.'
-		},
-		onConfirm: confirm.run
+<ReasonConfirmDialog
+	open={marking !== undefined}
+	onOpenChange={(next: boolean) => {
+		if (!next) marking = undefined;
 	}}
+	title={confirm.title}
+	description={confirm.description}
+	variant={confirm.variant}
+	confirmLabel={confirm.confirmLabel}
+	reasonLabel="Reason"
+	reasonRequired
+	reasonMaxLength={500}
+	messages={{
+		failed: 'The mark could not be changed. Try again.',
+		forbidden: 'You cannot change this mark.',
+		notFound: 'This contact is no longer available.'
+	}}
+	onConfirm={confirm.run}
 />

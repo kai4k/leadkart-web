@@ -7,10 +7,15 @@ import { mobileField } from '#lib/api/request-schema.ts';
 import { checkGstin, checkPan, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 import {
 	ContactDetailDto,
+	type ApproveUploadRequest,
 	type LogVerificationCallRequest,
 	type RejectUnverifiedContactRequest,
 	type VerifyUnverifiedContactRequest,
 	ContactHolderDto,
+	ContactUploadApprovalDto,
+	ContactUploadDto,
+	ContactUploadStateCountsDto,
+	ListContactUploadsResponse,
 	DoNotContactDto,
 	ListContactCallsResponse,
 	ListUnverifiedContactsResponse,
@@ -52,6 +57,22 @@ export type Tier = z.output<typeof tierSchema>;
 export type TierCode = Tier['code'];
 export const tierListSchema = z.array(tierSchema);
 
+/** One uploaded file: what it added, and the approval that verified it as a whole, if any. */
+export const uploadSchema = ContactUploadDto.extend({
+	state_counts: ContactUploadStateCountsDto.strip().optional(),
+	approval: ContactUploadApprovalDto.strip().nullable()
+}).strip();
+export type ContactUpload = z.output<typeof uploadSchema>;
+export const uploadListResponseSchema = ListContactUploadsResponse.extend({
+	items: z.array(uploadSchema)
+}).strip();
+
+/** A new contact as GET would answer it, with what Go warns of; or its id alone. */
+export const createdContactSchema = contactDetailSchema.extend({
+	warnings: z.array(z.literal('previously_rejected')).optional()
+});
+
+export type ApproveUploadBody = z.input<typeof ApproveUploadRequest>;
 export type LogCallBody = z.input<typeof LogVerificationCallRequest>;
 export type CallOutcome = LogCallBody['outcome'];
 export type VerifyBody = z.input<typeof VerifyUnverifiedContactRequest>;
@@ -74,8 +95,8 @@ export type ContactListParams = {
 /** Rupees as typed, or empty. Go takes 0 to 1,00,000 rupees. */
 const optionalRupees = z
 	.string()
-	.refine((v) => v.trim() === '' || /^\d{1,6}(\.\d{1,2})?$/.test(v.trim()), 'form.invalid')
-	.refine((v) => v.trim() === '' || Number(v) <= 100_000, 'form.tooLarge');
+	.refine((v) => !v.trim() || /^\d{1,6}(\.\d{1,2})?$/.test(v.trim()), 'form.invalid')
+	.refine((v) => !v.trim() || Number(v) <= 100_000, 'form.tooLarge');
 
 const saleLimit = z
 	.number({ error: 'form.required' })
@@ -83,13 +104,23 @@ const saleLimit = z
 	.min(1, 'form.tooSmall')
 	.max(50, 'form.tooLarge');
 
-export const verifyContactSchema = z.object({
+/** What a tier sells a lead as: the fields Verify, Approve and Edit listing share. */
+const tierTerms = {
 	tier: z.enum(['standard', 'priority', 'premium'], { error: 'form.required' }),
 	sale_limit: saleLimit,
-	price_override: optionalRupees,
+	price_override: optionalRupees
+};
+
+export const verifyContactSchema = z.object({
+	...tierTerms,
 	gst_verified: z.boolean(),
 	consent_given: z.literal(true, { error: 'form.errors.consentRequired' }),
 	public_note: z.string().max(500, 'form.tooLong')
+});
+
+export const approveUploadSchema = z.object({
+	...tierTerms,
+	reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong')
 });
 
 export const rejectContactSchema = z.object({
@@ -123,15 +154,11 @@ const required = (max: number) =>
 	z.string().trim().min(1, 'form.required').max(max, 'form.tooLong');
 
 /** Left empty, a field is not sent. */
-const omittable = (check?: (value: string) => string | null) =>
+const omittable = () =>
 	z
 		.string()
 		.trim()
 		.max(300, 'form.tooLong')
-		.superRefine((v, ctx) => {
-			const code = check?.(v);
-			if (code) ctx.addIssue({ code: 'custom', message: code });
-		})
 		.transform((v) => v || undefined);
 
 /** One contact as typed: the Add and Edit sheets, and the shape `CreateUnverifiedContactRequest` takes. */
@@ -146,9 +173,9 @@ export const contactFormSchema = z.object({
 	street: omittable(),
 	has_drug_licence: z.boolean(),
 	has_gst: z.boolean(),
-	gst_number: omittable(checkGstin),
+	gst_number: omittable().refine((v) => !v || !checkGstin(v), 'form.errors.gstinInvalid'),
 	has_pan: z.boolean(),
-	pan_number: omittable(checkPan),
+	pan_number: omittable().refine((v) => !v || !checkPan(v), 'form.errors.panInvalid'),
 	business_type: z.enum(['PCD', 'ThirdParty'], { error: 'form.required' }),
 	medicine_system: z.enum(['Allopathic', 'Ayurvedic'], { error: 'form.required' }),
 	product_ranges: z.array(z.string()),

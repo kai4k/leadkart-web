@@ -4,7 +4,7 @@ import type { LoadTransport } from '#lib/api/client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { ContactCall, ContactListParams, ContactRow } from './schemas';
+import type { ContactCall, ContactListParams, ContactRow, ContactUpload } from './schemas';
 
 export const supplyKeys = {
 	all: queryRoots.supply,
@@ -12,7 +12,10 @@ export const supplyKeys = {
 	contacts: (params: ContactListParams) => [...supplyKeys.contactsRoot(), params] as const,
 	contact: (id: string) => [...supplyKeys.all, 'contact', id] as const,
 	calls: (id: string) => [...supplyKeys.all, 'calls', id] as const,
-	tiers: () => [...supplyKeys.all, 'tiers'] as const
+	tiers: () => [...supplyKeys.all, 'tiers'] as const,
+	uploadsRoot: () => [...supplyKeys.all, 'uploads'] as const,
+	uploads: (sort: string | undefined) => [...supplyKeys.uploadsRoot(), sort ?? ''] as const,
+	upload: (id: string) => [...supplyKeys.all, 'upload', id] as const
 };
 
 type PageRead = { cursor: string | undefined; signal: AbortSignal };
@@ -54,5 +57,23 @@ export function tiersQuery(enabled: () => boolean = () => true) {
 		queryKey: supplyKeys.tiers(),
 		queryFn: ({ signal }) => api.listTiers(signal),
 		enabled: enabled()
+	}));
+}
+
+export const uploadsRead = (sort: string | undefined, via?: LoadTransport) => ({
+	queryKey: supplyKeys.uploads(sort),
+	queryFn: ({ cursor, signal }: PageRead) => api.listUploads({ sort, cursor }, signal, via)
+});
+
+export function uploadsList(getSort: () => string | undefined): InfiniteList<ContactUpload> {
+	return createInfiniteList<ContactUpload>({ read: () => uploadsRead(getSort()) });
+}
+
+/** While Go verifies an approved upload's contacts, its counts are read again. */
+export function uploadQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: supplyKeys.upload(getId()),
+		queryFn: ({ signal }) => api.getUpload(getId(), signal),
+		refetchInterval: (query) => (query.state.data?.state === 'approving' ? PUBLISH_POLL_MS : false)
 	}));
 }

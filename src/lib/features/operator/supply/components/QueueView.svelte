@@ -19,12 +19,14 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { phoneLabel } from '#lib/utils/indian-formats.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-	import type { ContactUrlFilters } from '../filter-fields';
-	import { SUPPLY_CONTACTS_LIST, SUPPLY_QUEUE_LIST } from '../list-config';
+	import { QUEUE_FILTER_FIELDS, type ContactUrlFilters } from '../filter-fields';
+	import { SUPPLY_CONTACTS_LIST } from '../list-config';
 	import { contactsList } from '../queries';
 	import { contactListParams, toContactRow } from '../view-models';
 	import { SUPPLY_NAV_LABEL, supplySectionViews, type SupplyView } from '../views';
+	import AddContactSheet from './AddContactSheet.svelte';
 	import ContactDetail from './ContactDetail.svelte';
+	import SupplyActions from './SupplyActions.svelte';
 
 	let {
 		view,
@@ -40,8 +42,7 @@
 	const queue = $derived(view === 'queue');
 	const listState =
 		// svelte-ignore state_referenced_locally
-		given ??
-		createListState(view === 'queue' ? SUPPLY_QUEUE_LIST : SUPPLY_CONTACTS_LIST, () => view);
+		given ?? createListState(SUPPLY_CONTACTS_LIST, () => view);
 	const filters = $derived(listState.filters);
 	const search = $derived(listState.search);
 	const views = $derived(supplySectionViews(session.canAny));
@@ -51,6 +52,7 @@
 	);
 
 	let filtersOpen = $state(false);
+	let adding = $state(false);
 	const listPath = $derived(resolve('/(app)/supply/[view=supplyview]/[[id=uuid]]', { view }));
 	const openPath = (contactId: string) =>
 		`${resolve('/(app)/supply/[view=supplyview]/[[id=uuid]]', { view, id: contactId })}${listQuery()}`;
@@ -89,6 +91,10 @@
 						}
 					: { title: 'No contacts yet', description: 'Add a contact or upload a list.' }}
 		>
+			{#snippet action()}
+				<!-- quiet while a contact is open: its own next step is the primary one -->
+				<SupplyActions onAdd={() => (adding = true)} quiet={id !== undefined} />
+			{/snippet}
 			{#snippet toolbar()}
 				<ListToolbar
 					search={queue
@@ -100,7 +106,7 @@
 								placeholder: 'Name or number',
 								maxlength: SEARCH_MAX
 							}}
-					fields={listState.config.fields}
+					fields={queue ? QUEUE_FILTER_FIELDS : listState.config.fields}
 					urlFilters={filters}
 					sort={listState.sort}
 					bind:filtersOpen
@@ -136,3 +142,5 @@
 		{/if}
 	{/snippet}
 </AppFrame>
+
+<AddContactSheet bind:open={adding} onAdded={(added) => selection.open(added, { ask: false })} />

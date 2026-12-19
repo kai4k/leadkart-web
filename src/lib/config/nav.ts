@@ -34,6 +34,7 @@ export type AppKey =
 	| 'payments'
 	| 'marketplace'
 	| 'supply'
+	| 'supplyUpload'
 	| 'reports'
 	| 'team'
 	| 'settings'
@@ -442,6 +443,14 @@ export const NAV_ROUTES = {
 			P.platformMarketplaceCatalogueManage,
 			P.platformLeadEntitlementsManage
 		)
+	},
+	supplyUpload: {
+		href: '/supply/upload',
+		label: 'Upload contacts',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.platformUnverifiedContactsManage),
+		hidden: true
 	},
 	// Purchase: the supplier side. One route (`/purchase/[section]/[[id]]`), so the server guard resolves the app's
 	// root entry (any purchase read); each section below decides its own tab (and the page's own load refuses a
@@ -882,7 +891,13 @@ export const APPS: readonly App[] = [
 		phonePriority: 70
 	},
 	// LeadKart staff only, own context: never in a company's dock or an operator's scope
-	{ key: 'supply', label: 'Supply', context: 'own', routes: ['supply'], phonePriority: 35 },
+	{
+		key: 'supply',
+		label: 'Supply',
+		context: 'own',
+		routes: ['supply', 'supplyUpload'],
+		phonePriority: 35
+	},
 	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People
 	{
 		key: 'people',

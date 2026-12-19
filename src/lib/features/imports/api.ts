@@ -24,7 +24,7 @@ import type {
 } from './types.ts';
 
 /** The strict bulk endpoints (all or nothing per chunk); each kind that imports adds its own. */
-export type BulkImportPath = '/v1/users/bulk';
+export type BulkImportPath = `${string}/bulk`;
 
 type StrictRow = z.output<typeof bulkImportAnswerSchema>['results'][number];
 

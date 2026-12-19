@@ -11,6 +11,7 @@
 	import type { ContactUrlFilters } from '../filter-fields';
 	import { supplyViewsFor, type SupplyView } from '../views';
 	import QueueView from './QueueView.svelte';
+	import UploadsView from './UploadsView.svelte';
 
 	let {
 		view,
@@ -39,7 +40,11 @@
 		/>
 	{:else}
 		{#key view}
-			<QueueView {view} {id} listState={view === 'contacts' ? listState : undefined} />
+			{#if view === 'uploads'}
+				<UploadsView {id} />
+			{:else}
+				<QueueView {view} {id} listState={view === 'contacts' ? listState : undefined} />
+			{/if}
 		{/key}
 	{/if}
 </div>
