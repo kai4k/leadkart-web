@@ -27,6 +27,7 @@ import { anySignal, requestSignal } from './abort.ts';
 import { DEFAULT_READ_TIMEOUT_MS } from './timeouts.ts';
 import { getCsrfToken } from './csrf.ts';
 import { page } from '$app/state';
+import { dispositionName } from './content-disposition.ts';
 import { refreshCapabilities } from './capabilities-refresh.ts';
 import { SCOPE_CONTEXT_HEADER, SESSION_RENEWED_HEADER } from './scope-header.ts';
 
@@ -50,9 +51,9 @@ export interface RequestOptions {
 	signal?: AbortSignal;
 	timeoutMs?: number;
 	headers?: Record<string, string>;
-	/** `getBlob` only: cap on the body's total duration (default `DOWNLOAD_MAX_DURATION_MS`; Infinity = none). */
+	/** `getFile` only: cap on the body's total duration (default `DOWNLOAD_MAX_DURATION_MS`; Infinity = none). */
 	maxDownloadMs?: number;
-	/** `getBlob` only: cap on the body's size in bytes (default `DOWNLOAD_MAX_BYTES`; Infinity = none). */
+	/** `getFile` only: cap on the body's size in bytes (default `DOWNLOAD_MAX_BYTES`; Infinity = none). */
 	maxDownloadBytes?: number;
 	/** A read made by a page's load (`first-screen.ts`), not by the committed page: reads only. */
 	via?: LoadTransport;
@@ -70,6 +71,12 @@ export interface LoadTransport {
 	/** Ends the read: the server's time budget, or an already-aborted signal when only a replay may answer. */
 	readonly signal: AbortSignal;
 }
+/** A download: the bytes, typed as the caller asked, and the name Go gave it. */
+export interface DownloadedFile {
+	blob: Blob;
+	name: string | undefined;
+}
+
 interface BlobLimits {
 	idleMs: number;
 	maxMs: number;
@@ -273,7 +280,11 @@ async function send(
 	// older capabilities until the next renewal or navigation: what the person sees, never what Go allows (accepted,
 	// security review 2026-12-10 M2).
 	if (!via && response.headers.has(SESSION_RENEWED_HEADER)) void refreshCapabilities();
-	if (blob !== undefined) return blob;
+	if (blob !== undefined)
+		return {
+			blob,
+			name: dispositionName(response.headers.get('content-disposition'))
+		} satisfies DownloadedFile;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
 	if (!response.ok)
 		throw ApiError.fromResponse(
@@ -396,14 +407,14 @@ export const api = {
 	): Promise<z.output<S>> =>
 		parseWith(schema, await send('POST', path, form, opts, true), `POST ${path}`),
 	/**
-	 * A download as a `Blob` (CSV export): a plain link cannot carry the context header, this can. The
+	 * A download (an export): a `Blob` and the name from Content-Disposition: a plain link cannot carry the context header, this can. The
 	 * caller names the type it expects and the Blob carries THAT, never whatever the response said
 	 * (the bytes are only ever offered to the user as a file, not interpreted as a page). The deadline
 	 * bounds the headers, not the body.
 	 */
-	getBlob: async (path: string, type: string, opts?: RequestOptions): Promise<Blob> => {
-		const received = (await send('GET', path, undefined, opts, false, true)) as Blob;
-		return new Blob([received], { type });
+	getFile: async (path: string, type: string, opts?: RequestOptions): Promise<DownloadedFile> => {
+		const file = (await send('GET', path, undefined, opts, false, true)) as DownloadedFile;
+		return { blob: new Blob([file.blob], { type }), name: file.name };
 	},
 	post: voidCall('POST'),
 	put: voidCall('PUT'),

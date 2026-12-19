@@ -28,7 +28,8 @@
 		const { start: from, end: to } = period;
 		downloading = table;
 		try {
-			saveFile(await downloadItc04(from, to, table), `itc-04-table-${table}-${from}-to-${to}.csv`);
+			const file = await downloadItc04(from, to, table);
+			saveFile(file.blob, file.name ?? `itc-04-table-${table}-${from}-to-${to}.csv`);
 		} catch (err) {
 			// more than 10,000 rows in a table (`period_too_large`) and the rest say their own line
 			toast.error(describeError(err));

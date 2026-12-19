@@ -217,7 +217,16 @@ function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
 		: null;
 }
 
+/** A file answer has no JSON to hold to a schema; it must say it is not JSON and carry no `body`. */
+function fileError(f: MockFixture): string | null {
+	const type = f.headers?.['content-type'];
+	if (!type || type.includes('json'))
+		return 'a `text` / `chunks` fixture must name a non-JSON content-type';
+	return f.body === undefined ? null : 'a `text` / `chunks` fixture cannot also have a `body`';
+}
+
 function bodyError(schema: z.ZodType, f: MockFixture): string | null {
+	if (f.text !== undefined || f.chunks !== undefined) return fileError(f);
 	if (isBodyless(schema)) {
 		if (f.status !== 204)
 			return `the Go route answers 204 (no body) but the fixture is ${f.status}`;

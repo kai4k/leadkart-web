@@ -42,6 +42,24 @@ describe('validateFixture', () => {
 		).toBeNull();
 	});
 
+	it('accepts a file answer only on a Go route, typed as no JSON and without a body', () => {
+		const file = (over: Partial<MockFixture>, type = 'text/csv') =>
+			validateFixture(
+				fx({
+					method: 'GET',
+					path: '/api/v1/purchase/job-work-returns',
+					status: 200,
+					text: 'a',
+					headers: { 'content-type': type },
+					...over
+				})
+			);
+		expect(file({})).toBeNull();
+		expect(file({}, 'application/json')).toMatch(/non-JSON/);
+		expect(file({ headers: undefined })).toMatch(/non-JSON/);
+		expect(file({ body: {} })).toMatch(/cannot also have/);
+		expect(file({ path: '/api/v1/purchase/nothing' })).toMatch(/not a route/);
+	});
 	it('rejects a body that is not the Go shape (legacy cursor envelope)', () => {
 		const err = validateFixture(
 			fx({

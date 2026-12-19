@@ -10,7 +10,12 @@ import {
 	DOWNLOAD_MAX_BYTES,
 	DOWNLOAD_MAX_DURATION_MS
 } from '#lib/api/client.ts';
-import { DownloadTooLargeError, DownloadTooLongError, TimeoutError } from '#lib/api/errors.ts';
+import {
+	DownloadTooLargeError,
+	DownloadTooLongError,
+	NetworkError,
+	TimeoutError
+} from '#lib/api/errors.ts';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -22,12 +27,12 @@ afterEach(() => {
 const answer = (type: string, body = 'a,b\n1,2') =>
 	Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': type } }));
 
-describe('api.getBlob', () => {
+describe('api.getFile', () => {
 	it.each(['text/html', 'application/javascript', 'image/svg+xml', 'text/csv'])(
 		"a response typed %s is handed back as the caller's type",
 		async (served) => {
 			vi.stubGlobal('fetch', () => answer(served));
-			const blob = await api.getBlob('/v1/x/export', 'text/csv');
+			const { blob } = await api.getFile('/v1/x/export', 'text/csv');
 			expect(blob.type).toBe('text/csv');
 			expect(await blob.text()).toBe('a,b\n1,2');
 		}
@@ -44,7 +49,7 @@ describe('api.getBlob', () => {
 		vi.stubGlobal('fetch', () =>
 			Promise.resolve(new Response(stream, { headers: { 'content-type': 'text/csv' } }))
 		);
-		const p = api.getBlob('/v1/x/export', 'text/csv');
+		const p = api.getFile('/v1/x/export', 'text/csv');
 		// A chunk every 20 s for far longer than the read budget: never idle for 30 s.
 		for (let i = 0; i < 6; i++) {
 			await vi.advanceTimersByTimeAsync(20_000);
@@ -52,7 +57,7 @@ describe('api.getBlob', () => {
 		}
 		expect(6 * 20_000).toBeGreaterThan(DEFAULT_TIMEOUT_MS * 3);
 		controller.close();
-		expect(await (await p).text()).toBe('row0,row1,row2,row3,row4,row5,');
+		expect(await (await p).blob.text()).toBe('row0,row1,row2,row3,row4,row5,');
 	});
 
 	it('the headers are still bounded: no answer within the read budget is a TimeoutError', async () => {
@@ -63,13 +68,13 @@ describe('api.getBlob', () => {
 					init?.signal?.addEventListener('abort', () => rej(init.signal!.reason), { once: true })
 				)
 		);
-		const p = api.getBlob('/v1/x/export', 'text/csv').catch((e: unknown) => e);
+		const p = api.getFile('/v1/x/export', 'text/csv').catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
 		expect(await p).toBeInstanceOf(TimeoutError);
 	});
 });
 
-describe('api.getBlob: a stalled body', () => {
+describe('api.getFile: a stalled body', () => {
 	const enc = new TextEncoder();
 	/** A response whose body sends `first`, then nothing until the test closes it. */
 	function stalled(first: string, status = 200) {
@@ -94,7 +99,7 @@ describe('api.getBlob: a stalled body', () => {
 	it('no chunk for 30 s aborts the download: a TimeoutError, and the stream is cancelled', async () => {
 		const s = stalled('a,b');
 		vi.stubGlobal('fetch', () => Promise.resolve(s.response));
-		const p = api.getBlob('/v1/x/export', 'text/csv').catch((e: unknown) => e);
+		const p = api.getFile('/v1/x/export', 'text/csv').catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(29_000);
 		expect(s.wasCancelled()).toBe(false);
 		await vi.advanceTimersByTimeAsync(1_500);
@@ -107,7 +112,7 @@ describe('api.getBlob: a stalled body', () => {
 		vi.stubGlobal('fetch', () => Promise.resolve(s.response));
 		const ctrl = new AbortController();
 		const p = api
-			.getBlob('/v1/x/export', 'text/csv', { signal: ctrl.signal })
+			.getFile('/v1/x/export', 'text/csv', { signal: ctrl.signal })
 			.catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(5_000);
 		ctrl.abort(new DOMException('navigated away', 'AbortError'));
@@ -119,13 +124,13 @@ describe('api.getBlob: a stalled body', () => {
 	it('an error body is read under the normal deadline, not left open for ever', async () => {
 		const s = stalled('{"error":"for', 403);
 		vi.stubGlobal('fetch', () => Promise.resolve(s.response));
-		const p = api.getBlob('/v1/x/export', 'text/csv').catch((e: unknown) => e);
+		const p = api.getFile('/v1/x/export', 'text/csv').catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS + 1_000);
 		expect(await p).toBeInstanceOf(TimeoutError);
 	});
 });
 
-describe('api.getBlob: caps on the whole body', () => {
+describe('api.getFile: caps on the whole body', () => {
 	const enc = new TextEncoder();
 	/** A body that sends `chunk` every `everyMs`, for ever, and records that it was cancelled. */
 	function dripping(everyMs: number, chunk: string) {
@@ -155,7 +160,7 @@ describe('api.getBlob: caps on the whole body', () => {
 	it('a body that drips for ever (never idle for 30 s) is stopped at 10 minutes: DownloadTooLongError, stream cancelled', async () => {
 		const d = dripping(20_000, 'x');
 		vi.stubGlobal('fetch', () => Promise.resolve(d.response));
-		const p = api.getBlob('/v1/x/export', 'text/csv').catch((e: unknown) => e);
+		const p = api.getFile('/v1/x/export', 'text/csv').catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(DOWNLOAD_MAX_DURATION_MS - 1_000);
 		expect(d.wasCancelled()).toBe(false);
 		await vi.advanceTimersByTimeAsync(2_000);
@@ -171,7 +176,7 @@ describe('api.getBlob: caps on the whole body', () => {
 		const short = dripping(1_000, 'x');
 		vi.stubGlobal('fetch', () => Promise.resolve(short.response));
 		const p = api
-			.getBlob('/v1/x/export', 'text/csv', { maxDownloadMs: 5_000 })
+			.getFile('/v1/x/export', 'text/csv', { maxDownloadMs: 5_000 })
 			.catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(5_500);
 		expect(await p).toBeInstanceOf(DownloadTooLongError);
@@ -185,20 +190,20 @@ describe('api.getBlob: caps on the whole body', () => {
 			}
 		});
 		vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
-		const q = api.getBlob('/v1/x/export', 'text/csv', { maxDownloadMs: Infinity });
+		const q = api.getFile('/v1/x/export', 'text/csv', { maxDownloadMs: Infinity });
 		for (let i = 0; i < 40; i++) {
 			await vi.advanceTimersByTimeAsync(20_000); // 800 s: past the default cap
 			controller.enqueue(enc2.encode('r'));
 		}
 		controller.close();
-		expect((await q).size).toBe(40);
+		expect((await q).blob.size).toBe(40);
 	});
 
 	it('a body past the byte cap is stopped: DownloadTooLargeError (a different name), stream cancelled', async () => {
 		const d = dripping(1_000, 'abcdef');
 		vi.stubGlobal('fetch', () => Promise.resolve(d.response));
 		const p = api
-			.getBlob('/v1/x/export', 'text/csv', { maxDownloadBytes: 10 })
+			.getFile('/v1/x/export', 'text/csv', { maxDownloadBytes: 10 })
 			.catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(3_000); // 18 bytes
 		const err = await p;
@@ -211,7 +216,56 @@ describe('api.getBlob: caps on the whole body', () => {
 
 	it('a body exactly at the byte cap still arrives', async () => {
 		vi.stubGlobal('fetch', () => answer('text/csv', '0123456789'));
-		const blob = await api.getBlob('/v1/x/export', 'text/csv', { maxDownloadBytes: 10 });
+		const { blob } = await api.getFile('/v1/x/export', 'text/csv', { maxDownloadBytes: 10 });
 		expect(blob.size).toBe(10);
+	});
+});
+
+describe('api.getFile: the name Go sent', () => {
+	const named = (disposition?: string) => {
+		vi.stubGlobal('fetch', () =>
+			Promise.resolve(
+				new Response('a', {
+					status: 200,
+					headers: disposition ? { 'content-disposition': disposition } : {}
+				})
+			)
+		);
+		return api.getFile('/v1/x/export', 'text/csv');
+	};
+
+	it('returns the bytes typed as asked and the name Go sent', async () => {
+		const file = await named('attachment; filename="leads-2026-12-19.csv"');
+		expect(file.name).toBe('leads-2026-12-19.csv');
+		expect(file.blob.type).toBe('text/csv');
+	});
+
+	it.each([
+		['attachment; filename="a.csv"; filename*=UTF-8\'\'b%20c.csv', 'b c.csv'],
+		['attachment; filename="../..\\\\etc/passwd"', 'passwd'],
+		["attachment; filename*=UTF-8''..%2F..%2Fx.csv", 'x.csv'],
+		["attachment; filename*=UTF-8''%E0%A4; filename=ok.csv", 'ok.csv']
+	])('reads %s as %s', async (disposition, name) => {
+		expect((await named(disposition)).name).toBe(name);
+	});
+
+	it.each([undefined, 'attachment', 'attachment; filename=".."'])(
+		'without a usable Content-Disposition (%s) names nothing',
+		async (disposition) => {
+			expect((await named(disposition)).name).toBeUndefined();
+		}
+	);
+
+	it('a body cut mid-stream throws NetworkError', async () => {
+		const stream = new ReadableStream<Uint8Array>({
+			start(c) {
+				c.enqueue(new TextEncoder().encode('a,b'));
+			},
+			pull(c) {
+				c.error(new TypeError('terminated'));
+			}
+		});
+		vi.stubGlobal('fetch', () => Promise.resolve(new Response(stream, { status: 200 })));
+		await expect(api.getFile('/v1/x/export', 'text/csv')).rejects.toBeInstanceOf(NetworkError);
 	});
 });
