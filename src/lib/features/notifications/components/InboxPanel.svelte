@@ -138,6 +138,10 @@
 
 	<!-- what the last action did, said once and politely -->
 	<p role="status" class="sr-only">{status}</p>
+	<!-- the filtered-empty state, in a region that outlives it so it is read -->
+	<p role="status" class="sr-only">
+		{kind !== null && shown.length === 0 ? $_('notifications.filter.none') : ''}
+	</p>
 
 	{#if (phase === 'ready' && loadedKinds.size > 1) || kind !== null}
 		<div class="px-1">

@@ -12,6 +12,8 @@ const catalogue = globSync('src/routes/(dev)/styleguide/**/*.svelte')
 describe('the styleguide draws the shared pieces of the page rebuild', () => {
 	it.each([
 		'ListPane',
+		// the pane's head: ListPane, the Targets tree and the set-targets grid (W3 lists 6c review)
+		'PaneHeader',
 		'HandoverDialog',
 		'TransferResult',
 		'SettingsFrame',

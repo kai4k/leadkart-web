@@ -396,7 +396,9 @@ test.describe('Targets', () => {
 		await list.getByRole('button', { name: 'Filters' }).click();
 		await list.getByLabel('Achievement').selectOption({ label: 'Target met' });
 		await expect(page).toHaveURL(/band=above/);
-		await expect(list.getByText('No targets match these filters')).toBeVisible();
+		await expect(
+			list.getByRole('heading', { name: 'No targets match these filters' })
+		).toBeVisible();
 		await list.getByRole('button', { name: 'Clear filters' }).click();
 		await expect(page).not.toHaveURL(/band=/);
 		await expect(rows).toHaveCount(3);
@@ -411,6 +413,19 @@ test.describe('Targets', () => {
 		await page.getByRole('option', { name: /Bina Shah/ }).click();
 		await expect(rows).toHaveCount(1);
 		await expect(page).not.toHaveURL(new RegExp(BINA));
+
+		// the search and the team stay out of the URL: Back from another page brings them back
+		const search = list.getByRole('searchbox', { name: 'Search targets by name' });
+		await search.fill('zzz');
+		await expect(rows).toHaveCount(0); // the box has handed its text to the list
+		await page.getByRole('link', { name: 'Set targets' }).click();
+		await expect(page.getByTestId('set-targets')).toBeVisible();
+		await page.goBack();
+		await expect(search).toHaveValue('zzz');
+		await expect(rows).toHaveCount(0);
+		await search.fill('');
+		await expect(rows).toHaveCount(1); // the team alone
+		await expect(rows).toContainText('Bina Shah');
 	});
 
 	for (const screen of SCREEN_SAMPLES) {

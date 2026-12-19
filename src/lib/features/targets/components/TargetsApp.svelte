@@ -14,12 +14,12 @@
 	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
-	import { ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import { ListRow, ListToolbar, PaneHeader } from '#lib/components/data/index.ts';
 	import type { FilterBarField, MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
-	import { AppPebble, Badge, Button, EmptyState, Progress } from '#lib/components/ui/index.ts';
-	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { Badge, Button, EmptyState, Progress } from '#lib/components/ui/index.ts';
 	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { createListState, createPaneSelection, type ListState } from '#lib/hooks/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
@@ -66,10 +66,11 @@
 
 	const sections = $derived(
 		TARGET_VIEWS.filter((v) => v !== 'set' || maySet).map((v) => ({
+			// month and quarter read the same list, so the band and sort in the query go along
 			href:
 				v === 'set'
 					? resolve('/(app)/reports/targets/set')
-					: resolve('/(app)/reports/targets/[view=targetview]', { view: v }),
+					: resolve('/(app)/reports/targets/[view=targetview]', { view: v }) + page.url.search,
 			label: $_('targets.views.view', { values: { view: v } })
 		}))
 	);
@@ -103,6 +104,16 @@
 			search: list.search.value,
 			sort: list.sort.value
 		});
+	const shown = $derived(board.data ? rowsOf(board.data.nodes) : []);
+	// why the list shows no row although the tree has some ('' while it shows one): a member picked for the team filter
+	// need not be in the caller's tree
+	const noMatch = $derived.by(() => {
+		if (!board.data?.nodes.length || shown.length > 0) return '';
+		const team = list.page?.values.team;
+		return team && !board.data.nodes.some((n) => n.membership_id === team)
+			? $_('targets.empty.outsideTeam')
+			: $_('targets.empty.filtered');
+	});
 	function clearFilters() {
 		list.search.value = '';
 		list.page?.clearAll();
@@ -122,19 +133,14 @@
 
 {#snippet treeList()}
 	<section aria-label={heading} class="flex h-full min-h-0 flex-col" data-testid="targets-list">
-		<!-- ListPane's header: an open filter bar scrolls inside it and never takes more than 60% of the pane -->
-		<header
-			class="bg-card border-border flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b p-3"
-		>
-			<div class="flex items-center gap-2">
-				<AppPebble app="reports" icon={APP_ICONS.reports} size="xs" />
-				<h2 class="h6 min-w-0 flex-1 truncate">{heading}</h2>
+		<PaneHeader app="reports" title={heading}>
+			{#snippet action()}
 				{#if board.data}
 					<Badge size="sm" variant="neutral">
 						{$_('targets.basis', { values: { basis: board.data.basis } })}
 					</Badge>
 				{/if}
-			</div>
+			{/snippet}
 			<ListToolbar
 				search={{
 					value: list.search.value,
@@ -146,7 +152,9 @@
 				pageFilters={list.page}
 				sort={list.sort}
 			/>
-		</header>
+		</PaneHeader>
+		<!-- outlives the rows: a live region that mounts with its text is often not read -->
+		<p class="sr-only" role="status">{noMatch}</p>
 		<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto">
 			<QueryState query={board} noun="targets" isEmpty={(b) => b.nodes.length === 0}>
 				{#snippet empty()}
@@ -156,53 +164,50 @@
 						description={$_('targets.empty.description')}
 					/>
 				{/snippet}
-				{#snippet children(b)}
-					{@const shown = rowsOf(b.nodes)}
-					{#if shown.length === 0}
-						<EmptyState icon={TrendingUp} title={$_('targets.empty.filtered')}>
-							{#snippet action()}
-								<Button size="sm" variant="secondary" onclick={clearFilters}>
-									{$_('list.clearFilters')}
-								</Button>
-							{/snippet}
-						</EmptyState>
-					{/if}
-					<ul class="m-0 list-none p-0">
-						{#each shown as { node, depth } (node.membership_id)}
-							{@const row = targetRow(node, share)}
-							<li data-testid={`target-row-${node.membership_id}`}>
-								<div class="tree-level" style:--depth={depth}>
-									<ListRow
-										onclick={() => selection.open(node.membership_id)}
-										current={node.membership_id === selection.id}
-									>
-										{#snippet title()}{row.name}{/snippet}
-										{#snippet sub()}{row.toGoLabel === null
-												? $_('targets.row.noTarget')
-												: $_('targets.row.toGo', { values: { amount: row.toGoLabel } })}{/snippet}
-										{#snippet amount()}{row.percent === null
-												? ''
-												: $_('targets.row.percent', { values: { percent: row.percent } })}{/snippet}
-									</ListRow>
-									{#if row.targetPaise !== null && row.targetPaise > 0}
-										<div class="px-3 pb-2">
-											<Progress
-												variant="meter"
-												layout="inline"
-												label={$_('targets.row.ofTarget', {
-													values: { achieved: row.achievedLabel, target: row.targetLabel }
-												})}
-												value={row.achievedPaise}
-												max={row.targetPaise}
-												valueLabel={$_('targets.row.percent', { values: { percent: row.percent } })}
-											/>
-										</div>
-									{/if}
-								</div>
-							</li>
-						{/each}
-					</ul>
-				{/snippet}
+				{#if noMatch}
+					<EmptyState icon={TrendingUp} title={noMatch}>
+						{#snippet action()}
+							<Button size="sm" variant="secondary" onclick={clearFilters}>
+								{$_('list.clearFilters')}
+							</Button>
+						{/snippet}
+					</EmptyState>
+				{/if}
+				<ul class="m-0 list-none p-0">
+					{#each shown as { node, depth } (node.membership_id)}
+						{@const row = targetRow(node, share)}
+						<li data-testid={`target-row-${node.membership_id}`}>
+							<div class="tree-level" style:--depth={depth}>
+								<ListRow
+									onclick={() => selection.open(node.membership_id)}
+									current={node.membership_id === selection.id}
+								>
+									{#snippet title()}{row.name}{/snippet}
+									{#snippet sub()}{row.toGoLabel === null
+											? $_('targets.row.noTarget')
+											: $_('targets.row.toGo', { values: { amount: row.toGoLabel } })}{/snippet}
+									{#snippet amount()}{row.percent === null
+											? ''
+											: $_('targets.row.percent', { values: { percent: row.percent } })}{/snippet}
+								</ListRow>
+								{#if row.targetPaise !== null && row.targetPaise > 0}
+									<div class="px-3 pb-2">
+										<Progress
+											variant="meter"
+											layout="inline"
+											label={$_('targets.row.ofTarget', {
+												values: { achieved: row.achievedLabel, target: row.targetLabel }
+											})}
+											value={row.achievedPaise}
+											max={row.targetPaise}
+											valueLabel={$_('targets.row.percent', { values: { percent: row.percent } })}
+										/>
+									</div>
+								{/if}
+							</div>
+						</li>
+					{/each}
+				</ul>
 			</QueryState>
 		</div>
 	</section>

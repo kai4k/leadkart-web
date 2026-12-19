@@ -239,11 +239,14 @@ export const pastMonths = (cal: TargetCalendar): Period[] =>
 
 export type TargetBand = 'below' | 'on_track' | 'above';
 
-/** Below 80 %, on track 80 to 99 %, met from 100 %; a row with no target is in no band. */
-export function achievementBand(percent: number | null): TargetBand | null {
-	if (percent === null) return null;
-	if (percent >= 100) return 'above';
-	return percent >= 80 ? 'on_track' : 'below';
+/**
+ * Below 80 %, on track from 80 %, met from the full target; a row with no target is in no band. The raw amounts
+ * decide: a rounded percent would call 99.6 % met.
+ */
+export function achievementBand(achieved: number, target: number | null): TargetBand | null {
+	if (target === null || target <= 0) return null;
+	if (achieved >= target) return 'above';
+	return achieved * 100 >= target * 80 ? 'on_track' : 'below';
 }
 
 /**
@@ -264,17 +267,19 @@ export function targetList(
 	}
 	const base = scope[0]?.depth ?? 0;
 	const term = by.search.trim().toLowerCase();
-	const percent = (n: TargetNode) => percentOf(n.team_achieved_paise, n.team_target_paise);
+	// the share of the target, -1 without one (those sort last)
+	const ratio = (n: TargetNode) =>
+		n.team_target_paise ? n.team_achieved_paise / n.team_target_paise : -1;
 	const flat = Boolean(by.band || term) || by.sort !== 'team:asc';
 	const kept = scope.filter(
 		(n) =>
-			(!by.band || achievementBand(percent(n)) === by.band) &&
+			(!by.band || achievementBand(n.team_achieved_paise, n.team_target_paise) === by.band) &&
 			(!term || n.name.toLowerCase().includes(term))
 	);
 	const byName = (a: TargetNode, b: TargetNode) => a.name.localeCompare(b.name);
 	if (by.sort === 'name:asc') kept.sort(byName);
 	if (by.sort === 'achievement:desc') {
-		kept.sort((a, b) => (percent(b) ?? -1) - (percent(a) ?? -1) || byName(a, b));
+		kept.sort((a, b) => ratio(b) - ratio(a) || byName(a, b));
 	}
 	return kept.map((node) => ({ node, depth: flat ? 0 : node.depth - base }));
 }

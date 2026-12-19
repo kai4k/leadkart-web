@@ -191,9 +191,12 @@ export function formatPeriodLong(period: string): string {
 	return formatMonthLong(new Date(year, month - 1, 1));
 }
 
-/** How much of `whole` is `part`, in whole percent (112 reads 112, never capped); `null` without a positive whole. */
+/**
+ * How much of `whole` is `part`, in whole percent rounded down (99.6 % is not the target met; 112 reads 112, never
+ * capped); `null` without a positive whole.
+ */
 export function percentOf(part: number, whole: number | null | undefined): number | null {
-	return whole == null || whole <= 0 ? null : Math.round((part / whole) * 100);
+	return whole == null || whole <= 0 ? null : Math.floor((part * 100) / whole);
 }
 /** "24 Nov". */
 export const formatDayMonth = (date: Date): string => dayMonthFmt.format(date);

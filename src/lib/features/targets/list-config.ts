@@ -9,7 +9,7 @@ import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 export type TargetsUrl = { band?: string };
 export type TargetsPage = { team?: string };
 
-export const TARGET_FILTER_FIELDS: FilterBarField[] = [
+const TARGET_FILTER_FIELDS: FilterBarField[] = [
 	{
 		key: 'band',
 		label: 'Achievement',

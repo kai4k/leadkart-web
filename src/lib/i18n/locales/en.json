@@ -1873,7 +1873,8 @@
 		"empty": {
 			"title": "No targets yet",
 			"description": "Targets of your team appear here once they are set.",
-			"filtered": "No targets match these filters"
+			"filtered": "No targets match these filters",
+			"outsideTeam": "That member is not in your targets tree"
 		},
 		"pick": {
 			"title": "Pick a member",
