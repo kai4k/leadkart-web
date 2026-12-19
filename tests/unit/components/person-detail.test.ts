@@ -5,12 +5,32 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import type { QueryClient } from '@tanstack/svelte-query';
 
 // the memberships answer: `ok` (default), still `pending`, or `failed`
 const m = vi.hoisted(() => ({
 	state: 'ok' as 'ok' | 'pending' | 'failed',
 	me: 'someone-else',
-	reset: vi.fn()
+	superUser: false,
+	// the company of the second membership: the operator's own (`U(700)`) makes the person LeadKart staff
+	otherTenant: '',
+	reset: vi.fn(),
+	stepUp: vi.fn(),
+	qc: undefined as unknown as QueryClient
+}));
+// the dialog's "Confirm it's you" is the real createStepUp: a real mutation on a real client, Go's call faked
+vi.mock('@tanstack/svelte-query', async (importOriginal) =>
+	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
+		await importOriginal(),
+		() => m.qc,
+		{},
+		{ swallowRejections: true }
+	)
+);
+vi.mock('#lib/features/auth/api.ts', () => ({ stepUp: m.stepUp }));
+vi.mock('#lib/features/auth/api', () => ({ stepUp: m.stepUp }));
+vi.mock('#lib/api/capabilities-refresh.ts', () => ({
+	refreshCapabilities: () => Promise.resolve()
 }));
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
@@ -44,7 +64,7 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 								tenant_slug: 'sunrise',
 								status: 'active'
 							},
-							{ membership_id: U(11), tenant_id: U(999), status: 'active' }
+							{ membership_id: U(11), tenant_id: m.otherTenant || U(999), status: 'active' }
 						]
 					}
 	}),
@@ -67,9 +87,11 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	session: {
 		can: () => true,
 		get principal() {
-			return { personId: m.me };
+			return { personId: m.me, tenantId: U(700) };
 		},
-		capabilities: {}
+		get capabilities() {
+			return { is_super_user: m.superUser };
+		}
 	}
 }));
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
@@ -98,6 +120,8 @@ vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/operator/persons'), state: {}, data: {} }
 }));
 
+import { ApiError } from '#lib/api/errors.ts';
+import { createQueryClient } from '#lib/api/query-client.ts';
 import PersonDetail from '#lib/features/operator/people/components/PersonDetail.svelte';
 
 let target: HTMLElement;
@@ -110,7 +134,11 @@ function open() {
 beforeEach(() => {
 	m.state = 'ok';
 	m.me = 'someone-else';
+	m.superUser = false;
+	m.otherTenant = '';
 	m.reset.mockReset().mockResolvedValue(null);
+	m.stepUp.mockReset().mockResolvedValue(undefined);
+	m.qc = createQueryClient();
 	target = document.body.appendChild(document.createElement('div'));
 	open();
 });
@@ -186,6 +214,57 @@ describe('PersonDetail two-step sign-in reset', () => {
 		await vi.waitFor(() =>
 			expect(m.reset).toHaveBeenCalledWith({ id: U(1), reason: 'Lost their phone, ticket 4412' })
 		);
+	});
+
+	const confirm = () =>
+		[...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find(
+			(b) => b.textContent?.trim() === 'Reset two-step sign-in'
+		)!;
+	const type = (selector: string, value: string) => {
+		const field = document.querySelector<HTMLInputElement>(selector)!;
+		field.value = value;
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	const refusal = () =>
+		ApiError.fromResponse(new Response(null, { status: 403 }), { error: 'step_up_required' });
+
+	it('a step_up_required refusal asks for the code, then confirms it and resets again', async () => {
+		m.reset.mockRejectedValueOnce(refusal());
+		action()!.click();
+		flushSync();
+		type('textarea[name="reason"]', 'Lost their phone, ticket 4412');
+		confirm().click();
+		await vi.waitFor(() =>
+			expect(document.querySelector('input[name="step_up_code"]')).not.toBeNull()
+		);
+		const dialog = () => document.querySelector('[role="alertdialog"]')!.textContent;
+		expect(dialog()).not.toContain('You cannot reset');
+		expect(dialog()).not.toContain('was not reset');
+		await vi.waitFor(() => expect(confirm().disabled).toBe(false));
+		type('input[name="step_up_code"]', '123456');
+		confirm().click();
+		await vi.waitFor(() => expect(m.reset).toHaveBeenCalledTimes(2));
+		expect(m.stepUp).toHaveBeenCalledWith('123456');
+		expect(m.stepUp.mock.invocationCallOrder[0]).toBeLessThan(m.reset.mock.invocationCallOrder[1]!);
+	});
+
+	it("another staff member's factor is offered to a super user only (Go: insufficient_rank)", () => {
+		m.otherTenant = U(700);
+		open();
+		expect(action()).toBeUndefined();
+		m.superUser = true;
+		open();
+		expect(action()).toBeDefined();
+	});
+
+	it('is not offered before the companies say who is staff, except to a super user', () => {
+		m.state = 'pending';
+		open();
+		expect(action()).toBeUndefined();
+		m.superUser = true;
+		open();
+		expect(action()).toBeDefined();
 	});
 
 	it('the reset action is hidden on oneself', () => {
