@@ -4,8 +4,10 @@
  * repeated id, so a chunk, a payment or a call sent again after a lost answer is not written twice. Go scopes the replay to the verified caller (person, membership,
  * tenant, session, method and path), so a browser-chosen id only ever replays that caller's own answer.
  *
- * Forwarded ONLY on the PUT of the company's distribution rules and on a POST to a path ending `/bulk` or `/bulk/retry` (one held row landed again, which Go keys on its
- * own id), one of the three bulk changes on leads, a marketplace purchase or checkout (their answers hold no secret), or to one of MONEY_WRITES, and only when the value is a UUID. Every other route keeps dropping it: a replayed
+ * Forwarded ONLY on the PUT of the company's distribution rules and on a POST to a path ending `/bulk` or `/bulk/retry`
+ * (one held row landed again, which Go keys on its own id), one of the bulk changes on leads or medicines, the bulk
+ * consignment-note dispatch, a marketplace purchase or checkout (their answers hold no secret), or to one of
+ * MONEY_WRITES, and only when the value is a UUID. Every other route keeps dropping it: a replayed
  * 2xx elsewhere (a reactivation, an activation) could show a temporary password twice.
  */
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -19,6 +21,11 @@ const BULK_TAILS = [
 	'crm/leads/stage-changes',
 	'crm/leads/temperature-changes',
 	'crm/leads/reminder-additions',
+	// the medicines' bulk deactivate and reactivate (Go 5bn): the replayed answer is a count and the skipped ids
+	'inventory/products/deactivations',
+	'inventory/products/reactivations',
+	// many consignment notes marked dispatched at once (Go 5bp)
+	'dispatch/consignment-notes/dispatches',
 	// a marketplace purchase (Go BFF 5aw): a retry after a lost answer replays the stored 201, never a second buy
 	'marketplace/purchases',
 	// and the whole cart (5bi): the same checkout sent again answers the first answer

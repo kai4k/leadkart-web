@@ -38,8 +38,12 @@
 		validateOn,
 		errorLines,
 		says,
-		done
-	}: FormSurfaceProps<S, R> = $props();
+		done,
+		side = 'right'
+	}: FormSurfaceProps<S, R> & {
+		/** `'bottom'`: the sheet rises from the foot of the screen (a phone's form over its bulk bar). */
+		side?: 'right' | 'bottom';
+	} = $props();
 
 	// Mod Enter saves (FormSurfaceForm), Escape closes: the keys of a page with a form open
 	useShortcuts(() => (open ? ['form-save', 'form-close'] : []));
@@ -65,7 +69,7 @@
 	onHeld={surface.ask}
 	{onOpenChange}
 >
-	<Sheet.Content {size}>
+	<Sheet.Content {size} {side} class={side === 'bottom' ? 'max-h-[90dvh]' : undefined}>
 		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>{title}</Sheet.Title>
 			{#if description}<Sheet.Description>{description}</Sheet.Description>{/if}

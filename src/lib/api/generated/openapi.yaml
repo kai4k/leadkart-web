@@ -5252,27 +5252,52 @@ paths:
         Returns the caller's company products: the ACTIVE ones by default, `?status=inactive` for the
         inactive ones and `?status=all` for both (products are never deleted, ADR 0073). The first page
         (no `cursor`) also carries `status_counts`.
-        The order is fixed: newest first, (created_at, id) DESC, keyset
-        paginated with `cursor` and `page_size`; there is no `sort`
-        parameter. Every item carries its stock totals and earliest expiry
+        On the shared list grammar (ADR 0089): `sort` (default `created:desc`, newest first), then id. The
+        other orders are `name:asc` (case and outer spaces ignored), `on_hand:desc`, `on_hand:asc`,
+        `nearest_expiry:asc` (medicines with nothing to expire last) and `stock_value:desc`. The stock orders
+        read a projection of the batches that follows a stock change by a moment; the figures on each row are
+        live. A read that spends the list scan budget before the page fills answers a short page with
+        `has_more` and a `next_cursor`. The
+        answer's `sort` is the one applied and a `cursor` of one sort is refused for another. Keyset
+        paginated with `cursor` and `page_size`.
+        Every item carries its stock totals and earliest expiry
         (see `ProductDto`), read in the same statement as the page. Filters
         narrow the result set and combine with AND. "Today" is the current
         UTC date; a batch is expired when its expiry date is today or
         earlier.
+
+        Refusals this list adds to the shared ones: 400 `invalid_status_filter` (`status` is not active,
+        inactive or all); `invalid_missing_filter` (a `missing` value that names no gap); `invalid_query` (a
+        `search`, `dosage_form` or `manufacturer` holding the NUL character, or a `category`, `low_stock`,
+        `quarantined` or `expiring_within_days` value the server cannot read, named in
+        `errors{<param>: [<rule>]}`).
+      x-list-key: inventory.products
       parameters:
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['created:desc', 'name:asc', 'on_hand:desc', 'on_hand:asc', 'nearest_expiry:asc', 'stock_value:desc']
+            default: 'created:desc'
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/PageSize' }
         - { $ref: '#/components/parameters/StatusFilter' }
         - name: dosage_form
           in: query
           required: false
-          schema: { type: string }
-          description: Exact match on `dosage_form`, case-insensitive, trimmed.
+          schema: { type: array, maxItems: 25, items: { type: string, maxLength: 50 } }
+          style: form
+          explode: true
+          description: 'Exact match on `dosage_form`, case-insensitive, trimmed. Repeat the parameter for several values (at most 25, `too_many_values`). Too long: 400 `invalid_query` naming it `too_long`.'
         - name: manufacturer
           in: query
           required: false
-          schema: { type: string }
-          description: Exact match on `manufacturer`, case-insensitive, trimmed.
+          schema: { type: array, maxItems: 25, items: { type: string, maxLength: 200 } }
+          style: form
+          explode: true
+          description: 'Exact match on `manufacturer`, case-insensitive, trimmed. Repeat the parameter for several values (at most 25, `too_many_values`). Too long: 400 `invalid_query` naming it `too_long`.'
         - name: search
           in: query
           required: false
@@ -5281,8 +5306,10 @@ paths:
         - name: category
           in: query
           required: false
-          schema: { type: string, maxLength: 64 }
-          description: 'Exact match on `product_category`, case-insensitive, trimmed. One category. 400 `invalid_query`, `errors.category`: `too_long` (over 64 characters), `invalid_characters` (holds the NUL character).'
+          schema: { type: array, maxItems: 25, items: { type: string, maxLength: 64 } }
+          style: form
+          explode: true
+          description: 'Exact match on `product_category`, case-insensitive, trimmed. Repeat the parameter for several categories (at most 25, `too_many_values`). 400 `invalid_query`, `errors.category`: `too_long` (over 64 characters), `invalid_characters` (holds the NUL character).'
         - name: low_stock
           in: query
           required: false
@@ -5298,6 +5325,35 @@ paths:
           required: false
           schema: { type: integer, minimum: 0, maximum: 36500 }
           description: 'Only products with a SELLABLE batch holding stock whose LAST SELLABLE DAY (not the printed expiry) is on or before the business day plus this many days; the bound is inclusive. 400 `invalid_query`, `errors.expiring_within_days`: `invalid_type` (not an integer), `too_small` (below 0), `too_large` (above 36500).'
+        - name: schedule
+          in: query
+          required: false
+          schema: { type: array, maxItems: 25, items: { type: string, format: uuid } }
+          style: form
+          explode: true
+          description: 'Only the products on one of these entries of the company drug schedule list; repeat for several. A value that is not an id: 400 `invalid_filter`.'
+        - name: gst_rate
+          in: query
+          required: false
+          schema: { type: array, maxItems: 25, items: { type: string, format: uuid } }
+          style: form
+          explode: true
+          description: 'Only the products on one of these entries of the company GST rate list; repeat for several. A value that is not an id: 400 `invalid_filter`.'
+        - name: hsn
+          in: query
+          required: false
+          schema: { type: string, pattern: '^[0-9]{1,8}$' }
+          description: 'Only the products whose `hsn_code` starts with these digits. Anything else, or a repeated parameter: 400 `invalid_filter`.'
+        - name: out_of_stock
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: '`true`: only products with no sellable unit. Any value but `true` or `false`: 400 `invalid_filter`.'
+        - name: own_brand
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: '`true`: only the company''s own brands. Any value but `true` or `false`: 400 `invalid_filter`.'
         - name: missing
           in: query
           required: false
@@ -5311,7 +5367,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListProductsResponse' }
-        '400': { description: "`invalid_status_filter` — `status` is not active, inactive or all; `invalid_cursor` — a malformed cursor, or a cursor of another company; `invalid_query` — a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_missing_filter` — a `missing` value that names no gap; `invalid_page_size` — `page_size` is not a positive integer", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5380,6 +5436,88 @@ paths:
         '409': { description: "`import_conflict`: the company changed under the commit; nothing was written", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '413': { description: "`import_chunk_too_large`: the body is over 1 MiB; send fewer rows", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/inventory/batches:
+    get:
+      tags: [inventory]
+      summary: Every batch of the company (the batch register)
+      description: |
+        On the shared list grammar (ADR 0089): `sort` (default `expiry:asc`, soonest printed expiry first and the batches
+        without one last; `quantity:desc`, most units on hand first; `received:desc`, newest batch first), then id; the
+        answer's `sort` is the one applied and a `cursor` of one sort is refused for another (`invalid_cursor`). Filters,
+        all combining: `product_id`; `status` (ONE of `sellable`, `quarantined`, `expired`, `all`): `sellable` is a batch with a number and an MRP,
+        inside the company's expiry cut-off, `expired` a batch whose printed month is over, `quarantined` one holding
+        units set apart; `has_stock`; `expiring_within_days` (the last sellable day is on or before the business day plus that many days, as on `GET /inventory/products`; batches already past it are included);
+        `expiry_from` / `expiry_to` (inclusive); `maker` and `q` (starts-with, any case) over the manufacturer's name and
+        the batch number. The list is a walk of the sort's index under the list scan budget (1,000 index rows a request):
+        under a sparse filter a page may be short, even empty, with `has_more: true`; keep asking while `has_more` is
+        true. Gate `inventory.stock.read`.
+      x-list-key: inventory.batches
+      x-required-permissions: [inventory.stock.read]
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['expiry:asc', 'quantity:desc', 'received:desc']
+            default: 'expiry:asc'
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [sellable, quarantined, expired, all] } }
+        - { name: has_stock, in: query, required: false, schema: { type: boolean } }
+        - { name: expiring_within_days, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 36500 } }
+        - { name: expiry_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: expiry_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: maker, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: A page of batches, content: { application/json: { schema: { $ref: '#/components/schemas/ListBatchRegisterResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/inventory/movements:
+    get:
+      tags: [inventory]
+      summary: The stock movements of the whole company (the movement register)
+      description: |
+        On the shared list grammar (ADR 0089): `sort` (default `occurred:desc`, newest first; `occurred:asc`, oldest first),
+        then id; the answer's `sort` is the one applied and a `cursor` of one sort is refused for another (`invalid_cursor`).
+        Filters, all combining: `type` (repeat for several); `product_id`; `batch_id`; `occurred_from` / `occurred_to`
+        (the company's business days, both inclusive). The list is a walk of an index under the list scan budget (1,000
+        index rows a request): under a sparse filter a page may be short, even empty, with `has_more: true`; keep asking
+        while `has_more` is true. Gate `inventory.stock.read`.
+      x-list-key: inventory.movements
+      x-required-permissions: [inventory.stock.read]
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['occurred:desc', 'occurred:asc']
+            default: 'occurred:desc'
+        - { name: type, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [inbound, outbound, adjustment, reservation, release, quarantine, release_quarantine, write_off, return_to_maker] } } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: batch_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: occurred_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: occurred_to, in: query, required: false, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: A page of movements, content: { application/json: { schema: { $ref: '#/components/schemas/ListMovementRegisterResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/inventory/batches/bulk:
     post:
@@ -5613,6 +5751,64 @@ paths:
         '400': { $ref: '#/components/responses/TenantScopeInvalid' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/inventory/products/deactivations:
+    post:
+      tags: [inventory]
+      summary: Make the selected medicines inactive
+      description: |
+        Up to 200 `product_ids`, counted after de-duplication. Each goes through the same rule as
+        `POST /inventory/products/{productId}/deactivate`, in its own transaction with its own event.
+        One already inactive is skipped as `unchanged`, one not in the company as `product_not_found`.
+        Retried with the same `X-Command-Id` it replays the stored answer. Gate `inventory.catalog.manage`.
+
+        Answers: 400 `invalid_body`, `invalid_selection` (no ids), `invalid_id`, `too_many_products`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkProductsRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: How many changed and which were skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkProductsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/inventory/products/reactivations:
+    post:
+      tags: [inventory]
+      summary: Make the selected medicines active again
+      description: |
+        The reverse of `deactivations`, with the same limits, skip codes and answers. Gate
+        `inventory.catalog.manage`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkProductsRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: How many changed and which were skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkProductsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/inventory/product-categories:
     get:
@@ -7176,13 +7372,33 @@ paths:
         none, or when the order is outside the caller's orders scope). `order_id` with any list
         parameter (`status`, `cursor`, `page_size`, even empty) is 400 `invalid_filter`.
 
-        Without `order_id`: the list of notes, newest first (keyset on `(created_at, id)` DESC,
-        ADR 0038), optionally of one `status`. A note follows its order's lead scope (ADR 0076 N-9):
+        Without `order_id`: the list of notes on the shared list grammar (ADR 0089): `sort` (`created:desc`, newest
+        first, then id; `dispatched:desc`, newest dispatch first; `expected_delivery:asc`, soonest expected first; under
+        both the notes without that date come last. The answer's `sort` is the one applied; a cursor keeps to its
+        sort). Filters, all combining: `status`, `carrier`,
+        `failure_reason` (each repeatable; `failure_reason` matches the reason as recorded, a courier's words or a
+        refusal code); `created_from` / `created_to`, `dispatched_from` / `dispatched_to` (the company's business days,
+        both inclusive); `owner` (repeatable) / `team`, the order's lead owner (inside the caller's scope; `owner=none`
+        is refused); `docket` (starts-with, any case, at least 3 characters); `customer` (starts-with over the
+        customer's name, at least 3 characters; `400 customer_query_too_broad` over too many). A `docket` start that matches more than
+        2000 notes is `400 search_too_broad`. The company-wide list is a
+        walk under the list scan budget (1,000 index rows a request): under a sparse filter a page may be short, even
+        empty, with `has_more: true`; keep asking while `has_more` is true. A note follows its order's lead scope
+        (ADR 0076 N-9):
         `orders.orders.read_all` (dispatch, accounts, owners) lists every note of the company,
         `read_team` the notes of the orders of the caller's team's leads, otherwise those of the
         caller's own leads; a note outside the scope is not listed. A read, never `204`. Gate
         `dispatch.consignment_notes.read`.
+      x-list-key: dispatch.consignment_notes
       parameters:
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['created:desc', 'dispatched:desc', 'expected_delivery:asc']
+            default: 'created:desc'
         - name: order_id
           in: query
           required: false
@@ -7190,8 +7406,20 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { type: string, enum: [pending, dispatching, dispatch_failed, dispatched, in_transit, delivered, failed, withdrawn] }
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string, enum: [pending, dispatching, dispatch_failed, dispatched, in_transit, delivered, failed, withdrawn] } }
           description: "List only (with `order_id`: 400 `invalid_filter`). Any other value is 400 `invalid_status_filter`."
+        - { name: carrier, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string } } }
+        - { name: failure_reason, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string } } }
+        - { name: owner, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string } } }
+        - { name: created_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: created_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: dispatched_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: dispatched_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: team, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: docket, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 } }
+        - { name: customer, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/PageSize' }
         - $ref: '#/components/parameters/XTenantId'
@@ -7205,7 +7433,7 @@ paths:
                 oneOf:
                   - { $ref: '#/components/schemas/ConsignmentNoteDto' }
                   - { $ref: '#/components/schemas/ListConsignmentNotesResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -7229,6 +7457,44 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/dispatch/consignment-notes/dispatches:
+    post:
+      tags: [dispatch]
+      summary: Dispatch the selected notes, each on its own docket
+      description: |
+        Up to 100 notes, counted after de-duplication. Each goes through the same rule as
+        `POST /dispatch/consignment-notes/{consignmentNoteId}/dispatch`, in its own transaction, and
+        starts its own saga: `dispatched` counts the requests accepted, not goods already gone. A note the
+        single call would refuse is skipped with that call's code (`consignment_note_not_found`,
+        `invalid_status_transition`, `dispatch_in_progress`, `missing_field`,
+        `docket_number_too_long`, `docket_number_invalid_characters`, `invalid_consignment_note` for another
+        docket on a note already dispatched), and a note that failed for no reason of its own is skipped as
+        `internal_error` while the others go on.
+        Retried with the same `X-Command-Id` it replays the stored answer. Gate
+        `dispatch.consignment_notes.manage`.
+
+        Answers: 400 `invalid_body`, `invalid_selection` (no notes, or one note with two dockets),
+        `invalid_consignment_note_id`, `docket_number_required`, `too_many_consignment_notes`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkDispatchRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: How many were accepted and which were skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkDispatchResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/dispatch/consignment-notes/{consignmentNoteId}/dispatch:
@@ -17738,6 +18004,27 @@ components:
         pack_size:     { type: string, minLength: 1, maxLength: 100, description: 'Fill-only, as `dosage_form`.' }
         hsn_code:      { type: string, minLength: 4, maxLength: 8, pattern: '^([0-9]{4}|[0-9]{6}|[0-9]{8})$', description: 'Fill-only, as `dosage_form`.' }
 
+    BulkProductsRequest:
+      type: object
+      additionalProperties: false
+      required: [product_ids]
+      properties:
+        product_ids: { type: array, minItems: 1, maxItems: 200, items: { type: string, format: uuid } }
+
+    BulkProductsResponse:
+      type: object
+      required: [changed, skipped]
+      properties:
+        changed: { type: integer }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [product_id, code]
+            properties:
+              product_id: { type: string, format: uuid }
+              code:       { type: string, enum: [product_not_found, unchanged, internal_error] }
+
     ProductCategoryDto:
       type: object
       required: [category]
@@ -17754,13 +18041,14 @@ components:
 
     ListProductsResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/ProductDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort: { type: string, description: The order applied. }
         status_counts: { $ref: '#/components/schemas/StatusCounts' }
 
     BatchDto:
@@ -17852,6 +18140,44 @@ components:
           items: { $ref: '#/components/schemas/BatchDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+
+    BatchRegisterRowDto:
+      description: 'A batch in the company register: the batch plus its product''s name.'
+      allOf:
+        - { $ref: '#/components/schemas/BatchDto' }
+        - type: object
+          required: [product_name]
+          properties:
+            product_name: { type: string }
+
+    ListBatchRegisterResponse:
+      type: object
+      required: [items, has_more, sort]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BatchRegisterRowDto' }
+        has_more:    { type: boolean }
+        next_cursor: { type: string }
+        sort:        { type: string, description: 'The sort applied.' }
+
+    MovementRegisterRowDto:
+      description: 'A line of the company movement register: the movement plus its batch number and medicine name.'
+      allOf:
+        - { $ref: '#/components/schemas/ProductMovementDto' }
+        - type: object
+          required: [product_name]
+          properties:
+            product_name: { type: string }
+
+    ListMovementRegisterResponse:
+      type: object
+      required: [items, has_more, sort]
+      properties:
+        items:       { type: array, items: { $ref: '#/components/schemas/MovementRegisterRowDto' } }
+        has_more:    { type: boolean }
+        next_cursor: { type: string }
+        sort:        { type: string, description: 'The sort applied.' }
 
     MovementDto:
       type: object
@@ -18006,6 +18332,7 @@ components:
         items:       { type: array, items: { $ref: '#/components/schemas/ConsignmentNoteDto' } }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort:        { type: string, enum: ['created:desc'], description: 'The sort applied.' }
 
     ConsignmentNoteDto:
       type: object
@@ -18067,6 +18394,38 @@ components:
       properties:
         consignment_note_id: { type: string, format: uuid }
         already_existed:     { type: boolean }
+
+    BulkDispatchRequest:
+      type: object
+      required: [consignment_notes]
+      additionalProperties: false
+      properties:
+        consignment_notes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [consignment_note_id, docket_number]
+            additionalProperties: false
+            properties:
+              consignment_note_id: { type: string, format: uuid }
+              docket_number: { type: string, minLength: 1 }
+
+    BulkDispatchResponse:
+      type: object
+      required: [dispatched, skipped]
+      properties:
+        dispatched: { type: integer, minimum: 0 }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [consignment_note_id, code]
+            properties:
+              consignment_note_id: { type: string, format: uuid }
+              code:
+                type: string
+                enum: [consignment_note_not_found, invalid_status_transition, dispatch_in_progress, missing_field, docket_number_too_long, docket_number_invalid_characters, invalid_consignment_note, internal_error]
 
     MarkDispatchedRequest:
       type: object

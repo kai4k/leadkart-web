@@ -4,32 +4,43 @@
  * HTTP shape and parse only: no business logic, no state.
  */
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
+	bulkDispatchResponseSchema,
 	consignmentNoteSchema,
 	listConsignmentNotesResponseSchema,
+	type BulkDispatchResult,
+	type BulkDispatchRow,
 	type ConsignmentNote,
-	type ConsignmentStatus
+	type ListNotesParams
 } from './schemas';
 
-export interface ListNotesParams extends CursorParams {
-	status?: ConsignmentStatus;
-}
-
 /**
- * One keyset page of consignment notes, newest first, in the caller's orders scope (ADR 0076 N-9).
+ * One keyset page of consignment notes in the caller's orders scope (ADR 0076 N-9); the answer says which sort it used.
  */
 export async function listConsignmentNotes(
 	params: ListNotesParams = {},
 	signal?: AbortSignal
-): Promise<Page<ConsignmentNote>> {
-	return toPage(
-		await api.get('/v1/dispatch/consignment-notes', listConsignmentNotesResponseSchema, {
-			query: { status: params.status, ...cursorQuery(params) },
-			signal
-		}),
-		'items'
+): Promise<Page<ConsignmentNote, { sort?: string }>> {
+	const { cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/dispatch/consignment-notes', listConsignmentNotesResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
+}
+
+/** Many dispatches asked at once, one docket each; a note that cannot go is skipped by code. */
+export function bulkDispatch(
+	rows: BulkDispatchRow[],
+	commandId: string
+): Promise<BulkDispatchResult> {
+	return api.postJson(
+		'/v1/dispatch/consignment-notes/dispatches',
+		{ consignment_notes: rows },
+		bulkDispatchResponseSchema,
+		{ headers: { 'X-Command-Id': commandId } }
 	);
 }
 

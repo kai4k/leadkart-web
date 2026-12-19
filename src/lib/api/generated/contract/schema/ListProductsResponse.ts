@@ -13,6 +13,7 @@ export const ListProductsResponse = /*#__PURE__*/ z
 		items: /*#__PURE__*/ z.array(ProductDto),
 		has_more: /*#__PURE__*/ z.boolean(),
 		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ z.string(),
 		status_counts: /*#__PURE__*/ StatusCounts.optional()
 	})
 	.passthrough();

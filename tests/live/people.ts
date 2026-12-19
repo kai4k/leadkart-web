@@ -131,6 +131,8 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	'import-impersonation': 'impersonation',
 	// dispatches an order of the company as the company (an impersonation session)
 	dispatch: 'impersonation',
+	// makes stock and a consignment note as the company (an impersonation session), then lists and bulk-changes them
+	'stock-lists': 'impersonation',
 	// books goods in and a return of the company as the company (an impersonation session)
 	purchase: 'impersonation',
 	// records receipts, refunds, credit and cancels of the company as the company (an impersonation session)

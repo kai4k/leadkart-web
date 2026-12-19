@@ -7,29 +7,32 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
+import { bulkRequestKey, bulkToast } from '#lib/utils/bulk.ts';
+import type { CommandIds } from '#lib/utils/command-ids.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { ConsignmentNote, ConsignmentStatus } from './schemas';
+import type { BulkDispatchSkipCode, ConsignmentNote, ListNotesParams } from './schemas';
 
 const dispatchKeys = {
 	all: queryRoots.dispatch,
 	lists: () => [...dispatchKeys.all, 'list'] as const,
-	list: (status: ConsignmentStatus | undefined) =>
-		[...dispatchKeys.lists(), status ?? 'all'] as const,
+	list: (params: ListNotesParams) => [...dispatchKeys.lists(), params] as const,
 	detail: (id: string) => [...dispatchKeys.all, 'detail', id] as const
 };
 
-/** Every page of the notes in the caller's scope, loaded as the list scrolls; `getStatus` is read reactively. */
+/** Every page of the notes the params name, loaded as the list scrolls; `getParams` is read reactively. */
 export function consignmentNotesList(
-	getStatus: () => ConsignmentStatus | undefined = () => undefined
-): InfiniteList<ConsignmentNote> {
-	return createInfiniteList<ConsignmentNote>({
-		read: () => ({
-			queryKey: dispatchKeys.list(getStatus()),
-			queryFn: ({ cursor, signal }) =>
-				api.listConsignmentNotes({ status: getStatus(), cursor }, signal)
-		})
+	getParams: () => ListNotesParams = () => ({})
+): InfiniteList<ConsignmentNote, { sort?: string }> {
+	return createInfiniteList<ConsignmentNote, { sort?: string }>({
+		read: () => {
+			const params = getParams();
+			return {
+				queryKey: dispatchKeys.list(params),
+				queryFn: ({ cursor, signal }) => api.listConsignmentNotes({ ...params, cursor }, signal)
+			};
+		}
 	});
 }
 
@@ -116,6 +119,43 @@ export function markFailedMutation() {
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked failed',
 		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
+		inlineErrors: true
+	});
+}
+
+const BULK_SKIP_REASON: Readonly<Record<BulkDispatchSkipCode, string>> = {
+	consignment_note_not_found: 'Not found',
+	invalid_status_transition: 'No longer waiting to go',
+	dispatch_in_progress: 'Already being dispatched',
+	missing_field: 'Missing a detail',
+	docket_number_too_long: 'Docket number too long',
+	docket_number_invalid_characters: 'Docket number has characters that cannot be used',
+	invalid_consignment_note: 'Could not be dispatched',
+	internal_error: 'Failed, try again'
+};
+
+/** Many notes at once: each is only asked for here, its saga settles it, so the notes and orders are re-read. */
+export function bulkDispatchMutation() {
+	return createResourceMutation({
+		fn: (v: { dockets: Record<string, string>; commandIds: CommandIds }) =>
+			v.commandIds.run(bulkRequestKey(Object.keys(v.dockets), v.dockets), (commandId) =>
+				api.bulkDispatch(
+					Object.entries(v.dockets).map(([consignment_note_id, docket_number]) => ({
+						consignment_note_id,
+						docket_number
+					})),
+					commandId
+				)
+			),
+		invalidate: () => [dispatchKeys.all, sharedKeys.orderLists(), sharedKeys.orders()],
+		successToast: (_v, data) =>
+			bulkToast(
+				data.dispatched,
+				data.skipped,
+				(code) => BULK_SKIP_REASON[code],
+				'sent for dispatch'
+			),
+		successToastVariant: (_v, data) => (data.skipped.length > 0 ? 'warning' : 'success'),
 		inlineErrors: true
 	});
 }

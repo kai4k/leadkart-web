@@ -38,6 +38,8 @@ export interface ListState<U extends ListUrlFilters, P extends PageFiltersBase> 
 	 * settled: while another sort loads, the meta is still the last one's. Call it during component setup.
 	 */
 	readBack(list: () => { isFetching: boolean; meta?: { sort?: string } } | undefined): void;
+	/** every filter and the typed search off: the empty state's way out */
+	clear(): void;
 	/** the bulk selection's scope: filters, page filters and search; not the sort */
 	readonly scopeKey: string;
 	/** SvelteKit's `snapshot` of the list's page: opaque keys only */
@@ -82,6 +84,11 @@ export function createListState<U extends ListUrlFilters, P extends PageFiltersB
 		sort,
 		search,
 		readBack,
+		clear() {
+			filters.clearAll();
+			pageFilters?.clearAll();
+			search.value = '';
+		},
 		get scopeKey() {
 			// each part under its own name: a URL filter called `page` or `q` is never shadowed (the sort is never in the URL
 			// filters, so it stays out of the scope)

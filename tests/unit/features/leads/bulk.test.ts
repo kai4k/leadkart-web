@@ -89,11 +89,15 @@ describe('the result', () => {
 			lead_id: U(i + 1),
 			code: 'unchanged' as const
 		}));
-		expect(bulkChangeSummary({ changed: 26, skipped })).toBe('26 changed, 4 skipped');
-		expect(bulkChangeSummary({ changed: 3, skipped: [] })).toBe('3 changed');
-		expect(bulkChangeSummary({ changed: 0, skipped: skipped.slice(0, 1) })).toBe(
-			'0 changed, 1 skipped'
+		expect(bulkChangeSummary(fake(BulkChangeResponse, { changed: 26, skipped }))).toBe(
+			'26 changed, 4 skipped'
 		);
+		expect(bulkChangeSummary(fake(BulkChangeResponse, { changed: 3, skipped: [] }))).toBe(
+			'3 changed'
+		);
+		expect(
+			bulkChangeSummary(fake(BulkChangeResponse, { changed: 0, skipped: skipped.slice(0, 1) }))
+		).toBe('0 changed, 1 skipped');
 	});
 
 	it('the toast adds why, by reason', () => {
@@ -102,10 +106,12 @@ describe('the result', () => {
 			{ lead_id: U(2), code: 'unchanged' as const },
 			{ lead_id: U(3), code: 'lead_terminal' as const }
 		];
-		expect(bulkChangeToast({ changed: 5, skipped })).toBe(
+		expect(bulkChangeToast(fake(BulkChangeResponse, { changed: 5, skipped }))).toBe(
 			'5 changed, 3 skipped (2 already set, 1 already won or lost)'
 		);
-		expect(bulkChangeToast({ changed: 5, skipped: [] })).toBe('5 changed');
+		expect(bulkChangeToast(fake(BulkChangeResponse, { changed: 5, skipped: [] }))).toBe(
+			'5 changed'
+		);
 	});
 
 	it('reads every skipped row by its code', () => {
