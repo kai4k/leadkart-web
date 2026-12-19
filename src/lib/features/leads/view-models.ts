@@ -435,21 +435,6 @@ export function callEntry(
 /** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
 export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
 
-/** The half-hour slots of a working day a reminder can be set for. */
-export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = Array.from(
-	{ length: 24 },
-	(_, i) => {
-		const minutes = 8 * 60 + i * 30;
-		const h = Math.floor(minutes / 60);
-		const m = minutes % 60;
-		const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-		return {
-			value,
-			label: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
-		};
-	}
-);
-
 export interface ReminderRowVm {
 	id: string;
 	kind: string;

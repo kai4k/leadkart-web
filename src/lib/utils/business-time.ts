@@ -16,3 +16,18 @@ export const businessDay = (now: Date): string =>
 /** A business day (`YYYY-MM-DD`) at a wall time (`HH:MM`) in India, as the RFC 3339 instant Go stores (UTC). */
 export const businessInstant = (day: string, time: string): string =>
 	toZoned(parseDateTime(`${day}T${time}`), BUSINESS_ZONE).toAbsoluteString();
+
+/** The half-hour slots of a working day a follow-up or a callback can be set for. */
+export const TIME_SLOTS: ReadonlyArray<{ value: string; label: string }> = Array.from(
+	{ length: 24 },
+	(_, i) => {
+		const minutes = 8 * 60 + i * 30;
+		const h = Math.floor(minutes / 60);
+		const m = minutes % 60;
+		const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+		return {
+			value,
+			label: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+		};
+	}
+);
