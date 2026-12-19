@@ -107,16 +107,23 @@
 	const bulk = bulkDispatchMutation();
 	// the notes the sheet asks a docket for, taken as it opens so a refetch cannot change the form under the reader
 	let sheetNotes = $state.raw<ConsignmentNote[]>([]);
+	let sheetDockets = $state.raw<Record<string, string>>({});
 	let dispatching = $state(false);
 	const openBulk = () => {
 		const refused = selectionLimitError(picked.count, DISPATCH_BULK_LIMIT);
 		if (refused) return void toast.error(refused);
 		sheetNotes = notes.items.filter((n) => picked.selected.has(n.id));
+		sheetDockets = {};
 		dispatching = true;
 	};
 	const submitBulk = async (dockets: Record<string, string>) => {
 		const result = await bulk.mutateAsync({ dockets, commandIds });
 		keepSkipped(picked, result.skipped, (s) => s.consignment_note_id);
+		// the sheet goes on with what was skipped, so its typed dockets are not lost
+		const left = sheetNotes.filter((n) => picked.selected.has(n.id));
+		if (left.length === 0) return void (dispatching = false);
+		sheetNotes = left;
+		sheetDockets = dockets;
 	};
 	const bulkActions = $derived(
 		dispatchBulkActions({ manage: session.canAny(...ACTION.dispatchManage), view }, openBulk)
@@ -198,6 +205,7 @@
 </div>
 
 <BulkDispatchSheet
+	dockets={sheetDockets}
 	bind:open={dispatching}
 	onOpenChange={(o) => (dispatching = o)}
 	notes={sheetNotes}

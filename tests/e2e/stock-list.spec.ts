@@ -177,6 +177,8 @@ test.describe('Stock registers', () => {
 			new RegExp(`/inventory/batches/${stockId(1)}\\?tab=all&batch=${stockId(10)}$`)
 		);
 		await expect(page.getByText('From the register')).toBeVisible();
+		// focus stays on the row that opened the medicine
+		await expect(list.getByRole('link', { name: 'Paracip 500' })).toBeFocused();
 	});
 
 	test('a movement row opens its medicine at the stock history', async ({ page }) => {
@@ -187,6 +189,7 @@ test.describe('Stock registers', () => {
 		expect(new URLSearchParams(sent.query).getAll('type')).toEqual(['inbound']);
 		await list.getByRole('link').first().click();
 		await expect(page).toHaveURL(new RegExp(`/inventory/movements/${stockId(1)}\\?.*tab=ledger`));
+		await expect(list.getByRole('link').first()).toBeFocused();
 	});
 
 	test('a phone shows the batch register as rows', async ({ page }) => {

@@ -99,16 +99,19 @@
 {/snippet}
 
 {#snippet registerTable()}
-	<ListRegister
-		list={rows}
-		{columns}
-		sort={listState.sort}
-		visibleColumns={layout.columns}
-		onColumnsChange={(ids) => (layout.columns = ids)}
-		{rowHref}
-		{noun}
-		caption="{title} register"
-	/>
+	<!-- a row opens its medicine beside the list: focus stays on the row instead of dropping to the page's body -->
+	<div class="contents" data-sveltekit-reset="false">
+		<ListRegister
+			list={rows}
+			{columns}
+			sort={listState.sort}
+			visibleColumns={layout.columns}
+			onColumnsChange={(ids) => (layout.columns = ids)}
+			{rowHref}
+			{noun}
+			caption="{title} register"
+		/>
+	</div>
 {/snippet}
 
 <svelte:head><title>{title} · LeadKart</title></svelte:head>
@@ -153,7 +156,9 @@
 					/>
 				{/snippet}
 				{#snippet row(item)}
-					{@render rowContent(item, rowHref)}
+					<div class="contents" data-sveltekit-reset="false">
+						{@render rowContent(item, rowHref)}
+					</div>
 				{/snippet}
 			</ListPane>
 		{/snippet}

@@ -93,7 +93,7 @@ test.describe('Dispatch list', () => {
 		await expect(list.getByRole('checkbox')).toHaveCount(0);
 	});
 
-	test('bulk mark dispatched sends a docket per note and keeps the skipped ticked', async ({
+	test('bulk mark dispatched sends a docket per note and keeps the skipped ticked and in the sheet', async ({
 		page
 	}) => {
 		await open(page, '/dispatch/pending');
@@ -118,6 +118,10 @@ test.describe('Dispatch list', () => {
 			])
 		);
 		expect(call!['x-command-id']).toBeTruthy();
+		// the sheet stays with the skipped note and the docket typed for it
+		await expect(sheet.getByRole('textbox')).toHaveCount(1);
+		await expect(sheet.getByRole('textbox')).toHaveValue(/^DKT-[12]$/);
+		await sheet.getByRole('button', { name: 'Cancel' }).click();
 		await expect(sheet).toBeHidden();
 		await expect(
 			page.getByTestId('consignment-notes-list').getByRole('checkbox', { checked: true })

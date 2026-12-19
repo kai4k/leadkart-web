@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Mark the ticked notes dispatched: one docket number for each (Go takes the carrier and the time from the note).
-	 * Every docket is required; a note Go cannot send is skipped and stays ticked. A bottom sheet on a phone.
+	 * Every docket is required. A note Go cannot send is skipped: it stays ticked, and the sheet stays open with the skipped
+	 * notes and the dockets typed for them, so the parent closes it once none is left. A bottom sheet on a phone.
 	 */
 	import FormSheet from '#lib/components/form/FormSheet.svelte';
 	import { TextField } from '#lib/components/form/index.ts';
@@ -12,12 +13,14 @@
 
 	type Props = {
 		notes: readonly ConsignmentNote[];
+		/** what the fields hold when the sheet (re)starts, by note id */
+		dockets: Readonly<Record<string, string>>;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 		/** docket number by note id */
 		onSubmit: (dockets: Record<string, string>) => Promise<void>;
 	};
-	let { notes, open = $bindable(false), onOpenChange, onSubmit }: Props = $props();
+	let { notes, dockets: typed, open = $bindable(false), onOpenChange, onSubmit }: Props = $props();
 
 	const phone = usePhoneShell();
 </script>
@@ -30,7 +33,8 @@
 	submitLabel="Mark dispatched"
 	side={phone.current ? 'bottom' : 'right'}
 	schema={bulkDispatchSchema}
-	initial={() => Object.fromEntries(notes.map((n) => [n.id, '']))}
+	initial={() => Object.fromEntries(notes.map((n) => [n.id, typed[n.id] ?? '']))}
+	closeOnSuccess={false}
 	{onSubmit}
 	formId="bulk-dispatch-form"
 >
