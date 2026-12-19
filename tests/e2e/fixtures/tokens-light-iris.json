@@ -104,6 +104,8 @@
 		"--primary-text-light": "oklch(0.5004 0.208 280.88)",
 		"--primary-tonal": "oklch(0.94 0.0445 283.08)",
 		"--primary-tonal-foreground": "oklch(0.335 0.149 279.01)",
+		"--qr-ink": "oklch(0 0 0)",
+		"--qr-paper": "oklch(1 0 0)",
 		"--ring": "oklch(0.5383 0.207 282)",
 		"--row-hover": "oklch(0.95 0.004 314)",
 		"--secondary": "oklch(0.972 0.0202 283.08)",
