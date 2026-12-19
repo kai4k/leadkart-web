@@ -29,6 +29,8 @@ export interface EnterScopeRequest {
 	 * Left out for the operator's own company, which Go asks no reason for (the BFF decides "own" itself).
 	 */
 	reason?: string;
+	/** The second-factor code, once the BFF has asked for it (`step_up_required`). */
+	code?: string;
 }
 
 /**

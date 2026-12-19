@@ -8,10 +8,18 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
-import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
+import {
+	E2E_SCOPE_REASON,
+	enterAcme,
+	giveScopeReason,
+	openCompany,
+	pickCompany
+} from './helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { mockOrigin } from './helpers/worker-ports';
 import { animationsEnded } from './helpers/settle';
+import { fake } from '../support/fake/playwright.ts';
+import { StepUpResponse } from '../../src/lib/api/generated/contract/auth';
 
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -393,4 +401,33 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		);
 		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
 	});
+});
+
+test('scoped read after the step-up window asks for a code and resumes', async ({ page }) => {
+	await enterAcme(page, {}, 1280);
+	const members = { method: 'GET', path: '/api/v1/users' } as const;
+	await registerMocks([
+		{ ...members, status: 403, body: { error: 'step_up_required' } },
+		{
+			method: 'POST',
+			path: '/api/v1/auth/step-up',
+			status: 200,
+			body: fake(StepUpResponse, {
+				access_token: fakeAccessToken({ is_super_user: true }),
+				access_token_expires_at: new Date(Date.now() + 900_000).toISOString()
+			})
+		}
+	]);
+	await page.getByRole('link', { name: 'Members' }).click();
+
+	const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
+	await expect(dialog).toBeVisible();
+	await registerMocks([{ ...members, status: 200, body: { users: [], has_more: false } }]);
+	await dialog.getByRole('textbox').fill('123456');
+	await dialog.getByRole('button', { name: 'Confirm' }).click();
+
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('region', { name: 'Team' }).getByRole('alert')).toBeHidden();
+	const calls = await listMockCalls();
+	expect(calls.filter((c) => c.path === '/api/v1/auth/step-up')).toHaveLength(1);
 });

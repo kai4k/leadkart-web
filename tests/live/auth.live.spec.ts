@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { currentFingerprint, SCOPE_CONTEXT_HEADER } from '../e2e/helpers/scope-fingerprint.ts';
 import { expectCookiesGone } from '../e2e/helpers/cookies.ts';
 import {
 	LIVE_USER_PASSWORD,
@@ -204,7 +203,7 @@ test('too many wrong passwords lock the member, and say so', async ({ page, diag
  * Step 1: the owner signs in once (the browser is now known, cookie `lk_device_<h>`).
  * Step 2: a stranger (another browser, another address) sends 10 wrong passwords for the same email: locked.
  * Step 3: the owner's browser signs in with the right password (not locked) and the cookie rides on the step-up
- *   through the proxy: the person has no second factor, so Go's exact answer is 403 mfa_not_offered, never the 423 a
+ *   (the BFF's own route): the person has no second factor, so Go's exact answer is 403 mfa_not_offered, never the 423 a
  *   header-less call gets while the stranger's lock stands.
  *
  * Not here (MFA web lane, PL-WebB): "a second step without the cookie answers 401 mfa_challenge_expired" needs an
@@ -273,8 +272,8 @@ test('the owner’s browser stays known while a stranger is locked', async ({
 	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	const csrf = (await context.cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
-	const stepUp = await page.request.post('/api/v1/auth/step-up', {
-		headers: { 'x-csrf-token': csrf, [SCOPE_CONTEXT_HEADER]: await currentFingerprint(context) },
+	const stepUp = await page.request.post('/api/auth/step-up', {
+		headers: { 'x-csrf-token': csrf },
 		data: { code: '000000' }
 	});
 	expect(stepUp.status()).toBe(403);

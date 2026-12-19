@@ -9,7 +9,8 @@ import {
 	type Connect
 } from '../../live/enrolment.ts';
 import { FILE_PERSON, STAFF_ROLES, type StaffRole, type StaffRoster } from '../../live/people.ts';
-import { fakeRole } from '../../support/fake/vitest.ts';
+import { MfaSecretResponse } from '#lib/api/generated/contract/auth.ts';
+import { fake, fakeRole } from '../../support/fake/vitest.ts';
 
 /**
  * The live suite's writes for its people: the setup enrols one staff person per spec file through Go's public API, the
@@ -108,7 +109,7 @@ function fakeGo(mode: 'optional' | 'required' = 'optional') {
 			if (path.startsWith('/api/v1/auth/login/mfa')) {
 				const m = members.find((x) => `mfa:${x.email}` === b.mfa_token)!;
 				if (path === '/api/v1/auth/login/mfa/enrolment')
-					return ok({ secret: SECRET, otpauth_uri: 'otpauth://totp/x' });
+					return ok(fake(MfaSecretResponse, { secret: SECRET, otpauth_uri: 'otpauth://totp/x' }));
 				if (b.code !== CODE) return refuse(403, 'mfa_code_invalid');
 				if (path === '/api/v1/auth/login/mfa') return ok(open(m));
 				m.enrolled = true;

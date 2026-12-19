@@ -60,7 +60,9 @@
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
-	import { MfaCodeField, QrCode, RecoveryCodes } from '#lib/features/auth/app.ts';
+	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
+	import StepUpField from '#lib/components/form/StepUpField.svelte';
+	import { QrCode, RecoveryCodes } from '#lib/features/auth/app.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
@@ -721,12 +723,13 @@
 	</div>
 
 	{@render row(
-		'QrCode, MfaCodeField, RecoveryCodes',
-		'Two-step sign-in: the code to scan (dark on light in both modes), the field a code is typed into, and the recovery codes shown once with Copy and Download.'
+		'QrCode, MfaCodeField, StepUpField, RecoveryCodes',
+		'Two-step sign-in: the code to scan (dark on light in both modes), the field a code is typed into (and as "Confirm it\'s you" inside a dialog), and the recovery codes shown once with Copy and Download.'
 	)}
 	<div class="stack max-w-(--size-auth-card)">
 		<QrCode value="otpauth://totp/LeadKart:asha?secret=JBSWY3DPEHPK3PXP" label="Sample code" />
 		<MfaCodeField allowRecovery />
+		<StepUpField stepUp={{ needed: true, error: null, code: '' }} />
 		<RecoveryCodes codes={['k7m2p-9qrsa', 'b3n4c-5d6ef', 'h2j3k-4m5np', 'q6r7s-2t3uv']} />
 	</div>
 

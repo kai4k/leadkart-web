@@ -7,7 +7,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { createMfaAnswer, type MfaAnswer } from '../mfa-answer.svelte.ts';
 	import { announceSessionChange } from '../session-change.ts';
-	import MfaCodeField from './MfaCodeField.svelte';
+	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
 
 	/** MfaCodeForm: the second step of a sign-in. The action is (auth)/signin/verify/+page.server.ts. */
 	let { form }: { form?: MfaAnswer | null } = $props();

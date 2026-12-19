@@ -26,6 +26,23 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		readers: ['src/lib/features/account-recovery/**', 'src/lib/features/payments/**', DEV]
 	},
 	// few apps' fields (first-load task, 2026-12-10): in the barrel, every app that reads it for a text field loaded them
+	'form:MfaCodeField': {
+		file: 'form/MfaCodeField.svelte',
+		// sign-in and enrolment (and StepUpField, its neighbour)
+		readers: [
+			'src/lib/features/auth/**',
+			'src/lib/components/form/StepUpField.svelte',
+			// through StepUpField
+			'src/lib/features/operator/**',
+			'src/lib/layouts/StepUpDialog.svelte',
+			DEV
+		]
+	},
+	'form:StepUpField': {
+		file: 'form/StepUpField.svelte',
+		// entering a company, impersonating, and the shell's own "Confirm it's you"
+		readers: ['src/lib/features/operator/**', 'src/lib/layouts/StepUpDialog.svelte', DEV]
+	},
 	'form:ActionForm': {
 		file: 'form/ActionForm.svelte',
 		// the server-action forms: sign-in and account, company settings, the forced password change, a new role

@@ -11,6 +11,13 @@ import {
 import { continueSignIn } from '#lib/server/signin-continuation.ts';
 import { deviceCookieName } from '#lib/server/device.ts';
 import { clearAuthCookies } from '#lib/server/cookies.ts';
+import {
+	CompanyChoiceDto,
+	CompanyOptionDto,
+	LoginResponse,
+	MfaSecretResponse
+} from '#lib/api/generated/contract/auth.ts';
+import { fake } from '../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,28 +61,25 @@ const redirected = async (p: Promise<unknown>) => {
 	throw new Error('expected a redirect');
 };
 
-const TOKENS = {
-	access_token: 'a',
-	refresh_token: 'r',
-	access_token_expires_at: '2030-01-01T00:00:00Z',
-	token_type: 'Bearer',
-	must_change_password: false
-};
+const TOKENS = fake(
+	LoginResponse,
+	{ access_token: 'a', refresh_token: 'r', must_change_password: false },
+	{ seed: 'mfa-actions-tokens' }
+);
 const DEVICE_TOKEN = `v1.${'a'.repeat(22)}.1.${'b'.repeat(43)}`;
 const expiresAt = () => new Date(Date.now() + 300_000).toISOString();
 const CHALLENGE = () => ({ mfa_token: 'chal', expires_at: expiresAt() });
 const CODES = Array.from({ length: 10 }, (_, i) => `abcde-fgh${(i % 6) + 2}${(i % 6) + 2}`);
-const CHOICE = () => ({
-	company_choice_token: 'choice-token',
-	expires_at: expiresAt(),
-	companies: [
+const CHOICE = () =>
+	fake(
+		CompanyChoiceDto,
 		{
-			membership_id: '7f1f0f7e-2f3a-4a6e-9d55-111111111111',
-			tenant_id: '7f1f0f7e-2f3a-4a6e-9d55-222222222222',
-			company_name: 'A'
-		}
-	]
-});
+			company_choice_token: 'choice-token',
+			expires_at: expiresAt(),
+			companies: [fake(CompanyOptionDto, { company_name: 'A' }, { seed: 'mfa-actions-company' })]
+		},
+		{ seed: 'mfa-actions-choice' }
+	);
 
 const at = (cookies: Jar, fields?: Record<string, string>, url = 'http://x/signin/verify') => ({
 	request: form(fields ?? {}),
@@ -250,7 +254,9 @@ describe('setup', () => {
 
 	it('setup load: same challenge twice → same secret and no-store', async () => {
 		stubFetch(() =>
-			Promise.resolve(json(200, { secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' }))
+			Promise.resolve(
+				json(200, fake(MfaSecretResponse, { secret: 'JBSWY3DP', otpauth_uri: 'otpauth://totp/x' }))
+			)
 		);
 		const cookies = parked();
 		const first = at(cookies);

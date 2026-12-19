@@ -9,7 +9,7 @@
  * traced. The one sign-in still typed into the form is auth.live.spec.ts's, which tests that form, as its staff person.
  *
  * A person with a second factor is sent on to `/signin/verify`: the next code is posted there with the cookies the
- * first answer set.
+ * first answer set; that session is then stepped up at the BFF, so it passes Go's gate on scoped calls.
  *
  * No Playwright import (a unit test pins that: tests/unit/live/mint.test.ts). A refusal names the status, never a body
  * or the password.
@@ -139,7 +139,9 @@ export async function mintSession(
 		password: credentials.password
 	});
 	const carried: StoredCookie[] = [];
+	let secondFactor = false;
 	if (response.status === 303 && path === '/signin/verify') {
+		secondFactor = true;
 		carried.push(...cookiesFromSetCookie(response.headers.getSetCookie(), host));
 		const cookie = carried.map((c) => `${c.name}=${c.value}`).join('; ');
 		const verify = async () =>
@@ -148,6 +150,31 @@ export async function mintSession(
 		// 400: a step another process of the run already used; the next one is fresh
 		if (response.status === 400) ({ response, path } = await verify());
 	}
+	/** `POST /api/auth/step-up`: the same session's cookies with the stepped-up access token. */
+	const steppedUp = async (cookies: StoredCookie[]): Promise<StoredCookie[]> => {
+		const csrf = cookies.find((c) => /(^|-)lk_csrf$/.test(c.name))?.value ?? '';
+		const ask = async () =>
+			send(`${origin}/api/auth/step-up`, {
+				method: 'POST',
+				headers: {
+					...headers,
+					'content-type': 'application/json',
+					origin,
+					cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; '),
+					'x-csrf-token': csrf
+				},
+				body: JSON.stringify({ code: await code(credentials.email) }),
+				signal: AbortSignal.timeout(SIGN_IN_WAIT_MS)
+			});
+		let answer = await ask();
+		// 403: a step another process of the run already used; the next one is fresh
+		if (answer.status === 403) answer = await ask();
+		await answer.body?.cancel().catch(() => undefined);
+		if (answer.status !== 204)
+			throw new Error(`the step-up of ${credentials.email} answered ${answer.status}`);
+		const renewed = cookiesFromSetCookie(answer.headers.getSetCookie(), host);
+		return [...cookies.filter((c) => !renewed.some((r) => r.name === c.name)), ...renewed];
+	};
 	const mustChange = path.startsWith('/must-change-password');
 	if (response.status !== 303 || path.startsWith('/signin') || mustChange) {
 		const where = path ? ` to ${path}` : '';
@@ -166,5 +193,5 @@ export async function mintSession(
 		throw new Error(
 			`the sign-in of ${credentials.email} answered ${response.status} but set no session cookie`
 		);
-	return { cookies, origins: [] };
+	return { cookies: secondFactor ? await steppedUp(cookies) : cookies, origins: [] };
 }

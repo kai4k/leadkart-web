@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { FormDialog, Select, TextField } from '#lib/components/form/index.ts';
+	import StepUpField from '#lib/components/form/StepUpField.svelte';
 	import type { EnterScope } from '../enter-scope.svelte.ts';
 	import { enterScopeFormSchema, type EnterScopeFormValues } from '../schemas';
 	import {
@@ -52,6 +53,7 @@
 	schema={enterScopeFormSchema}
 	initial={() => ({ purpose: '', note: '' })}
 	{onSubmit}
+	says={entry.stepUp.says}
 	formId="enter-scope-form"
 >
 	{#snippet fields(form)}
@@ -75,5 +77,6 @@
 			bind:value={form.values.note}
 			error={form.errors.note}
 		/>
+		<StepUpField stepUp={entry.stepUp} />
 	{/snippet}
 </FormDialog>

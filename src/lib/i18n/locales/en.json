@@ -4,6 +4,11 @@
 		"tagline": "Pharma SaaS — leads, orders, dispatch."
 	},
 	"auth": {
+		"stepUp": {
+			"title": "Confirm it's you",
+			"description": "You have been in this company for a while. Confirm your second factor to carry on.",
+			"submit": "Confirm"
+		},
 		"mfa": {
 			"backToSignIn": "Back to sign in",
 			"verify": {
@@ -119,7 +124,8 @@
 			"companyAlreadyCurrent": "You are already working in that company.",
 			"mfaCodeInvalidLeft": "That code isn't right. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
 			"mfaCodeFormat": "Enter the 6-digit code from your authenticator app, or a recovery code.",
-			"mfaTotpFormat": "Enter the 6-digit code from your authenticator app."
+			"mfaTotpFormat": "Enter the 6-digit code from your authenticator app.",
+			"stepUpCodeInvalidLeft": "That code isn't right. {attempts, plural, one {# attempt left} other {# attempts left}}."
 		},
 		"chooseCompany": {
 			"title": "Choose a company",

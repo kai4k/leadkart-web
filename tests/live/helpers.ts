@@ -150,6 +150,10 @@ export async function mintOwnSession(specFile: string, baseURL: string): Promise
 	writeFileSync(state, JSON.stringify(session));
 }
 
+/** The next second-factor code of the running spec file's own person (throws for one the run did not enrol). */
+export const nextOwnCode = (): Promise<string> =>
+	nextTotp(mfaSecretFor(fileCredentials(test.info().file).email));
+
 /** A spec file whose tests all start signed in as its own person: its own sign-in, and its tests start from it. */
 export function signedInAsOwnPerson(specFile: string): void {
 	ownSessionFor(specFile);

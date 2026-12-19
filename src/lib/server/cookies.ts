@@ -70,6 +70,17 @@ const REFRESH_MAX_AGE = 14 * 24 * 3600;
 /** Path used before 2026-11; cleared on logout so stale cookies disappear. */
 const LEGACY_REFRESH_PATH = '/auth/refresh';
 
+/** The access cookie alone: a step-up replaces the access token and keeps the session's refresh and CSRF. */
+export function setAccessCookie(cookies: Cookies, access: string): void {
+	cookies.set(ACCESS_COOKIE(), access, {
+		path: '/',
+		httpOnly: true,
+		secure: isProd(),
+		sameSite: 'strict',
+		maxAge: ACCESS_MAX_AGE
+	});
+}
+
 export function setAuthCookies(
 	cookies: Cookies,
 	access: string,
@@ -78,13 +89,7 @@ export function setAuthCookies(
 ): void {
 	const secure = isProd();
 
-	cookies.set(ACCESS_COOKIE(), access, {
-		path: '/',
-		httpOnly: true,
-		secure,
-		sameSite: 'strict',
-		maxAge: ACCESS_MAX_AGE
-	});
+	setAccessCookie(cookies, access);
 	// Path=/ so the proxy, the (app) layout and /auth/logout all receive it.
 	cookies.set(REFRESH_COOKIE, refresh, {
 		path: '/',

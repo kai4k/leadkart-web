@@ -1,7 +1,10 @@
 /**
  * Operator-scope BFF endpoint.
  *
- *   POST   /api/operator/scope  { slug, reason? }
+ *   POST   /api/operator/scope  { slug, reason?, code? }
+ *                                          Entering another company with two-step sign-in in force and no
+ *                                            step-up in the last 5 minutes needs `code`: without it 403
+ *                                            `step_up_required`; a refused code is Go's answer as it is.
  *                                          → resolve slug→UUID server-side, store
  *                                            {id, slug, display_name} and the reason in the
  *                                            signed httpOnly cookie. Returns 200
@@ -61,6 +64,7 @@ import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { ACCESS_COOKIE, sessionEnded, sessionRenewalPending } from '#lib/server/cookies.ts';
 import { loadCapabilities } from '#lib/server/capabilities.ts';
+import { stepUp } from '#lib/server/auth-refresh.ts';
 import { endHeldImpersonation, goFetch } from '#lib/server/go.ts';
 import { meetsAccess, NAV_ROUTES } from '#lib/config/nav.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
@@ -81,6 +85,11 @@ const reasonRefused = (problem: ScopeReasonProblem): Response =>
 		'A reason of 1 to 500 printable characters is required to enter another company',
 		{ reason: [problem] }
 	);
+
+/** Go's freshness for the calls that enter another company (StepUpFreshFor). */
+const STEP_UP_FRESH_MS = 5 * 60_000;
+const steppedUpRecently = (at: string | null): boolean =>
+	at !== null && Date.now() - Date.parse(at) < STEP_UP_FRESH_MS;
 
 const goErrorSchema = z.object({ error: z.string() });
 
@@ -132,7 +141,7 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		return jsonError(403, 'forbidden', 'Tenant scope requires platform access');
 	}
 
-	let body: { slug?: unknown; reason?: unknown };
+	let body: { slug?: unknown; reason?: unknown; code?: unknown };
 	try {
 		body = await event.request.json();
 	} catch {
@@ -206,6 +215,19 @@ export async function POST(event: RequestEvent): Promise<Response> {
 	if (!sameTenant(tenant.id, capabilities.tenant_id)) {
 		if (!reason.ok) return reasonRefused(reason.problem);
 		signedReason = reason.reason;
+		const { mfa } = capabilities;
+		if ((mfa.required || mfa.enrolled) && !steppedUpRecently(mfa.step_up_at)) {
+			const code = typeof body.code === 'string' ? body.code.trim() : '';
+			if (!code) {
+				return jsonError(403, 'step_up_required', 'Confirm your second factor first');
+			}
+			try {
+				const outcome = await stepUp(event.cookies, code);
+				if (!outcome.ok) return outcome.response;
+			} catch (err) {
+				return upstreamJsonError(err);
+			}
+		}
 	}
 
 	try {

@@ -15,7 +15,7 @@
  */
 import { describeError } from '#lib/api/errors.ts';
 import { toast } from '#lib/components/ui/index.ts';
-import { session } from '#lib/features/auth/index.ts';
+import { createStepUp, session, type StepUp } from '#lib/features/auth/index.ts';
 import { createDialogState, type DialogState } from '#lib/hooks/use-dialog-state.svelte.ts';
 import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -32,6 +32,8 @@ export interface PendingEntry {
 export interface EnterScope {
 	/** The reason dialog (another company): open while it asks; its target is the company being asked about. */
 	readonly dialog: DialogState<PendingEntry>;
+	/** The second factor the dialog asks when the BFF answers `step_up_required`. */
+	readonly stepUp: StepUp;
 	/** The company whose entry is running (its call to the BFF and the move), else null. */
 	readonly entering: EnterScopeTarget | null;
 	/** Enter `company`. False when nothing started: an entry is already running, or the user kept unsaved input. */
@@ -45,6 +47,8 @@ export function createEnterScope(): EnterScope {
 	const dialog = createDialogState<PendingEntry>();
 	// The dialog shows a refusal itself only while it is open: detach the observer when it opens or closes.
 	useResetOnChange(() => dialog.open, mutation);
+	const stepUp = createStepUp();
+	useResetOnChange(() => dialog.open, stepUp);
 	let entering = $state<EnterScopeTarget | null>(null);
 
 	async function enter(
@@ -62,6 +66,7 @@ export function createEnterScope(): EnterScope {
 
 	return {
 		dialog,
+		stepUp,
 		get entering() {
 			return entering;
 		},
@@ -80,7 +85,15 @@ export function createEnterScope(): EnterScope {
 		async submit(reason) {
 			const pending = dialog.target;
 			if (pending === null || entering !== null) return;
-			await enter(pending.company, { slug: pending.company.slug, reason }, pending.landing);
+			await stepUp.watch(() => {
+				// the BFF steps up with the code and enters in the one call
+				const code = stepUp.answer();
+				return enter(
+					pending.company,
+					{ slug: pending.company.slug, reason, ...(code ? { code } : {}) },
+					pending.landing
+				);
+			});
 		}
 	};
 }

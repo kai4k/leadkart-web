@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { TextField } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
+	import TextField from './TextField.svelte';
 
 	/**
 	 * MfaCodeField: the one field a second-factor code is typed into (sign-in, enrolment, "Confirm it's you"). The
@@ -21,7 +21,7 @@
 	let {
 		name = 'code',
 		error,
-		value = '',
+		value = $bindable(''),
 		allowRecovery = false,
 		recovery = $bindable(false)
 	}: Props = $props();
@@ -38,7 +38,7 @@
 		<TextField
 			label={recovery ? $_('auth.mfa.recoveryCode') : $_('auth.mfa.code')}
 			{name}
-			{value}
+			bind:value
 			error={error ?? undefined}
 			inputmode={recovery ? 'text' : 'numeric'}
 			autocomplete={recovery ? 'off' : 'one-time-code'}

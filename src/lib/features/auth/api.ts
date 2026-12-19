@@ -27,7 +27,7 @@ import {
 	type capabilitiesSchema
 } from './schemas';
 import type { UserDto, SessionDto } from './types';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 export type Capabilities = z.output<typeof capabilitiesSchema>;
 
@@ -52,6 +52,11 @@ export async function logout(): Promise<void> {
 		},
 		credentials: 'same-origin'
 	});
+}
+
+/** Confirm the second factor of this session (POST /api/auth/step-up, which keeps the new token in the cookie). */
+export async function stepUp(code: string): Promise<void> {
+	await api.postResource('/auth/step-up', { code }, z.null());
 }
 
 /**

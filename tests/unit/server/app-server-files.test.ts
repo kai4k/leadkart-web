@@ -77,6 +77,8 @@ const UNGUARDED: Record<string, string> = {
 		'The BFF proxy: its own ordered checks (session ended, CSRF, scope fingerprint) run before the call to Go, proven by proxy*.test.ts and proxy-hardening.spec.ts.',
 	'api/operator/scope/+server.ts':
 		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.',
+	'api/auth/step-up/+server.ts':
+		'The second factor of a signed-in session: its own ordered checks (session ended, CSRF, access cookie), proven by step-up-endpoint.test.ts.',
 	'api/client-errors/+server.ts':
 		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.'
 };
@@ -308,6 +310,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Once the entry is made, a held impersonation session ends (best effort: one DELETE with the operator's token) and lk_imp goes: the two contexts are exclusive.",
 		'src/lib/server/capabilities.ts#loadCapabilities':
 			"The permission check for entering a context: the operator's own (asOperator), even while a session is held.",
+		'src/lib/server/auth-refresh.ts#stepUp':
+			"Another company with two-step sign-in in force and no recent step-up: POST /v1/auth/step-up with the operator's own token and the code; only the access cookie is replaced.",
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session.',
 		'src/lib/server/cookies.ts#sessionEnded': 'Session check before CSRF.',
 		'src/lib/server/cookies.ts#sessionRenewalPending':
@@ -325,6 +329,17 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Is the resolved tenant the caller's own (Go's sameID): pure, no I/O; decides whether a reason is needed.",
 		'src/lib/server/scope.ts#scopeFingerprint': 'The fingerprint the answer carries.',
 		'src/lib/server/scope.ts#setOperatorScope': 'Entering the context writes the signed cookie.'
+	},
+	'api/auth/step-up/+server.ts': {
+		'src/lib/server/auth-refresh.ts#stepUp':
+			"POST /v1/auth/step-up with the person's own token and known-browser header; a success replaces the access cookie only.",
+		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session.',
+		'src/lib/server/cookies.ts#sessionEnded': 'Session check before CSRF.',
+		'src/lib/server/cookies.ts#sessionRenewalPending':
+			'A pending renewal is a 503, not a sign-out.',
+		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
+		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
+		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.'
 	},
 	'api/client-errors/+server.ts': {
 		'src/lib/server/client-errors.ts#clientReportWait':
@@ -380,6 +395,9 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/api/scope-reason.ts':
 			'The operator reason rule (ADR 0076 P3: trim, 1-500 printable ASCII) and its 400 code: pure, no I/O.',
 		'src/lib/config/nav.ts': 'The nav table the permission check reads: pure data and predicates.'
+	},
+	'api/auth/step-up/+server.ts': {
+		'src/lib/api/errors.ts': 'Error code and message constants: no I/O.'
 	},
 	// no local value import: everything it uses is under src/lib/server and pinned above
 	'api/client-errors/+server.ts': {}
@@ -649,7 +667,18 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// for a schema failure error_message "fields: <paths>" (field paths only, as before; never a value, the slug or the
 	// reason). Same 502 answers; no new Go call, cookie or local import; new callee #lib/server/log.ts#log (pinned).
 	// Re-read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
-	'api/operator/scope/+server.ts': 'e6778117b094a5621b1174a1',
+	// Step-up review (2026-12-19, production lane web Task 6), read in full. New: POST reads an optional body.code. Only
+	// for another company, after the reason check: when two-step sign-in is required or enrolled and capabilities'
+	// step_up_at is not within 5 minutes, no code is 403 step_up_required and a code goes to stepUp (new pinned callee:
+	// POST /v1/auth/step-up, the access cookie replaced); a refusal is answered as Go gave it and no scope cookie is
+	// signed. The code is never logged. Own company, DELETE and the other Go calls unchanged; no new local import. Hash
+	// computed from the file with a scratch sha256 script (CRLF normalised).
+	'api/operator/scope/+server.ts': '5c3bb2696d1909278b51fb57',
+	// New (2026-12-19, production lane web Task 6): POST only. In order: sessionEnded (401), assertCsrf (403), the access
+	// cookie (503 while a renewal is pending, else 401), body.code a non-empty string (400), then stepUp: 204 with the new
+	// access cookie, or Go's refusal as JSON (an outage through upstreamJsonError). The code is never logged and never in
+	// a URL; no other cookie written, no forwarded browser header. Read in full; hash computed with the same script.
+	'api/auth/step-up/+server.ts': '3083dfad98e0131d06989900',
 	// New (2026-12-17, production lane Task 4): POST only. In order: assertCsrf (403), clientReportWait (429 with
 	// Retry-After; an in-memory bucket per client address), readClientErrorReport (the body read once, capped at 16 KiB,
 	// zod-strict: 400), logClientError (one error line, kind client), 204 no-store. No Go call, no fetch, no cookie read

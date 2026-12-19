@@ -12,7 +12,7 @@ import {
 	signedInAsOwnPerson,
 	test
 } from './helpers.ts';
-import { COMPANY, hydrated, scopeFingerprint } from './flows.ts';
+import { COMPANY, confirmItsYou, hydrated, scopeFingerprint } from './flows.ts';
 import { importWorkbook, logLine, rowOf, workbookFile } from './import-flows.ts';
 import { inOwnContext } from './session.ts';
 
@@ -43,7 +43,9 @@ async function impersonate(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: `Impersonate ${COMPANY}` });
 	await dialog.getByLabel(/^Reason/).fill('live suite: import a workbook for the company');
-	await dialog.getByRole('button', { name: 'Start impersonation' }).click();
+	const start = dialog.getByRole('button', { name: 'Start impersonation' });
+	await start.click();
+	await confirmItsYou(page, start, banner(page));
 	await expect(dialog).toBeHidden();
 	await expect(banner(page)).toContainText(`Impersonating ${COMPANY}`);
 }

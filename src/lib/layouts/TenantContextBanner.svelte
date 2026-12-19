@@ -14,6 +14,7 @@
 	import { Badge, Button } from '#lib/components/ui/index.ts';
 	import { Building2, Icon, LogOut } from '#lib/icons/index.ts';
 	import { exitScopeMutation } from '#lib/features/operator/scope/index.ts';
+	import StepUpPrompt from './StepUpPrompt.svelte';
 	import { resetPending } from '#lib/api/hard-reset.ts';
 	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import ContextBanner from './ContextBanner.svelte';
@@ -60,4 +61,6 @@
 			</Button>
 		{/snippet}
 	</ContextBanner>
+	<!-- a scoped page left open past Go's step-up window asks for the code here -->
+	<StepUpPrompt />
 {/if}

@@ -16,8 +16,13 @@ vi.mock('$app/navigation', () => ({
 	goto: gotoSpy,
 	invalidate: vi.fn()
 }));
+vi.mock('#lib/api/query-client.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	useStepUpSignal: () => ({ needed: false, raise: () => {}, clear: () => {} })
+}));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
+	...(await import('../stubs/step-up-stub.ts')),
 	session: {
 		principal: { email: 'asha@acme.test' },
 		capabilities: null,

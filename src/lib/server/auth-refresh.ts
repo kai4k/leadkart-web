@@ -16,20 +16,30 @@
 import { createHash } from 'node:crypto';
 import { error, type Cookies } from '@sveltejs/kit';
 import { z } from 'zod';
+import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '../api/errors.ts';
 import type { SigninNotice } from '../api/signin-notice.ts';
 import {
+	ACCESS_COOKIE,
 	clearAuthCookies,
 	clearCompanyChoice,
 	clearImpersonation,
 	clearSigninNotice,
 	mustChangePassword,
 	REFRESH_COOKIE,
+	setAccessCookie,
 	setAuthCookies,
 	setMustChangePassword,
 	setSigninNotice
 } from './cookies.ts';
 import { goAuthFetch } from './proxy.ts';
-import { clearDeviceRef, readDeviceRef, setDeviceRef, setDeviceToken } from './device.ts';
+import {
+	clearDeviceRef,
+	deviceHeaders,
+	readDeviceRef,
+	setDeviceRef,
+	setDeviceToken
+} from './device.ts';
+import { jsonError } from './http.ts';
 import { clearOperatorScope } from './scope.ts';
 
 export const tokenPairSchema = z.object({
@@ -256,6 +266,65 @@ export async function refreshSession(
 	}
 	if (result.reason === 'rejected') endSession(cookies, result.why);
 	return { ok: false, reason: result.reason };
+}
+
+const stepUpSchema = z.object({ access_token: z.string().min(1) });
+
+/** `response`: what to answer the browser with when the step-up did not happen (Go's refusal as it is). */
+export type StepUpOutcome = { ok: true } | { ok: false; response: Response };
+
+/**
+ * The second factor of a session already signed in (`/v1/auth/step-up`): the person's own token and the
+ * known-browser token go to Go, and a new access cookie replaces the old one. A wrong code is Go's 403, answered
+ * as it is and never replayed; only the Bearer challenge of an expired token is refreshed and asked once more.
+ * Throws when Go cannot be reached.
+ */
+export async function stepUp(
+	cookies: Cookies,
+	code: string,
+	fetchFn: typeof fetch = fetch
+): Promise<StepUpOutcome> {
+	const ask = (access: string): Promise<Response> =>
+		goAuthFetch(
+			'/v1/auth/step-up',
+			{
+				body: { code },
+				headers: {
+					authorization: `Bearer ${access}`,
+					...deviceHeaders(cookies, readDeviceRef(cookies))
+				}
+			},
+			fetchFn
+		);
+	let resp = await ask(cookies.get(ACCESS_COOKIE()) ?? '');
+	if (isAuthExpired(resp)) {
+		const renewed = await refreshSession(cookies, fetchFn);
+		if (!renewed.ok) {
+			return {
+				ok: false,
+				response:
+					renewed.reason === 'unavailable'
+						? jsonError(503, 'refresh_unavailable', SESSION_RENEWAL_FAILED_MESSAGE)
+						: jsonError(401, SESSION_EXPIRED_CODE, 'Your session has expired')
+			};
+		}
+		resp = await ask(renewed.access);
+	}
+	if (resp.ok) {
+		const parsed = stepUpSchema.safeParse(await resp.json().catch(() => null));
+		if (!parsed.success) {
+			return {
+				ok: false,
+				response: jsonError(502, 'upstream_unavailable', 'The service sent an unreadable answer')
+			};
+		}
+		setAccessCookie(cookies, parsed.data.access_token);
+		return { ok: true };
+	}
+	const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+	const retryAfter = resp.headers.get('retry-after');
+	if (retryAfter !== null) headers.set('retry-after', retryAfter);
+	return { ok: false, response: new Response(await resp.text(), { status: resp.status, headers }) };
 }
 
 /**

@@ -7,6 +7,5 @@ export { default as SigninForm } from './components/SigninForm.svelte';
 export { default as CompanyPicker } from './components/CompanyPicker.svelte';
 export { default as MfaCodeForm } from './components/MfaCodeForm.svelte';
 export { default as MfaEnrolment } from './components/MfaEnrolment.svelte';
-export { default as MfaCodeField } from './components/MfaCodeField.svelte';
 export { default as QrCode } from './components/QrCode.svelte';
 export { default as RecoveryCodes } from './components/RecoveryCodes.svelte';

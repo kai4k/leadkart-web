@@ -10,7 +10,7 @@
 	import { ShieldCheck } from '#lib/icons/index.ts';
 	import type { ActionData, PageData } from '../../../../routes/(auth)/signin/setup/$types';
 	import { createMfaAnswer, type MfaAnswer } from '../mfa-answer.svelte.ts';
-	import MfaCodeField from './MfaCodeField.svelte';
+	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
 	import QrCode from './QrCode.svelte';
 	import RecoveryCodes from './RecoveryCodes.svelte';
 

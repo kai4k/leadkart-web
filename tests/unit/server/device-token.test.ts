@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actions as signinActions } from '../../../src/routes/(auth)/signin/+page.server.ts';
 import { actions as chooseActions } from '../../../src/routes/(auth)/choose-company/+page.server.ts';
 import { POST as proxyPost } from '../../../src/routes/api/[...path]/+server.ts';
+import { POST as stepUpPost } from '../../../src/routes/api/auth/step-up/+server.ts';
 import { LoginResponse } from '#lib/api/generated/contract/auth.ts';
 import { clearAuthCookies } from '#lib/server/cookies.ts';
 import { deviceCookieName, deviceHashOf, deviceHeaders } from '#lib/server/device.ts';
@@ -243,6 +244,58 @@ describe('the company choice carries the email of the password step', () => {
 	});
 });
 
+/** The BFF's step-up route (the proxy refuses v1/auth/step-up: it answers a token). */
+const stepUpAs = (cookies: ReturnType<typeof jar>, sent: Record<string, string> = {}) => {
+	const upstream = stubFetch(() => Promise.resolve(json(200, { access_token: 'acc-new' })));
+	return stepUpPost({
+		request: new Request('http://app/api/auth/step-up', {
+			method: 'POST',
+			headers: { 'x-csrf-token': 'csrf-1', 'content-type': 'application/json', ...sent },
+			body: JSON.stringify({ code: '123456' })
+		}),
+		cookies,
+		locals: {}
+	} as never).then((res) => ({ res, upstream }));
+};
+const signedIn = (access: string, extra: Record<string, string>) =>
+	jar({ lk_access: access, lk_refresh: 'r', lk_csrf: 'csrf-1', ...extra });
+
+describe('the step-up route', () => {
+	it('carries the session email’s device cookie', async () => {
+		const { res, upstream } = await stepUpAs(signedIn('a', { lk_device_ref: H, [NAME]: tok('1') }));
+		expect(res.status).toBe(204);
+		expect(headerOf(upstream)).toBe(tok('1'));
+	});
+
+	it('drops a browser-sent X-Device-Token', async () => {
+		const { upstream } = await stepUpAs(signedIn('a', {}), { 'x-device-token': 'forged' });
+		expect(headerOf(upstream)).toBeNull();
+	});
+
+	it('does not send another email’s cookie for the session', async () => {
+		const other = hashOf('other@x.co');
+		const { upstream } = await stepUpAs(
+			signedIn('a', { lk_device_ref: H, [`lk_device_${other}`]: tok('o') })
+		);
+		expect(headerOf(upstream)).toBeNull();
+	});
+
+	it('answers normally (not 500) when the cookie is junk, and sends none', async () => {
+		const { res, upstream } = await stepUpAs(signedIn('a', { lk_device_ref: H, [NAME]: 'a\nb' }));
+		expect(res.status).toBe(204);
+		expect(headerOf(upstream)).toBeNull();
+	});
+
+	it('acts as the person’s own session while impersonating, never as the impersonated one', async () => {
+		const { upstream } = await stepUpAs(
+			signedIn('own-token', { lk_imp: 'imp-token', lk_device_ref: H, [NAME]: tok('1') })
+		);
+		expect(new Headers(upstream.mock.calls[0][1].headers).get('authorization')).toBe(
+			'Bearer own-token'
+		);
+	});
+});
+
 describe('the proxy', () => {
 	const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 	const ACCESS = `${seg({ alg: 'none' })}.${seg({ sub: '00000000-0000-4000-8000-00000000a001', tenant_id: 't', membership_id: 'm', exp: 4_000_000_000 })}.sig`;
@@ -272,8 +325,12 @@ describe('the proxy', () => {
 		} as never).then(() => upstream);
 	}
 
+	it('refuses v1/auth/step-up: only the step-up route calls it', async () => {
+		const upstream = await call('v1/auth/step-up', { lk_device_ref: H, [NAME]: tok('1') });
+		expect(upstream).not.toHaveBeenCalled();
+	});
+
 	it.each([
-		'v1/auth/step-up',
 		'v1/auth/me/mfa/enrolment',
 		'v1/auth/me/mfa/enrolment/confirmation',
 		'v1/auth/me/mfa/recovery-codes'
@@ -283,7 +340,7 @@ describe('the proxy', () => {
 	});
 
 	it('drops a browser-sent X-Device-Token, on a device route and on any other', async () => {
-		let upstream = await call('v1/auth/step-up', {}, { 'x-device-token': 'forged' });
+		let upstream = await call('v1/auth/me/mfa/recovery-codes', {}, { 'x-device-token': 'forged' });
 		expect(headerOf(upstream)).toBeNull();
 		upstream = await call(
 			'v1/leads',
@@ -295,7 +352,7 @@ describe('the proxy', () => {
 
 	it('does not send another email’s cookie for the session', async () => {
 		const other = hashOf('other@x.co');
-		const upstream = await call('v1/auth/step-up', {
+		const upstream = await call('v1/auth/me/mfa/recovery-codes', {
 			lk_device_ref: H,
 			[`lk_device_${other}`]: tok('o')
 		});
@@ -516,7 +573,7 @@ describe('M-3: only a token in Go’s spelling becomes a header', () => {
 		});
 		const upstream = stubFetch(() => Promise.resolve(Response.json({ ok: true })));
 		const res = await proxyPost({
-			request: new Request('http://app/api/v1/auth/step-up', {
+			request: new Request('http://app/api/v1/auth/me/mfa/recovery-codes', {
 				method: 'POST',
 				headers: {
 					'x-csrf-token': 'csrf-1',
@@ -528,7 +585,7 @@ describe('M-3: only a token in Go’s spelling becomes a header', () => {
 				},
 				body: '{}'
 			}),
-			params: { path: 'v1/auth/step-up' },
+			params: { path: 'v1/auth/me/mfa/recovery-codes' },
 			cookies,
 			locals: {},
 			getClientAddress: () => '203.0.113.9'
@@ -560,7 +617,7 @@ describe('M-4: the email canonicalisation is Go’s (email.New: trim, net/mail, 
 });
 
 describe('M-6: no device header while impersonating', () => {
-	it('step-up as the impersonated person never carries the operator’s device token', async () => {
+	it('a code route as the impersonated person never carries the operator’s device token', async () => {
 		const seg2 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 		const jwt = (c: Record<string, unknown>) => `${seg2({ alg: 'none' })}.${seg2(c)}.sig`;
 		const op = '00000000-0000-4000-8000-00000000a001';
@@ -586,7 +643,7 @@ describe('M-6: no device header while impersonating', () => {
 		});
 		const upstream = stubFetch(() => Promise.resolve(Response.json({ ok: true })));
 		await proxyPost({
-			request: new Request('http://app/api/v1/auth/step-up', {
+			request: new Request('http://app/api/v1/auth/me/mfa/recovery-codes', {
 				method: 'POST',
 				headers: {
 					'x-csrf-token': 'csrf-1',
@@ -598,7 +655,7 @@ describe('M-6: no device header while impersonating', () => {
 				},
 				body: '{}'
 			}),
-			params: { path: 'v1/auth/step-up' },
+			params: { path: 'v1/auth/me/mfa/recovery-codes' },
 			cookies,
 			locals: {},
 			getClientAddress: () => '203.0.113.9'
