@@ -26,7 +26,21 @@ function handler(req: IncomingMessage, res: ServerResponse, next: () => void): v
 		answer(200, { 'content-type': 'application/json', 'content-length': '11' }, '{"ok":true}');
 	else if (req.url === '/_app/app.js')
 		answer(200, { 'content-type': 'text/javascript', 'content-encoding': 'br' }, Buffer.from('x'));
-	else if (req.url === '/raw')
+	else if (req.url === '/api/export.xlsx')
+		answer(
+			200,
+			{ 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+			PAGE
+		);
+	else if (req.url === '/api/cut.csv') {
+		// a file whose source dies after a first part too small to leave the compressor
+		res.writeHead(200, {
+			'content-type': 'text/csv',
+			'content-disposition': 'attachment; filename="cut.csv"'
+		});
+		res.write('challan_no\n');
+		setTimeout(() => res.destroy(), 50); // compression drops a write callback
+	} else if (req.url === '/raw')
 		answer(200, { 'content-type': 'text/html', 'cache-control': 'no-transform' }, PAGE);
 	else next();
 }
@@ -45,16 +59,18 @@ async function get(path: string, acceptEncoding?: string) {
 		await once(server, 'listening');
 	}
 	const { port } = server.address() as AddressInfo;
-	const res = await new Promise<IncomingMessage>((resolve) =>
-		http.get(
-			{
-				port,
-				host: '127.0.0.1',
-				path,
-				headers: acceptEncoding ? { 'accept-encoding': acceptEncoding } : {}
-			},
-			resolve
-		)
+	const res = await new Promise<IncomingMessage>((resolve, reject) =>
+		http
+			.get(
+				{
+					port,
+					host: '127.0.0.1',
+					path,
+					headers: acceptEncoding ? { 'accept-encoding': acceptEncoding } : {}
+				},
+				resolve
+			)
+			.on('error', reject)
 	);
 	const chunks: Buffer[] = [];
 	for await (const chunk of res) chunks.push(chunk as Buffer);
@@ -85,6 +101,33 @@ describe('the production server', () => {
 		expect(asset.headers['content-encoding']).toBe('br');
 		expect(asset.body.toString()).toBe('x');
 		expect((await get('/raw', 'br')).headers['content-encoding']).toBeUndefined();
+	});
+
+	it('leaves a spreadsheet as it is: its bytes are a zip already', async () => {
+		const res = await get('/api/export.xlsx', 'gzip, deflate, br');
+		expect(res.headers['content-encoding']).toBeUndefined();
+		expect(res.body.toString()).toBe(PAGE);
+	});
+
+	it("sends a file's headers at once, so a cut one reads as cut off and not as unreachable", async () => {
+		await expect(get('/api/cut.csv', 'br')).rejects.toThrow(/aborted/);
+	});
+
+	it('sends each part of a file at once: Firefox calls a cut one with no bytes a lost connection', async () => {
+		await get('/nothing'); // starts the server
+		const { port } = server!.address() as AddressInfo;
+		const headers = { 'accept-encoding': 'br' };
+		const received = await new Promise<number>((resolve, reject) =>
+			http
+				.get({ port, host: '127.0.0.1', path: '/api/cut.csv', headers }, (res) => {
+					let bytes = 0;
+					res.on('data', (chunk: Buffer) => (bytes += chunk.length));
+					res.on('error', () => {}); // the cut itself
+					res.on('close', () => resolve(bytes));
+				})
+				.on('error', reject)
+		);
+		expect(received).toBeGreaterThan(0);
 	});
 
 	it('answers 404 for what the handler passes on', async () => {

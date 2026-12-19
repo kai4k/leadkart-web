@@ -1,7 +1,7 @@
 import { isUuid } from '#lib/utils/uuid.ts';
 import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import type { components } from './generated/index.ts';
-import { ANY_ADVANCE_PAISE, formatMoney } from '#lib/utils/format.ts';
+import { ANY_ADVANCE_PAISE, formatCount, formatMoney } from '#lib/utils/format.ts';
 import { codeCopy } from './code-copy.ts';
 import {
 	SCOPE_CHANGED_CODE,
@@ -39,6 +39,8 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	/** 422 `invoice_total_mismatch`: the lines and their GST, and how far from the printed total is allowed. */
 	computed_total_paise?: number;
 	tolerance_paise?: number;
+	/** 422 `export_too_large`, `report_too_large` (Go's `RowCapProblem`): the cap the file or report went over. */
+	max_rows?: number;
 	/** 422 `import_chunk_refused` (Go's `ImportChunkRefusedProblem`): the verdict of every row; parsed before use. */
 	results?: unknown;
 	/** 413 `file_too_large` (the BFF's own, `#lib/server/body-limits.ts`): the upload path's cap in bytes. */
@@ -128,7 +130,7 @@ function firstText(...values: Array<string | undefined>): string | undefined {
 /**
  * The words a code's copy names, read from the body: `{slip}` of `cheque_on_open_slip`, `{number}` of
  * `duplicate_receipt` (the receipt that holds the delivery), `{computed}` and `{tolerance}` of
- * `invoice_total_mismatch` (rupees). Each is read only when the body has a usable one; none for most codes.
+ * `invoice_total_mismatch` (rupees), `{max_rows}` of an export or report over its row cap. Each is read only when the body has a usable one; none for most codes.
  */
 function copyValuesOf(body: ApiErrorBody | null): Record<string, string> | undefined {
 	const out: Record<string, string> = {};
@@ -145,6 +147,7 @@ function copyValuesOf(body: ApiErrorBody | null): Record<string, string> | undef
 		out.required =
 			body?.required_paise === ANY_ADVANCE_PAISE ? 'any' : formatMoney(body?.required_paise);
 	if (Number.isSafeInteger(body?.paid_paise)) out.paid = formatMoney(body?.paid_paise);
+	if (Number.isSafeInteger(body?.max_rows)) out.max_rows = formatCount(body?.max_rows as number);
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -530,6 +533,14 @@ export class NetworkError extends ApiError {
 		super(undefined, undefined);
 		this.name = 'NetworkError';
 		this.message = 'Connection problem — check your network and try again.';
+	}
+}
+
+/** The connection dropped after a download had begun: the file is incomplete. */
+export class DownloadCutOffError extends NetworkError {
+	constructor(cause: unknown) {
+		super(cause);
+		this.name = 'DownloadCutOffError';
 	}
 }
 

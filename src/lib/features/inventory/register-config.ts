@@ -16,6 +16,7 @@ import { isUuid } from '#lib/utils/uuid.ts';
 import type { BatchRegisterUrlFilters, MovementRegisterUrlFilters } from './register-view-models';
 import type { BatchRegisterRow, MovementRegisterRow } from './schemas';
 import { batchName, batchStatus, goText, MOVEMENT_OPTIONS, movementLine } from './view-models';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 // ── Batches ─────────────────────────────────────────────────────────
 
@@ -111,7 +112,7 @@ const MOVEMENT_SORT: ListSortSpec = {
 
 const MOVEMENT_FIELDS: FilterBarField[] = [
 	{ key: 'type', label: 'Type', type: 'multi-select', options: MOVEMENT_OPTIONS },
-	{ key: 'occurred', label: 'Date', type: 'date-range' }
+	{ key: 'occurred', label: 'Date', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 const MOVEMENT_URL: UrlFiltersSchema<MovementRegisterUrlFilters> = {

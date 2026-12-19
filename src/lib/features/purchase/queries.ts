@@ -10,6 +10,7 @@ import { createQuery, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
+import type { DownloadedFile } from '#lib/api/client.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -405,8 +406,12 @@ export const itc04Query = (getRange: () => { from: string; to: string } | null) 
 	});
 
 /** One table of the ITC-04 return of a period as the CSV file Go makes (4 or 5A), for the person to save. */
-export const downloadItc04 = (from: string, to: string, table: Itc04Table): Promise<Blob> =>
-	api.itc04Csv(from, to, table);
+export const downloadItc04 = (
+	from: string,
+	to: string,
+	table: Itc04Table,
+	signal?: AbortSignal
+): Promise<DownloadedFile> => api.itc04Csv(from, to, table, signal);
 
 // ── Writes ──────────────────────────────────────────────────────────
 

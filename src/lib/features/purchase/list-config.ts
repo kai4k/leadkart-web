@@ -10,6 +10,7 @@ import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import type { PaymentsParams } from './schemas';
 
 /** What the URL holds for the Supplier payments list (the dates are `paid_from` and `paid_to`). */
@@ -51,7 +52,7 @@ export const supplierPaymentFields = (
 		type: 'multi-select',
 		options: METHODS.map((m) => ({ value: m, label: paymentMethodLabel(m) }))
 	},
-	{ key: 'paid', label: 'Paid', type: 'date-range' },
+	{ key: 'paid', label: 'Paid', type: 'date-range', presets: DAY_PRESETS },
 	{
 		key: 'supplier_id',
 		label: 'Supplier',

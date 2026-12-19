@@ -27,6 +27,7 @@
 	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
@@ -103,6 +104,16 @@
 	let pillValue = $state('pending');
 	// a viewer who may import suppliers and the team, so ImportAction shows (it guards itself)
 	const importerCaps = catalogueCaps([P.purchaseSuppliersImport, P.identityUsersImport]);
+	// ExportAction guards itself too: a viewer who holds the fake permission, and a fetch that answers at once
+	const exporterCaps = catalogueCaps([P.purchaseJobworkRead]);
+	const exportAccess = { kind: 'all', permissions: [P.purchaseJobworkRead] } as const;
+	const sampleFile = (format: 'csv' | 'xlsx', label: string) => ({
+		key: format,
+		label,
+		format,
+		fallbackName: `sample.${format}`,
+		load: () => Promise.resolve({ blob: new Blob(['Name\n']), name: undefined })
+	});
 	// a row of views too long for its box: the scroll cue
 	const cueDemo = createOverflowScroll();
 	const cueRowId = $props.id();
@@ -780,6 +791,25 @@
 			inTenantContext={false}
 			label="Import team"
 			href={resolve('/(app)/settings/users/import')}
+		/>
+	</div>
+
+	{@render row(
+		'ExportAction',
+		"A list's way to take its rows out as a file: one file is a button, several are a menu."
+	)}
+	<div class="flex flex-wrap gap-2">
+		<ExportAction
+			access={exportAccess}
+			caps={exporterCaps}
+			inTenantContext={false}
+			files={[sampleFile('csv', 'CSV')]}
+		/>
+		<ExportAction
+			access={exportAccess}
+			caps={exporterCaps}
+			inTenantContext={false}
+			files={[sampleFile('csv', 'CSV'), sampleFile('xlsx', 'Excel')]}
 		/>
 	</div>
 

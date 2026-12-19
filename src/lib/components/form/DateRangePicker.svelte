@@ -9,6 +9,9 @@
 	`minYear` / `maxYear`, or `minValue` / `maxValue`); Enter or Space picks the start, then the end, and the popover closes
 	once both are set. PageUp / PageDown are NOT implemented by bits-ui.
 
+	`presets` (none by default) lists named periods beside the calendar ("Last quarter", the April-to-March financial
+	year): choosing one sets both ends, counted from `today` (default the business day), and closes the popover.
+
 	The value is `{ start, end }` of CALENDAR dates (bits-ui's DateRange contract; no time, no zone). `valueString` /
 	`onValueStringChange` carry the same range as ISO `YYYY-MM-DD` strings; with `startName` / `endName` hidden inputs post
 	them. Each side follows the DatePicker's rules: an impossible date (31 / 02 / 2026) stays as typed, is invalid on ITS side
@@ -18,7 +21,7 @@
 	date" unless the caller passes an `error`.
 -->
 <script lang="ts" module>
-	import type { DateValue } from '@internationalized/date';
+	import { parseDate, type CalendarDate, type DateValue } from '@internationalized/date';
 
 	export type DateRange = {
 		start: DateValue | undefined;
@@ -37,9 +40,16 @@
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import * as Popover from '#lib/components/ui/popover/index.ts';
 	import { RangeCalendar } from '#lib/components/ui/range-calendar/index.ts';
+	import { businessDay } from '#lib/utils/business-time.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 	import { BUSINESS_LOCALE } from '#lib/utils/format.ts';
+	import {
+		matchPreset,
+		PERIOD_PRESETS,
+		presetRange,
+		type PeriodPresetKey
+	} from '#lib/utils/period-presets.ts';
 	import { yearBounds, type Resolved } from '#lib/utils/typed-date.ts';
 	import { fieldControlClass } from './field-control.ts';
 
@@ -67,6 +77,10 @@
 		maxYear?: number;
 		startName?: string;
 		endName?: string;
+		/** Named periods offered beside the calendar, in the reading order of `PERIOD_PRESETS`. */
+		presets?: readonly PeriodPresetKey[];
+		/** The day the named periods are counted from. Default: the business day. */
+		today?: CalendarDate;
 		id?: string;
 		class?: string;
 	};
@@ -93,6 +107,8 @@
 		maxYear,
 		startName,
 		endName,
+		presets = [],
+		today,
 		id,
 		class: className = ''
 	}: Props = $props();
@@ -206,6 +222,33 @@
 		report({ start: value?.start, end: value?.end });
 	}
 
+	const offered = $derived(PERIOD_PRESETS.filter((preset) => presets.includes(preset.key)));
+	// read when the calendar opens, so a page left open overnight counts from the new day
+	const countedFrom = () => today ?? parseDate(businessDay(new Date()));
+	const chosenPreset = () =>
+		value?.start && value.end
+			? matchPreset(
+					{ start: value.start as CalendarDate, end: value.end as CalendarDate },
+					countedFrom()
+				)
+			: null;
+
+	function choosePreset(key: PeriodPresetKey) {
+		const next = presetRange(key, countedFrom());
+		halfPicked = false;
+		value = next;
+		report(next);
+		open = false;
+	}
+
+	/** A named period that reaches past `minValue` / `maxValue` is offered but cannot be taken. */
+	function outOfBounds(key: PeriodPresetKey): boolean {
+		const { start, end } = presetRange(key, countedFrom());
+		return Boolean(
+			(minValue && start.compare(minValue) < 0) || (maxValue && end.compare(maxValue) > 0)
+		);
+	}
+
 	const editableSegments = () => [
 		...(frame?.querySelectorAll<HTMLElement>('[data-segment]:not([data-segment="literal"])') ?? [])
 	];
@@ -304,7 +347,29 @@
 					</Button>
 				{/snippet}
 			</Popover.Trigger>
-			<Popover.Content align="end" class="w-auto p-0">
+			<Popover.Content align="end" class="w-auto p-0 sm:flex-row">
+				{#if offered.length > 0}
+					{@const chosen = chosenPreset()}
+					<div
+						role="group"
+						aria-label={$_('form.dateRangePicker.presets')}
+						class="flex flex-col p-2"
+					>
+						{#each offered as preset (preset.key)}
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								class="aria-pressed:bg-muted justify-start"
+								aria-pressed={chosen === preset.key}
+								disabled={outOfBounds(preset.key)}
+								onclick={() => choosePreset(preset.key)}
+							>
+								{preset.label}
+							</Button>
+						{/each}
+					</div>
+				{/if}
 				<RangeCalendar
 					bind:value
 					bind:placeholder

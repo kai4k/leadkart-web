@@ -47,7 +47,7 @@ describe('resetPending', () => {
 			() => api.post('/v1/x', {}),
 			() => api.postJson('/v1/x', {}, z.unknown()),
 			() => api.delete('/v1/x'),
-			() => api.getBlob('/v1/x', 'text/csv'),
+			() => api.getFile('/v1/x', 'text/csv'),
 			() => api.postForm('/v1/x', new FormData(), z.unknown())
 		]) {
 			await expect(call()).rejects.toBeInstanceOf(ScopeChangedError);

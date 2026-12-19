@@ -1,0 +1,124 @@
+/** ExportAction (W1 exports, Task 3): a permitted own-company caller's way to take a file out of a list. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+import type { DownloadedFile } from '#lib/api/client.ts';
+import { DownloadCutOffError } from '#lib/api/errors.ts';
+import ExportAction from '#lib/components/data/ExportAction.svelte';
+import { P } from '#lib/features/auth/permissions.ts';
+import { caps } from '../../support/go-personas.ts';
+
+const toastMock = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock('svelte-sonner', () => ({ toast: toastMock }));
+const save = vi.hoisted(() => vi.fn());
+vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: save }));
+
+const access = { kind: 'all', permissions: [P.purchaseJobworkRead] } as const;
+const held = () => caps([P.purchaseJobworkRead]);
+const never = () => new Promise<DownloadedFile>(() => {});
+const csv = { key: 'csv', label: 'CSV', format: 'csv', fallbackName: 'a.csv', load: never };
+const xlsx = { key: 'xlsx', label: 'Excel', format: 'xlsx', fallbackName: 'a.xlsx', load: never };
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+
+function render(props: Record<string, unknown> = {}) {
+	target = document.body.appendChild(document.createElement('div'));
+	component = mount(ExportAction as never, {
+		target,
+		props: { access, caps: held(), inTenantContext: false, files: [csv], ...props }
+	});
+	flushSync();
+}
+const button = () => target.querySelector('button');
+const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+async function openMenu() {
+	button()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+	await vi.waitFor(() => expect(items().length).toBeGreaterThan(0));
+}
+
+beforeEach(() => {
+	toastMock.error.mockReset();
+	save.mockReset();
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target?.remove();
+});
+
+describe('ExportAction', () => {
+	it('renders nothing without the export permission', () => {
+		render({ caps: caps([]) });
+		expect(button()).toBeNull();
+	});
+
+	it('renders nothing inside an operator scope even with the permission', () => {
+		render({ inTenantContext: true });
+		expect(button()).toBeNull();
+	});
+
+	it('renders nothing during an impersonation session', () => {
+		// only its presence matters, so the fixture stays a bare marker on the caller's capabilities
+		render({ caps: { ...held(), impersonation: { session_id: 's' } } });
+		expect(button()).toBeNull();
+	});
+
+	it('a stream cut after its headers toasts the cut-off copy and saves nothing', async () => {
+		const cut = () => Promise.reject(new DownloadCutOffError(new TypeError('terminated')));
+		render({ files: [{ ...csv, load: cut }] });
+		button()!.click();
+		await vi.waitFor(() =>
+			expect(toastMock.error).toHaveBeenCalledWith('The download was cut off: try again')
+		);
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it('one file is a button, two are a menu named by format', async () => {
+		const load = vi.fn(never);
+		render({ files: [{ ...csv, load }] });
+		expect(button()!.textContent?.trim()).toBe('Export');
+		expect(button()!.getAttribute('aria-haspopup')).toBeNull();
+		button()!.click();
+		expect(load).toHaveBeenCalledOnce();
+		unmount(component!);
+		target.remove();
+
+		render({ files: [csv, xlsx] });
+		expect(button()!.getAttribute('aria-haspopup')).toBe('menu');
+		await openMenu();
+		expect(items().map((i) => i.textContent?.trim())).toEqual(['CSV', 'Excel']);
+	});
+
+	it('by keyboard: focus stays in the menu while a file is fetched, and Escape closes it', async () => {
+		const chosen = vi.fn(never);
+		render({ files: [{ ...csv, load: chosen }, xlsx] });
+		button()!.focus(); // a keyboard user is on the button: Escape has to hand focus back
+		await openMenu();
+		await vi.waitFor(() => expect(document.activeElement).toBe(items()[0]));
+		const press = (key: string) => {
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+			);
+			flushSync();
+		};
+		press('Enter');
+		await vi.waitFor(() => expect(items()[0]!.getAttribute('aria-busy')).toBe('true'));
+		expect(chosen).toHaveBeenCalledOnce();
+		expect(document.activeElement).toBe(items()[0]);
+		press('Escape');
+		await vi.waitFor(() => expect(items()).toEqual([]));
+		await vi.waitFor(() => expect(document.activeElement).toBe(button()));
+	});
+
+	it('choosing Excel starts the xlsx fetch and marks it busy', async () => {
+		const chosen = vi.fn(never);
+		render({ files: [csv, { ...xlsx, load: chosen }] });
+		await openMenu();
+		items()[1]!.click();
+		flushSync();
+		expect(chosen).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(items()[1]!.getAttribute('aria-busy')).toBe('true'));
+		expect(items()[0]!.getAttribute('aria-disabled')).toBe('true');
+		expect(button()!.getAttribute('aria-busy')).toBe('true');
+	});
+});

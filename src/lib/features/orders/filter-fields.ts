@@ -1,5 +1,6 @@
 /** The filter bars of the orders and quotations lists: static config over the enums Go accepts. */
 import type { FilterBarField } from '#lib/components/data/index.ts';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import { orderStateSchema, quotationStateSchema } from './schemas';
 import { ORDER_STATE_LABEL, QUOTATION_STATE_LABEL } from './view-models';
 
@@ -11,7 +12,12 @@ export type RecordUrlFilters = {
 	stock?: string;
 };
 
-const placed: FilterBarField = { key: 'placed', label: 'Placed', type: 'date-range' };
+const placed: FilterBarField = {
+	key: 'placed',
+	label: 'Placed',
+	type: 'date-range',
+	presets: DAY_PRESETS
+};
 
 export const ORDER_FILTER_FIELDS: FilterBarField[] = [
 	{

@@ -5,6 +5,7 @@ import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import type { PageFiltersSchema, UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 import { PIN_PATTERN } from '#lib/utils/indian-formats.ts';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import { leadStageSchema } from './schemas';
 import {
 	BUSINESS_TYPE_LABEL,
@@ -100,9 +101,9 @@ export const LEAD_FILTER_FIELDS: FilterBarField[] = [
 	},
 	{ key: 'product_range', label: 'Product range', type: 'multi-select', freeEntry: true },
 	{ key: 'dosage_form', label: 'Dosage form', type: 'multi-select', freeEntry: true },
-	{ key: 'created', label: 'Created', type: 'date-range' },
-	{ key: 'converted', label: 'Converted', type: 'date-range' },
-	{ key: 'last_contacted', label: 'Last contacted', type: 'date-range' },
+	{ key: 'created', label: 'Created', type: 'date-range', presets: DAY_PRESETS },
+	{ key: 'converted', label: 'Converted', type: 'date-range', presets: DAY_PRESETS },
+	{ key: 'last_contacted', label: 'Last contacted', type: 'date-range', presets: DAY_PRESETS },
 	{ key: 'not_contacted_since', label: 'Not contacted since', type: 'date' },
 	{ key: 'has_phone', label: 'Has a phone', type: 'boolean' },
 	{ key: 'has_gst', label: 'Has a GSTIN', type: 'boolean' },

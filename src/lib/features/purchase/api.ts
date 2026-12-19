@@ -6,7 +6,7 @@
  * `204` (`null`) when the caller may write but not read it (ADR 0074). Lists are keyset pages, newest first.
  */
 import type { z } from 'zod';
-import { api } from '#lib/api/client.ts';
+import { api, type DownloadedFile } from '#lib/api/client.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/utils/command-id.ts';
@@ -282,8 +282,8 @@ export const itc04Csv = (
 	to: string,
 	table: Itc04Table,
 	signal?: AbortSignal
-): Promise<Blob> =>
-	api.getBlob('/v1/purchase/job-work-returns', 'text/csv', {
+): Promise<DownloadedFile> =>
+	api.getFile('/v1/purchase/job-work-returns', 'text/csv', {
 		query: { format: 'csv', from, to, table },
 		signal
 	});
