@@ -7,33 +7,39 @@ import {
 	sendPurchase,
 	settledLine
 } from '#lib/features/marketplace/checkout.ts';
+import { CheckoutLineDto } from '#lib/api/generated/openapi-zod.ts';
+import { fake, type Overrides } from '../../../support/fake/vitest.ts';
+
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const [A, B, C, D, E, F, P] = [id(1), id(2), id(3), id(4), id(5), id(6), id(7)];
+const fakeLine = (line: Overrides<typeof CheckoutLineDto>) => fake(CheckoutLineDto, line);
 
 describe('the outcomes of a checkout answer', () => {
 	it('one outcome per line in order: requested with its purchase, refused with a sentence', () => {
 		const out = lineOutcomes([
-			{ lead_id: 'a', result: 'requested', purchase_id: 'p-a' },
-			{ lead_id: 'b', result: 'lead_sold_out' },
-			{ lead_id: 'c', result: 'daily_cap_reached' }
+			fakeLine({ lead_id: A, result: 'requested', purchase_id: P }),
+			fakeLine({ lead_id: B, result: 'lead_sold_out' }),
+			fakeLine({ lead_id: C, result: 'daily_cap_reached' })
 		]);
-		expect(out[0]).toEqual({ leadId: 'a', kind: 'requested', purchaseId: 'p-a' });
-		expect(out[1]).toMatchObject({ leadId: 'b', kind: 'refused', code: 'lead_sold_out' });
+		expect(out[0]).toEqual({ leadId: A, kind: 'requested', purchaseId: P });
+		expect(out[1]).toMatchObject({ leadId: B, kind: 'refused', code: 'lead_sold_out' });
 		expect(out[2]).toMatchObject({ kind: 'refused', code: 'daily_cap_reached' });
 		for (const o of out.slice(1)) expect(o.kind === 'refused' && o.text).toBeTruthy();
 	});
 
 	it('purchase_pending means the buy is going through: requested, never a refusal', () => {
-		const [o] = lineOutcomes([{ lead_id: 'a', result: 'purchase_pending' }]);
+		const [o] = lineOutcomes([fakeLine({ lead_id: A, result: 'purchase_pending' })]);
 		expect(o).toMatchObject({ kind: 'requested' });
 	});
 
 	it('a line Go answered for good leaves the cart; a refusal for today stays', () => {
 		const out = lineOutcomes([
-			{ lead_id: 'a', result: 'requested', purchase_id: 'p' },
-			{ lead_id: 'b', result: 'lead_sold_out' },
-			{ lead_id: 'c', result: 'already_owned' },
-			{ lead_id: 'd', result: 'lead_not_found' },
-			{ lead_id: 'e', result: 'allowance_exhausted' },
-			{ lead_id: 'f', result: 'daily_cap_reached' }
+			fakeLine({ lead_id: A, result: 'requested', purchase_id: P }),
+			fakeLine({ lead_id: B, result: 'lead_sold_out' }),
+			fakeLine({ lead_id: C, result: 'already_owned' }),
+			fakeLine({ lead_id: D, result: 'lead_not_found' }),
+			fakeLine({ lead_id: E, result: 'allowance_exhausted' }),
+			fakeLine({ lead_id: F, result: 'daily_cap_reached' })
 		]);
 		expect(out.map(settledLine)).toEqual([true, true, true, true, false, false]);
 	});

@@ -9,6 +9,7 @@ import {
 	MarketplaceLeadDetailDto,
 	LeadWalletEntryDto,
 	MarketplaceLeadDto,
+	CheckoutLineDto,
 	PurchaseDto,
 	QuoteDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
@@ -538,8 +539,8 @@ test.describe('Marketplace: the cart', () => {
 				status: 200,
 				body: {
 					lines: [
-						{ lead_id: U(1), result: 'requested', purchase_id: U(50) },
-						{ lead_id: U(2), result: 'lead_sold_out' }
+						fake(CheckoutLineDto, { lead_id: U(1), result: 'requested', purchase_id: U(50) }),
+						fake(CheckoutLineDto, { lead_id: U(2), result: 'lead_sold_out' })
 					]
 				}
 			}
