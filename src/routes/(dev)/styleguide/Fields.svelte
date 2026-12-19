@@ -19,6 +19,7 @@
 		type DateRange,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import PickList from '#lib/components/form/PickList.svelte';
 	import LineAdder from '#lib/components/form/LineAdder.svelte';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import PasswordField from '#lib/components/form/PasswordField.svelte';
@@ -360,6 +361,22 @@
 				error={err(s, 'Add at least two tags.')}
 				disabled={s === 'disabled'}
 				bind:value={tags[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row('PickList', 'Several choices from a searchable list, each with its own Remove.')}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<PickList
+				label="Companies"
+				name="styleguide-picks-{s}"
+				options={companyOptions.map((c) => ({ value: c.id, label: c.label }))}
+				value={picked[s]}
+				onValueChange={(next) => (picked[s] = next)}
+				labelOf={(id) => companyOptions.find((c) => c.id === id)?.label ?? id}
+				error={err(s, 'Pick at least one company.')}
+				disabled={s === 'disabled'}
 			/>
 		{/each}
 	</div>

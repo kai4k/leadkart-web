@@ -15,8 +15,8 @@ const leadNavHref = (id: LeadNavId) =>
 		: resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view: id });
 
 /**
- * The section nav of Leads: the list views the caller may read (and the follow-ups worklist), then the Import inbox for
- * whoever may import leads (its entry in `nav.ts` decides who; never inside a company's scope). A leaf: the inbox page
+ * The section nav of Leads: the list views the caller may read (and the follow-ups worklist), then the Import inbox and
+ * the distribution Rules (their entries in `nav.ts` decide who; never inside a company's scope). A leaf: the inbox page
  * reads it without the app's own code.
  */
 export function leadSectionViews(
@@ -25,7 +25,7 @@ export function leadSectionViews(
 	inTenantContext = false
 ) {
 	const lists = leadViewsFor(holdsAny).map((v) => ({ href: leadNavHref(v.id), label: v.label }));
-	return listViews('leads', lists, ['leadsImportInbox'], caps, inTenantContext);
+	return listViews('leads', lists, ['leadsImportInbox', 'leadsRules'], caps, inTenantContext);
 }
 
 /** The accessible name of the Leads section nav. */

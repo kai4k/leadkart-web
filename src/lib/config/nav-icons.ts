@@ -90,6 +90,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	payments: Coins,
 	leadsImport: Users,
 	leadsImportInbox: Inbox,
+	leadsRules: Repeat,
 	paymentsImport: Coins,
 	paymentsImportCustomers: Coins,
 	paymentsImportOpenBills: Coins,

@@ -1,22 +1,21 @@
 <script lang="ts">
 	/**
 	 * Hand out the unassigned leads picked in the list over several people, evenly: each gets about the same number,
-	 * in list order. The people are searched among those Go would accept (`createMemberPicker`); a person Go refuses
+	 * in list order. The people are searched among those Go would accept (`MemberPicks`); a person Go refuses
 	 * is told with the sentence and the others still get theirs. Before sending the dialog says "N leads, about K each
 	 * to M people". After a run it stays open and reads who got what (the shared `TransferResult`).
 	 */
 	import { z } from 'zod';
 	import { optionalReasonField } from '#lib/api/request-schema.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
-	import { Combobox, FormDialog, TextareaField } from '#lib/components/form/index.ts';
-	import { Badge, Button } from '#lib/components/ui/index.ts';
-	import { createMemberPicker } from '#lib/features/users/index.ts';
+	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import { distributeMutation } from '../handover/queries';
 	import { notMoved, splitEvenly } from '../handover/service';
 	import type { HandoverLead } from '../handover/schemas';
 	import { distributionSummary } from '../handover/view-models';
+	import MemberPicks from './MemberPicks.svelte';
 
 	type Props = {
 		open: boolean;
@@ -32,7 +31,6 @@
 
 	const mutation = distributeMutation();
 	useResetOnChange(() => open, mutation);
-	const picker = createMemberPicker('lead', { activeOnly: true });
 
 	// how each picked person was picked (their id is in the form; the name is only for display)
 	let names = $state<Record<string, string>>({});
@@ -81,39 +79,17 @@
 	errorLines={{ 403: "You don't have permission to assign these leads." }}
 >
 	{#snippet fields(form)}
-		<Combobox
+		<MemberPicks
 			label="Hand out to"
 			name="members"
-			placeholder="Type a name"
-			options={picker.options.filter((o) => !form.values.members.includes(o.value))}
-			value=""
-			onValueChange={(id) => {
-				if (!id || form.values.members.includes(id)) return;
-				names[id] = picker.options.find((o) => o.value === id)?.label ?? 'Team member';
-				form.values.members = [...form.values.members, id];
-			}}
-			onInput={(q) => picker.setQuery(q)}
-			loading={picker.loading}
-			emptyState={picker.emptyState}
+			value={form.values.members}
+			onValueChange={(next) => (form.values.members = next)}
+			onPick={(id, name) => (names[id] = name)}
 			error={form.errors.members}
 			hint="Only people you can assign leads to are listed."
+			testid="distribute-members"
 		/>
 		{#if form.values.members.length > 0}
-			<ul class="flex flex-wrap gap-2" data-testid="distribute-members">
-				{#each form.values.members as id (id)}
-					<li class="flex items-center gap-1">
-						<Badge variant="neutral">{memberName(id)}</Badge>
-						<Button
-							size="sm"
-							variant="ghost"
-							aria-label={`Remove ${memberName(id)}`}
-							onclick={() => (form.values.members = form.values.members.filter((m) => m !== id))}
-						>
-							Remove
-						</Button>
-					</li>
-				{/each}
-			</ul>
 			<p class="text-muted-foreground text-meta" data-testid="distribute-plan">
 				{planText(form.values.members)}
 			</p>
