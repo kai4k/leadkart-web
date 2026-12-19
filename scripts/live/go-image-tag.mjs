@@ -48,7 +48,8 @@ export function main(
 	} catch {
 		commit = undefined;
 	}
-	if (!commit) {
+	// it becomes part of an image reference and a docker argument: a full SHA, nothing else
+	if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit)) {
 		fail(`no commit in ${SOURCE}: run npm run openapi:sync`);
 		return 1;
 	}

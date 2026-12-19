@@ -167,9 +167,12 @@ jobs:
       playwright-image: ${{ needs.install.outputs.playwright-image }}
 
   # ─── The live contract suite: the build against a real leadkart-go at the contract commit ───
+  # Off until the repository variable LIVE_E2E is 'enabled' (Go publishes no image for a main commit yet). It joins
+  # ci-pass after its first green run, once Go publishes the images.
   live:
     name: Live
     needs: build
+    if: ${{ vars.LIVE_E2E == 'enabled' }}
     permissions:
       contents: read
       packages: read
@@ -213,8 +216,7 @@ jobs:
         e2e,
         e2e-cross-browser,
         visual,
-        a11y,
-        live
+        a11y
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 2

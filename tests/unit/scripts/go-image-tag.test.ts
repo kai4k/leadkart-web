@@ -47,6 +47,15 @@ describe('go-image-tag', () => {
 		expect(d.errors).toHaveLength(1);
 	});
 
+	it('refuses a commit that is not a full SHA before it reaches an image reference', () => {
+		for (const commit of ['404e102', 'main', `${COMMIT};x`, COMMIT.toUpperCase()]) {
+			const d = deps({ read: () => JSON.stringify({ commit }) });
+			expect(main(['--check'], d.io)).toBe(1);
+			expect(d.run).not.toHaveBeenCalled();
+			expect(d.out).toEqual([]);
+		}
+	});
+
 	it('--check fails when the manifest is missing', () => {
 		const d = deps({ exists: false });
 		expect(main(['--check'], d.io)).toBe(1);
@@ -91,6 +100,27 @@ describe('the live CI stack', () => {
 				`ghcr.io/\${GHCR_OWNER:-unset}/leadkart-go-${name}:\${GO_TAG:-unset}`
 			);
 		}
+	});
+
+	it('pins the images it does not build by digest', () => {
+		for (const name of ['postgres', 'redis']) {
+			expect(compose.services[name]!.image).toMatch(/@sha256:[0-9a-f]{64}$/);
+		}
+	});
+
+	it('CI keeps no trace of a failed test, and uploads the page snapshots alone', () => {
+		const config = readFileSync('playwright.live.config.ts', 'utf8');
+		expect(config).toMatch(/trace: process\.env\.CI\s*\?\s*'off'/);
+		expect(workflow).toContain('path: test-results/live/**/error-context.md');
+		expect(workflow).not.toMatch(/path: test-results\/live\/\s*$/m);
+	});
+
+	it('the live job runs only once the Go images are declared, and does not gate CI yet', () => {
+		const ci = parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+			jobs: Record<string, { if?: string; needs?: string[] }>;
+		};
+		expect(ci.jobs.live!.if).toBe("${{ vars.LIVE_E2E == 'enabled' }}");
+		expect(ci.jobs['ci-pass']!.needs).not.toContain('live');
 	});
 
 	it('checks the image before the stack starts, and always takes it down', () => {

@@ -24,10 +24,11 @@ import { FLOOR_VIEWPORT } from './tests/e2e/helpers/screen-sizes.ts';
  * platform role (`live-staff-<profile>`, kept across runs: a held role is never deactivated). Global teardown
  * deactivates them; the next run's setup deactivates any an earlier run (two hours old or more) left active.
  *
- * The trace below keeps every typed value and network body of a failed test. So a spec file's session is minted
+ * A local run's trace (below) keeps every typed value and network body of a failed test. So a spec file's session is minted
  * outside Playwright (tests/live/mint.ts), never typed into a page: the Super Admin's password never reaches a trace.
  * The one file person's password a trace can hold is auth.live.spec.ts's staff person's (it tests the sign-in form
  * itself; per-run, deactivated at teardown). Delete `test-results/live` after reading it; never share it.
+ * CI records no trace and uploads each failed test's page snapshot (`error-context.md`) alone (_live.yml).
  */
 // No check of LK_LIVE_* here: this file is imported by tools that only list or type-check the suite (knip,
 // `playwright test --list`). `global-setup.ts` reads the credentials and fails fast, with the message, before any test.
@@ -56,7 +57,9 @@ export default defineConfig({
 		// No screencast in the trace: the screencast was the strongest trigger of the browser crash described at
 		// `projects` below. It stays off beside full Chromium as a second guard; the DOM snapshots of every step and the
 		// failure screenshot stay.
-		trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
+		trace: process.env.CI
+			? 'off'
+			: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
 		screenshot: 'only-on-failure'
 	},
 	// Full Chromium in its new headless mode, not chrome-headless-shell (Playwright's default headless Chromium). The
