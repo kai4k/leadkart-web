@@ -21,7 +21,6 @@
 	const uploads = uploadsList(() => sort.value);
 	const views = $derived(supplySectionViews(session.canAny));
 
-	let filtersOpen = $state(false);
 	const listPath = resolve('/(app)/supply/[view=supplyview]/[[id=uuid]]', { view: 'uploads' });
 	const openPath = (uploadId: string) =>
 		`${resolve('/(app)/supply/[view=supplyview]/[[id=uuid]]', { view: 'uploads', id: uploadId })}${listQuery()}`;
@@ -49,7 +48,7 @@
 		>
 			{#snippet action()}<SupplyActions />{/snippet}
 			{#snippet toolbar()}
-				<ListToolbar {sort} bind:filtersOpen />
+				<ListToolbar {sort} />
 			{/snippet}
 			{#snippet row(upload)}
 				{@const r = toUploadRow(upload)}

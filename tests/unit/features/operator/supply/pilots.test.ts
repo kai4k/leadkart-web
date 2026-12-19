@@ -98,10 +98,15 @@ describe('pilots', () => {
 		await expect(getEntitlement('t')).resolves.toBe(null);
 	});
 
-	it('Pilots is listed only for who manages entitlements', () => {
-		const hrefs = (held: string) =>
-			supplySectionViews((...wanted: string[]) => wanted.includes(held)).map((v) => v.href);
-		expect(hrefs(P.platformLeadEntitlementsManage)).toEqual(['/supply/pilots']);
+	it('Pilots is listed only for who manages entitlements and may view companies', () => {
+		const hrefs = (...held: string[]) =>
+			supplySectionViews((...wanted: string[]) => wanted.some((p) => held.includes(p))).map(
+				(v) => v.href
+			);
+		expect(hrefs(P.platformLeadEntitlementsManage, P.platformTenantsView)).toEqual([
+			'/supply/pilots'
+		]);
+		expect(hrefs(P.platformLeadEntitlementsManage)).toEqual([]);
 		expect(hrefs(P.platformUnverifiedContactsManage)).not.toContain('/supply/pilots');
 	});
 });

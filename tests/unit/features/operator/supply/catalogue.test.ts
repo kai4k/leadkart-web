@@ -85,7 +85,6 @@ describe('the catalogue', () => {
 
 	it('a do-not-contact number is neither relisted nor re-verified', () => {
 		expect(listingActions(listing({ listing_state: 'unlisted', do_not_contact: true }))).toEqual({
-			edit: true,
 			unlist: false,
 			relist: false,
 			reverify: false

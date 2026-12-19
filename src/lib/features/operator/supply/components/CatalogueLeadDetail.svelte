@@ -44,7 +44,7 @@
 				}
 	);
 	const actions = $derived(listing.data ? listingActions(listing.data) : undefined);
-	const keys = $derived({ e: actions?.edit ? () => (editing = true) : undefined });
+	const keys = $derived({ e: actions ? () => (editing = true) : undefined });
 </script>
 
 <QueryState

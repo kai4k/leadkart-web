@@ -28,7 +28,8 @@ export const supplyKeys = {
 	uploads: (sort: string | undefined) => [...supplyKeys.uploadsRoot(), sort ?? ''] as const,
 	upload: (id: string) => [...supplyKeys.all, 'upload', id] as const,
 	pilotsRoot: () => [...supplyKeys.all, 'pilots'] as const,
-	pilots: (sort: string | undefined) => [...supplyKeys.pilotsRoot(), sort ?? ''] as const,
+	pilots: (sort: string | undefined, q?: string) =>
+		[...supplyKeys.pilotsRoot(), sort ?? '', q ?? ''] as const,
 	entitlement: (tenantId: string) => [...supplyKeys.all, 'entitlement', tenantId] as const
 };
 
@@ -109,16 +110,20 @@ export function listingQuery(getId: () => string) {
 	}));
 }
 
-export const pilotsRead = (sort: string | undefined, via?: LoadTransport) => ({
-	queryKey: supplyKeys.pilots(sort),
-	queryFn: ({ cursor, signal }: PageRead) => api.listEntitlements({ sort, cursor }, signal, via)
+export const pilotsRead = (sort: string | undefined, via?: LoadTransport, q?: string) => ({
+	queryKey: supplyKeys.pilots(sort, q),
+	queryFn: ({ cursor, signal }: PageRead) => api.listEntitlements({ sort, q, cursor }, signal, via)
 });
 
 export function pilotsList(
 	getSort: () => string | undefined,
-	enabled: () => boolean
+	enabled: () => boolean,
+	getSearch: () => string | undefined
 ): InfiniteList<Entitlement> {
-	return createInfiniteList<Entitlement>({ read: () => pilotsRead(getSort()), enabled });
+	return createInfiniteList<Entitlement>({
+		read: () => pilotsRead(getSort(), undefined, getSearch()),
+		enabled
+	});
 }
 
 export function entitlementQuery(getTenantId: () => string) {

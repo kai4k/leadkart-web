@@ -31,7 +31,7 @@
 		sale_limit: standard?.saleLimit ?? 1,
 		price_override: '',
 		gst_verified: false,
-		consent_given: false as unknown as true,
+		consent_given: false,
 		public_note: ''
 	})}
 	onSubmit={async (values) => {

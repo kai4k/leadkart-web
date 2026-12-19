@@ -20,7 +20,7 @@
 	title="Re-verify lead"
 	submitLabel="Re-verify"
 	schema={reverifySchema}
-	initial={() => ({ consent_given: false as unknown as true, notes: '' })}
+	initial={() => ({ consent_given: false, notes: '' })}
 	onSubmit={async (values) => {
 		const notes = values.notes.trim();
 		await save.mutateAsync({ consent_given: values.consent_given, ...(notes ? { notes } : {}) });

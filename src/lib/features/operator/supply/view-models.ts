@@ -151,7 +151,7 @@ export function contactActions(c: ContactDetail) {
 	return {
 		call: workable,
 		verify: workable,
-		reject: workable,
+		reject: open,
 		edit: workable,
 		markDnc: !c.do_not_contact,
 		liftDnc: c.do_not_contact
@@ -432,7 +432,6 @@ export function toCatalogueRow(l: CatalogueLead) {
 export function listingActions(l: Pick<CatalogueLead, 'listing_state' | 'do_not_contact'>) {
 	const listed = l.listing_state === 'listed';
 	return {
-		edit: true,
 		unlist: listed,
 		relist: !listed && !l.do_not_contact,
 		reverify: !l.do_not_contact

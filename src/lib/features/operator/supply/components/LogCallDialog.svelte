@@ -2,6 +2,7 @@
 	/** Logs one call. A busy contact gets a callback time; the consent question is asked in the fixed words. */
 	import { FormDialog, DatePicker, Select, TextareaField } from '#lib/components/form/index.ts';
 	import TimeField from '#lib/components/form/TimeField.svelte';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { logCallMutation } from '../mutations';
 	import { logCallSchema, type Tier } from '../schemas';
@@ -14,6 +15,7 @@
 	}: { open?: boolean; id: string; tiers: readonly Tier[] } = $props();
 
 	const save = logCallMutation(() => id);
+	const submit = createCommandSubmit(save);
 	useResetOnChange(() => open, save);
 	// no tier is picked during a call: the question is asked with the standard tier's limit
 	const asked = $derived(verifyDefaults(tiers, 'standard'));
@@ -35,7 +37,7 @@
 		callback_to: ''
 	})}
 	onSubmit={async (values) => {
-		await save.mutateAsync(logCallBody(values));
+		await submit(logCallBody(values));
 	}}
 >
 	{#snippet fields(form)}

@@ -160,8 +160,12 @@ describe('Marketplace and Supply', () => {
 		// a company's own people never hold a platform name, so no company dock has it
 		for (const c of [OWNER, NEW_TENANT_ADMIN, SALES_MANAGER, TEAM_LEAD, SALES_EXECUTIVE])
 			expect(keys(c)).not.toContain('supply');
-		for (const p of [P.platformMarketplaceCatalogueManage, P.platformLeadEntitlementsManage])
-			expect(keys(caps([p]))).toContain('supply');
+		expect(keys(caps([P.platformMarketplaceCatalogueManage]))).toContain('supply');
+		// Pilots opens companies: the entitlements permission alone opens nothing
+		expect(keys(caps([P.platformLeadEntitlementsManage]))).not.toContain('supply');
+		expect(keys(caps([P.platformLeadEntitlementsManage, P.platformTenantsView]))).toContain(
+			'supply'
+		);
 	});
 
 	it("a manager's tab bar keeps Leads and Orders above Marketplace", () => {

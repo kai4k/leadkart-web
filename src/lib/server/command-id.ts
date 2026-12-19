@@ -1,7 +1,7 @@
 /**
- * The one header the proxy takes from the browser: `X-Command-Id`, the idempotency key of a bulk import chunk or of a
- * money write. Go requires it on an import commit and replays its stored 2xx for a repeated id, so a chunk or a payment
- * sent again after a lost answer is not written twice. Go scopes the replay to the verified caller (person, membership,
+ * The one header the proxy takes from the browser: `X-Command-Id`, the idempotency key of a bulk import chunk, of a
+ * money write or of a logged verification call. Go requires it on an import commit and replays its stored 2xx for a
+ * repeated id, so a chunk, a payment or a call sent again after a lost answer is not written twice. Go scopes the replay to the verified caller (person, membership,
  * tenant, session, method and path), so a browser-chosen id only ever replays that caller's own answer.
  *
  * Forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` (one held row landed again, which Go keys on its
@@ -38,6 +38,8 @@ const MONEY_WRITES = new Set([
  * whole, and the id a UUID.
  */
 const MONEY_WRITE_SHAPES = [
+	// a verification call (not money): a retry after a lost answer must not log it twice
+	/^v1\/platform\/unverified-contacts\/([^/]+)\/calls$/,
 	/^v1\/orders\/imports\/([^/]+)\/credit-applications$/,
 	/^v1\/purchase\/imports\/([^/]+)\/credit-applications$/,
 	/^v1\/orders\/receipts\/([^/]+)\/refunds$/,

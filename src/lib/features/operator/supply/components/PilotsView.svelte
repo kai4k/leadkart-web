@@ -11,6 +11,7 @@
 	import { Truck } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import { SUPPLY_PILOTS_SORT } from '../list-config';
 	import { pilotsList } from '../queries';
 	import type { Entitlement } from '../schemas';
@@ -20,9 +21,11 @@
 	const readable = $derived(canReadPilots(session.canAny));
 	const views = $derived(supplySectionViews(session.canAny));
 	const sort = createListSort(SUPPLY_PILOTS_SORT);
+	let search = $state('');
 	const pilots = pilotsList(
 		() => sort.value,
-		() => canReadPilots(session.canAny)
+		() => canReadPilots(session.canAny),
+		() => serverSearchText(search)
 	);
 	const enter = createEnterScope();
 
@@ -75,7 +78,16 @@
 
 			{#snippet list()}
 				<div class="flex flex-col gap-4 p-4" data-testid="pilots-view">
-					<ListToolbar {sort} />
+					<ListToolbar
+						search={{
+							value: search,
+							onSearch: (q) => (search = q),
+							label: 'Search companies by name',
+							placeholder: 'Company name',
+							maxlength: SEARCH_MAX
+						}}
+						{sort}
+					/>
 					<DataTable
 						{columns}
 						data={pilots.items}
@@ -85,11 +97,19 @@
 						caption="Pilots"
 					>
 						{#snippet empty()}
-							<EmptyState
-								icon={Truck}
-								title="No allowances yet"
-								description="Open a company and set one on its Marketplace page."
-							/>
+							{#if search}
+								<EmptyState
+									icon={Truck}
+									title="No company matches"
+									description="Try a different name."
+								/>
+							{:else}
+								<EmptyState
+									icon={Truck}
+									title="No allowances yet"
+									description="Open a company and set one on its Marketplace page."
+								/>
+							{/if}
 						{/snippet}
 					</DataTable>
 				</div>

@@ -16,9 +16,12 @@ const SUPPLY_VIEWS: readonly SupplyViewDef[] = [
 	{ id: 'catalogue', label: 'Catalogue', anyOf: [P.platformMarketplaceCatalogueManage] }
 ];
 
-/** Pilots is a page of its own too: the companies buying marketplace leads free. */
+/**
+ * Pilots is a page of its own too: the companies buying marketplace leads free. A name opens that company, so it asks
+ * for the companies permission along with the entitlements one.
+ */
 export const canReadPilots = (canAny: (...permissions: string[]) => boolean): boolean =>
-	canAny(P.platformLeadEntitlementsManage);
+	canAny(P.platformLeadEntitlementsManage) && canAny(P.platformTenantsView);
 
 /** Tiers is a page of its own (it takes no id). A verifier reads it, to know what a tier sells as. */
 const TIERS_ANY_OF = [

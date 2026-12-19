@@ -2,6 +2,7 @@
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	callListResponseSchema,
@@ -131,16 +132,19 @@ export function setTier(code: string, body: SetTierBody) {
 }
 
 export function listTiers(signal?: AbortSignal, via?: LoadTransport): Promise<Tier[]> {
-	return api.get('/v1/platform/catalogue/tiers', tierListSchema, { signal, ...via });
+	return api.get('/v1/platform/catalogue/tiers', tierListSchema, { signal, via });
 }
 
 /** The whole form, not a patch of it: Go replaces the contact's fields. */
-export function updateContact(id: string, body: object): Promise<ContactDetail | null> {
+export function updateContact(id: string, body: ContactFormBody): Promise<ContactDetail | null> {
 	return api.patchResource(contactPath(id), body, contactDetailSchema);
 }
 
-export function logCall(id: string, body: LogCallBody) {
-	return api.postResource(`${contactPath(id)}/calls`, body, logCallResponseSchema);
+/** Go replays its stored answer to a repeated command id, so a retry after a lost one logs the call once. */
+export function logCall(id: string, body: LogCallBody, commandId: string) {
+	return api.postResource(`${contactPath(id)}/calls`, body, logCallResponseSchema, {
+		headers: commandHeader(commandId)
+	});
 }
 
 export function verifyContact(id: string, body: VerifyBody): Promise<ContactDetail | null> {
@@ -197,13 +201,13 @@ export function approveUpload(id: string, body: ApproveUploadBody): Promise<Cont
 }
 
 export async function listEntitlements(
-	{ sort, cursor }: { sort?: string } & CursorParams = {},
+	{ sort, q, cursor }: { sort?: string; q?: string } & CursorParams = {},
 	signal?: AbortSignal,
 	via?: LoadTransport
 ): Promise<Page<Entitlement>> {
 	return toPage(
 		await api.get(ENTITLEMENTS, entitlementListSchema, {
-			query: { sort, ...cursorQuery({ cursor }) },
+			query: { sort, q, ...cursorQuery({ cursor }) },
 			signal,
 			via
 		}),

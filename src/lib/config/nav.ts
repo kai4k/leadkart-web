@@ -35,6 +35,7 @@ export type AppKey =
 	| 'marketplace'
 	| 'supply'
 	| 'supplyUpload'
+	| 'supplyPilots'
 	| 'reports'
 	| 'team'
 	| 'settings'
@@ -54,6 +55,8 @@ export interface NavRoute {
 	readonly section: NavSectionId;
 	readonly context: NavContext;
 	readonly access: AccessRule;
+	/** A second rule that opens the entry too. */
+	readonly orAccess?: AccessRule;
 	/** Guards a sub-tree but is not rendered in navigation. */
 	readonly hidden?: true;
 }
@@ -190,7 +193,7 @@ export const NAV_ROUTES = {
 		label: 'Marketplace',
 		section: 'tenantContext',
 		context: 'scope',
-		access: anyOf(P.platformLeadEntitlementsManage)
+		access: allOf(P.platformLeadEntitlementsManage, P.platformTenantsView)
 	},
 
 	// Administration of the caller's own tenant.
@@ -454,11 +457,17 @@ export const NAV_ROUTES = {
 		label: 'Supply',
 		section: 'main',
 		context: 'own',
-		access: anyOf(
-			P.platformUnverifiedContactsManage,
-			P.platformMarketplaceCatalogueManage,
-			P.platformLeadEntitlementsManage
-		)
+		access: anyOf(P.platformUnverifiedContactsManage, P.platformMarketplaceCatalogueManage),
+		// Pilots opens companies, so it takes both permissions
+		orAccess: allOf(P.platformLeadEntitlementsManage, P.platformTenantsView)
+	},
+	supplyPilots: {
+		href: '/supply/pilots',
+		label: 'Pilots',
+		section: 'main',
+		context: 'own',
+		access: allOf(P.platformLeadEntitlementsManage, P.platformTenantsView),
+		hidden: true
 	},
 	supplyUpload: {
 		href: '/supply/upload',
@@ -623,11 +632,12 @@ export function contextMatches(
  */
 export function meetsAccess(
 	caps: Caps,
-	route: { readonly access: AccessRule },
+	route: { readonly access: AccessRule; readonly orAccess?: AccessRule },
 	inTenantContext = false
 ): boolean {
 	if (!caps) return false;
-	const { access } = route;
+	const { access, orAccess } = route;
+	if (orAccess && meetsAccess(caps, { access: orAccess }, inTenantContext)) return true;
 	if (access.kind === 'authenticated') return true;
 	if (access.kind === 'all')
 		return access.permissions.every((permission) => can(caps, permission, inTenantContext));
@@ -912,7 +922,7 @@ export const APPS: readonly App[] = [
 		key: 'supply',
 		label: 'Supply',
 		context: 'own',
-		routes: ['supply', 'supplyUpload'],
+		routes: ['supply', 'supplyUpload', 'supplyPilots'],
 		phonePriority: 35
 	},
 	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People

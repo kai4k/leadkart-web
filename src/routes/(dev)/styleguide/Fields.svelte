@@ -26,6 +26,7 @@
 	import MoneyChoiceFields from '#lib/components/form/MoneyChoiceFields.svelte';
 	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
 	import RefundFields from '#lib/components/form/RefundFields.svelte';
+	import TimeField from '#lib/components/form/TimeField.svelte';
 	import Switch from '#lib/components/form/Switch.svelte';
 	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
@@ -105,6 +106,7 @@
 	let radios = $state({ normal: 'email', invalid: '', disabled: 'email' });
 	let checks = $state({ normal: true, invalid: false, disabled: true });
 	let segment = $state('week');
+	let times = $state({ normal: '10:30', invalid: '' });
 	let combos = $state<Record<State, string | null>>({
 		normal: 'ravi',
 		invalid: null,
@@ -331,6 +333,20 @@
 				error={err(s, 'Pick a date.')}
 				disabled={s === 'disabled'}
 				bind:value={dates[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'TimeField',
+		'A half hour of the working day, picked from a list; the value is HH:MM.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each ['normal', 'invalid'] as const as s (s)}
+			<TimeField
+				label="Call back from"
+				error={err(s, 'Pick a time.') ?? undefined}
+				bind:value={times[s]}
 			/>
 		{/each}
 	</div>

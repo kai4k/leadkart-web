@@ -28,6 +28,7 @@ export type DistributionRule = z.infer<typeof ruleSchema>;
 /** Go's limits (`internal/crm/domain/distribution`). */
 export const MAX_RULES = 20;
 export const MAX_PER_GROUP = 100;
+export const MAX_MEMBERS_PER_RULE = 50;
 
 /**
  * The page's form. A refusal inside a rule is filed under the name Go uses (`rules[0].members`), so the client's and
@@ -53,6 +54,13 @@ export const rulesFormSchema = z
 					code: 'custom',
 					path: [`rules[${i}].members`],
 					message: 'form.errors.pickPerson'
+				});
+			}
+			if (rule.members.length > MAX_MEMBERS_PER_RULE) {
+				ctx.addIssue({
+					code: 'custom',
+					path: [`rules[${i}].members`],
+					message: 'form.errors.tooMany'
 				});
 			}
 			const areas = rule.pincode_prefixes.length + rule.districts.length + rule.states.length;

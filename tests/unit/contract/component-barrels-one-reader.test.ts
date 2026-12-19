@@ -51,6 +51,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'form:Switch': {
 		file: 'form/Switch.svelte',
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/company-settings/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
@@ -131,6 +132,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/ImportAction.svelte',
 		// the apps with an import page: Team, Stock, Payments, Purchase, Leads; and company settings (Import a workbook)
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/users/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/payments/**',

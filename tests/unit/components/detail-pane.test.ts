@@ -112,12 +112,12 @@ describe('detail panes use the one DetailPane', () => {
 
 	it('every *Detail pane of an AppFrame is a DetailPane', () => {
 		const panes = features.filter((f) =>
-			/(Member|Role|Person|Company|Lead|Order|Quotation|Product|PermissionRequest|ConsignmentNote)Detail\.svelte$/.test(
+			/(Member|Role|Person|Company|Lead|Order|Quotation|Product|PermissionRequest|ConsignmentNote|Contact|Upload)Detail\.svelte$/.test(
 				f
 			)
 		);
-		// 11: Purchase's OrderDetail is the eleventh (Orders has its own)
-		expect(panes).toHaveLength(11);
+		// 13: Purchase's OrderDetail is the eleventh (Orders has its own); Supply adds the last two
+		expect(panes).toHaveLength(13);
 		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
 		expect(without).toEqual([]);
 	});

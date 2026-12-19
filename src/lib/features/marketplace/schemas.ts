@@ -88,7 +88,6 @@ export type RequestPurchaseBody = z.output<typeof requestPurchaseSchema>;
 
 /**
  * `GET /marketplace/leads`: Go's names; a multi-value filter is an array (repeated params); money bounds are paisa.
- * No `in_crm`: Go has no such flag yet (BFF_API_CHANGES 5aw).
  */
 export interface BrowseParams {
 	state?: string[];

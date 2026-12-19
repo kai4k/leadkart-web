@@ -12,7 +12,7 @@ import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './h
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { mockOrigin } from './helpers/worker-ports';
 import { animationsEnded } from './helpers/settle';
-import { fake } from '../support/fake/playwright.ts';
+import { fake, fakePage } from '../support/fake/playwright.ts';
 import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -411,7 +411,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 				method: 'GET',
 				path: '/api/v1/platform/lead-entitlements',
 				status: 200,
-				body: { entitlements: [entitlement], has_more: false }
+				body: fakePage(() => entitlement, 1, { sort: 'company_name:asc' })
 			},
 			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
 			{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The queue (contacts still to be decided, oldest first) and Contacts (every one, searched by name or number), each
+	 * The queue (contacts still to be decided, oldest first) and Contacts (every one), each searched by name or number,
 	 * with the contact beside the list. A contact is a business record, so its id may be in the path.
 	 */
 	import { resolve } from '$app/paths';
@@ -97,15 +97,13 @@
 			{/snippet}
 			{#snippet toolbar()}
 				<ListToolbar
-					search={queue
-						? undefined
-						: {
-								value: search.value,
-								onSearch: (q) => (search.value = q),
-								label: 'Search contacts by name or number',
-								placeholder: 'Name or number',
-								maxlength: SEARCH_MAX
-							}}
+					search={{
+						value: search.value,
+						onSearch: (q) => (search.value = q),
+						label: 'Search contacts by name or number',
+						placeholder: 'Name or number',
+						maxlength: SEARCH_MAX
+					}}
 					fields={queue ? QUEUE_FILTER_FIELDS : listState.config.fields}
 					urlFilters={filters}
 					sort={listState.sort}

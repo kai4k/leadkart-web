@@ -156,14 +156,14 @@
 			</div>
 
 			{#snippet footer()}
+				{#if can.reject}
+					<Button variant="ghost" onclick={() => (rejecting = true)}>Reject</Button>
+				{/if}
 				{#if can.liftDnc}
 					<Button variant="secondary" onclick={() => (marking = 'lift')}>
 						Lift do not contact
 					</Button>
 				{:else}
-					{#if can.reject}
-						<Button variant="ghost" onclick={() => (rejecting = true)}>Reject</Button>
-					{/if}
 					{#if can.call}
 						<Button variant="secondary" onclick={() => (calling = true)}>Log call</Button>
 					{/if}

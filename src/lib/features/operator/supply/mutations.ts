@@ -37,7 +37,7 @@ const contactWrite = <V>(
 	});
 
 export const updateContactMutation = (id: () => string) =>
-	contactWrite(id, (body: object) => api.updateContact(id(), body), true);
+	contactWrite(id, (body: ContactFormBody) => api.updateContact(id(), body), true);
 
 export const verifyContactMutation = (id: () => string) =>
 	contactWrite(id, (body: VerifyBody) => api.verifyContact(id(), body), true);
@@ -54,7 +54,8 @@ export const liftDoNotContactMutation = (id: () => string) =>
 /** A call changes the contact's state, its callback time and its history. */
 export const logCallMutation = (id: () => string) =>
 	createResourceMutation({
-		fn: (body: LogCallBody) => api.logCall(id(), body),
+		fn: ({ commandId, ...body }: LogCallBody & { commandId: string }) =>
+			api.logCall(id(), body, commandId),
 		invalidate: () => [supplyKeys.contact(id()), supplyKeys.calls(id()), supplyKeys.contactsRoot()],
 		inlineErrors: true
 	});

@@ -158,7 +158,7 @@ const tierTerms = {
 export const verifyContactSchema = z.object({
 	...tierTerms,
 	gst_verified: z.boolean(),
-	consent_given: z.literal(true, { error: 'form.errors.consentRequired' }),
+	consent_given: z.boolean().refine((v) => v, 'form.errors.consentRequired'),
 	public_note: z.string().max(500, 'form.tooLong')
 });
 
@@ -170,7 +170,7 @@ export const editListingSchema = z.object({
 });
 
 export const reverifySchema = z.object({
-	consent_given: z.literal(true, { error: 'form.errors.consentRequired' }),
+	consent_given: z.boolean().refine((v) => v, 'form.errors.consentRequired'),
 	notes: z.string().max(2000, 'form.tooLong')
 });
 
@@ -262,7 +262,10 @@ export type SetEntitlementBody = z.input<typeof SetEntitlementRequest>;
 const COUNT_MAX = 1_000_000;
 const count = z.number().int().min(1).max(COUNT_MAX).nullable();
 
-const LIMITED = 'limited' as string;
+const hasCount = (v: { allowance: string; allowance_total: number | null }) =>
+	v.allowance === 'unlimited' || v.allowance_total !== null;
+/** Runs the count rule beside the other fields' errors, not only after they are fixed. */
+const isForm = ({ value }: { value: unknown }) => typeof value === 'object' && value !== null;
 
 export const setEntitlementSchema = z
 	.object({
@@ -276,9 +279,5 @@ export const setEntitlementSchema = z
 			.max(500)
 			.refine((v) => v.trim().length > 0, 'form.required')
 	})
-	.refine((v) => v.allowance !== LIMITED || v.allowance_total !== null, {
-		path: ['allowance_total'],
-		message: 'form.required',
-		when: () => true
-	});
+	.refine(hasCount, { path: ['allowance_total'], message: 'form.required', when: isForm });
 export type SetEntitlementValues = z.infer<typeof setEntitlementSchema>;

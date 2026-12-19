@@ -2,9 +2,10 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { fake } from '../support/fake/playwright.ts';
+import { fake, fakePage } from '../support/fake/playwright.ts';
 import {
 	CatalogueLeadDetailDto,
+	ContactDetailDto,
 	TierDto,
 	UnverifiedContactDto
 } from '#lib/api/generated/contract/platform.ts';
@@ -17,21 +18,30 @@ import {
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const AT = '2026-12-18T09:00:00Z';
 
-const CONTACT = fake(UnverifiedContactDto, {
+const ROW = fake(UnverifiedContactDto, {
 	id: ID,
 	contact_name: 'Ramesh Kumar',
-	business_name: 'Kumar Medicals',
 	mobile_e164: '+919876543210',
 	state: 'new',
 	city: 'Ambala',
-	state_code: '06',
-	source: 'manual',
+	state_geo: 'Haryana',
 	created_at: AT,
-	call_count: 0,
 	do_not_contact: false,
+	callback_at: null,
+	callback_end_at: null
+});
+const CONTACT = fake(ContactDetailDto, {
+	...ROW,
 	publishing: false,
 	platform_lead_id: null,
-	duplicates: []
+	verified_at: null,
+	rejected_at: null,
+	rejection_reason: '',
+	rejection_reason_code: '',
+	do_not_contact_mark: { on: false, reason: '', set_at: null, set_by_membership_id: null },
+	duplicates: [],
+	duplicates_more: false,
+	calls_count: 0
 });
 
 async function staff(page: Page) {
@@ -47,7 +57,7 @@ async function staff(page: Page) {
 			method: 'GET',
 			path: '/api/v1/platform/unverified-contacts',
 			status: 200,
-			body: { items: [CONTACT], has_more: false }
+			body: { ...fakePage(() => ROW, 1, { sort: 'created_at:desc' }), view: 'browse' }
 		},
 		{
 			method: 'GET',
@@ -59,8 +69,10 @@ async function staff(page: Page) {
 			method: 'GET',
 			path: `/api/v1/platform/unverified-contacts/${ID}/calls`,
 			status: 200,
-			body: { items: [], has_more: false }
+			body: fakePage(() => null, 0, { sort: 'logged_at:desc' })
 		},
+		// Verify names the tier defaults, so a verifier reads them too
+		{ method: 'GET', path: '/api/v1/platform/catalogue/tiers', status: 200, body: TIERS },
 		{
 			method: 'POST',
 			path: `/api/v1/platform/unverified-contacts/${ID}/do-not-contact`,
@@ -73,7 +85,7 @@ async function staff(page: Page) {
 test('the queue opens a contact', async ({ page }) => {
 	await staff(page);
 	await page.goto('/supply/queue');
-	await page.getByText('Kumar Medicals').first().click();
+	await page.getByText('Ramesh Kumar').first().click();
 	await expect(page).toHaveURL(new RegExp(`/supply/queue/${ID}$`));
 	await expect(page.getByRole('button', { name: 'Log call' })).toBeVisible();
 });
@@ -131,17 +143,19 @@ const LEAD = fake(CatalogueLeadDetailDto, {
 	do_not_contact: false,
 	buyers: []
 });
-const TIERS = {
-	items: [
-		fake(TierDto, {
+const TIERS = [
+	fake(
+		TierDto,
+		{
 			code: 'standard',
 			default_sale_limit: 6,
 			base_price_paisa: 50000,
 			updated_at: AT,
 			updated_by: null
-		})
-	]
-};
+		},
+		{ seed: 1 }
+	)
+];
 
 async function catalogueStaff(page: Page) {
 	await signInAsTier(page, {
@@ -156,7 +170,7 @@ async function catalogueStaff(page: Page) {
 			method: 'GET',
 			path: '/api/v1/platform/catalogue/leads',
 			status: 200,
-			body: { items: [LEAD], has_more: false }
+			body: fakePage(() => LEAD, 1, { sort: 'last_verified_at:desc' })
 		},
 		{ method: 'GET', path: `/api/v1/platform/catalogue/leads/${LEAD_ID}`, status: 200, body: LEAD },
 		{ method: 'GET', path: '/api/v1/platform/catalogue/tiers', status: 200, body: TIERS },
