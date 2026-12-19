@@ -11,7 +11,8 @@ import {
 	orderWaitText,
 	type OrderWait
 } from '#lib/features/orders/order-money.ts';
-import { fakeCancellation, fakeOrder, fakeOrderToken } from '../../../support/fake/vitest.ts';
+import { OrderStockDto } from '#lib/api/generated/openapi-zod.ts';
+import { fake, fakeCancellation, fakeOrder, fakeOrderToken } from '../../../support/fake/vitest.ts';
 
 type Order = ReturnType<typeof fakeOrder>;
 const settled = (over: Partial<Order> = {}): Order =>
@@ -106,11 +107,8 @@ describe('orderWait', () => {
 });
 
 describe('orderMoving', () => {
-	const stock = (state: 'awaiting' | 'held' | 'short') => ({
-		state,
-		stalled: false,
-		shortfalls: []
-	});
+	const stock = (state: 'awaiting' | 'held' | 'short') =>
+		fake(OrderStockDto, { state, stalled: false, shortfalls: [] });
 
 	it('keeps reading while the stock is still being reserved', () => {
 		const awaiting = settled({ stock: stock('awaiting') });

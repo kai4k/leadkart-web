@@ -24,9 +24,12 @@ import type { z } from 'zod';
 import {
 	CreditNoteLineDto,
 	MintCreditNoteResponse,
+	OrderAdvanceDto,
 	type OrderDto,
+	OrderStockDto,
 	OrderReceivableDto,
 	CreatedNumberResponse,
+	StockShortfallDto,
 	type PaymentDto,
 	RecordPaymentResponse,
 	type QuotationDto,
@@ -559,13 +562,18 @@ async function serveOrder(
 	]);
 }
 /** A 50% advance of the ₹1,000 asked before confirming, `paid` of it received. */
-const advanceOf = (paid: number) => ({
-	mode: 'percent' as const,
-	required_paise: 50_000,
-	paid_paise: paid,
-	met: paid >= 50_000,
-	waived: false
-});
+const advanceOf = (paid: number) =>
+	fake(
+		OrderAdvanceDto,
+		{
+			mode: 'percent',
+			required_paise: 50_000,
+			paid_paise: paid,
+			met: paid >= 50_000,
+			waived: false
+		},
+		{ seed: 'advance' }
+	);
 /** What order 1 received: its kind and amount are what the balance counts. */
 const payment = (kind: z.output<typeof PaymentDto>['kind'], amount: number) =>
 	fakePayment({ id: U(80), order_id: U(1), kind, amount_paise: amount });
@@ -1469,22 +1477,29 @@ test.describe('Orders: fit', () => {
 
 const shortStock = (state: 'short' | 'awaiting' | 'held') => ({
 	stock_state: state,
-	stock: {
-		state,
-		stalled: false,
-		shortfalls:
-			state === 'short'
-				? [
-						{
-							product_id: U(50),
-							sku: 'PCM-650',
-							description: 'Paracetamol 650',
-							requested_quantity: 10,
-							available_quantity: 4
-						}
-					]
-				: []
-	}
+	stock: fake(
+		OrderStockDto,
+		{
+			state,
+			stalled: false,
+			shortfalls:
+				state === 'short'
+					? [
+							fake(
+								StockShortfallDto,
+								{
+									sku: 'PCM-650',
+									description: 'Paracetamol 650',
+									requested_quantity: 10,
+									available_quantity: 4
+								},
+								{ seed: 'shortfall' }
+							)
+						]
+					: []
+		},
+		{ seed: 'stock' }
+	)
 });
 
 test.describe('Orders: credit sales, the advance and the stock', () => {

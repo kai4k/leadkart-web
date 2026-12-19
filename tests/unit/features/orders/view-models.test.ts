@@ -30,7 +30,11 @@ import {
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
 import { orderStones } from '#lib/features/orders/advance.ts';
-import { OrderReceivableDto, OrderTokenDto } from '#lib/api/generated/openapi-zod.ts';
+import {
+	OrderAdvanceDto,
+	OrderReceivableDto,
+	OrderTokenDto
+} from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeOrder,
@@ -242,13 +246,11 @@ describe('the discount against the caller’s limit', () => {
 });
 
 describe('the order journey', () => {
-	const advance = {
-		mode: 'fixed' as const,
-		required_paise: 1_000,
-		paid_paise: 0,
-		met: false,
-		waived: false
-	};
+	const advance = fake(
+		OrderAdvanceDto,
+		{ mode: 'fixed', required_paise: 1_000, paid_paise: 0, met: false, waived: false },
+		{ seed: 'journey' }
+	);
 	const stonesAt = (state: Parameters<typeof orderStones>[0]['state']) =>
 		orderStones({ state, advance });
 

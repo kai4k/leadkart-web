@@ -107,13 +107,18 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
-import { CreditNoteLineDto, OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
+import {
+	CreditNoteLineDto,
+	OrderReceivableDto,
+	StockShortfallDto
+} from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeCreditNote,
 	fakeInvoice,
 	fakeOrder,
 	fakeOrderLine,
+	fakeOrderToken,
 	fakePayment,
 	fakeReceiptRow,
 	fakeWriteOff
@@ -665,16 +670,14 @@ describe('the advance and the dispatch gate', () => {
 		allow(P.ordersOrdersManage, P.ordersCreditOverride);
 		q.order = ready(
 			short({
-				token: {
+				token: fakeOrderToken({
 					kind: 'receipt',
 					receipt_id: U(40),
 					number: 'RCT-0007',
 					amount_paise: 50_000,
-					applied_paise: 0,
 					earmark: 'pending',
-					applying: false,
 					stalled: false
-				}
+				})
 			})
 		);
 		render();
@@ -702,16 +705,14 @@ describe('the advance and the dispatch gate', () => {
 		q.order = ready(
 			short({
 				state: 'token_paid',
-				token: {
+				token: fakeOrderToken({
 					kind: 'receipt',
 					receipt_id: U(40),
 					number: 'RCT-0007',
 					amount_paise: 10_000,
-					applied_paise: 0,
 					earmark: 'held',
-					applying: false,
 					stalled: false
-				}
+				})
 			})
 		);
 		render();
@@ -755,13 +756,12 @@ describe('the stock of an order', () => {
 		q.order = ready(
 			withStock({
 				shortfalls: [
-					{
-						product_id: U(50),
+					fake(StockShortfallDto, {
 						sku: 'PCM-650',
 						description: 'Paracetamol 650',
 						requested_quantity: 20,
 						available_quantity: 5
-					}
+					})
 				]
 			})
 		);

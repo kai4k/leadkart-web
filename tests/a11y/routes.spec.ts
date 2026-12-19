@@ -34,6 +34,9 @@ import {
 	SalesTargetsResponse,
 	PurchaseDto,
 	SearchResponse,
+	OrderAdvanceDto,
+	OrderStockDto,
+	StockShortfallDto,
 	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
@@ -2006,13 +2009,17 @@ function defineRoutes() {
 				'short of its advance',
 				{
 					state: 'quotation_approved',
-					advance: {
-						mode: 'percent',
-						required_paise: 50_000,
-						paid_paise: 10_000,
-						met: false,
-						waived: false
-					}
+					advance: fake(
+						OrderAdvanceDto,
+						{
+							mode: 'percent',
+							required_paise: 50_000,
+							paid_paise: 10_000,
+							met: false,
+							waived: false
+						},
+						{ seed: 'a11y-short-advance' }
+					)
 				}
 			],
 			[
@@ -2020,19 +2027,26 @@ function defineRoutes() {
 				{
 					state: 'confirmed',
 					stock_state: 'short',
-					stock: {
-						state: 'short',
-						stalled: false,
-						shortfalls: [
-							{
-								product_id: RECORD(50),
-								sku: 'PCM-650',
-								description: 'Paracetamol 650',
-								requested_quantity: 10,
-								available_quantity: 4
-							}
-						]
-					}
+					stock: fake(
+						OrderStockDto,
+						{
+							state: 'short',
+							stalled: false,
+							shortfalls: [
+								fake(
+									StockShortfallDto,
+									{
+										sku: 'PCM-650',
+										description: 'Paracetamol 650',
+										requested_quantity: 10,
+										available_quantity: 4
+									},
+									{ seed: 'a11y-shortfall' }
+								)
+							]
+						},
+						{ seed: 'a11y-short-stock' }
+					)
 				}
 			]
 		] as const) {
