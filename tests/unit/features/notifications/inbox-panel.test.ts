@@ -199,4 +199,34 @@ describe('the inbox panel', () => {
 		expect(target.querySelectorAll('li')).toHaveLength(1);
 		expect(UserPlus).toBeDefined();
 	});
+
+	const chip = (name: string) =>
+		[
+			...target.querySelectorAll<HTMLButtonElement>(
+				'[aria-label="Filter notifications by kind"] button'
+			)
+		].find((b) => b.textContent?.trim() === name)!;
+
+	it('category chips filter the loaded notices', () => {
+		render();
+		expect(chip('All')).toBeDefined();
+		// only the kinds that are loaded are offered
+		expect(chip('Money')).toBeUndefined();
+		chip('Work').click();
+		flushSync();
+		expect(target.querySelectorAll('li')).toHaveLength(1);
+		expect(target.querySelector('li')?.textContent).toContain('A task is overdue');
+		// a day with no notice of that kind has no heading
+		expect([...target.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual([
+			'Yesterday'
+		]);
+		chip('All').click();
+		flushSync();
+		expect(target.querySelectorAll('li')).toHaveLength(2);
+	});
+
+	it('offers no chips when every loaded notice is one kind', () => {
+		render({ groups: sampleGroups().slice(0, 1) });
+		expect(target.querySelector('[aria-label="Filter notifications by kind"]')).toBeNull();
+	});
 });

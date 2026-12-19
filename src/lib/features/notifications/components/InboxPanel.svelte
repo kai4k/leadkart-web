@@ -9,14 +9,19 @@
 	 * are heavier and carry a dot; the dot is decoration, so the row says "Unread" in words for assistive tech.
 	 * The older pages load as the list scrolls (the sentinel) and by the "Show older" button, which is the way
 	 * to them without a pointer.
+	 *
+	 * The chips narrow the LOADED notices to one kind (Go's list has no kind filter), and are offered once two
+	 * kinds are loaded. While one is on, older pages load only by the button: a short filtered list would keep
+	 * the sentinel in view and read the whole inbox.
 	 */
 	import { _ } from 'svelte-i18n';
 	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
 	import { Alert, Button, EmptyState, Skeleton } from '#lib/components/ui/index.ts';
-	import { ListRow } from '#lib/components/data/index.ts';
+	import { ListRow, StatusChips } from '#lib/components/data/index.ts';
 	import { Check, Icon, Inbox, X } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { formatDate } from '#lib/utils/format.ts';
+	import { NOTICE_GROUPS, type NoticeGroup } from '../categories.ts';
 	import type { InboxGroup, InboxRow } from '../view-models.ts';
 
 	let {
@@ -66,6 +71,30 @@
 	const titleId = `${uid}-title`;
 	const dayId = (g: InboxGroup): string => `${uid}-day-${g.day}`;
 
+	/** The kind the list is narrowed to; null is All. */
+	let kind = $state<NoticeGroup | null>(null);
+	const loadedKinds = $derived(new Set(groups.flatMap((g) => g.rows.map((r) => r.group))));
+	const kindOptions = $derived(
+		(Object.keys(NOTICE_GROUPS) as NoticeGroup[])
+			// the chosen chip stays when its last notice is dismissed
+			.filter((k) => loadedKinds.has(k) || k === kind)
+			.map((k) => ({ value: k, label: $_(NOTICE_GROUPS[k]) }))
+	);
+	/** The days that have a notice to show, each with only those. */
+	const shown = $derived(
+		kind === null
+			? groups
+			: groups
+					.map((g) => ({ ...g, rows: g.rows.filter((r) => r.group === kind) }))
+					.filter((g) => g.rows.length > 0)
+	);
+
+	function showAll(): void {
+		kind = null;
+		// the button that held focus is gone
+		heading?.focus();
+	}
+
 	/** The panel's own heading takes focus back when the row that held it is gone. */
 	export function focusHeading(): void {
 		heading?.focus();
@@ -78,6 +107,12 @@
 				? $_('notifications.yesterday')
 				: formatDate(g.day);
 </script>
+
+{#snippet older()}
+	<Button variant="ghost" size="sm" loading={loadingMore} onclick={onMore}>
+		{$_('notifications.showOlder')}
+	</Button>
+{/snippet}
 
 <section
 	data-part="inbox"
@@ -103,6 +138,18 @@
 
 	<!-- what the last action did, said once and politely -->
 	<p role="status" class="sr-only">{status}</p>
+
+	{#if (phase === 'ready' && loadedKinds.size > 1) || kind !== null}
+		<div class="px-1">
+			<StatusChips
+				label={$_('notifications.filter.label')}
+				allLabel={$_('notifications.filter.all')}
+				options={kindOptions}
+				value={kind}
+				onChange={(value) => (kind = value as NoticeGroup | null)}
+			/>
+		</div>
+	{/if}
 
 	<div bind:this={rootRef} class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
 		{#if phase === 'pending'}
@@ -132,7 +179,16 @@
 				class="py-8"
 			/>
 		{:else}
-			{#each groups as group (group.day)}
+			{#if kind !== null && shown.length === 0}
+				<EmptyState icon={Inbox} title={$_('notifications.filter.none')} class="py-8">
+					{#snippet action()}
+						<Button variant="ghost" size="sm" onclick={showAll}>
+							{$_('notifications.filter.showAll')}
+						</Button>
+					{/snippet}
+				</EmptyState>
+			{/if}
+			{#each shown as group (group.day)}
 				<section aria-labelledby={dayId(group)} class="stack stack-tight">
 					<h3 id={dayId(group)} class="px-3 pt-2 overline">
 						{dayLabel(group)}
@@ -186,11 +242,12 @@
 				</section>
 			{/each}
 			{#if hasMore}
-				<div bind:this={sentinelRef} class="flex justify-center py-2">
-					<Button variant="ghost" size="sm" loading={loadingMore} onclick={onMore}>
-						{$_('notifications.showOlder')}
-					</Button>
-				</div>
+				<!-- only the unfiltered list loads by scrolling (see above) -->
+				{#if kind === null}
+					<div bind:this={sentinelRef} class="flex justify-center py-2">{@render older()}</div>
+				{:else}
+					<div class="flex justify-center py-2">{@render older()}</div>
+				{/if}
 			{/if}
 		{/if}
 	</div>
