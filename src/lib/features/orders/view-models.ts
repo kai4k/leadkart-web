@@ -549,6 +549,7 @@ export interface RecordFilterValues {
 	status?: string;
 	placed_from?: string;
 	placed_to?: string;
+	stock?: string;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -585,6 +586,7 @@ export function orderListParams(
 ): ListOrdersParams {
 	return clean({
 		status: orderStateSchema.safeParse(f.status).data,
+		stock: f.stock === 'short' ? ('short' as const) : undefined,
 		...recordParams(f, customerLeadId, typed)
 	});
 }
@@ -614,6 +616,8 @@ export interface RecordRowVm {
 	stateVariant: BadgeVariant;
 	amount_paise: number;
 	createdAt: string;
+	/** Inventory could not hold all of the order's stock */
+	stockShort?: boolean;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -631,7 +635,8 @@ export function orderRow(o: OrderDto): RecordRowVm {
 		stateLabel: ORDER_STATE_LABEL[o.state],
 		stateVariant: ORDER_STATE_VARIANT[o.state],
 		amount_paise: o.grand_total_paise,
-		createdAt: o.created_at
+		createdAt: o.created_at,
+		stockShort: o.stock_state === 'short'
 	};
 }
 

@@ -539,3 +539,15 @@ describe('a cancelled order owes and has been paid nothing the screen can state'
 		expect(amountDue({ ...cancelled, state: 'confirmed' }, false, [])).toBe(100_000);
 	});
 });
+
+describe('short stock in the orders list', () => {
+	it('orderListParams passes stock=short, and drops any other value', () => {
+		expect(orderListParams({ stock: 'short' })).toEqual({ stock: 'short' });
+		expect(orderListParams({ stock: 'held' })).toEqual({});
+	});
+
+	it('orderRow: a short order carries the Stock short pill', () => {
+		expect(orderRow(order({ stock_state: 'short' })).stockShort).toBe(true);
+		expect(orderRow(order({ stock_state: 'held' })).stockShort).toBe(false);
+	});
+});
