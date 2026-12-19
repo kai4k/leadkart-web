@@ -69,7 +69,11 @@
 
 	<section class="stack stack-tight" aria-label="ITC-04 return">
 		<h3 class="h6">ITC-04 return</h3>
-		<DateRangePicker label="Period" bind:valueString={period} />
+		<DateRangePicker
+			label="Period"
+			presets={['this-quarter', 'last-quarter', 'this-fy', 'last-fy']}
+			bind:valueString={period}
+		/>
 		<div class="flex flex-wrap gap-2">
 			<Button
 				variant="secondary"

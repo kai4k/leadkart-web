@@ -345,6 +345,7 @@
 				hint="Inclusive of both days."
 				error={err(s, 'Pick a start and an end.')}
 				disabled={s === 'disabled'}
+				presets={['this-month', 'last-month', 'this-quarter', 'this-fy']}
 				bind:value={ranges[s]}
 			/>
 		{/each}

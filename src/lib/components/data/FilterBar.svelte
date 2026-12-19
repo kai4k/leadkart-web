@@ -2,6 +2,7 @@
 <script lang="ts" module>
 	import type { Component } from 'svelte';
 	import { isDateOnly } from '#lib/utils/date-only.ts';
+	import type { PeriodPresetKey } from '#lib/utils/period-presets.ts';
 
 	export type FilterBarFieldType =
 		| 'select'
@@ -46,6 +47,10 @@
 		/** `number`: the bounds of the one whole number (a positive integer unless `min` says otherwise) */
 		min?: number;
 		max?: number;
+		/** `date-range`: named periods beside the calendar */
+		presets?: readonly PeriodPresetKey[];
+		/** `date-range`: the two URL keys where Go names them differently (default `{key}_from` / `{key}_to`) */
+		urlKeys?: { from: string; to: string };
 		/** `member`: the feature's field, rendered from the bar's `pageFilters` (never the URL) */
 		member?: { component: Component<MemberFieldProps>; multiple: boolean };
 	}
@@ -56,6 +61,9 @@
 
 	/** A free-entry value: any text with something in it. */
 	const isEntry = (value: string): boolean => value.trim() !== '' && value.length <= 100;
+
+	const rangeKeys = (field: FilterBarField) =>
+		field.urlKeys ?? { from: `${field.key}_from`, to: `${field.key}_to` };
 
 	/**
 	 * What the URL may hold for these fields: a listed option, a real calendar date, `true`, whole paise from 0 for an
@@ -74,8 +82,8 @@
 		};
 		for (const field of fields) {
 			if (field.type === 'date-range') {
-				add(`${field.key}_from`, isDateOnly);
-				add(`${field.key}_to`, isDateOnly);
+				add(rangeKeys(field).from, isDateOnly);
+				add(rangeKeys(field).to, isDateOnly);
 			} else if (field.type === 'amount-range') {
 				add(`${field.key}_min`, isPaise);
 				add(`${field.key}_max`, isPaise);
@@ -135,8 +143,8 @@
 	 *   CHOSEN state (the highlighted option is the `aria-activedescendant` of the input); a value that
 	 *   is no option is not counted and is dropped on the next pick. At 25 chosen (Go's cap, `too_many_values`) the
 	 *   unchosen options are disabled and the list says so.
-	 * - `date-range`: `DateRangePicker` (typed or picked); the URL keys are `{key}_from` and `{key}_to`,
-	 *   written together in ONE navigation. A URL value that is no calendar date is not handed to the picker.
+	 * - `date-range`: `DateRangePicker` (typed or picked); the URL keys are `{key}_from` and `{key}_to` (or
+	 *   the field's `urlKeys`), written together in ONE navigation. A URL value that is no calendar date is not handed to the picker.
 	 * - `text`: `TextField`. `boolean`: a checkbox.
 	 * - `amount-range`: two rupee fields ("Amount from", "Amount to"); the URL keys `{key}_min` and `{key}_max` hold
 	 *   whole paise (Go's `<f>_min`, `<f>_max`). Each bound is the other's limit: an end below the start stays in
@@ -195,11 +203,9 @@
 		urlFilters?.setFilter(field.key as Key, next as unknown as Value);
 	}
 
-	function setRange(key: string, range: { start: string; end: string }) {
-		urlFilters?.setMany({
-			[`${key}_from`]: range.start,
-			[`${key}_to`]: range.end
-		} as Partial<TFilters>);
+	function setRange(field: FilterBarField, range: { start: string; end: string }) {
+		const { from, to } = rangeKeys(field);
+		urlFilters?.setMany({ [from]: range.start, [to]: range.end } as Partial<TFilters>);
 	}
 
 	// A URL value that is no calendar date (`notadate`, `2026-02-30`) is no date for the picker either.
@@ -207,8 +213,9 @@
 		const v = valueOf(key);
 		return isDateOnly(v) ? v : '';
 	};
-	function rangeOf(key: string): { start: string; end: string } {
-		return { start: dateOf(`${key}_from`), end: dateOf(`${key}_to`) };
+	function rangeOf(field: FilterBarField): { start: string; end: string } {
+		const { from, to } = rangeKeys(field);
+		return { start: dateOf(from), end: dateOf(to) };
 	}
 
 	// an amount bound: whole paise in the URL, rupees in the field
@@ -325,8 +332,9 @@
 				{:else if field.type === 'date-range'}
 					<DateRangePicker
 						label={field.label}
-						valueString={rangeOf(field.key)}
-						onValueStringChange={(v) => setRange(field.key, v)}
+						valueString={rangeOf(field)}
+						onValueStringChange={(v) => setRange(field, v)}
+						presets={field.presets}
 					/>
 				{:else if field.type === 'amount-range'}
 					<div class="grid grid-cols-2 gap-2">
