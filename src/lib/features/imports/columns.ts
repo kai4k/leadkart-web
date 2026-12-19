@@ -36,6 +36,21 @@ export function repeatedColumns(
 }
 
 /**
+ * The kind's own template (its headers in order, any case) needs no matching: field `i` is column `i`. Any other
+ * file: null, and the person matches its columns.
+ */
+export function recogniseTemplate(
+	fields: readonly ImportField[],
+	template: readonly string[],
+	found: readonly string[]
+): Record<string, number> | null {
+	const same =
+		found.length === template.length &&
+		found.every((header, i) => header.trim().toLowerCase() === template[i].toLowerCase());
+	return same ? Object.fromEntries(fields.map((field, i) => [field.key, i])) : null;
+}
+
+/**
  * Every field's column (its index in `headers`) or null. An exact label or alias match is taken first for every
  * field, then a header that starts with one (`Email address` before `Manager email`), then a header that contains
  * one; each field takes the first free header that matches, and a header serves one field. A field whose exact name

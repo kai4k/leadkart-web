@@ -232,6 +232,8 @@ function capabilityPins(
 		rank: overrides?.rank ?? 99,
 		tier: overrides?.tier ?? 'user',
 		must_change_password: overrides?.must_change_password ?? false,
+		// no second factor in force: a spec about it sets its own
+		mfa: { required: false, enrolled: false, step_up_at: null },
 		// the caller's own tenant's rules (the 8-character default of the owner's ruling, 2026-11-21)
 		password_policy: DEFAULT_PASSWORD_RULES,
 		...(overrides?.impersonation ? { impersonation: overrides.impersonation } : {})

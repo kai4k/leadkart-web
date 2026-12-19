@@ -39,6 +39,7 @@ import {
 	UserCheck,
 	UserPlus,
 	Users,
+	Wallet,
 	type LucideIcon
 } from '#lib/icons/index.ts';
 import { MEMBER_PANE } from '#lib/features/users/index.ts';
@@ -110,6 +111,9 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		},
 		work_item: () => null,
 		tasks: () => null,
+		// a marketplace notice (an allowance alert): the wallet, where the allowance and its charges show
+		marketplace: () =>
+			resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view: 'wallet' }),
 		order: (t) =>
 			resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders', id: recordId(t) }),
 		// an invoice falling due, or overdue: its row in the Payments app's Due list
@@ -142,8 +146,6 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 				? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id })
 				: resolve('/(app)/purchase/payables/[[id=uuid]]', {});
 		},
-		// the marketplace has no page in this web build yet
-		marketplace: () => null,
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),
@@ -209,9 +211,9 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due'),
 	email_change: entry(Mail, 'notifications.category.email_change'),
 	members_added: entry(Users, 'notifications.category.members_added'),
+	marketplace_allowance: entry(Wallet, 'notifications.category.marketplace_allowance'),
 	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere'),
-	account_security: entry(ShieldCheck, 'notifications.category.account_security'),
-	marketplace_allowance: entry(ShoppingBag, 'notifications.category.marketplace_allowance')
+	account_security: entry(ShieldCheck, 'notifications.category.account_security')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */

@@ -22,7 +22,7 @@
  * `isBlockedInTenantContext`, one of the two uses of `is_super_user`; `auth/permissions.ts` names both).
  */
 import type { Capabilities } from './api';
-import { isBlockedInTenantContext } from './permissions.ts';
+import { isBlockedInTenantContext, P } from './permissions.ts';
 
 export type { Capabilities };
 
@@ -33,6 +33,8 @@ export type Tier = Capabilities['tier'];
 
 export function can(caps: Caps, permission: string, inTenantContext = false): boolean {
 	if (!caps) return false;
+	// An impersonation session never buys: Go answers 403 `impersonation_not_allowed`, so the button is not offered.
+	if (permission === P.marketplaceLeadsPurchase && caps.impersonation) return false;
 	if (inTenantContext && isBlockedInTenantContext(permission, caps.is_super_user)) return false;
 	return caps.effective_permissions.includes(permission);
 }

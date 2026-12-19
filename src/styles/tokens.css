@@ -134,6 +134,7 @@
 	--space-fluid-card: clamp(1.25rem, 3.5vw, 2.5rem);
 	/* the auth card's measure: one column of fields, never wider than its space */
 	--size-auth-card: 26rem;
+	--size-qr: 10rem;
 	/* the brand panel headline's measure: four lines on a short screen, so the drawing under it keeps the room its
 	   names need (1366 x 768 at 125 %, 1093 x 525: 22ch wrapped to five in Arial). Measured 2026-12-04 in Chromium:
 	   at 1093 x 525 DejaVu Sans, Noto Sans and Arial / Liberation Sans all take four lines, the frame 427 px (>= 388) */
@@ -353,6 +354,8 @@
 
 @theme inline {
 	--color-background: var(--background);
+	--color-qr-paper: var(--qr-paper);
+	--color-qr-ink: var(--qr-ink);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
 	--color-card-foreground: var(--card-foreground);

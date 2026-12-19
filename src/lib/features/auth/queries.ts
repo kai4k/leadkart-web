@@ -11,6 +11,7 @@
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import type { LoadTransport } from '#lib/api/client.ts';
+import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { useOptimisticMutation } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -18,6 +19,7 @@ import type { SessionDto } from './types';
 
 const profileKey = (membershipId: string) => ['me', 'profile', membershipId] as const;
 const sessionsKey = queryRoots.mySessions;
+const mfaKey = ['me', 'mfa'] as const;
 
 // ── Profile ────────────────────────────────────────────────────────
 
@@ -34,6 +36,44 @@ export function myProfileQuery(getMembershipId: () => string) {
 			enabled: Boolean(membershipId),
 			staleTime: 2 * 60_000
 		};
+	});
+}
+
+// ── Second factor ──────────────────────────────────────────────────
+
+export function mfaStatusQuery() {
+	return createQuery(() => ({
+		queryKey: mfaKey,
+		queryFn: ({ signal }) => api.mfaStatus(signal)
+	}));
+}
+
+// Keys and codes are one-time secrets: `gcTime: 0` keeps none in the mutation cache.
+
+export function regenerateRecoveryCodesMutation() {
+	return createResourceMutation({
+		fn: () => api.regenerateRecoveryCodes(),
+		invalidate: () => [mfaKey],
+		ownStepUp: true,
+		gcTime: 0
+	});
+}
+
+export function startAuthenticatorMutation() {
+	return createResourceMutation({
+		fn: () => api.startAuthenticator(),
+		invalidate: () => [],
+		ownStepUp: true,
+		gcTime: 0
+	});
+}
+
+export function confirmAuthenticatorMutation() {
+	return createResourceMutation({
+		fn: (code: string) => api.confirmAuthenticator(code),
+		invalidate: () => [mfaKey],
+		ownStepUp: true,
+		gcTime: 0
 	});
 }
 

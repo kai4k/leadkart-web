@@ -11,9 +11,9 @@
  *     identity outlives sessions.
  *   - The browser never reads it and never sends it: the proxy builds its headers from scratch.
  *
- * Which email a call is for: the sign-in form's (password step), the one parked with the company choice (the choice),
+ * Which email a call is for: the sign-in form's (password step), the one parked with the second factor or the company choice,
  * the session's (step-up and the signed-in code routes). The last two are kept as the hash only (`lk_device_ref`,
- * `lk_company_choice_ref`), so no address is stored beside a session. Never log a token, never put one in a URL.
+ * `lk_company_choice_ref`, `lk_mfa_ref`), so no address is stored beside a session. Never log a token, never put one in a URL.
  */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
@@ -113,10 +113,8 @@ export const readsDeviceToken = (method: string, path: string): boolean =>
  * cookie it names stays.
  */
 const DEVICE_REF_COOKIE = (): string => (isProd() ? '__Host-lk_device_ref' : 'lk_device_ref');
-/** The same, parked between the password step and the company choice (the picker's path only, five minutes). */
-const CHOICE_REF_COOKIE = 'lk_company_choice_ref';
-const CHOICE_REF_PATH = '/choose-company';
-const CHOICE_REF_MAX_AGE = 300;
+/** The longest a ref parked between two sign-in steps lives (Go's token lifetimes). */
+const PARKED_REF_MAX_AGE = 300;
 
 export const readDeviceRef = (cookies: Cookies): string | undefined =>
 	validDeviceHash(cookies.get(DEVICE_REF_COOKIE()));
@@ -138,42 +136,50 @@ export function clearDeviceRef(cookies: Cookies): void {
 }
 
 /**
- * The choice ref is `<hash>.<MAC>`, the MAC (the BFF's cookie secret, its own label) over the hash AND the choice token:
- * a hash planted by script or a sibling subdomain, or one minted for another choice, fails and is ignored, so one
- * person's token can never be written into another email's device cookie.
+ * A parked ref is `<hash>.<MAC>`, the MAC (the BFF's cookie secret, its own label per kind) over the hash AND the token
+ * it is parked beside: a hash planted by script or a sibling subdomain, or one minted for another token, fails and is
+ * ignored, so one person's token can never be written into another email's device cookie.
  */
-const choiceMac = (hash: string, token: string): string =>
-	createHmac('sha256', config.SCOPE_COOKIE_SECRET)
-		.update(`choice-ref:${hash}:${token}`)
-		.digest('base64url');
-
-/** The hash parked for THIS choice token, or undefined (absent, malformed, forged or another choice's). */
-export function readChoiceRef(cookies: Cookies, token: string): string | undefined {
-	const value = cookies.get(CHOICE_REF_COOKIE);
-	const dot = value?.indexOf('.') ?? -1;
-	if (value === undefined || dot !== HASH_LENGTH) return undefined;
-	const hash = validDeviceHash(value.slice(0, dot));
-	if (hash === undefined) return undefined;
-	const given = Buffer.from(value.slice(dot + 1));
-	const want = Buffer.from(choiceMac(hash, token));
-	return given.length === want.length && timingSafeEqual(given, want) ? hash : undefined;
+function boundRef(name: string, path: string, label: string) {
+	const mac = (hash: string, token: string): string =>
+		createHmac('sha256', config.SCOPE_COOKIE_SECRET)
+			.update(`${label}:${hash}:${token}`)
+			.digest('base64url');
+	return {
+		/** The hash parked for THIS token, or undefined (absent, malformed, forged or another token's). */
+		read(cookies: Cookies, token: string): string | undefined {
+			const value = cookies.get(name);
+			const dot = value?.indexOf('.') ?? -1;
+			if (value === undefined || dot !== HASH_LENGTH) return undefined;
+			const hash = validDeviceHash(value.slice(0, dot));
+			if (hash === undefined) return undefined;
+			const given = Buffer.from(value.slice(dot + 1));
+			const want = Buffer.from(mac(hash, token));
+			return given.length === want.length && timingSafeEqual(given, want) ? hash : undefined;
+		},
+		set(cookies: Cookies, hash: string, token: string, maxAge = PARKED_REF_MAX_AGE): void {
+			cookies.set(name, `${hash}.${mac(hash, token)}`, {
+				path,
+				httpOnly: true,
+				secure: isProd(),
+				sameSite: 'strict',
+				maxAge: Math.min(PARKED_REF_MAX_AGE, maxAge)
+			});
+		},
+		clear(cookies: Cookies): void {
+			cookies.delete(name, { path });
+		}
+	};
 }
 
-export function setChoiceRef(
-	cookies: Cookies,
-	hash: string,
-	token: string,
-	maxAge = CHOICE_REF_MAX_AGE
-): void {
-	cookies.set(CHOICE_REF_COOKIE, `${hash}.${choiceMac(hash, token)}`, {
-		path: CHOICE_REF_PATH,
-		httpOnly: true,
-		secure: isProd(),
-		sameSite: 'strict',
-		maxAge: Math.min(CHOICE_REF_MAX_AGE, maxAge)
-	});
-}
+/** Between the password step and the company choice. */
+const choiceRef = boundRef('lk_company_choice_ref', '/choose-company', 'choice-ref');
+export const readChoiceRef = choiceRef.read;
+export const setChoiceRef = choiceRef.set;
+export const clearChoiceRef = choiceRef.clear;
 
-export function clearChoiceRef(cookies: Cookies): void {
-	cookies.delete(CHOICE_REF_COOKIE, { path: CHOICE_REF_PATH });
-}
+/** Between the password step and the second factor. */
+const mfaRef = boundRef('lk_mfa_ref', '/signin', 'mfa-ref');
+export const readMfaRef = mfaRef.read;
+export const setMfaRef = mfaRef.set;
+export const clearMfaRef = mfaRef.clear;

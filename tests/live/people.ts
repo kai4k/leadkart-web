@@ -82,6 +82,21 @@ export const STAFF_ROLES = {
 	impersonation: {
 		name: 'live-staff-impersonation',
 		permissions: ['platform.tenants.view', 'platform.impersonation.manage']
+	},
+	/**
+	 * Run the lead marketplace: the supply desk and the catalogue, a company's free allowance, and, inside a company, its
+	 * buyer's role and membership. Nothing of the company's own: the buying is a member's.
+	 */
+	marketplace: {
+		name: 'live-staff-marketplace',
+		permissions: [
+			'platform.tenants.view',
+			'platform.users.manage',
+			'platform.roles.manage',
+			'platform.unverified_contacts.manage',
+			'platform.marketplace_catalogue.manage',
+			'platform.lead_entitlements.manage'
+		]
 	}
 } as const satisfies Record<string, StaffRole>;
 
@@ -125,7 +140,9 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	// makes a lead and its reminder as the company (an impersonation session), then reschedules and finishes it
 	'follow-ups': 'impersonation',
 	// imports the company's leads workbook as the company's Administrator (assigning it needs ownership)
-	'leads-import': 'ownership'
+	'leads-import': 'ownership',
+	// adds, verifies and lists the run's contacts, and opens the marketplace to a buyer of Acme Pharma
+	marketplace: 'marketplace'
 };
 
 /** A person the setup enrolled: the password is the one THEY chose at their first sign-in (the setup made it). */

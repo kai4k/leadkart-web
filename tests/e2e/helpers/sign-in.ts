@@ -40,7 +40,8 @@ import {
 	PURCHASE_SUMMARY,
 	REP_REMINDERS
 } from '../../support/home-fixtures';
-import { fakeCustomerAccount, fakePlatformStats } from '../../support/fake/playwright';
+import { fake, fakeCustomerAccount, fakePlatformStats } from '../../support/fake/playwright';
+import { MeMfaResponse } from '../../../src/lib/api/generated/contract/auth.ts';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
 export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
@@ -166,6 +167,19 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 			path: '/api/v1/email-change-requests',
 			status: 200,
 			body: { requests: [], has_more: false }
+		},
+		// Account → Security reads the caller's second factor: none by default, so no card (a spec about it registers its
+		// own, last match wins)
+		{
+			method: 'GET',
+			path: '/api/v1/auth/me/mfa',
+			status: 200,
+			body: fake(MeMfaResponse, {
+				required: false,
+				enrolled: false,
+				confirmed_at: null,
+				recovery_codes_left: 0
+			})
 		},
 		// Home asks for the summary of the Home this caller gets (the mock matches the path, not the `kind`
 		// query, so the right kind is registered here); LeadKart staff read the platform stats instead.

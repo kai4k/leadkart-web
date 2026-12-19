@@ -4,13 +4,13 @@
 	 * every lead; a lead that is lost or won takes none and stays ticked.
 	 */
 	import { DatePicker, TextareaField } from '#lib/components/form/index.ts';
+	import TimeField from '#lib/components/form/TimeField.svelte';
 	import type { CommandIds } from '#lib/utils/command-ids.ts';
 	import { plural } from '#lib/utils/format.ts';
 	import { bulkReminderMutation } from '../queries';
 	import { bulkReminderSchema, type BulkChangeResult } from '../schemas';
 	import { reminderDueAt } from '../view-models';
 	import BulkChangeDialog from './BulkChangeDialog.svelte';
-	import ReminderTimeField from './ReminderTimeField.svelte';
 
 	type Props = {
 		ids: readonly string[];
@@ -52,7 +52,7 @@
 				required
 				error={form.errors.due_date}
 			/>
-			<ReminderTimeField bind:value={form.values.due_time} error={form.errors.due_time} />
+			<TimeField bind:value={form.values.due_time} error={form.errors.due_time} />
 		</div>
 		<TextareaField
 			label="Note (optional)"

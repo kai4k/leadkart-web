@@ -60,12 +60,15 @@ import {
 	ServerError,
 	RateLimitError,
 	AuthError,
-	TimeoutError
+	TimeoutError,
+	StepUpRequiredError
 } from './errors';
+import { createStepUpSignal, type StepUpSignal } from './step-up-signal.svelte';
 import { exitOperatorScope, scopeChangedElsewhere } from './operator-scope';
 import { navigateHard } from './hard-reset';
 import { RATE_LIMIT_RETRY_SPACING_MS, rateLimitWaitMs } from './rate-limit';
 import { createSessionGuard } from './session-guard';
+import { clearCarts } from '#lib/utils/marketplace-cart-storage.ts';
 import { clearSessionReads } from '#lib/utils/session-reads.ts';
 
 /**
@@ -113,6 +116,20 @@ export function useSessionGuard(): (error: unknown) => boolean {
 	return sessionGuardOf(useQueryClient());
 }
 
+/** Each client's step-up signal, keyed like the session guard: no request or tab sees another's. */
+const STEP_UPS = new WeakMap<QueryClient, StepUpSignal>();
+
+export function stepUpSignalOf(client: QueryClient): StepUpSignal {
+	let signal = STEP_UPS.get(client);
+	if (!signal) STEP_UPS.set(client, (signal = createStepUpSignal()));
+	return signal;
+}
+
+/** The step-up signal of the page's client: what the company banner shows. */
+export function useStepUpSignal(): StepUpSignal {
+	return stepUpSignalOf(useQueryClient());
+}
+
 /** A client with the app's defaults and the session guard wired to it. */
 export function createQueryClient(): QueryClient {
 	const rateLimitDelay = createRateLimitGate();
@@ -139,8 +156,15 @@ export function createQueryClient(): QueryClient {
 			// `tenant_not_found` (entering a company that does not exist) is about no record on screen: no re-read.
 			if (error instanceof NotFoundError && error.code !== 'tenant_not_found')
 				void client.invalidateQueries({ refetchType: 'active' });
+			const observed = observers.has(mutation);
+			// A write after the step-up window: the banner asks for the code (no toast on top of it), for an
+			// inline form too, unless that form asks itself.
+			if (error instanceof StepUpRequiredError) {
+				if (!(mutation.meta?.ownStepUp === true && observed)) stepUpSignalOf(client).raise();
+				return;
+			}
 			// Inline errors: the observing component shows it (see the header).
-			if (mutation.meta?.skipErrorToast === true && observers.has(mutation)) return;
+			if (mutation.meta?.skipErrorToast === true && observed) return;
 			toast.error(describeError(error));
 		}
 	});
@@ -158,6 +182,7 @@ export function createQueryClient(): QueryClient {
 		queryCache: new QueryCache({
 			onError: (error, query) => {
 				if (sessionGuard.handle(error)) return;
+				if (error instanceof StepUpRequiredError) return stepUpSignalOf(client).raise();
 				// Only surface background refetch failures — fresh-load errors
 				// are already rendered by the component via query.isError.
 				if (query.state.data !== undefined) {
@@ -232,4 +257,5 @@ export function renderQueryClient(): QueryClient {
 export function clearUserBrowserState(): void {
 	browserClient?.clear();
 	clearSessionReads();
+	clearCarts();
 }

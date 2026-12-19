@@ -12,6 +12,7 @@
  */
 import { resolve } from '$app/paths';
 import {
+	recogniseTemplate,
 	TEMPLATES,
 	type DraftRow,
 	type ImportField,
@@ -239,7 +240,6 @@ export function teamImportLink(scope: 'own' | 'operator', importId: string): str
 /** The team kind: the same for a company's own import and for LeadKart staff inside its scope (the BFF scopes the calls). */
 export function teamImportKind(): ImportKind<TeamRow> {
 	const template = TEMPLATES.users;
-	const headers = template.headers.map((header) => header.toLowerCase());
 	return {
 		key: 'users',
 		title: 'team',
@@ -248,12 +248,7 @@ export function teamImportKind(): ImportKind<TeamRow> {
 		valueSets: valueSets(),
 		template,
 
-		recognise(found) {
-			const same =
-				found.length === headers.length &&
-				found.every((header, i) => header.trim().toLowerCase() === headers[i]);
-			return same ? Object.fromEntries(FIELDS.map((field, i) => [field.key, i])) : null;
-		},
+		recognise: (found) => recogniseTemplate(FIELDS, template.headers, found),
 
 		toRow(values, match) {
 			// the matched roles only (one id per role named; `localChecks` flags a row whose roles did not all match)

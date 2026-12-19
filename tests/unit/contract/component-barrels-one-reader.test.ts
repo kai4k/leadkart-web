@@ -26,6 +26,28 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		readers: ['src/lib/features/account-recovery/**', 'src/lib/features/payments/**', DEV]
 	},
 	// few apps' fields (first-load task, 2026-12-10): in the barrel, every app that reads it for a text field loaded them
+	'form:MfaCodeField': {
+		file: 'form/MfaCodeField.svelte',
+		// sign-in and enrolment (and StepUpField, its neighbour)
+		readers: [
+			'src/lib/features/auth/**',
+			'src/lib/components/form/StepUpField.svelte',
+			// through StepUpField
+			'src/lib/features/operator/**',
+			'src/lib/layouts/StepUpDialog.svelte',
+			DEV
+		]
+	},
+	'form:StepUpField': {
+		file: 'form/StepUpField.svelte',
+		// entering a company, impersonating, the shell's own "Confirm it's you", and changing one's own second factor
+		readers: [
+			'src/lib/features/auth/components/TwoStepDialog.svelte',
+			'src/lib/features/operator/**',
+			'src/lib/layouts/StepUpDialog.svelte',
+			DEV
+		]
+	},
 	'form:ActionForm': {
 		file: 'form/ActionForm.svelte',
 		// the server-action forms: sign-in and account, company settings, the forced password change, a new role
@@ -51,6 +73,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'form:Switch': {
 		file: 'form/Switch.svelte',
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/company-settings/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
@@ -87,6 +110,15 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/purchase/**',
 			DEV
 		]
+	},
+	'form:TimeField': {
+		file: 'form/TimeField.svelte',
+		// a callback's time: lead reminders and follow-ups, and a supply verification call
+		readers: ['src/lib/features/leads/**', 'src/lib/features/operator/supply/**', DEV]
+	},
+	'form:PickList': {
+		file: 'form/PickList.svelte',
+		readers: ['src/lib/features/leads/**', DEV] // picking a distribution's members
 	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	// the register layout of a list: Stock's medicines, batches and movements (W3 lists plan 6), and the catalogue
@@ -134,6 +166,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/ImportAction.svelte',
 		// the apps with an import page: Team, Stock, Payments, Purchase, Leads; and company settings (Import a workbook)
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/users/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/payments/**',

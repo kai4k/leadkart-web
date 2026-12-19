@@ -7,7 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { expect, test as base, type Page, type Response } from '@playwright/test';
 import { retryAfterOf, type Api } from './api.ts';
+import { mfaSecretFor } from './enrolment.ts';
 import { mintSession } from './mint.ts';
+import { nextTotp } from './totp.ts';
 import { fileCredentials } from './people.ts';
 import { keepSession } from './session.ts';
 import { sessionState } from './state.ts';
@@ -41,12 +43,13 @@ export const LIVE_USER_CHOSEN_PASSWORD = 'Live!Suite-2026-New-7q';
 const SIGN_IN_WAIT_MS = 20_000;
 
 /**
- * Sign in through the real form. Resolves when the browser has left /signin. The page is traced, so what is typed
+ * Sign in through the real form, typing the second factor's code when it is asked for (answers whether it was).
+ * Resolves when the browser has left /signin. The page is traced, so what is typed
  * lands in a failed test's trace: use it only for the form auth.live.spec.ts tests (its per-run staff person,
  * deactivated at teardown) and for the members the suite makes (the fixed suite passwords below). A spec file's own
  * session is minted instead (`ownSessionFor`).
  */
-export async function signIn(page: Page, email: string, password: string): Promise<void> {
+export async function signIn(page: Page, email: string, password: string): Promise<boolean> {
 	await page.goto('/signin');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
@@ -54,7 +57,14 @@ export async function signIn(page: Page, email: string, password: string): Promi
 	await page.getByRole('button', { name: /sign in/i }).click();
 	// Bounded on purpose: a sign-in Go refuses (rate limit, lock) never leaves /signin, and a wait with no bound of
 	// its own runs into the hook's or test's timeout, which closes the worker's browser under every later file.
+	await page.waitForURL((url) => url.pathname !== '/signin', { timeout: SIGN_IN_WAIT_MS });
+	const asked = new URL(page.url()).pathname === '/signin/verify';
+	if (asked) {
+		await page.getByRole('textbox', { name: /code/i }).fill(await nextTotp(mfaSecretFor(email)));
+		await page.getByRole('button', { name: 'Verify', exact: true }).click();
+	}
 	await page.waitForURL((url) => !url.pathname.startsWith('/signin'), { timeout: SIGN_IN_WAIT_MS });
+	return asked;
 }
 
 /**
@@ -139,6 +149,10 @@ export async function mintOwnSession(specFile: string, baseURL: string): Promise
 	mkdirSync(dirname(state), { recursive: true });
 	writeFileSync(state, JSON.stringify(session));
 }
+
+/** The next second-factor code of the running spec file's own person (throws for one the run did not enrol). */
+export const nextOwnCode = (): Promise<string> =>
+	nextTotp(mfaSecretFor(fileCredentials(test.info().file).email));
 
 /** A spec file whose tests all start signed in as its own person: its own sign-in, and its tests start from it. */
 export function signedInAsOwnPerson(specFile: string): void {

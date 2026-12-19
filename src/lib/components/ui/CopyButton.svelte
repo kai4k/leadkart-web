@@ -9,9 +9,13 @@
 		label?: string;
 		/** Size pass-through to Button. */
 		size?: 'sm' | 'md';
+		/** Say `label` next to the icon (a button on its own, not one inside a field's trough). */
+		showLabel?: boolean;
+		/** What a labelled button says after copying. */
+		copiedLabel?: string;
 	};
 
-	let { value, label = 'Copy', size = 'sm' }: Props = $props();
+	let { value, label = 'Copy', size = 'sm', showLabel = false, copiedLabel }: Props = $props();
 
 	let copied = $state(false);
 	let timer: ReturnType<typeof setTimeout> | null = null;
@@ -29,6 +33,13 @@
 	}
 </script>
 
-<Button variant="ghost" {size} aria-label={label} onclick={copy} class="!h-7 !w-7 !p-0">
-	<Icon icon={copied ? Check : Copy} size="xs" />
-</Button>
+{#if showLabel}
+	<Button variant="secondary" {size} onclick={copy}>
+		<Icon icon={copied ? Check : Copy} size="xs" />
+		<span aria-live="polite">{copied ? (copiedLabel ?? label) : label}</span>
+	</Button>
+{:else}
+	<Button variant="ghost" {size} aria-label={label} onclick={copy} class="!h-7 !w-7 !p-0">
+		<Icon icon={copied ? Check : Copy} size="xs" />
+	</Button>
+{/if}

@@ -99,10 +99,10 @@ describe('which token goes out while a session is held', () => {
 		}
 	});
 
-	it('the tenant plane under /platform goes out as the company, the purchase too (Go refuses it the session); every other platform route as the operator', async () => {
+	it('the marketplace and the wallet go out as the company, the purchase too (Go refuses it the session); every platform route as the operator', async () => {
 		const jar = newJar({ lk_imp: scoped() });
-		await call(jar, 'v1/platform/lead-credits/balance');
-		await call(jar, 'v1/platform/marketplace/leads/l1/purchase', { method: 'POST' });
+		await call(jar, 'v1/lead-wallet');
+		await call(jar, 'v1/marketplace/purchases', { method: 'POST' });
 		await call(jar, 'v1/platform/impersonation/sessions');
 		await call(jar, 'v1/platform/tenants');
 		expect(bearer(0)).toBe(`Bearer ${scoped()}`);

@@ -7,6 +7,7 @@ export * from './api.ts';
 export * from './queries.ts';
 export * from './types.ts';
 export { TEMPLATES } from './templates.ts';
+export { recogniseTemplate } from './columns.ts';
 export type { WorkbookKindKey, WorkbookSheetKey } from './workbook/sheets.ts';
 export { WORKBOOK_PAGES } from './workbook/pages.ts';
 export { inboxOfKind } from './inbox/paths.ts';

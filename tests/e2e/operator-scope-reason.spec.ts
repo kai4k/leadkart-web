@@ -8,10 +8,19 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
-import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
+import {
+	E2E_SCOPE_REASON,
+	enterAcme,
+	giveScopeReason,
+	openCompany,
+	pickCompany
+} from './helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { mockOrigin } from './helpers/worker-ports';
 import { animationsEnded } from './helpers/settle';
+import { fake, fakePage } from '../support/fake/playwright.ts';
+import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';
+import { StepUpResponse } from '../../src/lib/api/generated/contract/auth';
 
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -378,6 +387,65 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		expect((await call({ 'x-tenant-scope-reason': 'Customer support request' })).status).toBe(200);
 	});
 
+	// Pilots: the row enters the company by slug and lands on its Marketplace page, where the allowance is saved
+	// inside the scope (PUT /platform/lead-entitlements/{id} needs it).
+	test('pilots: the row enters the scope on Marketplace, and the allowance is saved with the reason', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'platform-super',
+			permissions: ['platform.tenants.view', 'platform.lead_entitlements.manage'],
+			is_super_user: true,
+			tenant_id: TEST_TENANT_ID,
+			tenant_slug: TEST_TENANT_SLUG
+		});
+		const entitlement = fake(EntitlementDto, {
+			tenant_id: ACME.id,
+			company_name: 'Acme Pharma',
+			slug: ACME.slug,
+			mode: 'complimentary',
+			allowance_total: 20,
+			allowance_used: 3,
+			allowance_left: 17,
+			ends_on: null,
+			daily_cap: null,
+			used_today: 0,
+			set_at: '2026-12-01T00:00:00Z',
+			set_by_person_id: null
+		});
+		const path = `/api/v1/platform/lead-entitlements/${ACME.id}`;
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/platform/lead-entitlements',
+				status: 200,
+				body: fakePage(() => entitlement, 1, { sort: 'company_name:asc' })
+			},
+			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+			{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
+			{ method: 'GET', path, status: 200, body: entitlement },
+			{ method: 'PUT', path, status: 200, body: { ...entitlement, allowance_total: 50 } }
+		]);
+		await page.goto('/supply/pilots');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await page.getByRole('button', { name: 'Acme Pharma' }).click();
+		await giveScopeReason(page);
+		await page.waitForURL(/\/operator\/scope\/marketplace$/);
+
+		await page.getByRole('button', { name: 'Set allowance' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Set allowance' });
+		await dialog.getByLabel(/^Number of leads/).fill('50');
+		await dialog.getByLabel(/^Reason/).fill('Pilot extended');
+		await dialog.getByRole('button', { name: 'Set allowance' }).click();
+
+		await expect
+			.poll(async () => (await listMockCalls()).some((c) => c.method === 'PUT'))
+			.toBe(true);
+		const put = (await listMockCalls()).find((c) => c.method === 'PUT');
+		expect(put?.['x-tenant-id']).toBe(ACME.id);
+		expect(put?.['x-tenant-scope-reason']).toBe(E2E_SCOPE_REASON);
+	});
+
 	test('the reason dialog has no serious or critical a11y violations', async ({ page }) => {
 		await operator(page);
 		await openCompany(page, 'Acme Pharma');
@@ -393,4 +461,33 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		);
 		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
 	});
+});
+
+test('scoped read after the step-up window asks for a code and resumes', async ({ page }) => {
+	await enterAcme(page, {}, 1280);
+	const members = { method: 'GET', path: '/api/v1/users' } as const;
+	await registerMocks([
+		{ ...members, status: 403, body: { error: 'step_up_required' } },
+		{
+			method: 'POST',
+			path: '/api/v1/auth/step-up',
+			status: 200,
+			body: fake(StepUpResponse, {
+				access_token: fakeAccessToken({ is_super_user: true }),
+				access_token_expires_at: new Date(Date.now() + 900_000).toISOString()
+			})
+		}
+	]);
+	await page.getByRole('link', { name: 'Members' }).click();
+
+	const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
+	await expect(dialog).toBeVisible();
+	await registerMocks([{ ...members, status: 200, body: { users: [], has_more: false } }]);
+	await dialog.getByRole('textbox').fill('123456');
+	await dialog.getByRole('button', { name: 'Confirm' }).click();
+
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('region', { name: 'Team' }).getByRole('alert')).toBeHidden();
+	const calls = await listMockCalls();
+	expect(calls.filter((c) => c.path === '/api/v1/auth/step-up')).toHaveLength(1);
 });

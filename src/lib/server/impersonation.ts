@@ -42,14 +42,6 @@ export interface HeldImpersonation {
 export type Bearer = 'impersonation' | 'own';
 
 /**
- * The tenant plane under `/platform`: the caller's own company's marketplace and lead credits (Go debits and fills
- * the CALLER's company). Every method goes out as the company: Go keeps the two reads open to a session and refuses
- * the purchase (BFF_API_CHANGES row 66), where the operator's token would buy a lead read on the company's page into
- * the operator's home company. The top-up credits a named company: platform-only, the operator's.
- */
-const TENANT_PLANE_UNDER_PLATFORM = /^v1\/platform\/(?:marketplace\/|lead-credits\/balance$)/;
-
-/**
  * The operator's own account, which Go refuses a session (change password, the sessions list and sign-out of
  * devices, own activity): tenant-independent and about the person, so they go out as the operator.
  */
@@ -57,8 +49,9 @@ const OWN_ACCOUNT = /^v1\/auth\/(?:change-password|me\/activity|sessions(?:\/[^/
 
 /**
  * THE route decision while a session is held, the same for every method: the scoped token for the tenant plane
- * (`TENANT_PLANE_UNDER_PLATFORM` included), the operator's own for every other `/v1/platform/*` route (listing, opening and ending sessions included)
- * and for the operator's own account. Everything else is the tenant plane: the routes Go refuses a session there
+ * (the marketplace and the lead wallet included: they left `/platform`, Go refuses the purchase to a session), the
+ * operator's own for every `/v1/platform/*` route (listing, opening and ending sessions included) and for the
+ * operator's own account. Everything else is the tenant plane: the routes Go refuses a session there
  * (permission and email-change decisions, search, tenant registration and lifecycle, preferences) go out as the
  * company and Go answers 403 `impersonation_not_allowed`, because the operator's token would act in the operator's
  * home company on ids read from the impersonated company's pages. `path` is `v1/...` (the proxy) or `/v1/...` with a
@@ -66,9 +59,7 @@ const OWN_ACCOUNT = /^v1\/auth\/(?:change-password|me\/activity|sessions(?:\/[^/
  */
 export function bearerFor(path: string): Bearer {
 	const [route = ''] = path.replace(/^\//, '').split('?');
-	if (route === 'v1/platform' || route.startsWith('v1/platform/')) {
-		return TENANT_PLANE_UNDER_PLATFORM.test(route) ? 'impersonation' : 'own';
-	}
+	if (route === 'v1/platform' || route.startsWith('v1/platform/')) return 'own';
 	return OWN_ACCOUNT.test(route) ? 'own' : 'impersonation';
 }
 

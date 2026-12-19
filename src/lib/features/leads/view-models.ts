@@ -8,6 +8,12 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import {
+	BUSINESS_TYPE_LABEL,
+	BUY_TIMELINE_LABEL,
+	MEDICINE_SYSTEM_LABEL,
+	ORDER_VALUE_LABEL
+} from '#lib/utils/lead-profile-labels.ts';
 import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
 import { isDateOnly } from '#lib/utils/date-only.ts';
 import { phoneLabel, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
@@ -21,13 +27,9 @@ import {
 	leadTemperatureSchema,
 	type BulkChangeResult,
 	type BulkSkipCode,
-	type BusinessType,
-	type BuyTimeline,
 	type CallLogDto,
 	type CallOutcome,
 	type CrmLeadDto,
-	type MedicineSystem,
-	type OrderValue,
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
@@ -88,26 +90,7 @@ export const TEMPERATURES = leadTemperatureSchema.options;
 
 // ── Profile labels (Go's enums) ─────────────────────────────────────
 
-export const BUSINESS_TYPE_LABEL: Readonly<Record<BusinessType, string>> = {
-	PCD: 'PCD',
-	ThirdParty: 'Third-party'
-};
-export const MEDICINE_SYSTEM_LABEL: Readonly<Record<MedicineSystem, string>> = {
-	Allopathic: 'Allopathic',
-	Ayurvedic: 'Ayurvedic'
-};
-const ORDER_VALUE_LABEL: Readonly<Record<OrderValue, string>> = {
-	Below5000: 'Below ₹5,000',
-	Upto25000: 'Up to ₹25,000',
-	Upto50000: 'Up to ₹50,000',
-	Above50000: 'Above ₹50,000'
-};
-const BUY_TIMELINE_LABEL: Readonly<Record<BuyTimeline, string>> = {
-	WithinWeek: 'Within a week',
-	Within15Days: 'Within 15 days',
-	WithinMonth: 'Within a month'
-};
-
+export { BUSINESS_TYPE_LABEL, MEDICINE_SYSTEM_LABEL };
 /** A profile value in words; Go's `''` ("not given") or nothing is no value. */
 const labelOf = <K extends string>(labels: Readonly<Record<K, string>>, v: K | '' | undefined) =>
 	v ? labels[v] : undefined;
@@ -452,21 +435,6 @@ export function callEntry(
 
 /** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
 export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
-
-/** The half-hour slots of a working day a reminder can be set for. */
-export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = Array.from(
-	{ length: 24 },
-	(_, i) => {
-		const minutes = 8 * 60 + i * 30;
-		const h = Math.floor(minutes / 60);
-		const m = minutes % 60;
-		const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-		return {
-			value,
-			label: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
-		};
-	}
-);
 
 export interface ReminderRowVm {
 	id: string;

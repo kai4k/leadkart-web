@@ -51,7 +51,8 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 	P.platformTenantsOwnership,
 	P.platformAuditView,
 	'platform.unverified_contacts.manage',
-	'platform.lead_credits.topup',
+	'platform.lead_entitlements.manage',
+	'platform.marketplace_catalogue.manage',
 	P.identityTenantsSuspend,
 	P.identityTenantsActivate
 ]);
@@ -430,6 +431,7 @@ export function caps(
 			must_change_password: false,
 			// one company unless a test is about several (Switch company shows from two)
 			companies: [],
+			mfa: { required: false, enrolled: false, step_up_at: null },
 			...overrides
 		},
 		{ seed: 'persona-capabilities' }

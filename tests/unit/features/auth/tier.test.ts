@@ -111,8 +111,10 @@ describe('tenant context (Go tenant_scope_read_only / tenant_scope_not_supported
 			expect(isBlockedInTenantContext(name, true), name).toBe(false); // super user reads
 		for (const name of [P.crmLeadsRead, P.ordersOrdersRead, P.inventoryCatalogRead, P.tasksReadAll])
 			expect(isBlockedInTenantContext(name), name).toBe(true); // non-super operator: Go 403
-		expect(isBlockedInTenantContext('platform.lead_credits.read')).toBe(true);
-		expect(isBlockedInTenantContext('platform.lead_credits.read', true)).toBe(false);
+		// the marketplace names are the tenant plane now: reads are the super user's, never a platform case
+		expect(isBlockedInTenantContext(P.marketplaceWalletRead)).toBe(true);
+		expect(isBlockedInTenantContext(P.marketplaceWalletRead, true)).toBe(false);
+		expect(isBlockedInTenantContext(P.marketplacePurchasesRead, true)).toBe(false);
 	});
 
 	it('blocks every tenant-plane write, purchase and company settings included; their reads only for a non-super operator', () => {
@@ -140,7 +142,7 @@ describe('tenant context (Go tenant_scope_read_only / tenant_scope_not_supported
 	it('blocks permission requests and marketplace purchase', () => {
 		expect(isBlockedInTenantContext(P.identityMetaRequestPermissionElevation)).toBe(true);
 		expect(isBlockedInTenantContext(P.identityRolesApprove)).toBe(true);
-		expect(isBlockedInTenantContext(P.platformMarketplacePurchase)).toBe(true);
+		expect(isBlockedInTenantContext(P.marketplaceLeadsPurchase)).toBe(true);
 	});
 
 	it('blocks every identity.* name for a non-super caller: in a foreign tenant Go counts only the platform.* equivalent', () => {

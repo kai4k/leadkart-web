@@ -71,3 +71,24 @@ describe('the path-door writes are made inside a scope only', () => {
 		expect(callers).toEqual([`${TENANTS}/queries.ts`]);
 	});
 });
+
+const SUPPLY = 'src/lib/features/operator/supply';
+
+// PUT /platform/lead-entitlements/{id} needs the company's scope too: the form that sends it lives in the scope tree.
+describe('a company’s free allowance is set inside its scope only', () => {
+	it('the form is used by the supply barrels and the scope tree only', () => {
+		const barrels = [`${SUPPLY}/app.ts`, `${SUPPLY}/index.ts`];
+		const users = importers(['ScopeMarketplace', 'setEntitlementMutation']).filter(
+			(file) => !barrels.includes(file) && file !== `${SUPPLY}/components/ScopeMarketplace.svelte`
+		);
+		expect(users.length).toBeGreaterThan(0);
+		expect(users.filter((file) => !file.startsWith(SCOPE_TREE))).toEqual([]);
+	});
+
+	it('the gateway call is made by the supply mutations alone', () => {
+		const callers = sources.filter((file) =>
+			/\bapi\.setEntitlement\(/.test(readFileSync(file, 'utf8'))
+		);
+		expect(callers).toEqual([`${SUPPLY}/mutations.ts`]);
+	});
+});

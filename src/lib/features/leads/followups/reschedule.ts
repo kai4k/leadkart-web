@@ -3,8 +3,7 @@
  * (India, `business-time.ts`), so a laptop set to another zone still lands "Tomorrow 10:00" at ten in India.
  */
 import { fromDate, toCalendarDate, type CalendarDate } from '@internationalized/date';
-import { BUSINESS_ZONE } from '#lib/utils/business-time.ts';
-import { REMINDER_TIMES } from '../view-models';
+import { BUSINESS_ZONE, TIME_SLOTS } from '#lib/utils/business-time.ts';
 
 export interface QuickPick {
 	id: 'hour' | 'tomorrow' | 'monday';
@@ -31,7 +30,7 @@ export const tomorrowOf = (now: Date): QuickPick =>
 	tomorrowPick(toCalendarDate(fromDate(now, BUSINESS_ZONE)));
 
 /**
- * The picks. The time field offers the half hours of a working day (`REMINDER_TIMES`), so "In 1 hour" is rounded up to
+ * The picks. The time field offers the half hours of a working day (`TIME_SLOTS`), so "In 1 hour" is rounded up to
  * the next half hour and is left out where that is no slot (the evening, the night).
  */
 export function quickPicks(now: Date): QuickPick[] {
@@ -44,7 +43,7 @@ export function quickPicks(now: Date): QuickPick[] {
 	const roundedUp = Math.ceil((later.hour * 60 + later.minute) / HALF_HOUR_MIN) * HALF_HOUR_MIN;
 	const hourTime = `${pad(Math.floor(roundedUp / 60))}:${pad(roundedUp % 60)}`;
 	const hour: QuickPick[] =
-		roundedUp < 24 * 60 && REMINDER_TIMES.some((t) => t.value === hourTime)
+		roundedUp < 24 * 60 && TIME_SLOTS.some((t) => t.value === hourTime)
 			? [{ id: 'hour', label: 'In 1 hour', date: toCalendarDate(later).toString(), time: hourTime }]
 			: [];
 	return [

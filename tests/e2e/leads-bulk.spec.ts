@@ -484,3 +484,68 @@ test.describe('Dialogs: leaving with unsaved input', () => {
 		expect(await page.evaluate(() => document.body.style.pointerEvents)).toBe('');
 	});
 });
+
+test.describe('Leads: hand out the unassigned pool', () => {
+	const POOL = ['crm.leads.read', 'crm.leads.read_unassigned', 'crm.leads.assign'];
+	const unassigned = (n: number) => ({ ...lead(n), assignee_membership_id: undefined });
+	const people = [
+		fakeMemberHit({ membership_id: U(90), display_name: 'Asha Rao', status: 'active' }),
+		fakeMemberHit({ membership_id: U(91), display_name: 'Ravi Shah', status: 'active' })
+	];
+	async function openPool(page: Page) {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: fakePage((i) => unassigned(i + 1), 4, { sort: 'created:desc' })
+			},
+			{ method: 'GET', path: '/api/v1/users/search', status: 200, body: { members: people } },
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads/bulk-assign',
+				status: 200,
+				body: fake(BulkAssignLeadsResponse, { assigned: 2, skipped: [], remaining: 0 })
+			}
+		]);
+		await signInAsTier(page, { tier: 'tenant-user', permissions: POOL });
+		await page.goto('/leads/unassigned');
+		await page.waitForSelector('html[data-hydrated="true"]');
+	}
+	async function addPerson(page: Page, name: string) {
+		await page.getByRole('combobox', { name: 'Hand out to' }).click();
+		await page
+			.getByRole('combobox', { name: /filter/i })
+			.pressSequentially(name.slice(0, 4), { delay: 30 });
+		await page.getByRole('option', { name: new RegExp(name) }).click();
+	}
+
+	test('splits the ticked leads evenly: one assign write per person, in the same bar as Reassign', async ({
+		page
+	}) => {
+		await openPool(page);
+		await tick(page, 1);
+		await tick(page, 2);
+		await tick(page, 3);
+		await tick(page, 4);
+		await expect(page.getByRole('button', { name: /^Reassign/ })).toBeVisible();
+		await page.getByRole('button', { name: /^Hand out/ }).click();
+		await addPerson(page, 'Asha Rao');
+		await addPerson(page, 'Ravi Shah');
+		await expect(page.getByTestId('distribute-plan')).toContainText(
+			'4 leads, about 2 each to 2 people'
+		);
+		await page.getByRole('button', { name: 'Hand out', exact: true }).last().click();
+		await expect(page.getByRole('dialog', { name: 'Hand out leads' })).toContainText('handed out');
+		const sent = (await posts('/api/v1/crm/leads/bulk-assign')).map((c) => JSON.parse(c.body));
+		expect(sent).toHaveLength(2);
+		expect(sent[0]).toMatchObject({ to_assignee_membership_id: U(90), lead_ids: [U(1), U(2)] });
+		expect(sent[1]).toMatchObject({ to_assignee_membership_id: U(91), lead_ids: [U(3), U(4)] });
+	});
+
+	test('is not offered outside Unassigned or without assign', async ({ page }) => {
+		await open(page);
+		await tick(page, 1);
+		await expect(page.getByRole('button', { name: /^Hand out/ })).toHaveCount(0);
+	});
+});

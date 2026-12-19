@@ -24,7 +24,8 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		canAny: () => true,
 		can: () => true,
 		logout: vi.fn()
-	}
+	},
+	...(await import('../stubs/step-up-stub.ts'))
 }));
 vi.mock('#lib/features/search/queries.ts', () => ({
 	omniSearchQuery: () => ({ ...search.state, refetch: () => search.refetch() })

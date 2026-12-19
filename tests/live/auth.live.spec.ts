@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { currentFingerprint, SCOPE_CONTEXT_HEADER } from '../e2e/helpers/scope-fingerprint.ts';
 import { expectCookiesGone } from '../e2e/helpers/cookies.ts';
 import {
 	LIVE_USER_PASSWORD,
@@ -16,6 +15,7 @@ import {
 	signIn,
 	test
 } from './helpers.ts';
+import { hasSecondFactor, recoveryCodeFor } from './enrolment.ts';
 import { addMember, asOwnPersonInCompany, switchOffMember, hydrated } from './flows.ts';
 import { inOwnContext } from './session.ts';
 
@@ -80,7 +80,8 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	// keeps it, so the person is the file's staff person (a per-run password, switched off at teardown), never the Super
 	// Admin (tests/unit/live/mint.test.ts pins both)
 	const { email, password } = fileCredentials(import.meta.filename);
-	await signIn(page, email, password);
+	// where Go requires a second factor of staff (CI), the password alone lands on /signin/verify
+	expect(await signIn(page, email, password)).toBe(hasSecondFactor(email));
 	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	expect((await context.cookies()).map((c) => c.name)).toEqual(
@@ -113,6 +114,21 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	await page.goto('/home');
 	await page.waitForURL(/\/signin/);
 	await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+	expectClean(diag);
+});
+
+// the test above signs in with a TOTP; this is the other way past the second step
+test('a recovery code passes the second step of a sign-in', async ({ page, diag }) => {
+	const { email, password } = fileCredentials(import.meta.filename);
+	test.skip(!hasSecondFactor(email), 'Go asks this person for no second factor');
+	await page.goto('/signin');
+	await hydrated(page);
+	await submitSignIn(page, email, password);
+	await page.waitForURL(/\/signin\/verify$/);
+	await page.getByRole('button', { name: /recovery code/i }).click();
+	await page.getByRole('textbox', { name: /code/i }).fill(recoveryCodeFor(email));
+	await page.getByRole('button', { name: 'Verify', exact: true }).click();
+	await page.waitForURL(/\/home$/);
 	expectClean(diag);
 });
 
@@ -187,7 +203,7 @@ test('too many wrong passwords lock the member, and say so', async ({ page, diag
  * Step 1: the owner signs in once (the browser is now known, cookie `lk_device_<h>`).
  * Step 2: a stranger (another browser, another address) sends 10 wrong passwords for the same email: locked.
  * Step 3: the owner's browser signs in with the right password (not locked) and the cookie rides on the step-up
- *   through the proxy: the person has no second factor, so Go's exact answer is 403 mfa_not_offered, never the 423 a
+ *   (the BFF's own route): the person has no second factor, so Go's exact answer is 403 mfa_not_offered, never the 423 a
  *   header-less call gets while the stranger's lock stands.
  *
  * Not here (MFA web lane, PL-WebB): "a second step without the cookie answers 401 mfa_challenge_expired" needs an
@@ -256,8 +272,8 @@ test('the owner’s browser stays known while a stranger is locked', async ({
 	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	const csrf = (await context.cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
-	const stepUp = await page.request.post('/api/v1/auth/step-up', {
-		headers: { 'x-csrf-token': csrf, [SCOPE_CONTEXT_HEADER]: await currentFingerprint(context) },
+	const stepUp = await page.request.post('/api/auth/step-up', {
+		headers: { 'x-csrf-token': csrf },
 		data: { code: '000000' }
 	});
 	expect(stepUp.status()).toBe(403);

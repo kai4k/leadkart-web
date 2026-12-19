@@ -45,6 +45,8 @@
 		extra?: Snippet;
 		/** More lines INSIDE the banner (who holds the role): announced with it, in reading order. Shown only with a banner. */
 		bannerDetail?: Snippet;
+		/** True for a refusal the dialog's own content already shows (a step-up field): no banner repeats it. */
+		says?: (error: unknown) => boolean;
 	};
 
 	let {
@@ -62,7 +64,8 @@
 		messages,
 		onConfirm,
 		extra,
-		bannerDetail
+		bannerDetail,
+		says
 	}: Props = $props();
 
 	let reason = $state('');
@@ -113,7 +116,9 @@
 			if (mine === generation) onOpenChange(false);
 		} catch (err) {
 			if (mine !== generation) return;
-			if (err instanceof ValidationError && err.fields.reason) {
+			if (says?.(err)) {
+				// said by `extra`
+			} else if (err instanceof ValidationError && err.fields.reason) {
 				reasonError = fieldErrorCopy(err.fields.reason);
 			} else {
 				({ banner } = describeReasonError(err, {

@@ -116,6 +116,19 @@ describe('FilterBar kinds', () => {
 		expect(calls.setFilter).toHaveBeenLastCalledWith('days', '30');
 	});
 
+	it('FilterBar text over its maxLength stays in the field, says why and is not written', () => {
+		const { urlFilters, calls } = fakeFilters();
+		const fields: FilterBarField[] = [{ key: 'city', label: 'City', type: 'text', maxLength: 5 }];
+		render(FilterBar, { fields, urlFilters, open: true });
+		const city = byLabel('City');
+		typeInto(city, 'Indore');
+		expect(calls.setFilter).not.toHaveBeenCalled();
+		expect(city.value).toBe('Indore');
+		expect(city.getAttribute('aria-invalid')).toBe('true');
+		typeInto(city, 'Agra');
+		expect(calls.setFilter).toHaveBeenLastCalledWith('city', 'Agra');
+	});
+
 	it('FilterBar date writes YYYY-MM-DD', () => {
 		const { urlFilters, calls } = fakeFilters({ since: '2026-03-05' });
 		render(FilterBar, { fields: FIELDS, urlFilters, open: true });

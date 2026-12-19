@@ -5,30 +5,51 @@ import { test, expect } from '../e2e/helpers/test';
 import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
-import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
+import {
+	fakeTenantDto,
+	fakeUserDto,
+	TEST_TENANT_ID,
+	TEST_TENANT_SLUG
+} from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockBatch, stockMovement, stockProduct } from '../e2e/helpers/stock-fixtures';
 import { gstRatesList } from '../e2e/helpers/gst-rate-fixtures';
 import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
-import { enterAcme } from '../e2e/helpers/enter-scope';
+import { ACME, enterAcme, giveScopeReason } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
+import { parkMfaChallenge } from '../e2e/helpers/mfa';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
+	LeadWalletEntryDto,
+	LeadWalletResponse,
+	MarketplaceLeadDetailDto,
+	MarketplaceLeadDto,
 	BulkImportRowResult,
 	BulkLandedRow,
 	SalesTargetHistoryResponse,
 	SalesTargetNode,
 	SalesTargetsResponse,
+	PurchaseDto,
 	SearchResponse,
 	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
 import {
+	CatalogueLeadDetailDto,
+	ContactDetailDto,
+	ContactUploadDto,
+	EntitlementDto,
+	TierDto,
+	UnverifiedContactDto
+} from '../../src/lib/api/generated/contract/platform';
+import { DistributionRulesDto } from '../../src/lib/api/generated/contract/crm';
+import {
 	FAKE_NOW,
 	fake,
+	fakePage,
 	fakeApproval,
 	fakeEmailChangeRequest,
 	fakeBankAccount,
@@ -159,7 +180,7 @@ const COMPANIES = {
  *   because there's no shell to scope around.
  *
  * Coverage:
- *   - 5 unauthenticated routes, and the 3 legal pages
+ *   - 7 unauthenticated routes, and the 3 legal pages
  *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's next visit
  *   - 9 settings routes
  *   - 3 operator routes (Companies with a company open, People with a search and a person open)
@@ -286,6 +307,15 @@ function defineRoutes() {
 			await page.goto('/signin');
 			await expectClean(page);
 		});
+
+		// the second step of a sign-in: a challenge parked, as the password step leaves it
+		for (const path of ['/signin/verify', '/signin/setup']) {
+			test(path, async ({ page, context }) => {
+				await parkMfaChallenge(context);
+				await page.goto(path);
+				await expectClean(page);
+			});
+		}
 
 		// the legal pages ((public): anyone may read them, signed in or not)
 		for (const path of ['/privacy', '/terms', '/grievance']) {
@@ -938,6 +968,43 @@ function defineRoutes() {
 			]);
 			await page.goto('/payments/import-inbox');
 			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('marketplace — storefront with a lead open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['marketplace.leads.browse', 'marketplace.wallet.read']
+			});
+			const id = '00000000-0000-4000-8000-000000000701';
+			const card = fake(MarketplaceLeadDto, { id, masked_name: 'R*** P***', exclusive: false });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/marketplace/leads',
+					status: 200,
+					body: {
+						items: [card],
+						has_more: false,
+						sort: 'last_verified_at:desc',
+						account_block: null
+					}
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/marketplace/leads/${id}`,
+					status: 200,
+					body: fake(MarketplaceLeadDetailDto, { ...card, owned: false, purchase: null })
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/lead-wallet',
+					status: 200,
+					body: fake(LeadWalletResponse, { mode: 'complimentary', block: null })
+				}
+			]);
+			await page.goto(`/marketplace/browse/${id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -2477,6 +2544,336 @@ function defineRoutes() {
 			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
+		});
+
+		test.describe('marketplace and supply', () => {
+			const at = '2026-12-18T09:00:00Z';
+			const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+			const get = (path: string, body: unknown) => ({
+				method: 'GET' as const,
+				path: `/api/v1/${path}`,
+				status: 200,
+				body
+			});
+			const wallet = get(
+				'lead-wallet',
+				fake(
+					LeadWalletResponse,
+					{
+						mode: 'complimentary',
+						allowance_total: 50,
+						allowance_used: 12,
+						allowance_left: 38,
+						block: null
+					},
+					{ seed: 1 }
+				)
+			);
+
+			const buyer = (page: Page, permissions: string[]) =>
+				signInAsTier(page, { tier: 'tenant-user', permissions });
+			const staff = (page: Page, permissions: string[]) =>
+				signInAsTier(page, {
+					tier: 'platform-super',
+					permissions,
+					is_super_user: true,
+					tenant_id: TEST_TENANT_ID,
+					tenant_slug: TEST_TENANT_SLUG
+				});
+			const scan = async (page: Page, path: string, ready: string | RegExp) => {
+				await page.goto(path);
+				await expect(page.getByText(ready).first()).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			};
+
+			test('browse — cards with a filled cart', async ({ page }) => {
+				await buyer(page, [
+					'marketplace.leads.browse',
+					'marketplace.wallet.read',
+					'marketplace.leads.purchase',
+					'crm.leads.assign'
+				]);
+				const card = fake(MarketplaceLeadDto, {
+					id: uid(701),
+					masked_name: 'R*** P***',
+					exclusive: false
+				});
+				await registerMocks([
+					get('marketplace/leads', {
+						items: [card],
+						has_more: false,
+						sort: 'last_verified_at:desc',
+						account_block: null
+					}),
+					get(
+						`marketplace/leads/${card.id}`,
+						fake(MarketplaceLeadDetailDto, { ...card, owned: false, purchase: null })
+					),
+					get('users/search', { members: [] }),
+					wallet
+				]);
+				await scan(page, '/marketplace/browse', 'R*** P***');
+				await page.getByTestId('marketplace-list').getByRole('checkbox').check();
+				await page.getByRole('button', { name: 'Add to cart' }).click();
+				await page.getByTestId('cart-button').click();
+				await expect(page.getByTestId('cart-lines')).toBeVisible();
+				await expectClean(page);
+			});
+
+			test('my purchases — one opened', async ({ page }) => {
+				await buyer(page, ['marketplace.purchases.read', 'crm.leads.read']);
+				const one = fake(PurchaseDto, {
+					id: uid(702),
+					state: 'confirmed',
+					failure_code: null,
+					stalled: false,
+					crm_lead_id: uid(703),
+					crm_linked_existing: true,
+					buyer_membership_id: uid(704)
+				});
+				await registerMocks([
+					get('marketplace/purchases', {
+						items: [one],
+						has_more: false,
+						sort: 'purchased_at:desc'
+					}),
+					get(`marketplace/purchases/${one.id}`, one),
+					{ ...get('users/names', { error: 'forbidden', message: 'no' }), status: 403 }
+				]);
+				await scan(page, `/marketplace/purchases/${one.id}`, 'Bought by');
+			});
+
+			test('wallet — statement', async ({ page }) => {
+				await buyer(page, ['marketplace.wallet.read']);
+				const entry = fake(LeadWalletEntryDto, {
+					id: uid(705),
+					kind: 'complimentary_use',
+					amount_paisa: 0
+				});
+				await registerMocks([
+					wallet,
+					get('lead-wallet/entries', { items: [entry], has_more: false, sort: 'at:desc' })
+				]);
+				await scan(page, '/marketplace/wallet', 'Free lead');
+			});
+
+			const contact = fake(
+				UnverifiedContactDto,
+				{
+					id: uid(711),
+					contact_name: 'Test Contact',
+					mobile_e164: '+919000000000',
+					state: 'new',
+					city: 'Ambala',
+					state_geo: 'Haryana',
+					created_at: at,
+					do_not_contact: false,
+					callback_at: null,
+					callback_end_at: null
+				},
+				{ seed: 2 }
+			);
+			const contactDetail = fake(
+				ContactDetailDto,
+				{
+					...contact,
+					publishing: false,
+					platform_lead_id: null,
+					verified_at: null,
+					rejected_at: null,
+					rejection_reason: '',
+					rejection_reason_code: '',
+					do_not_contact_mark: { on: false, reason: '', set_at: null, set_by_membership_id: null },
+					duplicates: [],
+					duplicates_more: false,
+					calls_count: 0
+				},
+				{ seed: 3 }
+			);
+			const tiers = [
+				fake(
+					TierDto,
+					{
+						code: 'standard',
+						default_sale_limit: 6,
+						base_price_paisa: 50000,
+						updated_at: at,
+						updated_by: null
+					},
+					{ seed: 1 }
+				)
+			];
+
+			for (const view of ['queue', 'contacts']) {
+				test(`supply ${view} — one contact opened`, async ({ page }) => {
+					await staff(page, ['platform.unverified_contacts.manage']);
+					await registerMocks([
+						get('platform/unverified-contacts', {
+							...fakePage(() => contact, 1, { sort: 'created_at:desc' }),
+							view: 'browse'
+						}),
+						get(`platform/unverified-contacts/${contact.id}`, contactDetail),
+						get(
+							`platform/unverified-contacts/${contact.id}/calls`,
+							fakePage(() => null, 0, { sort: 'logged_at:desc' })
+						),
+						get('platform/catalogue/tiers', tiers)
+					]);
+					await scan(page, `/supply/${view}/${contact.id}`, 'Log call');
+				});
+			}
+
+			test('supply uploads — one opened', async ({ page }) => {
+				await staff(page, ['platform.unverified_contacts.manage']);
+				const upload = fake(ContactUploadDto, {
+					id: uid(712),
+					file_name: 'contacts.xlsx',
+					rows: 10,
+					created: 8,
+					uploaded_at: at,
+					state: 'open',
+					state_counts: undefined,
+					approval: null
+				});
+				await registerMocks([
+					get(
+						'platform/contact-uploads',
+						fakePage(() => upload, 1, { sort: 'uploaded_at:desc' })
+					),
+					get(`platform/contact-uploads/${upload.id}`, upload),
+					get('platform/catalogue/tiers', tiers),
+					get('users/names', { names: [] })
+				]);
+				await scan(page, `/supply/uploads/${upload.id}`, 'contacts.xlsx');
+			});
+
+			test('supply catalogue — one lead opened', async ({ page }) => {
+				await staff(page, ['platform.marketplace_catalogue.manage']);
+				const lead = fake(CatalogueLeadDetailDto, {
+					id: uid(713),
+					contact_name: 'Test Contact',
+					mobile_e164: '+919000000000',
+					email: '',
+					tier: 'standard',
+					listing_state: 'listed',
+					unlisted_reason: null,
+					price_override_paisa: null,
+					last_verified_at: at,
+					do_not_contact: false,
+					buyers: []
+				});
+				await registerMocks([
+					get(
+						'platform/catalogue/leads',
+						fakePage(() => lead, 1, { sort: 'last_verified_at:desc' })
+					),
+					get(`platform/catalogue/leads/${lead.id}`, lead),
+					get('platform/catalogue/tiers', tiers)
+				]);
+				await scan(page, `/supply/catalogue/${lead.id}`, 'Unlist');
+			});
+
+			test('supply tiers', async ({ page }) => {
+				await staff(page, ['platform.marketplace_catalogue.manage']);
+				await registerMocks([get('platform/catalogue/tiers', tiers)]);
+				await scan(page, '/supply/tiers', 'Applies to leads published from now on.');
+			});
+
+			test('supply upload — the file step', async ({ page }) => {
+				await staff(page, ['platform.unverified_contacts.manage']);
+				await page.goto('/supply/upload');
+				await expect(page.locator('input[type="file"]')).toBeAttached();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			});
+
+			const entitlement = fake(
+				EntitlementDto,
+				{
+					tenant_id: ACME.id,
+					company_name: 'Acme Pharma',
+					slug: ACME.slug,
+					mode: 'complimentary',
+					allowance_total: 20,
+					allowance_used: 3,
+					allowance_left: 17,
+					ends_on: null,
+					daily_cap: null,
+					used_today: 0,
+					set_at: at,
+					set_by_person_id: null
+				},
+				{ seed: 4 }
+			);
+			const pilotMocks = () => [
+				get(
+					'platform/lead-entitlements',
+					fakePage(() => entitlement, 1, { sort: 'company_name:asc' })
+				),
+				get(`platform/lead-entitlements/${ACME.id}`, entitlement),
+				get('tenants', { tenants: [ACME] }),
+				get(`tenants/${ACME.id}`, ACME)
+			];
+			const PILOTS = ['platform.tenants.view', 'platform.lead_entitlements.manage'];
+
+			test('supply pilots', async ({ page }) => {
+				await staff(page, PILOTS);
+				await registerMocks(pilotMocks());
+				await scan(page, '/supply/pilots', 'Acme Pharma');
+			});
+
+			test('company scope — marketplace allowance', async ({ page, context }) => {
+				const scheme = (await context.cookies()).find((c) => c.name === 'lk_ui');
+				await staff(page, PILOTS);
+				await registerMocks(pilotMocks());
+				await page.goto('/supply/pilots');
+				await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+				await page.getByRole('button', { name: 'Acme Pharma' }).click();
+				await giveScopeReason(page);
+				await page.waitForURL(/\/operator\/scope\/marketplace$/);
+				// entering sets its own look cookie: the scheme under scan is put back
+				if (scheme)
+					await context.addCookies([{ name: 'lk_ui', value: scheme.value, url: appOrigin() }]);
+				await page.goto('/operator/scope/marketplace');
+				await expect(page.getByTestId('scope-allowance')).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, '[data-shell="screen"]');
+			});
+
+			test('lead distribution rules — with a rule', async ({ page }) => {
+				await buyer(page, ['crm.leads.assign', 'crm.distribution_rules.manage']);
+				const rules = fake(
+					DistributionRulesDto,
+					{
+						rules: [
+							{
+								kind: 'territory',
+								pincode_prefixes: ['13'],
+								districts: ['Ambala'],
+								states: ['06'],
+								members: [uid(721)]
+							}
+						],
+						cap_open_leads: 25,
+						fallback_membership_id: null,
+						first_call_hours: 24,
+						updated_at: at,
+						updated_by_membership_id: null,
+						version: 1
+					},
+					{ seed: 1 }
+				);
+				await registerMocks([
+					get('crm/distribution-rules', rules),
+					get('users', { users: [], has_more: false }),
+					get('users/search', { members: [] }),
+					get('users/names', {
+						names: [{ id: uid(721), display_name: 'Test Member', status: 'active' }]
+					})
+				]);
+				await scan(page, '/leads/rules', 'Distribution rules');
+			});
 		});
 	});
 
