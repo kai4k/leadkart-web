@@ -6,6 +6,7 @@
 	 * the last word (a stale screen is a 409 the dialog reads).
 	 */
 	import { resolve } from '$app/paths';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -60,25 +61,35 @@
 		CREDIT_NOTE_COLUMNS,
 		creditNoteFooter,
 		creditNoteRows,
-		creditOverrideText,
 		LINE_TABLE_COLUMNS,
 		lineTableFooter,
 		lineTableRows,
-		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
 		orderStateVariant,
-		orderStones,
 		orderPaid,
 		placeOfSupplyText,
 		TAX_SUMMARY_COLUMNS,
 		taxSummaryRows,
-		recordTitle,
-		type OrderActionKey
+		recordTitle
 	} from '../view-models';
-	import { creditReasonLine } from '../credit-copy';
+	import {
+		advanceDue,
+		advanceShortfall,
+		advanceTray,
+		dispatchGateTray,
+		nextOrderAction,
+		orderStones,
+		type OrderAction,
+		type OrderActionKey
+	} from '../advance';
+	import { creditOverrideText, MAX_CREDIT_OVERRIDE_REASON, creditReasonLine } from '../credit-copy';
+	import { stockTray } from '../stock.ts';
+	import AdvanceTray from './AdvanceTray.svelte';
+	import StockTray from './StockTray.svelte';
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteSheet from './CreditNoteSheet.svelte';
+	import DispatchGateTray from './DispatchGateTray.svelte';
 	import OrderMoney from './OrderMoney.svelte';
 	import OrderSettlement from './OrderSettlement.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
@@ -88,7 +99,9 @@
 	const loadCancelOrderDialog = () => import('./CancelOrderDialog.svelte');
 
 	let { id }: { id: string } = $props();
-	const cancelBlockedId = $props.id();
+	const uid = $props.id();
+	const cancelBlockedId = `${uid}-cancel`;
+	const nextBlockedId = `${uid}-next`;
 
 	const detail = orderQuery(
 		() => id,
@@ -162,7 +175,9 @@
 	const complete = completeOrderMutation();
 	const makeInvoice = generateInvoiceMutation();
 
-	let dialog = $state<'token' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | null>(null);
+	let dialog = $state<
+		'advance' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | 'confirm-short' | null
+	>(null);
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
 	};
@@ -184,6 +199,8 @@
 	const confirmFailure = $derived(
 		confirm.error &&
 			!(confirm.error instanceof ConflictError && confirm.error.creditHold) &&
+			// the order is read again, and its advance tray says it
+			!(confirm.error instanceof ApiError && confirm.error.code === 'advance_not_met') &&
 			!overrideDenied
 			? describeError(confirm.error)
 			: undefined
@@ -191,12 +208,17 @@
 	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
 
 	function act(key: OrderActionKey) {
-		if (key === 'token') dialog = 'token';
+		if (key === 'advance') dialog = 'advance';
 		else if (key === 'pack') dialog = 'pack';
 		else if (key === 'confirm') confirm.mutate({ id });
 		else if (key === 'invoice') makeInvoice.mutate({ id });
 		else complete.mutate({ id });
 	}
+	/** The advance is still owed where Go takes a confirm: the override may waive it. */
+	const advanceShort = (o: OrderDto) =>
+		(o.state === 'quotation_approved' || o.state === 'token_paid') &&
+		advanceDue(o) &&
+		!o.advance?.met;
 	const busy = $derived(confirm.isPending || complete.isPending || makeInvoice.isPending);
 
 	function facts(o: OrderDto) {
@@ -276,8 +298,11 @@
 
 <QueryState query={detail} noun="order" notFound="This order is no longer available to you.">
 	{#snippet children(order)}
-		{@const next = nextOrderAction(order.state)}
-		{@const stones = orderStones(order.state)}
+		{@const next = nextOrderAction(order)}
+		{@const advance = advanceTray(order)}
+		{@const gate = dispatchGateTray(order)}
+		{@const stock = stockTray(order)}
+		{@const stones = orderStones(order)}
 		{@const more = orderActions(order.state)}
 		<DetailPane
 			testId="order-detail"
@@ -325,6 +350,21 @@
 			{/if}
 
 			<OrderSettlement {order} />
+
+			{#if advance}
+				<AdvanceTray
+					vm={advance}
+					receiptId={order.state === 'token_paid' && advanceShort(order) && canSeePayments
+						? order.token?.receipt_id
+						: undefined}
+				/>
+			{/if}
+			{#if stock}
+				<StockTray vm={stock} orderId={order.id} canRetry={canManage} />
+			{/if}
+			{#if gate}
+				<DispatchGateTray line={gate} />
+			{/if}
 
 			{#if creditHold}
 				<CreditHoldTray
@@ -460,6 +500,13 @@
 			<LinkedRecords label="Related records" items={related(order)} />
 		</DetailPane>
 
+		{#snippet blocked(action: OrderAction)}
+			<span id={nextBlockedId} class="caption text-muted-foreground" data-testid="next-blocked">
+				{action.disabledReason}
+			</span>
+			<Button disabled aria-describedby={nextBlockedId}>{action.label}</Button>
+		{/snippet}
+
 		{#snippet orderFooter()}
 			{#if canManage && more.cancel}
 				{#if more.cancelBlocked}
@@ -479,9 +526,14 @@
 					<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
 				{/if}
 			{/if}
-			{#if next && (next.key === 'token' ? canRecord : canManage)}
-				{#if next.key === 'token' && wait === 'token'}
-					<!-- a token is being taken: a second one would be a second receipt -->
+			{#if canManage && canOverride && advanceShort(order) && !order.stock_release && wait !== 'token'}
+				<Button variant="secondary" onclick={() => (dialog = 'confirm-short')}>
+					Confirm without advance
+				</Button>
+			{/if}
+			{#if next && (next.key === 'advance' ? canRecord : canManage)}
+				{#if next.key === 'advance' && wait === 'token'}
+					<!-- an advance is being taken: a second one would be a second receipt -->
 					<span class="caption text-muted-foreground" data-testid="token-waiting">
 						{orderWaitText(wait)}
 					</span>
@@ -491,6 +543,8 @@
 						Stock is still being released
 					</span>
 					<Button disabled>{next.label}</Button>
+				{:else if next.disabledReason}
+					{@render blocked(next)}
 				{:else}
 					<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>
 				{/if}
@@ -499,14 +553,17 @@
 
 		<LazyComponent
 			load={loadRecordReceiptSheet}
-			when={dialog === 'token' || dialog === 'balance'}
+			when={dialog === 'advance' || dialog === 'balance'}
 			onerror={() => (dialog = null)}
 			props={{
-				open: dialog === 'token' || dialog === 'balance',
+				open: dialog === 'advance' || dialog === 'balance',
 				onOpenChange: close,
 				customer: { lead_id: order.customer_lead_id, name: order.customer_name },
-				...(dialog === 'token'
-					? { earmarkOrderId: order.id }
+				...(dialog === 'advance'
+					? {
+							earmarkOrderId: order.id,
+							prefill: { amountPaise: advanceShortfall(order) }
+						}
 					: {
 							prefill: {
 								amountPaise: dueNow,
@@ -528,6 +585,24 @@
 				from: { kind: 'order' as const, id: order.id },
 				customerName: order.customer_name,
 				maxPaise: overpaid
+			}}
+		/>
+		<ReasonConfirmDialog
+			open={dialog === 'confirm-short'}
+			onOpenChange={close}
+			title="Confirm without advance"
+			description="The order is confirmed before its advance is received."
+			variant="default"
+			confirmLabel="Confirm order"
+			reasonLabel="Why confirm anyway?"
+			reasonMaxLength={MAX_CREDIT_OVERRIDE_REASON}
+			messages={{
+				failed: 'The order was not confirmed. Try again.',
+				forbidden: 'You are not allowed to confirm without the advance.',
+				notFound: 'This order is no longer available to you.'
+			}}
+			onConfirm={async (reason) => {
+				await confirm.mutateAsync({ id, override_reason: reason });
 			}}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />

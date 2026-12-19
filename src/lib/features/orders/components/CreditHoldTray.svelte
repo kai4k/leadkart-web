@@ -10,7 +10,7 @@
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { balanceText } from '#lib/utils/balance-text.ts';
-	import { creditReasonLine } from '../credit-copy';
+	import { creditReasonLine, MAX_CREDIT_OVERRIDE_REASON } from '../credit-copy';
 
 	type Props = {
 		hold: CreditHold;
@@ -49,7 +49,7 @@
 				label="Why confirm anyway?"
 				name="credit_override_reason"
 				bind:value={reason}
-				maxlength={300}
+				maxlength={MAX_CREDIT_OVERRIDE_REASON}
 				rows={2}
 				required
 				hint="Kept on the order."

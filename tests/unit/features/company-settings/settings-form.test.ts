@@ -46,6 +46,43 @@ describe('createSettingsForm', () => {
 		expect(form.errors['doc.credit_note_prefix']).toMatch(/differs from the other one/);
 	});
 
+	it('a new advance mode asks its own value and sends it, even when the number is unchanged', async () => {
+		const { form, props, save } = setup();
+		const settings = settingsFixture();
+		settings.policy.payment.advance_mode = 'percent';
+		settings.policy.payment.advance_value = 500;
+		props.settings = settings;
+		form.set('payment.advance_mode', 'fixed');
+		expect(form.value('payment.advance_value')).toBeNull();
+		expect(await form.submit()).toBe(false);
+		expect(form.errors['payment.advance_value']).toBe('Enter a value.');
+		form.set('payment.advance_value', 500);
+		expect(await form.submit()).toBe(true);
+		expect(save).toHaveBeenCalledWith({
+			expected_version: 3,
+			changes: { payment: { advance_mode: 'fixed', advance_value: 500 } }
+		});
+	});
+
+	it('leaving percent or fixed sends a zero value; going back restores the saved one', async () => {
+		const { form, props, save } = setup();
+		const settings = settingsFixture();
+		settings.policy.payment.advance_mode = 'percent';
+		settings.policy.payment.advance_value = 500;
+		props.settings = settings;
+		form.set('payment.advance_mode', 'none');
+		expect(form.value('payment.advance_value')).toBe(0);
+		form.set('payment.advance_mode', 'percent');
+		expect(form.value('payment.advance_value')).toBe(500);
+		expect(form.dirty).toBe(false);
+		form.set('payment.advance_mode', 'any_amount');
+		await form.submit();
+		expect(save).toHaveBeenCalledWith({
+			expected_version: 3,
+			changes: { payment: { advance_mode: 'any_amount', advance_value: 0 } }
+		});
+	});
+
 	it('a tax or document change needs a reason, and sends it trimmed', async () => {
 		const { form, save } = setup();
 		form.set('doc.invoice_prefix', 'LK');

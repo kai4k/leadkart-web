@@ -333,7 +333,7 @@ export const depositChequeMutation = () =>
 export const clearChequeMutation = () =>
 	chequeWrite(
 		(v: { id: string }) => api.clearCheque(v.id),
-		'Cheque cleared. An order waiting for its token moves on in a moment.',
+		'Cheque cleared. An order waiting for its advance moves on in a moment.',
 		{
 			money: true,
 			inlineErrors: false

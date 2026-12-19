@@ -12,7 +12,7 @@ import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { ConflictError, isApiError, ValidationError } from '#lib/api/errors.ts';
 import * as api from './api';
-import { orderStatus, orderWait } from './order-money';
+import { orderMoving, orderStatus } from './order-money';
 import type {
 	CustomerAccountRow,
 	ListOrdersParams,
@@ -42,7 +42,8 @@ const ordersKeys = {
 	pricingRules: () => [...root, 'pricing-rules'] as const,
 	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
 	// the Payments > Customers list: under the orders root, so every money move re-reads it
-	customerAccountList: () => [...root, 'customer-account-list'] as const
+	customerAccountList: () => [...root, 'customer-account-list'] as const,
+	customerAccounts: () => [...root, 'customer-account'] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -113,7 +114,7 @@ export const setCustomerAccountMutation = () =>
 
 /**
  * One order, read again while it waits for an event (its token, its stock, its money's settlement, its invoice's
- * balance: `orderWait`), and when the wait ends the lists and the money it moved are read again.
+ * balance: `orderMoving`), and when the wait ends the lists and the money it moved are read again.
  * `readsInvoices` is whether the caller would see the invoice's balance (the wait for it is theirs to watch).
  */
 export function orderQuery(getId: () => string, readsInvoices: () => boolean = () => false) {
@@ -122,7 +123,7 @@ export function orderQuery(getId: () => string, readsInvoices: () => boolean = (
 		queryKey: ordersKeys.order,
 		read: (id, signal) => api.getOrder(id, signal),
 		statusOf: orderStatus,
-		isMoving: (o) => o !== undefined && orderWait(o, readsInvoices()) !== null,
+		isMoving: (o) => o !== undefined && orderMoving(o, readsInvoices()),
 		onSettle: (qc, o) => {
 			for (const queryKey of [
 				ordersKeys.orderLists(),
@@ -226,6 +227,12 @@ function orderWrite<V extends { id: string }>(
 	});
 }
 
+const CONFIRM_BEHIND: ReadonlySet<string> = new Set([
+	'order_stock_release_pending',
+	'order_token_withdrawn',
+	'advance_not_met'
+]);
+
 export const confirmOrderMutation = () =>
 	orderWrite(
 		(v: { id: string; override_reason?: string }) =>
@@ -234,19 +241,34 @@ export const confirmOrderMutation = () =>
 				v.override_reason ? { credit_override_reason: v.override_reason } : {}
 			),
 		'Order confirmed',
-		() => [],
+		// a confirm moves what the customer owes
+		() => [ordersKeys.customerAccounts()],
 		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
 		true,
-		// its stock is still being released, or its token was taken back: the order is behind the screen
-		(error) =>
-			isApiError(error) &&
-			(error.code === 'order_stock_release_pending' || error.code === 'order_token_withdrawn')
+		// its stock is still being released, its advance is short or was taken back: the order is behind the screen
+		(error) => isApiError(error) && CONFIRM_BEHIND.has(error.code ?? '')
 	);
+
+/** The stock is not held after all: the order is read again, and its stock tray says why. */
+const stockNotHeld = (error: Error) => isApiError(error) && error.code === 'order_stock_not_held';
 
 export const packOrderMutation = () =>
 	orderWrite(
 		(v: { id: string; req: Parameters<typeof api.packOrder>[1] }) => api.packOrder(v.id, v.req),
-		'Order packed'
+		'Order packed',
+		undefined,
+		true,
+		stockNotHeld
+	);
+
+export const retryStockReservationMutation = () =>
+	orderWrite(
+		({ id, commandId }: OrderStepSubmit) => api.retryStockReservation(id, commandId),
+		(_v, order) => (order ? 'Sent again' : ''),
+		undefined,
+		true,
+		// someone else tried it first
+		(error) => isApiError(error) && error.code === 'order_stock_not_short'
 	);
 
 /** An order to cancel, what it sends (the reason, and the money's choice when Go offered one) and the id of its submit. */
@@ -326,6 +348,7 @@ export function generateInvoiceMutation() {
 	return createResourceMutation({
 		fn: (v: { id: string }) => api.generateInvoice(v.id),
 		invalidate: (v) => orderRecords(v.id),
+		invalidateOnError: (v, error) => (stockNotHeld(error) ? [ordersKeys.order(v.id)] : []),
 		successToast: (_v, r) => issued('Invoice', r),
 		// a refusal is said on the order itself (a record the invoice needs misses a field: the note names it)
 		inlineErrors: true

@@ -10,7 +10,7 @@ export type OrderWait = 'token' | 'applying' | 'stock' | 'settlement' | 'receiva
 
 type WaitFacts = Pick<
 	OrderDto,
-	'state' | 'token' | 'stock_release' | 'cancellation' | 'receivable'
+	'state' | 'token' | 'stock' | 'stock_release' | 'cancellation' | 'receivable'
 >;
 
 /** The states an invoice exists in: the order has a receivable once Go has opened it. */
@@ -36,9 +36,16 @@ export function orderWait(o: WaitFacts, readsInvoices: boolean): OrderWait | nul
 	return null;
 }
 
+/**
+ * The order is read again while it waits (`orderWait`), and while Inventory has not yet answered its stock request:
+ * that wait is said by the stock tray (`stock.ts`), not by the order's own.
+ */
+export const orderMoving = (o: WaitFacts, readsInvoices: boolean): boolean =>
+	orderWait(o, readsInvoices) !== null || o.stock?.state === 'awaiting';
+
 const WAITING: Readonly<Record<OrderWait, string>> = {
-	token: 'Taking the token…',
-	applying: 'Setting the token against the invoice…',
+	token: 'Taking the advance…',
+	applying: 'Setting the advance against the invoice…',
 	stock: 'Releasing stock…',
 	settlement: "Settling the customer's money…",
 	receivable: "Opening the invoice's balance…"
@@ -65,6 +72,7 @@ export const orderStatus = (o: WaitFacts & Pick<OrderDto, 'stalled_receipts'>): 
 		o.token?.earmark ?? '',
 		o.token?.applying ? 'applying' : '',
 		o.stock_release ? 'stock' : '',
+		o.stock?.state ?? '',
 		o.cancellation?.settlement ?? '',
 		o.receivable ? 'receivable' : '',
 		o.stalled_receipts?.length ?? 0

@@ -203,6 +203,8 @@ const CODES = [
 	'order_not_dispatchable',
 	'order_stock_expired',
 	'order_stock_not_held',
+	'order_stock_not_short',
+	'payment_gate_not_met',
 	'order_stock_mismatch',
 	// Dispatch is a saga (X4E-4): a note or an order mid-dispatch refuses another step
 	'dispatch_in_progress',
@@ -271,6 +273,7 @@ const CODES = [
 	'order_not_awaiting_token',
 	'order_stock_release_pending',
 	'order_token_withdrawn',
+	'advance_not_met',
 	'order_not_packed',
 	'cheque_order_cancelled',
 	'no_invoice',

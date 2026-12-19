@@ -281,9 +281,10 @@ describe('the dispatch saga (X4E-4)', () => {
 	it.each([
 		['order_not_invoiced', /no invoice yet/],
 		['order_not_dispatchable', /can't be dispatched in its current state/],
-		['order_stock_not_held', /No stock is held/],
+		['order_stock_not_held', /stock is not held yet/],
 		['order_stock_mismatch', /doesn't match the quantities/],
-		['order_stock_expired', /past its expiry date/]
+		['order_stock_expired', /past its expiry date/],
+		['payment_gate_not_met', /Payment due before dispatch/]
 	])('a failed dispatch says %s in words, and when', (code, words) => {
 		const out = dispatchFailure(
 			note({ status: 'dispatch_failed', dispatch_failure: { code, failed_at: AT } }) as never

@@ -141,6 +141,8 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	'follow-ups': 'impersonation',
 	// imports the company's leads workbook as the company's Administrator (assigning it needs ownership)
 	'leads-import': 'ownership',
+	// sets the company's advance rule, then orders as the company (an impersonation session)
+	'sales-rules': 'impersonation',
 	// adds, verifies and lists the run's contacts, and opens the marketplace to a buyer of Acme Pharma
 	marketplace: 'marketplace'
 };

@@ -12,7 +12,6 @@ import {
 	creditLineForm,
 	creditNoteFooter,
 	creditNoteRows,
-	creditOverrideText,
 	lineTableFooter,
 	lineTableRows,
 	placeOfSupplyText,
@@ -20,6 +19,7 @@ import {
 	taxSummaryRows,
 	toCreditNoteBody
 } from '#lib/features/orders/view-models.ts';
+import { creditOverrideText } from '#lib/features/orders/credit-copy.ts';
 import { CreditNoteLineDto } from '#lib/api/generated/openapi-zod.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 import { GstStateCode } from '#lib/api/generated/index.ts';

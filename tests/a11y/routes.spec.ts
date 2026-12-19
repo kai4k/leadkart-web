@@ -34,6 +34,9 @@ import {
 	SalesTargetsResponse,
 	PurchaseDto,
 	SearchResponse,
+	OrderAdvanceDto,
+	OrderStockDto,
+	StockShortfallDto,
 	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
@@ -1999,6 +2002,95 @@ function defineRoutes() {
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
+
+		// the trays of a credit sale: the advance still due, and stock Inventory could not hold
+		for (const [name, over] of [
+			[
+				'short of its advance',
+				{
+					state: 'quotation_approved',
+					advance: fake(
+						OrderAdvanceDto,
+						{
+							mode: 'percent',
+							required_paise: 50_000,
+							paid_paise: 10_000,
+							met: false,
+							waived: false
+						},
+						{ seed: 'a11y-short-advance' }
+					)
+				}
+			],
+			[
+				'short of stock',
+				{
+					state: 'confirmed',
+					stock_state: 'short',
+					stock: fake(
+						OrderStockDto,
+						{
+							state: 'short',
+							stalled: false,
+							shortfalls: [
+								fake(
+									StockShortfallDto,
+									{
+										sku: 'PCM-650',
+										description: 'Paracetamol 650',
+										requested_quantity: 10,
+										available_quantity: 4
+									},
+									{ seed: 'a11y-shortfall' }
+								)
+							]
+						},
+						{ seed: 'a11y-short-stock' }
+					)
+				}
+			]
+		] as const) {
+			test(`orders — an order ${name}`, async ({ page }) => {
+				const open = fakeOrder({
+					id: RECORD(1),
+					tenant_id: TEST_TENANT_ID,
+					items: [LINE],
+					invoice_id: undefined,
+					consignment_note_id: undefined,
+					...over
+				} as never);
+				await signInAsTier(page, {
+					...COMMERCE,
+					permissions: [...COMMERCE.permissions!, 'orders.credit.override']
+				});
+				await registerMocks([
+					noApplications('orders'),
+					{
+						method: 'GET',
+						path: '/api/v1/orders/receipts',
+						status: 200,
+						body: { items: [], has_more: false, sort: 'date:desc' }
+					},
+					{
+						method: 'GET',
+						path: '/api/v1/orders/orders',
+						status: 200,
+						body: { items: [open], has_more: false }
+					},
+					{ method: 'GET', path: `/api/v1/orders/orders/${open.id}`, status: 200, body: open },
+					{
+						method: 'GET',
+						path: `/api/v1/orders/orders/${open.id}/payments`,
+						status: 200,
+						body: { payments: [] }
+					}
+				]);
+				await page.goto(`/orders/orders/${open.id}`);
+				await expect(page.getByTestId('order-detail')).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			});
+		}
 
 		test('orders — a cancelled order whose money is settling', async ({ page }) => {
 			const cancelled = fakeOrder({

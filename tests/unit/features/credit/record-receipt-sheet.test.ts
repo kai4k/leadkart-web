@@ -108,8 +108,8 @@ const lines = () => lineRows('payment-allocations');
 describe('record receipt sheet', () => {
 	it('a token posts order_id and no applications, under its own title', async () => {
 		open({ earmarkOrderId: id(9) });
-		expect(document.body.textContent).toContain('Record token');
-		expect(document.body.textContent).toContain('The order takes this as its token in a moment.');
+		expect(document.body.textContent).toContain('Record advance');
+		expect(document.body.textContent).toContain('The order takes this as its advance in a moment.');
 		expect(lines()).toHaveLength(0);
 		amount('500');
 		await submit(() => expect(sentTo('recordReceipt')).toHaveLength(1));
@@ -251,12 +251,27 @@ describe('record receipt sheet', () => {
 		expect(field.getAttribute('aria-invalid')).toBe('true');
 	});
 
+	it('a token below the advance is said on the amount, with the sum', async () => {
+		open({ earmarkOrderId: id(9) });
+		amount('100');
+		world.rejects.recordReceipt = refused(422, {
+			error: 'validation_failed',
+			errors: { amount_paise: ['below_advance'] },
+			required_paise: 50_000
+		});
+		await submit(() =>
+			expect(document.body.textContent).toContain('At least ₹500.00 (the advance due)')
+		);
+	});
+
 	it('order_not_awaiting_token says the order no longer waits and keeps the sheet open', async () => {
 		const { onOpenChange } = open({ earmarkOrderId: id(9) });
 		amount('500');
 		world.rejects.recordReceipt = refused(409, { error: 'order_not_awaiting_token' });
 		await submit(() =>
-			expect(document.body.textContent).toContain('This order is no longer waiting for its token.')
+			expect(document.body.textContent).toContain(
+				'This order is no longer waiting for its advance.'
+			)
 		);
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});

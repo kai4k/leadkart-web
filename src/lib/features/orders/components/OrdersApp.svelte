@@ -13,7 +13,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Badge, Button, EmptyState, StatusPill } from '#lib/components/ui/index.ts';
 	import { ClipboardList, Icon, Plus, X } from '#lib/icons/index.ts';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
@@ -39,6 +39,8 @@
 	import QuotationDetail from './QuotationDetail.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
 
+	const STOCK_PILL = [{ value: 'short', label: 'Stock short', variant: 'warning' as const }];
+
 	type Kind = 'orders' | 'quotations';
 	let { kind, id }: { kind: Kind; id?: string } = $props();
 
@@ -60,7 +62,8 @@
 		{
 			status: { type: 'string', label: 'Status' },
 			placed_from: { type: 'string', label: 'Placed from' },
-			placed_to: { type: 'string', label: 'Placed to' }
+			placed_to: { type: 'string', label: 'Placed to' },
+			stock: { type: 'string', label: 'Stock' }
 		},
 		{ accept: filterAccept([...ORDER_FILTER_FIELDS, ...QUOTATION_FILTER_FIELDS]) }
 	);
@@ -123,6 +126,9 @@
 			<span class="flex flex-col items-end gap-0.5">
 				<span>{formatMoney(r.amount_paise)}</span>
 				<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge>
+				{#if r.stockShort}
+					<StatusPill value="short" options={STOCK_PILL} />
+				{/if}
 			</span>
 		{/snippet}
 	</ListRow>

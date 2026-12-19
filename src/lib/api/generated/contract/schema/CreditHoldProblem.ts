@@ -15,7 +15,9 @@ export const CreditHoldProblem = /*#__PURE__*/ ErrorResponse.and(
 				.min(1),
 			exposure_paise: /*#__PURE__*/ z.number().int(),
 			limit_paise: /*#__PURE__*/ z.number().int().gte(0),
-			credit_to_apply_paise: /*#__PURE__*/ z.number().int().gte(0)
+			credit_to_apply_paise: /*#__PURE__*/ z.number().int().gte(0),
+			required_paise: /*#__PURE__*/ z.number().int().gte(1),
+			paid_paise: /*#__PURE__*/ z.number().int().gte(0)
 		})
 		.partial()
 		.passthrough()

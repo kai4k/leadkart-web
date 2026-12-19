@@ -83,7 +83,7 @@ describe('changing what a cheque pays (RCV-I2)', () => {
 		expect(allocationLabel({ order_number: 'SO-1', invoice_number: 'INV-9' })).toBe(
 			'Invoice INV-9'
 		);
-		expect(allocationLabel({ order_number: 'SO-1' })).toBe('Token for SO-1');
+		expect(allocationLabel({ order_number: 'SO-1' })).toBe('Advance for SO-1');
 		expect(allocationLabel({})).toBe('Order');
 	});
 

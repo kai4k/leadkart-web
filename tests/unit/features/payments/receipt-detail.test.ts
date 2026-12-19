@@ -146,7 +146,7 @@ describe('a token that waits for its order', () => {
 	it('says it waits and offers no Apply credit', () => {
 		held.receipt = receipt({ earmark: 'pending', stalled: false });
 		render();
-		expect(text()).toContain('takes this money as its token');
+		expect(text()).toContain('takes this money as its advance');
 		expect(button('Apply credit')).toBeUndefined();
 		expect(button('Try again')).toBeUndefined();
 	});
@@ -226,7 +226,7 @@ describe('cancelling a receipt', () => {
 	});
 
 	it.each([
-		['receipt_token_pending', 'The order is still taking this money as its token.'],
+		['receipt_token_pending', 'The order is still taking this money as its advance.'],
 		['receipt_refunded', 'Undo the refund first.'],
 		['order_transfer_not_returned', 'It can be refunded, not cancelled.'],
 		['order_settling', 'still being settled']
@@ -261,7 +261,7 @@ describe('what a cancelled receipt did to its order', () => {
 	it.each([
 		['quotation_draft', 'The order went back to its quotation.'],
 		['cancelled', 'The order was cancelled.'],
-		['confirmed', 'The order stays without a token.']
+		['confirmed', 'The order stays without an advance.']
 	])('applied, order now %s', (order_state, words) => {
 		held.receipt = cancelled({ status: 'applied', order_state });
 		render();
