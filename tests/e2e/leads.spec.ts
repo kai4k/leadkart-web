@@ -363,6 +363,37 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		).toHaveAttribute('href', `/leads/${U(2)}`);
 	});
 
+	test('a GSTIN typed on a new lead fills its state and PAN, and a refusal lands on its field', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads',
+				status: 422,
+				body: { error: 'validation_failed', errors: { state_code: ['gstin_state_mismatch'] } }
+			}
+		]);
+		await open(page, '/leads/all');
+		await page.getByRole('button', { name: 'Add lead' }).click();
+		await expect(page.getByText('It starts in New, held by you.')).toBeVisible();
+		await page.getByLabel('Contact name').fill('Kavita Rathore');
+		await page.getByLabel('Mobile').fill('+919876543299');
+		await page.getByLabel('PIN code').fill('452001');
+		await page.getByLabel('GSTIN').fill('27abcpe1234f1z5');
+		await expect(page.getByLabel('State')).toHaveValue('27');
+		await expect(page.getByLabel('PAN')).toHaveValue('ABCPE1234F');
+		await page.getByRole('button', { name: 'Add lead' }).last().click();
+		await expect(page.getByText('The GSTIN belongs to another state.').first()).toBeVisible();
+		await expect(page.getByLabel('State')).toHaveAttribute('aria-invalid', 'true');
+		const sent = await sentTo('POST', '/api/v1/crm/leads');
+		expect(JSON.parse(sent!.body)).toMatchObject({
+			gstin: '27ABCPE1234F1Z5',
+			pan_number: 'ABCPE1234F',
+			state_code: '27'
+		});
+	});
+
 	test("a lead's state is picked from Go's one list and sent as its GST code; a lead without one says so (GOR-I1)", async ({
 		page
 	}) => {

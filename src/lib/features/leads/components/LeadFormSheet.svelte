@@ -10,10 +10,12 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
+	import { gstinPan, gstinStateCode } from '#lib/utils/indian-formats.ts';
 	import { createLeadMutation, updateLeadMutation } from '../queries';
 	import { createLeadSchema, type CrmLeadDto } from '../schemas';
 	import {
 		BUSINESS_TYPE_LABEL,
+		leadPatch,
 		MEDICINE_SYSTEM_LABEL,
 		profileOptions,
 		STATE_NOT_SET
@@ -48,14 +50,14 @@
 	async function onSubmit(values: Parameters<typeof create.mutateAsync>[0]) {
 		try {
 			if (lead) {
-				await update.mutateAsync({ id: lead.id, req: values });
+				await update.mutateAsync({ id: lead.id, req: leadPatch(values, lead) });
 				return;
 			}
 			const made = await create.mutateAsync(values);
 			onCreated?.(made.id);
 		} catch (e) {
 			// a state Go does not take (its list moved on) is said on the state field
-			throw onField(e, { state_code_invalid: 'state_code' });
+			throw onField(e, { state_code_invalid: 'state_code', gstin_invalid: 'gstin' });
 		}
 	}
 </script>
@@ -77,7 +79,14 @@
 		state_code: lead?.state_code ?? ('' as const),
 		pincode: lead?.pincode ?? '',
 		business_type: lead?.business_type ?? '',
-		medicine_system: lead?.medicine_system ?? ''
+		medicine_system: lead?.medicine_system ?? '',
+		gstin: lead?.gstin ?? '',
+		pan_number: lead?.pan_number ?? '',
+		address_line1: lead?.address_line1 ?? '',
+		address_line2: lead?.address_line2 ?? '',
+		contact_person: lead?.contact_person ?? '',
+		email: lead?.email ?? '',
+		drug_licence_numbers: lead?.drug_licence_numbers ?? ''
 	})}
 	{onSubmit}
 	formId="lead-form"
@@ -159,5 +168,72 @@
 				error={form.errors.medicine_system}
 			/>
 		</div>
+		<fieldset class="stack stack-tight">
+			<legend class="label text-foreground">Billing details</legend>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<TextField
+					label="GSTIN"
+					name="gstin"
+					format="gstin"
+					maxlength={15}
+					bind:value={form.values.gstin as string}
+					error={form.errors.gstin}
+					oninput={() => {
+						// the state and PAN a GSTIN holds fill their empty fields, as Go reads them
+						const gstin = (form.values.gstin ?? '').toUpperCase();
+						form.values.state_code ||= (gstinStateCode(gstin) ??
+							'') as typeof form.values.state_code;
+						form.values.pan_number ||= gstinPan(gstin) ?? '';
+					}}
+				/>
+				<TextField
+					label="PAN"
+					name="pan_number"
+					format="pan"
+					maxlength={10}
+					bind:value={form.values.pan_number as string}
+					error={form.errors.pan_number}
+				/>
+			</div>
+			<TextField
+				label="Address line 1"
+				name="address_line1"
+				maxlength={200}
+				bind:value={form.values.address_line1 as string}
+				error={form.errors.address_line1}
+			/>
+			<TextField
+				label="Address line 2"
+				name="address_line2"
+				maxlength={200}
+				bind:value={form.values.address_line2 as string}
+				error={form.errors.address_line2}
+			/>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<TextField
+					label="Contact person"
+					name="contact_person"
+					maxlength={200}
+					bind:value={form.values.contact_person as string}
+					error={form.errors.contact_person}
+				/>
+				<TextField
+					label="Email"
+					name="email"
+					format="email"
+					autocomplete="off"
+					maxlength={254}
+					bind:value={form.values.email as string}
+					error={form.errors.email}
+				/>
+			</div>
+			<TextField
+				label="Drug licence numbers"
+				name="drug_licence_numbers"
+				maxlength={200}
+				bind:value={form.values.drug_licence_numbers as string}
+				error={form.errors.drug_licence_numbers}
+			/>
+		</fieldset>
 	{/snippet}
 </FormSheet>

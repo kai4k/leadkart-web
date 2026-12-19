@@ -33,8 +33,8 @@ import {
 	type RescheduleReminderRequest as GoRescheduleReminderRequest
 } from '#lib/api/generated/contract/crm.ts';
 import type { ReminderType } from '#lib/utils/reminder-type.ts';
-import { PIN_PATTERN } from '#lib/utils/indian-formats.ts';
-import { mobileField } from '#lib/api/request-schema.ts';
+import { checkGstin, checkPan, PIN_PATTERN, tidyIdentifier } from '#lib/utils/indian-formats.ts';
+import { formEmailField, mobileField } from '#lib/api/request-schema.ts';
 
 // ── The lead ────────────────────────────────────────────────────────
 
@@ -156,6 +156,9 @@ export const bulkTemperatureSchema = z.object({
 
 // ── Create and edit ─────────────────────────────────────────────────
 
+const billingText = z.string().trim().max(200).optional();
+const taxId = z.string().transform(tidyIdentifier);
+
 const leadProfileFields = {
 	contact_name: z.string().trim().min(1, 'form.required').max(200),
 	phone_e164: mobileField,
@@ -165,8 +168,28 @@ const leadProfileFields = {
 	state_code: z.union([GstStateCode, z.literal('')]),
 	pincode: z.string().regex(PIN_PATTERN, 'form.errors.pinInvalid'),
 	business_type: z.enum(['PCD', 'ThirdParty', '']),
-	medicine_system: z.enum(['Allopathic', 'Ayurvedic', ''])
+	medicine_system: z.enum(['Allopathic', 'Ayurvedic', '']),
+	// the customer's billing details; all optional, `''` clears one on edit. Format only: Go checks them against
+	// each other (`gstin_state_mismatch`, `gstin_pan_mismatch`)
+	gstin: taxId.refine((v) => !v || checkGstin(v) === null, 'form.errors.gstinInvalid').optional(),
+	pan_number: taxId.refine((v) => !v || checkPan(v) === null, 'form.errors.panInvalid').optional(),
+	address_line1: billingText,
+	address_line2: billingText,
+	contact_person: billingText,
+	email: z.union([z.literal(''), formEmailField]).optional(),
+	drug_licence_numbers: billingText
 };
+
+/** The billing fields of a lead: an edit sends one only when it changed. */
+export const LEAD_BILLING_FIELDS = [
+	'gstin',
+	'pan_number',
+	'address_line1',
+	'address_line2',
+	'contact_person',
+	'email',
+	'drug_licence_numbers'
+] as const;
 
 /** `POST /crm/leads`: a lead the company found itself. Answers `201 { id }`. */
 export const createLeadSchema = z.object(leadProfileFields);

@@ -223,7 +223,7 @@ describe('creating a lead (LB-3)', () => {
 			contact_name: 'Mahesh Agarwal',
 			phone_e164: '+919876543210',
 			pincode: '452001',
-			email: 'm@example.com',
+			stage: 'converted',
 			assignee: 'x'
 		} as never);
 		expect(call(m).body).toEqual({

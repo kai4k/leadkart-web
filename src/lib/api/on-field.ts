@@ -35,7 +35,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	not_allowed: 'form.errors.notAllowed',
 	date_in_future: 'form.errors.dateInFuture',
 	// GOR-I1: a lead's state is a code of Go's one list (a field-less 422 from CRM)
-	state_code_invalid: 'form.errors.stateCodeInvalid'
+	state_code_invalid: 'form.errors.stateCodeInvalid',
+	gstin_invalid: 'form.errors.gstinInvalid'
 };
 
 /**

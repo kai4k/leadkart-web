@@ -14,6 +14,7 @@
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
+	import { gstinStateCode } from '#lib/utils/indian-formats.ts';
 	import { createSupplierMutation, updateSupplierMutation } from '../queries';
 	import {
 		MSME_CATEGORIES,
@@ -85,8 +86,7 @@
 				bind:value={form.values.gstin}
 				error={form.errors.gstin}
 				oninput={() => {
-					if (!form.values.state_code && /^\d{2}/.test(form.values.gstin))
-						form.values.state_code = form.values.gstin.slice(0, 2);
+					form.values.state_code ||= gstinStateCode(form.values.gstin) ?? '';
 				}}
 			/>
 			<Select

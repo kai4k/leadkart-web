@@ -23,17 +23,20 @@ import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
+	LEAD_BILLING_FIELDS,
 	leadStageSchema,
 	leadTemperatureSchema,
 	type BulkChangeResult,
 	type BulkSkipCode,
 	type CallLogDto,
 	type CallOutcome,
+	type CreateLeadRequest,
 	type CrmLeadDto,
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
-	type ReminderDto
+	type ReminderDto,
+	type UpdateLeadRequest
 } from './schemas';
 
 type LeadSourceValue = CrmLeadDto['source'];
@@ -119,6 +122,28 @@ export const profileOptions = <K extends string>(
 export function locationLabel(lead: Pick<CrmLeadDto, 'city' | 'state' | 'pincode'>): string {
 	const place = [lead.city, lead.state].filter((s): s is string => Boolean(s)).join(', ');
 	return [place, lead.pincode].filter(Boolean).join(' · ');
+}
+
+/** The customer's billing details that are filled, for the detail; none for a lead with nothing to bill to. */
+export function billingFacts(lead: CrmLeadDto): { label: string; value: string }[] {
+	const address = [lead.address_line1, lead.address_line2].filter(Boolean).join(', ');
+	const rows: [string, string | undefined][] = [
+		['GSTIN', lead.gstin],
+		['PAN', lead.pan_number],
+		['Address', address],
+		['Contact person', lead.contact_person],
+		['Email', lead.email],
+		['Drug licence numbers', lead.drug_licence_numbers]
+	];
+	return rows.flatMap(([label, value]) => (value ? [{ label, value }] : []));
+}
+
+/** An edit's body: a billing field goes only when it differs from what the lead holds (`''` clears it). */
+export function leadPatch(values: CreateLeadRequest, lead: CrmLeadDto): UpdateLeadRequest {
+	const patch: UpdateLeadRequest = { ...values };
+	for (const key of LEAD_BILLING_FIELDS)
+		if (values[key] === undefined || values[key] === (lead[key] ?? '')) delete patch[key];
+	return patch;
 }
 
 /** What a lead without a state says: a quotation's GST needs the customer's state (GOR-I1), so it is named, not hidden. */

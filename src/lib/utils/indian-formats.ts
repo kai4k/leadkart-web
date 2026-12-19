@@ -112,6 +112,13 @@ export function checkPhone(value: string): FieldCode | null {
 /** The PAN inside a valid GSTIN is characters 3-12. */
 const panInsideGstin = (gstin: string): string => gstin.slice(2, 12);
 
+/** The GST state code a GSTIN starts with, once its two digits are typed. */
+export const gstinStateCode = (gstin: string): string | undefined => /^\d{2}/.exec(gstin)?.[0];
+
+/** The PAN inside a whole, well-formed GSTIN. */
+export const gstinPan = (gstin: string): string | undefined =>
+	gstin.length === 15 && !checkPan(panInsideGstin(gstin)) ? panInsideGstin(gstin) : undefined;
+
 /** The code for the pair, or null. Checked only when both are present and each is valid by itself. */
 export function checkGstinMatchesPan(gstin: string, pan: string): FieldCode | null {
 	if (gstin === '' || pan === '' || checkGstin(gstin) || checkPan(pan)) return null;

@@ -52,6 +52,7 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_city: 'form.errors.cityPincodeMismatch',
 	// caught on this side only: the PAN typed is not the PAN inside the GSTIN (Go answers a field-less `tenant_invalid`)
 	gstin_pan_mismatch: 'form.errors.gstinPanMismatch',
+	gstin_state_mismatch: 'form.errors.gstinStateMismatch',
 	// the whole-address fallback under `address`
 	invalid_address: 'form.errors.addressInvalid',
 	// a date after the business day (`errors.received_on`, `bill_date`, `paid_on`, a challan's date), and a GST rate

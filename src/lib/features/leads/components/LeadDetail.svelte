@@ -39,6 +39,7 @@
 	} from '../queries';
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
+		billingFacts,
 		isTerminal,
 		leadStateText,
 		locationLabel,
@@ -296,6 +297,13 @@
 				/>
 			{/if}
 			<DescriptionList items={facts(lead)} />
+			{@const billing = billingFacts(lead)}
+			{#if billing.length > 0}
+				<section class="stack stack-tight" aria-labelledby="{uid}-billing">
+					<h3 class="h6" id="{uid}-billing">Billing details</h3>
+					<DescriptionList items={billing} />
+				</section>
+			{/if}
 			{@render credit?.(lead.id)}
 			<LinkedRecords label="Related records" items={related(lead)} />
 
