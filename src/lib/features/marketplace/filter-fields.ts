@@ -11,6 +11,7 @@ import {
 	ORDER_VALUE_LABEL
 } from '#lib/utils/lead-profile-labels.ts';
 import { TIER_OPTIONS } from './view-models';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 /** What the URL holds for the storefront (`browseParams` reads it). A repeatable filter is a list (any of). */
 export type MarketplaceUrlFilters = {
@@ -163,7 +164,7 @@ export const PURCHASE_FILTER_FIELDS: FilterBarField[] = [
 		]
 	},
 	{ key: 'tier', label: 'Tier', type: 'multi-select', options: TIER_OPTIONS },
-	{ key: 'purchased', label: 'Bought on', type: 'date-range' }
+	{ key: 'purchased', label: 'Bought on', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 export const PURCHASE_URL_FILTERS: UrlFiltersSchema<PurchaseUrlFilters> = {
@@ -190,7 +191,7 @@ export const WALLET_FILTER_FIELDS: FilterBarField[] = [
 			{ value: 'charge', label: 'Purchase' }
 		]
 	},
-	{ key: 'at', label: 'Date', type: 'date-range' }
+	{ key: 'at', label: 'Date', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 export const WALLET_URL_FILTERS: UrlFiltersSchema<WalletUrlFilters> = {

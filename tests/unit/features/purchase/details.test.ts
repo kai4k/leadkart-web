@@ -1125,6 +1125,24 @@ describe('job work overview', () => {
 			);
 	});
 
+	it('keeps focus on a download button while its file is on the way', () => {
+		world.data.balances = [];
+		const root = mountIn(JobWorkOverview);
+		const [start, end] = dateGroups(root);
+		enterDate(start!, '01042026');
+		enterDate(end!, '30062026');
+		vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
+		const table4 = button(root, 'Download table 4 (CSV)')!;
+		table4.focus();
+		table4.click();
+		flushSync();
+		// a `disabled` button drops keyboard focus: the loading one only says it is unavailable
+		expect(table4.disabled).toBe(false);
+		expect(table4.getAttribute('aria-disabled')).toBe('true');
+		expect(document.activeElement).toBe(table4);
+		vi.unstubAllGlobals();
+	});
+
 	it('each table downloads the period as a file of its own', async () => {
 		world.data.balances = [];
 		const saved: string[] = [];

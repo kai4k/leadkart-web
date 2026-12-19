@@ -19,6 +19,7 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import type { DayRange } from '#lib/utils/day-range.ts';
+	import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 	type Props = {
 		picker: ActorPicker;
@@ -47,6 +48,7 @@
 	/>
 	<DateRangePicker
 		label={$_('audit.filters.when')}
+		presets={DAY_PRESETS}
 		valueString={range}
 		onValueStringChange={onRangeChange}
 	/>

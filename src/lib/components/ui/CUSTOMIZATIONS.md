@@ -61,7 +61,8 @@ p-0`, `sm:max-w-lg`) instead of the nova `grid p-4 sm:max-w-sm`, so Header/Body/
 - `pagination/pagination-link.svelte`: the current page is the `default` (primary fill, primary-foreground) variant, not `outline` (an unreadable chip in dark mode); gate: `primary-foreground on primary`.
 - `card/card-title.svelte`: an `<h2>` (the nova output is a `<div>`; a page has one `<h1>`, so its sections are `<h2>`: axe `heading-order`). `EmptyState` title likewise.
 - `dropdown-menu/dropdown-menu-trigger.svelte`: NOT regenerated. Keeps the `child` pattern and the
-  `variant`/`size` Button props (a `<button>` inside a `<button>` fails axe).
+  `variant`/`size` Button props (a `<button>` inside a `<button>` fails axe). It forwards `loading` and
+  `focusableWhileLoading` to that Button (a menu that stays open while its file downloads).
 - `dropdown-menu/dropdown-menu-content.svelte`: dropped `w-(--bits-dropdown-menu-anchor-width)` (it
   clips labels wider than an icon-only trigger). `dropdown-menu-item.svelte`: `variant="danger"` is
   accepted as `destructive` (six call sites). `index.ts`: `Menu` and `DropdownMenuMenu` aliases.

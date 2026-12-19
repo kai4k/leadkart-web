@@ -3,6 +3,7 @@ import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts
 import type { UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 import { CONTACT_STATE_LABEL, TIER_LABEL } from './view-models';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 export type ContactUrlFilters = {
 	state?: string[];
@@ -37,7 +38,7 @@ export const CONTACT_FILTER_FIELDS: FilterBarField[] = [
 		options: GST_STATE_OPTIONS.map((s) => ({ value: s.label, label: s.label }))
 	},
 	{ key: 'city', label: 'City', type: 'text', maxLength: 100 },
-	{ key: 'created', label: 'Added', type: 'date-range' }
+	{ key: 'created', label: 'Added', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 export const CONTACT_URL_FILTERS: UrlFiltersSchema<ContactUrlFilters> = {
@@ -121,7 +122,7 @@ export const CATALOGUE_FILTER_FIELDS: FilterBarField[] = [
 		]
 	},
 	{ key: 'gst_verified', label: 'GST verified', type: 'boolean' },
-	{ key: 'verified', label: 'Verified on', type: 'date-range' }
+	{ key: 'verified', label: 'Verified on', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 export const CATALOGUE_URL_FILTERS: UrlFiltersSchema<CatalogueUrlFilters> = {

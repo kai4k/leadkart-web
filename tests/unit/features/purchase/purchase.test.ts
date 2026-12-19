@@ -158,13 +158,13 @@ describe('gateway', () => {
 				Promise.resolve(new Response('table,x\n', { headers: { 'content-type': 'text/csv' } }))
 			);
 		vi.stubGlobal('fetch', f);
-		const blob = await itc04Csv('2026-04-01', '2026-06-30', '5A');
+		const file = await itc04Csv('2026-04-01', '2026-06-30', '5A');
 		const { url } = call(f);
 		expect(url.pathname).toBe('/api/v1/purchase/job-work-returns/export');
 		expect(url.searchParams.has('format')).toBe(false);
 		expect(url.searchParams.get('from')).toBe('2026-04-01');
 		expect(url.searchParams.get('table')).toBe('5A');
-		expect(blob.type).toBe('text/csv');
+		expect(file.blob.type).toBe('text/csv');
 		await itc04Csv('2026-04-01', '2026-06-30', '4');
 		expect(call(f, 1).url.searchParams.get('table')).toBe('4');
 	});

@@ -4,6 +4,7 @@
 	import { ClipboardList } from '#lib/icons/index.ts';
 	import { Combobox, DateRangePicker } from '#lib/components/form/index.ts';
 	import type { DayRange } from '#lib/utils/day-range.ts';
+	import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 	import { IdChip, ResourceListPage, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { createCompanyPicker } from '#lib/features/operator/tenants/index.ts';
@@ -115,7 +116,7 @@
 			emptyState={picker.emptyState}
 			clearable
 		/>
-		<DateRangePicker label="When" bind:valueString={range} />
+		<DateRangePicker label="When" presets={DAY_PRESETS} bind:valueString={range} />
 	</div>
 {/snippet}
 

@@ -109,18 +109,21 @@ export function segmentsMatch(
 }
 
 /**
- * The statuses Go documents per operation, read from the generated types
- * (`'/api/...': { post: { responses: { 201: ... } } }`; the generated zod map keeps no status).
+ * The statuses Go documents per operation, each with the content types it declares, read from the generated
+ * types (`'/api/...': { post: { responses: { 201: { content: { 'text/csv': ... } } } } }`; the generated zod map
+ * keeps neither).
  */
-const DOCUMENTED_STATUSES: ReadonlyMap<string, readonly number[]> = (() => {
+const DOCUMENTED: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>> = (() => {
 	const src = readFileSync(
 		new URL('../../../src/lib/api/generated/openapi-types.ts', import.meta.url),
 		'utf8'
 	);
-	const out = new Map<string, number[]>();
+	const out = new Map<string, Map<number, string[]>>();
 	let path = '';
 	let method = '';
 	let inResponses = false;
+	let types: string[] | undefined;
+	let inContent = false;
 	for (const line of src.split(/\r?\n/)) {
 		const p = /^\t'(\/api[^']*)': \{$/.exec(line);
 		if (p) {
@@ -135,17 +138,30 @@ const DOCUMENTED_STATUSES: ReadonlyMap<string, readonly number[]> = (() => {
 		}
 		if (/^\t\t\tresponses: \{$/.test(line)) inResponses = true;
 		else if (/^\t\t\t\S/.test(line)) inResponses = false;
-		const code = inResponses ? /^\t\t\t\t(\d{3}): /.exec(line) : null;
-		if (code && path && method) {
+		if (!inResponses || !path || !method) continue;
+		const code = /^\t\t\t\t(\d{3}): /.exec(line);
+		if (code) {
 			const key = `${method} ${path}`;
-			out.set(key, [...(out.get(key) ?? []), Number(code[1])]);
+			const statuses = out.get(key) ?? new Map<number, string[]>();
+			out.set(key, statuses);
+			types = [];
+			statuses.set(Number(code[1]), types);
+			inContent = false;
+			continue;
 		}
+		// `headers` and `content` sit side by side and both hold quoted keys: only `content`'s are media types.
+		if (/^\t{5}\S/.test(line)) inContent = /^\t{5}content\??: \{$/.test(line);
+		const media = inContent ? /^\t{6}'([^']+\/[^']+)': /.exec(line) : null;
+		if (media) types?.push(media[1].toLowerCase());
 	}
 	return out;
 })();
 
-const documentedStatuses = (e: GeneratedEndpoint): readonly number[] =>
-	DOCUMENTED_STATUSES.get(`${e.method} ${normalizePath(e.path)}`) ?? [];
+const keyOf = (e: GeneratedEndpoint) => `${e.method} ${normalizePath(e.path)}`;
+
+const documentedStatuses = (e: GeneratedEndpoint): readonly number[] => [
+	...(DOCUMENTED.get(keyOf(e))?.keys() ?? [])
+];
 
 const documentedSuccess = (e: GeneratedEndpoint): readonly number[] =>
 	documentedStatuses(e).filter((c) => c >= 200 && c < 300);
@@ -222,6 +238,41 @@ function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
 		: null;
 }
 
+/**
+ * Why a route (its normalised template and the content types Go declares for the status) cannot answer a file
+ * of this content type, or null. JSON goes through `body` and its schema everywhere but an export, whose
+ * `format=json` is a download.
+ */
+export function fileTypeError(
+	template: string,
+	declared: readonly string[],
+	type: string | undefined
+): string | null {
+	const media = type?.split(';')[0].trim().toLowerCase();
+	if (!media || (media.includes('json') && !template.endsWith('/export')))
+		return 'a `text` / `chunks` fixture must name a non-JSON content-type';
+	return declared.includes(media)
+		? null
+		: `the Go route does not declare ${media} for this status (it declares ${declared.join(' / ') || 'no body'})`;
+}
+
+/** A file answer has no JSON to hold to a schema: only a success Go declares with that content type. */
+function fileError(candidates: GeneratedEndpoint[], f: MockFixture): string | null {
+	if (f.body !== undefined) return 'a `text` / `chunks` fixture cannot also have a `body`';
+	if (f.text !== undefined && f.chunks !== undefined)
+		return 'a fixture cannot have both `text` and `chunks`';
+	if (f.status < 200 || f.status >= 300)
+		return `only a 2xx answer is a file; a ${f.status} is Go's ErrorResponse in \`body\``;
+	const errors = candidates.map((e) =>
+		fileTypeError(
+			normalizePath(e.path),
+			DOCUMENTED.get(keyOf(e))?.get(f.status) ?? [],
+			f.headers?.['content-type']
+		)
+	);
+	return errors.includes(null) ? null : errors[0];
+}
+
 function bodyError(schema: z.ZodType, f: MockFixture): string | null {
 	if (isBodyless(schema)) {
 		if (f.status !== 204)
@@ -247,6 +298,8 @@ export function validateFixture(f: MockFixture, opts: { strict?: boolean } = {})
 	const candidates = matching(f.method, path, wildcard);
 	if (candidates.length === 0)
 		return `${f.method} ${f.path} is not a route in api/openapi.yaml (the web must not call it)`;
+	// Before any status rule: the mock sends `text` / `chunks` whatever the status is.
+	if (f.text !== undefined || f.chunks !== undefined) return fileError(candidates, f);
 	if (f.status >= 200 && f.status < 300) {
 		const errors = candidates.map((e) => successError(e, f));
 		return errors.includes(null) ? null : errors[0];

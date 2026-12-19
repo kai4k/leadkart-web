@@ -8,6 +8,7 @@ import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
 import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 /** What the URL holds for the Receipts list (the dates are `received_from` and `received_to`). */
 export type ReceiptUrlFilters = {
@@ -46,7 +47,7 @@ const RECEIPT_FILTER_FIELDS: FilterBarField[] = [
 		type: 'multi-select',
 		options: METHODS.map((m) => ({ value: m, label: paymentMethodLabel(m) }))
 	},
-	{ key: 'received', label: 'Received', type: 'date-range' }
+	{ key: 'received', label: 'Received', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 const RECEIPT_URL_FILTERS: UrlFiltersSchema<ReceiptUrlFilters> = {

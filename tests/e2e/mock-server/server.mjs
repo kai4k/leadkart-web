@@ -27,7 +27,7 @@
 import http from 'node:http';
 import { URL } from 'node:url';
 
-/** @type {Array<{method:string,path:string,query?:Record<string,string>,token?:'impersonation'|'own',status:number,body?:unknown,headers?:Record<string,string>,times?:number,echo?:string[],used?:number}>} */
+/** @type {Array<{method:string,path:string,query?:Record<string,string>,token?:'impersonation'|'own',status:number,body?:unknown,text?:string,chunks?:string[],firstChunkDelayMs?:number,chunkDelayMs?:number,abortAfterChunks?:number,headers?:Record<string,string>,times?:number,echo?:string[],used?:number}>} */
 const fixtures = [];
 /** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,'x-command-id':string|null,'x-device-token':string|null,at:number}>} */
 const calls = [];
@@ -239,11 +239,38 @@ const server = http.createServer(async (req, res) => {
 	const ended =
 		method === 'DELETE' && fixture.status < 300 ? SESSION_PATH.exec(pathname)?.[1] : undefined;
 	if (ended) endedSessions.add(decodeURIComponent(ended));
+	if (fixture.text !== undefined) {
+		res.writeHead(fixture.status, fixture.headers).end(fixture.text);
+		return;
+	}
+	if (fixture.chunks) {
+		await streamChunks(res, fixture);
+		return;
+	}
 	const headers = { 'content-type': 'application/json', ...(fixture.headers ?? {}) };
 	res.writeHead(fixture.status, headers);
 	if (fixture.bodyBase64 !== undefined) return res.end(Buffer.from(fixture.bodyBase64, 'base64'));
 	res.end(fixture.body !== undefined ? JSON.stringify(answerOf(fixture, body)) : '');
 });
+
+/**
+ * A streamed file, as Go sends an export: the status and headers at once (no Content-Length), each chunk after its
+ * delay; `abortAfterChunks` destroys the socket after that many, a body cut mid-stream.
+ * @param {import('node:http').ServerResponse} res
+ * @param {typeof fixtures[number]} fixture
+ */
+async function streamChunks(res, fixture) {
+	res.writeHead(fixture.status, fixture.headers);
+	res.flushHeaders();
+	for (const [i, chunk] of (fixture.chunks ?? []).entries()) {
+		const delay = i === 0 ? fixture.firstChunkDelayMs : fixture.chunkDelayMs;
+		await new Promise((done) => setTimeout(done, delay ?? 0));
+		if (i === fixture.abortAfterChunks) break;
+		res.write(chunk);
+	}
+	if (fixture.abortAfterChunks !== undefined) res.destroy();
+	else res.end();
+}
 
 /**
  * The fixture's body, with each `echo` member taken from the request's JSON body (Go answering with what the caller
