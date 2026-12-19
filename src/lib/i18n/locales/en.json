@@ -411,6 +411,7 @@
 			"members_added": "New people in your team",
 			"member_signed_in_elsewhere": "Signed in elsewhere",
 			"account_security": "Account security",
+			"marketplace_allowance": "Marketplace allowance",
 			"other": "Notice"
 		}
 	},
@@ -844,6 +845,7 @@
 			"alsoGranted": "A permission cannot be both granted and revoked.",
 			"greaterThanZero": "Enter a number greater than 0.",
 			"ownerRequired": "Pick the new owner.",
+			"pickPerson": "Pick at least one person.",
 			"reasonTooShort": "Give a reason of at least 10 characters.",
 			"discountRange": "Enter a discount from 0 to 99.99%.",
 			"slugCharacters": "Use lowercase letters, digits and dashes only, starting and ending with a letter or digit.",

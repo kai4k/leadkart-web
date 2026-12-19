@@ -40,7 +40,7 @@
 	const leadName = (id: string) => rows.find((r) => r.id === id)?.contact_name ?? 'A lead';
 
 	const schema = z.object({
-		members: z.array(z.string()).min(1, 'Pick at least one person'),
+		members: z.array(z.string()).min(1, 'form.errors.pickPerson'),
 		reason: optionalReasonField
 	});
 	// Go takes a reason string; the pool has none of its own, so a blank one says what happened
