@@ -6,3 +6,4 @@
 export { default as CompanySettingsPanel } from './components/CompanySettingsPanel.svelte';
 export { default as BankAccountsPanel } from './components/BankAccountsPanel.svelte';
 export { default as GstRatesPanel } from './components/GstRatesPanel.svelte';
+export { default as DocumentSettingsPanel } from './components/DocumentSettingsPanel.svelte';

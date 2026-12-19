@@ -1,7 +1,8 @@
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { fakePurchaseOrder } from '../support/fake/playwright';
+import { exact, fake, fakePurchaseOrder } from '../support/fake/playwright';
+import { CreatedShareLinkDto, ShareLinkDto } from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Print, Download and Share of an archived PDF, on a purchase order: the two links are opened by the browser from the
@@ -39,12 +40,15 @@ test.beforeEach(async ({ page }) => {
 			method: 'POST',
 			path: `${DOCUMENT}/share-links`,
 			status: 201,
-			body: {
-				id: LINK_ID,
-				token: 'a'.repeat(43),
-				path: `/d/${'a'.repeat(43)}`,
-				expires_at: '2026-12-27T00:00:00Z'
-			}
+			body: fake(
+				CreatedShareLinkDto,
+				exact({
+					id: LINK_ID,
+					token: 'a'.repeat(43),
+					path: `/d/${'a'.repeat(43)}`,
+					expires_at: '2026-12-27T00:00:00Z'
+				})
+			)
 		}
 	]);
 	await page.goto(`/purchase/orders/${ORDER_ID}`);
@@ -83,6 +87,17 @@ test('opening Share makes nothing; a link is made on the press and can be copied
 	expect((await posts()).map((c) => JSON.parse(c.body))).toEqual([{ expires_in_days: 7 }]);
 });
 
+const LINK = fake(
+	ShareLinkDto,
+	exact({
+		id: LINK_ID,
+		variant: 'share' as const,
+		created_at: '2026-12-19T00:00:00Z',
+		created_by_name: 'Asha Verma',
+		expires_at: '2099-01-01T00:00:00Z'
+	})
+);
+
 test('revoking a link asks for a reason and sends it', async ({ page }) => {
 	await registerMocks([
 		{
@@ -90,15 +105,7 @@ test('revoking a link asks for a reason and sends it', async ({ page }) => {
 			path: `${DOCUMENT}/share-links`,
 			status: 200,
 			body: {
-				items: [
-					{
-						id: LINK_ID,
-						variant: 'share',
-						created_at: '2026-12-19T00:00:00Z',
-						created_by_name: 'Asha Verma',
-						expires_at: '2099-01-01T00:00:00Z'
-					}
-				],
+				items: [LINK],
 				has_more: false
 			}
 		},
@@ -106,16 +113,15 @@ test('revoking a link asks for a reason and sends it', async ({ page }) => {
 			method: 'POST',
 			path: `${DOCUMENT}/share-links/${LINK_ID}/revocations`,
 			status: 200,
-			body: {
-				id: LINK_ID,
-				variant: 'share',
-				created_at: '2026-12-19T00:00:00Z',
-				created_by_name: 'Asha Verma',
-				expires_at: '2099-01-01T00:00:00Z',
-				revoked_at: '2026-12-20T00:00:00Z',
-				revoked_by_name: 'Asha Verma',
-				revoke_reason: 'Sent to the wrong number'
-			}
+			body: fake(
+				ShareLinkDto,
+				exact({
+					...LINK,
+					revoked_at: '2026-12-20T00:00:00Z',
+					revoked_by_name: 'Asha Verma',
+					revoke_reason: 'Sent to the wrong number'
+				})
+			)
 		}
 	]);
 	await page.getByTestId('document-actions').getByRole('button', { name: 'Share' }).click();

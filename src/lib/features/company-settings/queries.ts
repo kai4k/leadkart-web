@@ -132,3 +132,37 @@ export function setGstRateActiveMutation() {
 		inlineErrors: true
 	});
 }
+
+const documentSettingsKey = [...queryRoots.companySettings, 'documents'] as const;
+
+/** The document settings read: its key and its read (the query, and the first screen a load reads). */
+export const documentSettingsRead = (via?: LoadTransport) => ({
+	queryKey: documentSettingsKey,
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.getDocumentSettings(signal, via)
+});
+
+export function documentSettingsQuery() {
+	return createQuery(() => documentSettingsRead());
+}
+
+export function saveDocumentSettingsMutation() {
+	return createResourceMutation({
+		fn: api.saveDocumentSettings,
+		writes: (_vars, settings) => [[documentSettingsKey, settings]],
+		invalidate: () => [],
+		invalidateOnError: (_vars, error) =>
+			error instanceof ConflictError ? [documentSettingsKey] : [],
+		successToast: 'Document settings saved',
+		inlineErrors: true
+	});
+}
+
+export function uploadImageMutation() {
+	return createResourceMutation({
+		fn: (v: { purpose: 'letterhead_logo' | 'signature'; file: File }) =>
+			api.uploadImage(v.purpose, v.file),
+		// nothing shows an upload until the settings that name it are saved
+		invalidate: () => [],
+		inlineErrors: true
+	});
+}

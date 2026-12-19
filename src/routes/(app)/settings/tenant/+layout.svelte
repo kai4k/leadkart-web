@@ -47,6 +47,14 @@
 		...(opens(NAV_ROUTES.tenantRules)
 			? [{ href: resolve('/(app)/settings/tenant/rules'), label: $_('pages.tenant.tabs.rules') }]
 			: []),
+		...(opens(NAV_ROUTES.tenantDocuments)
+			? [
+					{
+						href: resolve('/(app)/settings/tenant/documents'),
+						label: $_('pages.tenant.tabs.documents')
+					}
+				]
+			: []),
 		...(opens(NAV_ROUTES.tenantBankAccounts)
 			? [
 					{

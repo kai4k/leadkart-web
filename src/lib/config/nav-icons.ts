@@ -77,6 +77,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	scopeMarketplace: Store,
 	tenantSettings: Settings,
 	tenantRules: Settings,
+	tenantDocuments: Settings,
 	tenantLicences: Settings,
 	tenantBankAccounts: Settings,
 	tenantGstRates: Settings,

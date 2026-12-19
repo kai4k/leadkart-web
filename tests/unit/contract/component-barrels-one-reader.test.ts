@@ -18,7 +18,13 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'ui:Breadcrumb': { file: 'ui/breadcrumb/breadcrumb.svelte', readers: [DEV] },
 	'form:FileDropZone': {
 		file: 'form/FileDropZone.svelte',
-		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Upload step
+		// the import wizard's Upload step, and the picture field (ImageField)
+		readers: [
+			'src/lib/features/imports/**',
+			'src/lib/components/form/ImageField.svelte',
+			'src/lib/features/company-settings/**',
+			DEV
+		]
 	},
 	'form:CheckboxGroup': {
 		file: 'form/CheckboxGroup.svelte',
@@ -148,6 +154,8 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		// (credit: the reason-asking dialog's loader sits in the same lazy file)
 		readers: [
 			'src/lib/features/credit/**',
+			// the reason-asking dialog's loader (revoking a share link)
+			'src/lib/features/documents/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/leads/**',
 			'src/lib/features/payments/**',

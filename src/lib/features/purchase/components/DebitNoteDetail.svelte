@@ -21,7 +21,7 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { FormDialog, TextField } from '#lib/components/form/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { DocumentActions } from '#lib/features/documents/index.ts';
+	import { DocumentActions } from '#lib/features/documents/app.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';

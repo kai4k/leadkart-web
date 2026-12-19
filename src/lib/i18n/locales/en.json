@@ -292,6 +292,7 @@
 		"statusPill": "Status: {status}. Click to change.",
 		"urgent": "urgent",
 		"upload": {
+			"currentImage": "Current {noun}",
 			"removeFile": "Remove file"
 		}
 	},
@@ -521,6 +522,7 @@
 			"scopeMarketplace": "Marketplace",
 			"tenantSettings": "Tenant Settings",
 			"tenantRules": "Business rules",
+			"tenantDocuments": "Documents",
 			"tenantLicences": "Drug licences",
 			"tenantBankAccounts": "Bank accounts",
 			"tenantGstRates": "GST rates",
@@ -827,6 +829,7 @@
 			"version_conflict": "Someone changed this just now. Reload it and try again.",
 			"drug_licence_limit": "A company can keep at most 20 licences.",
 			"drug_licence_version_conflict": "Someone else changed this licence. Reload to see their change.",
+			"document_settings_version_conflict": "Someone else saved these settings. Review them and save again.",
 			"drug_licence_not_found": "This licence is no longer listed. Reload the page.",
 			"invalid_date": "That date is not allowed. A cheque step cannot be dated after today.",
 			"cheque_allocation_fixed": "This cheque has cleared. The orders it already pays stay as they are: only what is left over can go to other orders.",
@@ -1761,6 +1764,7 @@
 				"statutory": "Statutory IDs",
 				"contact": "Contact",
 				"rules": "Business rules",
+				"documents": "Documents",
 				"bankAccounts": "Bank accounts",
 				"gstRates": "GST rates",
 				"licences": "Drug licences",

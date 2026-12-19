@@ -41,6 +41,7 @@ import {
 	REP_REMINDERS
 } from '../../support/home-fixtures';
 import { fake, fakeCustomerAccount, fakePlatformStats } from '../../support/fake/playwright';
+import { documentSettingsFixture } from '../../unit/features/company-settings/fixtures';
 import { MeMfaResponse } from '../../../src/lib/api/generated/contract/auth.ts';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
@@ -85,6 +86,32 @@ export async function landOnHome(page: Page): Promise<void> {
 	await page.waitForURL(/\/home$/);
 	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
 	await page.getByRole('heading', { level: 1, name: HOME_GREETING }).waitFor();
+}
+
+/** Companies the specs enter the scope of: LeadKart's own, Acme and the protected one. */
+const SCOPED_TENANT_IDS = [
+	TEST_TENANT_ID,
+	'00000000-0000-4000-8000-0000000000a1',
+	'00000000-0000-4000-8000-0000000000c1'
+];
+
+function scopeSettingsMocks(): MockFixture[] {
+	const none = { items: [], has_more: false };
+	return [
+		...SCOPED_TENANT_IDS.map((id) => ({
+			method: 'GET' as const,
+			path: `/api/v1/tenants/${id}/drug-licences`,
+			status: 200,
+			body: none
+		})),
+		{ method: 'GET', path: '/api/v1/company/bank-accounts', status: 200, body: none },
+		{
+			method: 'GET',
+			path: '/api/v1/company/document-settings',
+			status: 200,
+			body: documentSettingsFixture()
+		}
+	];
 }
 
 /**
@@ -145,6 +172,9 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 	const homeKind = homeKindFor(capabilities);
 
 	const fixtures: MockFixture[] = [
+		// the company-scope settings screens a platform operator opens: nothing filed yet (a spec about one registers
+		// its own, last match wins)
+		...(isPlatform ? scopeSettingsMocks() : []),
 		{
 			method: 'POST',
 			path: '/api/v1/auth/login',

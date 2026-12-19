@@ -20,7 +20,10 @@ import { ACME, enterAcme, giveScopeReason } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
 import { parkMfaChallenge } from '../e2e/helpers/mfa';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import {
+	documentSettingsFixture,
+	settingsFixture
+} from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	LeadWalletEntryDto,
@@ -872,6 +875,33 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('tenant/documents (Documents)', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/document-settings',
+					status: 200,
+					body: documentSettingsFixture()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/settings/tenant/documents');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('tenant/security', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -1381,6 +1411,18 @@ function defineRoutes() {
 					path: '/api/v1/company/commerce-settings',
 					status: 200,
 					body: settingsFixture()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/document-settings',
+					status: 200,
+					body: documentSettingsFixture()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: { items: [], has_more: false }
 				}
 			]);
 			for (const section of ['profile', 'members', 'roles', 'activity', 'settings']) {

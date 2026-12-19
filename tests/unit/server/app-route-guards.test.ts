@@ -253,6 +253,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/profile',
 				// Go's C5-2: platform.tenants.view carries company_settings.read (read, never write), so the business
 				// rules, the bank accounts and the GST rates open too
+				'/settings/tenant/documents',
 				'/settings/tenant/rules',
 				'/settings/tenant/bank-accounts',
 				'/settings/tenant/gst-rates',
@@ -325,5 +326,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await outcome('/(app)/settings/tenant/rules', settingsOnly, false)).toBe('303 /home');
 		const reader = caps(['identity.tenants.view', 'company_settings.read']);
 		expect(await outcome('/(app)/settings/tenant/rules', reader, false)).toBe('allowed');
+		expect(await outcome('/(app)/settings/tenant/documents', settingsOnly, false)).toBe(
+			'303 /home'
+		);
+		expect(await outcome('/(app)/settings/tenant/documents', reader, false)).toBe('allowed');
 	});
 });

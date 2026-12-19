@@ -206,6 +206,15 @@ export const NAV_ROUTES = {
 	},
 	// The one company section that reads its own Go resource (GET /company/commerce-settings needs
 	// company_settings.read): its tab shows only with it, and a direct URL without it is refused here.
+	// Go: GET /company/document-settings needs company_settings.read.
+	tenantDocuments: {
+		href: '/settings/tenant/documents',
+		label: 'Documents',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	tenantRules: {
 		href: '/settings/tenant/rules',
 		label: 'Business rules',
@@ -950,6 +959,7 @@ export const APPS: readonly App[] = [
 		routes: [
 			'tenantSettings',
 			'tenantRules',
+			'tenantDocuments',
 			'tenantLicences',
 			'tenantBankAccounts',
 			'tenantGstRates',

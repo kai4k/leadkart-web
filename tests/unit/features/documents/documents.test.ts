@@ -6,6 +6,8 @@ import {
 	shareLinkView,
 	shareMessage
 } from '#lib/features/documents/view-models.ts';
+import { ShareLinkDto } from '#lib/api/generated/openapi-zod.ts';
+import { exact, fake } from '../../../support/fake/vitest.ts';
 import { DOCUMENT_KINDS } from '#lib/features/documents/types.ts';
 
 const client = vi.hoisted(() => ({
@@ -49,13 +51,16 @@ describe('document addresses', () => {
 
 describe('shareLinkView', () => {
 	const now = new Date('2026-12-20T10:00:00Z');
-	const link = {
-		id,
-		variant: 'share',
-		expires_at: '2026-12-27T10:00:00Z',
-		created_at: '2026-12-20T09:00:00Z',
-		created_by_name: 'Asha Verma'
-	} as const;
+	const link = fake(
+		ShareLinkDto,
+		exact({
+			id,
+			variant: 'share' as const,
+			expires_at: '2026-12-27T10:00:00Z',
+			created_at: '2026-12-20T09:00:00Z',
+			created_by_name: 'Asha Verma'
+		})
+	);
 
 	it.each([
 		['active', {}],

@@ -3,7 +3,10 @@ import { signInAsTier, type SignInOpts } from './helpers/sign-in';
 import { registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { SCREEN_SAMPLES } from './helpers/screens';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import {
+	documentSettingsFixture,
+	settingsFixture
+} from '../unit/features/company-settings/fixtures';
 
 /**
  * The settings frame: Account settings are one working sheet. The sections are the frame's nav, the current
@@ -48,6 +51,19 @@ const PAGES: ReadonlyArray<{
 		}
 	},
 	{
+		path: '/settings/tenant/documents',
+		ready: { level: 2, name: 'Letterhead' },
+		who: {
+			tier: 'tenant-admin',
+			permissions: [
+				'tenant.admin',
+				'identity.tenants.view',
+				'company_settings.read',
+				'company_settings.manage'
+			]
+		}
+	},
+	{
 		path: '/settings/tenant/rules',
 		ready: { level: 2, name: 'Pricing' },
 		who: {
@@ -75,6 +91,18 @@ test.describe('Settings fit the screen', () => {
 						path: '/api/v1/company/commerce-settings',
 						status: 200,
 						body: settingsFixture()
+					},
+					{
+						method: 'GET',
+						path: '/api/v1/company/document-settings',
+						status: 200,
+						body: documentSettingsFixture()
+					},
+					{
+						method: 'GET',
+						path: '/api/v1/company/bank-accounts',
+						status: 200,
+						body: { items: [], has_more: false }
 					}
 				]);
 				await page.goto(p.path);

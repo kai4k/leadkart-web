@@ -32,6 +32,7 @@
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
 	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
+	import ImageField from '#lib/components/form/ImageField.svelte';
 	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
@@ -506,6 +507,22 @@
 				error={err(s, 'Choose a file.')}
 				disabled={s === 'disabled'}
 				bind:value={files[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row('ImageField')}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<ImageField
+				label="Logo"
+				hint="PNG or JPEG, at most 1 MB"
+				value=""
+				src={null}
+				error={err(s, 'Choose a picture.')}
+				disabled={s === 'disabled'}
+				upload={async () => ''}
+				onchange={() => {}}
 			/>
 		{/each}
 	</div>
