@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import config from '../../../playwright.live.config.ts';
 import { FLOOR_VIEWPORT } from '../../e2e/helpers/screen-sizes.ts';
 
@@ -24,9 +24,17 @@ describe('the live suite config', () => {
 	// context is closed and the next one is opened right after, most often while a trace screencasts it: the next file
 	// died in `browser.newContext` with no timeout. A trace without screencast keeps the DOM snapshots of every step
 	// (what the viewer shows) and the failure screenshot.
-	it('records a trace on every test but never screencasts it', () => {
-		expect(use.trace).toEqual({ mode: 'retain-on-failure', screenshots: false, snapshots: true });
-		expect(use.screenshot).toBe('only-on-failure');
+	// a local run keeps a trace of a failed test; CI records none (it uploads the page snapshot alone, _live.yml)
+	it.each([
+		['', { mode: 'retain-on-failure', screenshots: false, snapshots: true }],
+		['true', 'off']
+	])('never screencasts a trace (CI=%j)', async (ci, trace) => {
+		vi.stubEnv('CI', ci);
+		vi.resetModules();
+		const fresh = (await import('../../../playwright.live.config.ts')).default;
+		expect(fresh.use?.trace).toEqual(trace);
+		expect(fresh.use?.screenshot).toBe('only-on-failure');
+		vi.unstubAllEnvs();
 	});
 
 	// The screencast was the strongest trigger, not the only one: live still crashed without it. Full Chromium (new
