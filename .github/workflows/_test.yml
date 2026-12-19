@@ -14,7 +14,8 @@ name: _test
 #
 # Go-comparison tests (permissions.test.ts, go-personas-pinned.test.ts) look for
 # a leadkart-go checkout (LEADKART_GO_DIR, default ../leadkart-go). CI has none,
-# so those comparisons skip here and run only on a developer machine.
+# so those comparisons skip here and run only on a developer machine. The
+# contract against a running Go is _live.yml.
 
 on:
   workflow_call:

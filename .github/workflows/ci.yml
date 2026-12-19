@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
 
 # The token's scope for every job: read the repo. A job widens only what it needs (size: pull-requests: write, for its
-# one PR comment).
+# one PR comment; live: packages: read, for the Go images).
 permissions:
   contents: read
 
@@ -166,6 +166,15 @@ jobs:
     with:
       playwright-image: ${{ needs.install.outputs.playwright-image }}
 
+  # ─── The live contract suite: the build against a real leadkart-go at the contract commit ───
+  live:
+    name: Live
+    needs: build
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/_live.yml
+
   # ─── Sentinel: single check for branch protection ───
   #
   # Branch protection on `main` should require ONLY this job ("CI pass").
@@ -204,7 +213,8 @@ jobs:
         e2e,
         e2e-cross-browser,
         visual,
-        a11y
+        a11y,
+        live
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 2

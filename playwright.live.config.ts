@@ -4,7 +4,8 @@ import { FLOOR_VIEWPORT } from './tests/e2e/helpers/screen-sizes.ts';
 /**
  * Live suite: the real SvelteKit build against a REAL, RUNNING leadkart-go. No mock, no route interception.
  *
- * NOT part of CI (CI has no Go stack) and not part of `npm run test:e2e`. Run it on a machine where Go is up:
+ * In CI it runs against the Go images of the contract commit (.github/workflows/_live.yml). It is not part of
+ * `npm run test:e2e`. To run it on a machine where Go is up:
  *
  *   (in leadkart-go)   task docker:up:full            # API :8080, admin probes :9090
  *   (here)             npm run build                  # NODE_ENV=production
