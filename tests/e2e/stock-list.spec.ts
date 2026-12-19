@@ -172,7 +172,8 @@ test.describe('Stock registers', () => {
 	test('a batch row opens its medicine with the batch in view', async ({ page }) => {
 		await open(page, '/inventory/batches');
 		const list = page.getByTestId('batches-list');
-		await list.getByRole('link', { name: 'Paracip 500' }).click();
+		// by keyboard: WebKit does not focus a link on a mouse click, so only this shows focus being kept
+		await list.getByRole('link', { name: 'Paracip 500' }).press('Enter');
 		await expect(page).toHaveURL(
 			new RegExp(`/inventory/batches/${stockId(1)}\\?tab=all&batch=${stockId(10)}$`)
 		);
@@ -187,7 +188,7 @@ test.describe('Stock registers', () => {
 		await expect(list.getByText('Paracip 500').first()).toBeVisible();
 		const sent = (await listMockCalls()).filter((c) => c.path === MOVEMENTS).at(-1)!;
 		expect(new URLSearchParams(sent.query).getAll('type')).toEqual(['inbound']);
-		await list.getByRole('link').first().click();
+		await list.getByRole('link').first().press('Enter');
 		await expect(page).toHaveURL(new RegExp(`/inventory/movements/${stockId(1)}\\?.*tab=ledger`));
 		await expect(list.getByRole('link').first()).toBeFocused();
 	});

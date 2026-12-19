@@ -114,3 +114,6 @@ export function stockMovement(
 }
 
 export const EMPTY_STOCK_PAGE = { items: [], has_more: false, sort: 'created:desc' };
+
+/** A products page as Go answers it: the rows and the sort it used. */
+export const stockPage = (...items: unknown[]) => ({ ...EMPTY_STOCK_PAGE, items });
