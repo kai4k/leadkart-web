@@ -11,10 +11,6 @@ import {
 	formatMoneyWhole,
 	relativeTime
 } from '#lib/utils/format.ts';
-
-/** A price: whole rupees when there are no paise (₹250), exact when there are (₹499.50): a price is never rounded. */
-const rupees = (paisa: number): string =>
-	paisa % 100 === 0 ? formatMoneyWhole(paisa) : formatMoney(paisa);
 import {
 	BUSINESS_TYPE_LABEL,
 	BUY_TIMELINE_LABEL,
@@ -33,6 +29,10 @@ import type {
 	WalletEntry,
 	WalletEntryParams
 } from './schemas';
+
+/** A price: whole rupees when there are no paise (₹250), exact when there are (₹499.50): a price is never rounded. */
+const rupees = (paisa: number): string =>
+	paisa % 100 === 0 ? formatMoneyWhole(paisa) : formatMoney(paisa);
 
 /** What the quote says when the account is complimentary (the owner's pilot: no payment gateway yet). */
 const FREE_QUOTE_TEXT = 'Free during pilot';
