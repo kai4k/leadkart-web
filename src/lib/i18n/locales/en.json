@@ -315,6 +315,11 @@
 		"filterCount": "{count} selected",
 		"filterLimit": "Up to {max} values of one filter"
 	},
+	"export": {
+		"label": "Export",
+		"busy": "Other downloads are running: try again in {seconds} s",
+		"cutOff": "The download was cut off: try again"
+	},
 	"list": {
 		"sort": "Sort",
 		"sortBy": "Sort: {label}",
@@ -989,7 +994,8 @@
 			"incomplete": "Enter a complete start and end date.",
 			"notExistStart": "The start date does not exist.",
 			"notExistEnd": "The end date does not exist.",
-			"order": "The end date is before the start date."
+			"order": "The end date is before the start date.",
+			"presets": "Named periods"
 		},
 		"password": {
 			"show": "Show password",

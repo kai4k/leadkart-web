@@ -68,4 +68,18 @@ test.describe('a streamed export', () => {
 			expect(await readFile(await file.path(), 'utf8')).toBe(CHUNKS.join(''));
 		});
 	}
+
+	test('cut off half way saves nothing and says so', async ({ page }) => {
+		await registerMock({
+			...streamed('text/csv', 'export.csv'),
+			firstChunkDelayMs: 0,
+			chunkDelayMs: 100,
+			abortAfterChunks: 2
+		});
+		const saved: string[] = [];
+		page.on('download', (download) => saved.push(download.suggestedFilename()));
+		await askForTable4(page);
+		await expect(page.getByText('The download was cut off: try again')).toBeVisible();
+		expect(saved).toEqual([]);
+	});
 });

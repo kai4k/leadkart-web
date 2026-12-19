@@ -409,8 +409,9 @@ export const itc04Query = (getRange: () => { from: string; to: string } | null) 
 export const downloadItc04 = (
 	from: string,
 	to: string,
-	table: Itc04Table
-): Promise<DownloadedFile> => api.itc04Csv(from, to, table);
+	table: Itc04Table,
+	signal?: AbortSignal
+): Promise<DownloadedFile> => api.itc04Csv(from, to, table, signal);
 
 // ── Writes ──────────────────────────────────────────────────────────
 

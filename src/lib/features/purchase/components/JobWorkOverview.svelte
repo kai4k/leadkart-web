@@ -6,10 +6,9 @@
 	 */
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { DateRangePicker } from '#lib/components/form/index.ts';
-	import { Button, toast } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { formatBps, formatDate } from '#lib/utils/format.ts';
-	import { saveFile } from '#lib/utils/save-file.ts';
+	import { createDownload } from '#lib/hooks/index.ts';
 	import { balancesQuery, downloadItc04, itc04Query } from '../queries';
 	import type { Itc04Table } from '../schemas';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
@@ -18,24 +17,19 @@
 	let period = $state({ start: '', end: '' });
 	let range = $state<{ from: string; to: string } | null>(null);
 	const itc = itc04Query(() => range);
-	// the table being fetched: Go writes one table to a file, so each has its own button
-	let downloading = $state<Itc04Table | null>(null);
+	// Go writes one table to a file, so each has its own button; one download runs at a time
+	const file = createDownload();
 	// ISO dates compare as text; the picker refuses an end before the start, and this holds the buttons back too
 	const ready = $derived(Boolean(period.start && period.end && period.start <= period.end));
 
-	async function download(table: Itc04Table) {
+	function download(table: Itc04Table) {
 		if (!ready) return;
 		const { start: from, end: to } = period;
-		downloading = table;
-		try {
-			const file = await downloadItc04(from, to, table);
-			saveFile(file.blob, file.name ?? `itc-04-table-${table}-${from}-to-${to}.csv`);
-		} catch (err) {
-			// more than 10,000 rows in a table (`period_too_large`) and the rest say their own line
-			toast.error(describeError(err));
-		} finally {
-			downloading = null;
-		}
+		void file.start(
+			table,
+			(signal) => downloadItc04(from, to, table, signal),
+			`itc-04-table-${table}-${from}-to-${to}.csv`
+		);
 	}
 </script>
 
@@ -86,16 +80,16 @@
 			</Button>
 			<Button
 				variant="secondary"
-				disabled={!ready}
-				loading={downloading === '4'}
+				disabled={!ready || (file.busy !== null && file.busy !== '4')}
+				loading={file.busy === '4'}
 				onclick={() => download('4')}
 			>
 				Download table 4 (CSV)
 			</Button>
 			<Button
 				variant="secondary"
-				disabled={!ready}
-				loading={downloading === '5A'}
+				disabled={!ready || (file.busy !== null && file.busy !== '5A')}
+				loading={file.busy === '5A'}
 				onclick={() => download('5A')}
 			>
 				Download table 5A (CSV)
