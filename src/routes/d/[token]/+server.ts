@@ -5,6 +5,7 @@
  * and the token never leaves as a referrer.
  */
 import type { RequestHandler } from './$types';
+import { PDF_TYPES, streamFile } from '#lib/server/file-stream.ts';
 import { fetchSharedDocument } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
 
@@ -25,12 +26,10 @@ function answer(upstream: Response): Response {
 		});
 	}
 	if (upstream.status !== 200) return unavailable();
-	const headers = new Headers({ ...PRIVATE, 'cache-control': 'private, no-store' });
-	for (const name of ['content-type', 'content-disposition']) {
-		const value = upstream.headers.get(name);
-		if (value !== null) headers.set(name, value);
-	}
-	return new Response(upstream.body, { headers });
+	return (
+		streamFile(upstream, PDF_TYPES, PRIVATE) ??
+		plainPage(502, 'The document is not available right now. Try again in a moment.', PRIVATE)
+	);
 }
 
 export const GET: RequestHandler = async (event) => {

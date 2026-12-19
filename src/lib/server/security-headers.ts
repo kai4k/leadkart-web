@@ -23,10 +23,14 @@ export function withHtmlNoStore(headers: Headers): Headers {
 	return headers;
 }
 
+/** The referrer policies a route may set for itself: both stricter than the baseline. */
+const TIGHTER_REFERRER = ['no-referrer', 'same-origin'];
+
 function stamp(headers: Headers, prod: boolean): void {
 	for (const [name, value] of Object.entries(securityHeaders(prod))) {
 		// A route may tighten the referrer policy (the share link sends none); every other header is fixed here.
-		if (name !== 'referrer-policy' || !headers.has(name)) headers.set(name, value);
+		const own = headers.get(name) ?? '';
+		if (name !== 'referrer-policy' || !TIGHTER_REFERRER.includes(own)) headers.set(name, value);
 	}
 	withHtmlNoStore(headers);
 }

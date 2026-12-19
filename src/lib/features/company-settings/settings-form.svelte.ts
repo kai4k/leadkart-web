@@ -2,9 +2,10 @@
  * The state of the company-settings form (a factory, ADR runes canon). The draft is the saved policy with
  * the person's edits laid over it, so a newer policy (another admin saved, or a conflict re-read) shows
  * through everywhere the person has not typed, and an edit is never lost to a reload. What is sent is
- * what moved, against the version the form was loaded at.
+ * what moved, against the version the edits started from.
  */
-import { describeError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { createBaseVersion } from '#lib/hooks/use-base-version.svelte.ts';
 import type { CompanySettings, PatchCompanySettings } from './schemas';
 import {
 	changesOf,
@@ -36,6 +37,7 @@ export function createSettingsForm(o: SettingsFormOptions) {
 	let pending = $state(false);
 	let banner = $state<string | null>(null);
 	let serverErrors = $state<Record<string, string>>({});
+	const base = createBaseVersion(() => o.settings().version);
 
 	const saved = $derived(draftOf(o.settings().options, o.settings().policy));
 	const draft = $derived<Draft>({ ...saved, ...edits });
@@ -54,7 +56,11 @@ export function createSettingsForm(o: SettingsFormOptions) {
 
 	function edit(key: string, value: DraftValue): void {
 		if (sameSetting(value, saved[key])) delete edits[key];
-		else edits[key] = value;
+		else {
+			base.hold();
+			edits[key] = value;
+		}
+		if (Object.keys(edits).length === 0) base.release();
 		delete serverErrors[key];
 	}
 
@@ -115,16 +121,19 @@ export function createSettingsForm(o: SettingsFormOptions) {
 			pending = true;
 			try {
 				await o.save({
-					expected_version: o.settings().version,
+					expected_version: base.value,
 					changes: moved.changes,
 					...(needsReason ? { reason: reason.trim() } : {})
 				});
 				edits = {};
+				base.release();
 				reason = '';
 				attempted = false;
 				serverErrors = {};
 				return true;
 			} catch (error) {
+				// shown what the other person saved, saving again is the person's choice
+				if (error instanceof ConflictError) base.release();
 				if (!(error instanceof ValidationError && takeRefusal(error))) {
 					banner = describeError(error, {
 						fallback: SAVE_FAILED,
@@ -139,6 +148,7 @@ export function createSettingsForm(o: SettingsFormOptions) {
 		/** Drop every edit: back to the saved policy. */
 		reset(): void {
 			edits = {};
+			base.release();
 			reason = '';
 			attempted = false;
 			serverErrors = {};

@@ -1,6 +1,6 @@
 /**
  * A one-line HTML answer for a route the browser opens itself (a document link), where there is no app page to draw:
- * no script, no style (the CSP stays strict), never cached. `line` is the BFF's own fixed text, never anything from
+ * no script, no style, so its CSP allows nothing; never cached. `line` is the BFF's own fixed text, never anything from
  * a request or from Go.
  */
 export function plainPage(
@@ -15,6 +15,7 @@ export function plainPage(
 			headers: {
 				'content-type': 'text/html; charset=utf-8',
 				'cache-control': 'private, no-store',
+				'content-security-policy': "default-src 'none'",
 				...headers
 			}
 		}

@@ -70,4 +70,38 @@ describe('createDocumentSettingsForm', () => {
 		expect(form.errors.website).toBe('Enter the full address, starting with http:// or https://.');
 		expect(form.banner).toBeNull();
 	});
+
+	it('saves against the version the edits started from, so a newer save is a 409, not overwritten', async () => {
+		let server = 2;
+		const save = vi.fn((body: { expected_version: number }) =>
+			body.expected_version === server
+				? Promise.resolve()
+				: Promise.reject(new ConflictError('x', 't', 'document_settings_version_conflict'))
+		);
+		const { form, props } = setup(save);
+		form.set('declaration', 'True and correct.');
+		// another admin saves; the window-focus refetch brings it in before this one saves
+		server = 3;
+		props.settings = documentSettingsFixture({ version: 3, jurisdiction: 'Bhopal' });
+		expect(await form.submit()).toBe(false);
+		expect(save.mock.calls[0]?.[0].expected_version).toBe(2);
+		expect(form.banner).toMatch(/Someone else saved these settings/);
+		// reviewed and saved again: now against what is on screen
+		expect(await form.submit()).toBe(true);
+		expect(save.mock.calls[1]?.[0].expected_version).toBe(3);
+	});
+
+	it.each([
+		['edited back', (f: ReturnType<typeof setup>['form']) => f.set('jurisdiction', 'Indore')],
+		['discarded', (f: ReturnType<typeof setup>['form']) => f.reset()]
+	])('forgets the starting version once the edits are %s', async (_name, undo) => {
+		const { form, props, save } = setup();
+		props.settings = documentSettingsFixture({ jurisdiction: 'Indore' });
+		form.set('jurisdiction', 'Pune');
+		undo(form);
+		props.settings = documentSettingsFixture({ version: 3, jurisdiction: 'Indore' });
+		form.set('declaration', 'True and correct.');
+		await form.submit();
+		expect(save.mock.calls[0]?.[0].expected_version).toBe(3);
+	});
 });

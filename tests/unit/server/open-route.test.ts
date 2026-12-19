@@ -124,4 +124,54 @@ describe('GET /open/…', () => {
 		expect(body).not.toContain('secret detail');
 		expect(res.headers.get('retry-after')).toBe(answered === 503 ? '5' : null);
 	});
+
+	it.each([
+		['documents/purchase-order', '', 'text/html'],
+		['documents/purchase-order', '', 'image/png'],
+		['files', '/content', 'image/svg+xml'],
+		['files', '/content', 'application/pdf']
+	])('answers 502 when %s%s comes back as %s', async (head, tail, type) => {
+		server.goFetch.mockResolvedValue(
+			new Response('<script>x</script>', { headers: { 'content-type': type } })
+		);
+		const res = await call(`${head}/${id}${tail}`);
+		expect(res.status).toBe(502);
+		expect(await res.text()).not.toContain('<script>');
+	});
+
+	it.each(['image/png', 'image/jpeg'])('streams a stored %s, sandboxed', async (type) => {
+		server.goFetch.mockResolvedValue(new Response('x', { headers: { 'content-type': type } }));
+		const res = await call(`files/${id}/content`);
+		expect(res.status).toBe(200);
+		expect(res.headers.get('content-type')).toBe(type);
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+	});
+
+	it('sandboxes the PDF', async () => {
+		const res = await call(`documents/purchase-order/${id}`);
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+	});
+
+	it('says so when Go refuses the reader', async () => {
+		server.goFetch.mockResolvedValue(Response.json({ code: 'forbidden' }, { status: 403 }));
+		const res = await call(`documents/purchase-order/${id}`);
+		expect(res.status).toBe(403);
+		expect(await res.text()).toContain('You don’t have access to this document.');
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
+	});
+
+	it('answers a closed tab quietly, not as a failure', async () => {
+		const closed = new AbortController();
+		closed.abort();
+		server.goFetch.mockRejectedValue(new DOMException('aborted', 'AbortError'));
+		const url = new URL(`https://app.test/open/files/${id}/content?ctx=c1`);
+		const res = (await GET({
+			params: { path: `files/${id}/content` },
+			url,
+			request: new Request(url, { signal: closed.signal }),
+			cookies: { get: () => 'token' }
+		} as unknown as Parameters<typeof GET>[0])) as Response;
+		expect(res.status).toBe(499);
+	});
 });

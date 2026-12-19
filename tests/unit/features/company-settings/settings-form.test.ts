@@ -38,6 +38,33 @@ describe('createSettingsForm', () => {
 		});
 	});
 
+	it('saves against the version the edits started from, so a newer save is a 409, not overwritten', async () => {
+		let server = 3;
+		const save = vi.fn((body: { expected_version: number }) =>
+			body.expected_version === server
+				? Promise.resolve()
+				: Promise.reject(new ConflictError('x', 't', 'settings_version_conflict'))
+		);
+		const { form, props } = setup(save);
+		form.set('pricing.discount_max_bps', 1500);
+		server = 4;
+		props.settings = settingsFixture({ version: 4 });
+		expect(await form.submit()).toBe(false);
+		expect(save.mock.calls[0]?.[0].expected_version).toBe(3);
+		expect(await form.submit()).toBe(true);
+		expect(save.mock.calls[1]?.[0].expected_version).toBe(4);
+	});
+
+	it('forgets the starting version once the edits are discarded', async () => {
+		const { form, props, save } = setup();
+		form.set('pricing.discount_max_bps', 1500);
+		form.reset();
+		props.settings = settingsFixture({ version: 4 });
+		form.set('pricing.discount_max_bps', 1200);
+		await form.submit();
+		expect(save.mock.calls[0]?.[0].expected_version).toBe(4);
+	});
+
 	it('does not call Go for what it would refuse, and says which field', async () => {
 		const { form, save } = setup();
 		form.set('doc.credit_note_prefix', 'INV');

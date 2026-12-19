@@ -64,6 +64,19 @@ describe('GET /d/[token]', () => {
 		expect(go.mock.calls[0]?.[0]).toBe(`http://go.test/api/v1/shared-documents/${token}`);
 	});
 
+	it.each(['text/html', 'image/svg+xml'])('answers 502 for %s, never the bytes', async (type) => {
+		go.mockResolvedValue(new Response('<script>x</script>', { headers: { 'content-type': type } }));
+		const res = await call();
+		expect(res.status).toBe(502);
+		expect(await res.text()).not.toContain('<script>');
+		expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+	});
+
+	it('sandboxes the PDF', async () => {
+		const res = await call();
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+	});
+
 	it('sends the client address, never a cookie or Authorization, and sets no cookie', async () => {
 		const res = await call();
 		const sent = new Headers(go.mock.calls[0]?.[1]?.headers);

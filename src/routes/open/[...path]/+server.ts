@@ -9,6 +9,7 @@ import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { DOCUMENT_KINDS } from '#lib/features/documents/types.ts';
 import { ACCESS_COOKIE, sessionRenewalPending } from '#lib/server/cookies.ts';
+import { IMAGE_TYPES, PDF_TYPES, streamFile } from '#lib/server/file-stream.ts';
 import { goFetch } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
 import { pageShowsContext } from '#lib/server/scope-context.ts';
@@ -19,10 +20,10 @@ const DOCUMENT = new RegExp(`^documents/(${DOCUMENT_KINDS.join('|')})/([^/]+)$`)
 const FILE = /^files\/([^/]+)\/content$/;
 const PARAMS = { variant: ['print', 'share'], disposition: ['inline', 'attachment'] };
 
-/** Go's path for the address, or null for anything that is not exactly one of the two shapes. */
-function goPath(path: string, search: URLSearchParams): string | null {
+/** Go's path and the types it may answer with, or null for anything that is not exactly one of the two shapes. */
+function target(path: string, search: URLSearchParams): { go: string; types: string[] } | null {
 	const file = FILE.exec(path);
-	if (file && isUuid(file[1])) return `/v1/files/${file[1]}/contents`;
+	if (file && isUuid(file[1])) return { go: `/v1/files/${file[1]}/contents`, types: IMAGE_TYPES };
 	const document = DOCUMENT.exec(path);
 	if (!document || !isUuid(document[2])) return null;
 	const query = new URLSearchParams();
@@ -32,12 +33,12 @@ function goPath(path: string, search: URLSearchParams): string | null {
 		if (!allowed.includes(value)) return null;
 		query.set(name, value);
 	}
-	return `/v1/documents/${document[1]}/${document[2]}?${query}`;
+	return { go: `/v1/documents/${document[1]}/${document[2]}?${query}`, types: PDF_TYPES };
 }
 
 export const GET: RequestHandler = async ({ params, url, request, cookies }) => {
-	const path = goPath(params.path, url.searchParams);
-	if (path === null) return plainPage(404, 'This document is not available.');
+	const wanted = target(params.path, url.searchParams);
+	if (wanted === null) return plainPage(404, 'This document is not available.');
 	if (!cookies.get(ACCESS_COOKIE()) && !sessionRenewalPending(cookies))
 		throw redirect(303, '/signin');
 	const site = request.headers.get('sec-fetch-site');
@@ -49,8 +50,10 @@ export const GET: RequestHandler = async ({ params, url, request, cookies }) => 
 
 	let upstream: Response;
 	try {
-		upstream = await goFetch(cookies, path, { method: 'GET', signal: request.signal });
+		upstream = await goFetch(cookies, wanted.go, { method: 'GET', signal: request.signal });
 	} catch (err) {
+		// the person closed the tab: nothing to send, and nothing failed
+		if (request.signal.aborted) return new Response(null, { status: 499 });
 		// a redirect or a 503 of goFetch's own goes on; a Go that cannot be reached is the page below
 		if (!(err instanceof TypeError || (err instanceof DOMException && err.name !== 'AbortError')))
 			throw err;
@@ -58,21 +61,17 @@ export const GET: RequestHandler = async ({ params, url, request, cookies }) => 
 	}
 
 	if (upstream.status === 200) {
-		const headers = new Headers({
-			'cache-control': 'private, no-store',
-			'x-content-type-options': 'nosniff'
-		});
-		for (const name of ['content-type', 'content-disposition']) {
-			const value = upstream.headers.get(name);
-			if (value !== null) headers.set(name, value);
-		}
-		return new Response(upstream.body, { headers });
+		return (
+			streamFile(upstream, wanted.types) ??
+			plainPage(502, 'The document could not be fetched. Try again.')
+		);
 	}
 	const code = await upstream
 		.json()
 		.then((body: { error?: unknown; code?: unknown }) => body.code ?? body.error)
 		.catch(() => undefined);
 	if (upstream.status === 404) return plainPage(404, 'This document is not available.');
+	if (upstream.status === 403) return plainPage(403, 'You don’t have access to this document.');
 	if (code === 'document_not_ready')
 		return plainPage(409, 'This document is not ready to print yet.');
 	if (code === 'renderer_unavailable') {
