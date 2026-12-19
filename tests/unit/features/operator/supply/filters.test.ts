@@ -18,6 +18,12 @@ describe('the Contacts city filter', () => {
 		expect(CONTACT_FILTER_FIELDS.map((f) => f.key)).toContain('city');
 		expect(Object.keys(CONTACT_URL_FILTERS)).toContain('city');
 	});
+
+	it('takes no more than the 100 characters Go does (longer is a 400)', () => {
+		const accept = filterAccept(CONTACT_FILTER_FIELDS);
+		expect(accept.city?.('a'.repeat(100))).toBe(true);
+		expect(accept.city?.('a'.repeat(101))).toBe(false);
+	});
 });
 
 describe('the Pilots filters', () => {

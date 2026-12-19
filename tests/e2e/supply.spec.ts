@@ -205,3 +205,44 @@ test('tiers say who a change applies to', async ({ page }) => {
 	await expect(page.getByText('Applies to leads published from now on.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Edit Standard' })).toBeVisible();
 });
+
+const lastQuery = async (path: string) => {
+	const calls = await listMockCalls();
+	const call = calls.filter((c) => c.method === 'GET' && c.path === path).at(-1);
+	return new URLSearchParams(call?.query);
+};
+
+test('the queue search is sent to Go', async ({ page }) => {
+	await staff(page);
+	await page.goto('/supply/queue');
+	await page.getByRole('searchbox', { name: 'Search contacts by name or number' }).fill('Ramesh');
+	await expect
+		.poll(async () => (await lastQuery('/api/v1/platform/unverified-contacts')).get('q'))
+		.toBe('Ramesh');
+});
+
+test('the pilots search and filters are sent to Go', async ({ page }) => {
+	await signInAsTier(page, {
+		tier: 'platform-super',
+		permissions: ['platform.lead_entitlements.manage', 'platform.tenants.view'],
+		is_super_user: true,
+		tenant_id: TEST_TENANT_ID,
+		tenant_slug: TEST_TENANT_SLUG
+	});
+	const path = '/api/v1/platform/lead-entitlements';
+	await registerMocks([
+		{
+			method: 'GET',
+			path,
+			status: 200,
+			body: fakePage(() => null, 0, { sort: 'company_name:asc' })
+		}
+	]);
+	await page.goto('/supply/pilots');
+	await page.getByRole('searchbox', { name: 'Search companies by name' }).fill('Acme');
+	await expect.poll(async () => (await lastQuery(path)).get('q')).toBe('Acme');
+	await page.getByRole('button', { name: 'Filters' }).click();
+	await page.getByRole('checkbox', { name: 'End date passed' }).click();
+	await expect.poll(async () => (await lastQuery(path)).get('ended')).toBe('true');
+	await expect(page).toHaveURL(/[?&]ended=true/);
+});

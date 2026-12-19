@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	BrowseMarketplaceResponse,
+	CatalogueLeadDto,
 	MarketplaceLeadDetailDto,
 	MarketplaceLeadDto,
 	PurchaseDto
@@ -14,16 +15,25 @@ import {
 import { toLeadCard } from '#lib/features/marketplace/view-models.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
-/** The private keys Go never puts on a browse answer, with values the screen must never show. */
-const PII: Record<string, string> = Object.fromEntries([
-	['contact_name', 'Ramesh Kumar'],
-	['mobile_e164', '+919876543210'],
-	['email', 'ramesh@example.in'],
-	['gst_number', '27ABCDE1234F1Z5'],
-	['pan_number', 'ABCDE1234F'],
-	['street', '12 Market Road'],
-	['pincode', '411001']
-]);
+/** A lead as LeadKart staff read it, plus the other private keys: what Go never puts on a buyer's answer. */
+const PRIVATE_LEAD = {
+	...fake(
+		CatalogueLeadDto,
+		{
+			contact_name: 'Ramesh Kumar',
+			mobile_e164: '+919876543210',
+			email: 'ramesh@example.in',
+			pincode: '411001'
+		},
+		{ seed: 1 }
+	),
+	gst_number: '27ABCDE1234F1Z5',
+	pan_number: 'ABCDE1234F',
+	street: '12 Market Road'
+};
+const SECRETS = (
+	['contact_name', 'mobile_e164', 'email', 'pincode', 'gst_number', 'pan_number', 'street'] as const
+).map((key) => PRIVATE_LEAD[key]);
 
 describe('the storefront answer', () => {
 	it('an unknown additive field parses and is dropped', () => {
@@ -45,11 +55,11 @@ describe('the storefront answer', () => {
 		const lead = fake(MarketplaceLeadDto, { masked_name: 'R*** Medical Stores' });
 		const page = browseResponseSchema.parse({
 			...fake(BrowseMarketplaceResponse, { account_block: null }),
-			items: [{ ...lead, ...PII }]
+			items: [{ ...PRIVATE_LEAD, ...lead }]
 		});
 		const card = toLeadCard(page.items[0]!);
 		const text = JSON.stringify(card);
-		for (const secret of Object.values(PII)) expect(text).not.toContain(secret);
+		for (const secret of SECRETS) expect(text).not.toContain(secret);
 		expect(card.title).toBe('R*** Medical Stores');
 	});
 
@@ -59,8 +69,8 @@ describe('the storefront answer', () => {
 			purchase: null
 		});
 		const parsed = marketplaceLeadDetailSchema.parse({
+			...PRIVATE_LEAD,
 			...detail,
-			...PII,
 			verification_calls: [
 				{
 					at: '2026-12-01T10:00:00+05:30',

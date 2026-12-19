@@ -36,7 +36,7 @@ export const CONTACT_FILTER_FIELDS: FilterBarField[] = [
 		// Go matches the state's NAME as typed on the contact, not its GST code
 		options: GST_STATE_OPTIONS.map((s) => ({ value: s.label, label: s.label }))
 	},
-	{ key: 'city', label: 'City', type: 'text' },
+	{ key: 'city', label: 'City', type: 'text', maxLength: 100 },
 	{ key: 'created', label: 'Added', type: 'date-range' }
 ];
 

@@ -3,14 +3,17 @@ import { api } from '#lib/api/client.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
 import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';
 import { P } from '#lib/features/auth/index.ts';
+import { pilotsFirstScreen } from '#lib/features/operator/supply/first-screen.ts';
 import { getEntitlement, setEntitlement } from '#lib/features/operator/supply/api.ts';
 import { entitlementSchema, setEntitlementSchema } from '#lib/features/operator/supply/schemas.ts';
 import {
 	entitlementBody,
 	entitlementValues,
 	pilotEntry,
+	pilotListParams,
 	toPilotRow
 } from '#lib/features/operator/supply/view-models.ts';
+import { supplyKeys } from '#lib/features/operator/supply/queries.ts';
 import { supplySectionViews } from '#lib/features/operator/supply/views.ts';
 import { fake } from '../../../../support/fake/vitest.ts';
 
@@ -108,5 +111,38 @@ describe('pilots', () => {
 		]);
 		expect(hrefs(P.platformLeadEntitlementsManage)).toEqual([]);
 		expect(hrefs(P.platformUnverifiedContactsManage)).not.toContain('/supply/pilots');
+	});
+});
+
+describe('the Pilots first screen', () => {
+	const seed = (search: string, permissions: string[]) => {
+		const get = vi.spyOn(api, 'get').mockResolvedValue({ items: [], has_more: false });
+		const seeds = pilotsFirstScreen({
+			data: { capabilities: { effective_permissions: permissions } },
+			url: new URL(`http://localhost/supply/pilots${search}`),
+			via: { fetch: vi.fn() }
+		} as unknown as Parameters<typeof pilotsFirstScreen>[0]);
+		return { get, seeds };
+	};
+
+	it('reads with the filters and sort the URL holds, refusing values Go would', async () => {
+		const { seeds } = seed('?mode=paid&mode=bogus&ended=true&sort=ends_on:asc', [
+			P.platformLeadEntitlementsManage,
+			P.platformTenantsView
+		]);
+		expect(seeds).toHaveLength(1);
+		const prefetch = vi.fn((_query: { queryKey: unknown }) => Promise.resolve());
+		await seeds[0]!.prefetch({ prefetchInfiniteQuery: prefetch } as never);
+		expect(prefetch.mock.calls[0]?.[0].queryKey).toEqual(
+			supplyKeys.pilots(
+				pilotListParams({ mode: ['paid'], ended: 'true' }, undefined, 'ends_on:asc')
+			)
+		);
+	});
+
+	it('reads nothing without both permissions', () => {
+		const { seeds, get } = seed('', [P.platformLeadEntitlementsManage]);
+		expect(seeds).toEqual([]);
+		expect(get).not.toHaveBeenCalled();
 	});
 });
