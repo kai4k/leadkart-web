@@ -23,12 +23,12 @@ export interface BuyCore {
 	readonly error: string | null;
 	/** Go says the buy is already going through (a lost answer): shown as Confirming… */
 	readonly confirming: boolean;
-	buy(leadId: string): Promise<boolean>;
+	buy(leadId: string, assignTo?: string): Promise<boolean>;
 }
 
 /** The state machine of one buy, without the framework: its three effects are handed in. */
 export function createBuyCore(deps: {
-	request: (leadId: string) => Promise<PurchaseRequested>;
+	request: (leadId: string, assignTo?: string) => Promise<PurchaseRequested>;
 	watch: Pick<PurchaseWatch, 'start'>;
 	/** the purchase exists but its id is not known: re-read the lead, whose own purchase says which to watch */
 	onUnknown: () => void;
@@ -47,12 +47,12 @@ export function createBuyCore(deps: {
 		get confirming() {
 			return confirming;
 		},
-		async buy(leadId) {
+		async buy(leadId, assignTo) {
 			if (requesting) return false;
 			requesting = true;
 			error = null;
 			try {
-				const answer = await deps.request(leadId);
+				const answer = await (assignTo ? deps.request(leadId, assignTo) : deps.request(leadId));
 				deps.watch.start(answer.id, answer.purchase);
 				return true;
 			} catch (e) {
@@ -79,7 +79,7 @@ export interface BuyFlow {
 	readonly watch: PurchaseWatch;
 	ask(): void;
 	cancel(): void;
-	buy(leadId: string): Promise<void>;
+	buy(leadId: string, assignTo?: string): Promise<void>;
 	stop(): void;
 }
 
@@ -93,7 +93,11 @@ export function createBuyFlow(): BuyFlow {
 		onDone: () => void client.invalidateQueries({ queryKey: marketplaceKeys.all })
 	});
 	const core = createBuyCore({
-		request: (leadId) => mutation.mutateAsync({ lead_id: leadId }),
+		request: (leadId, assignTo) =>
+			mutation.mutateAsync({
+				lead_id: leadId,
+				...(assignTo ? { assign_to_membership_id: assignTo } : {})
+			}),
 		watch,
 		onUnknown: () => void client.invalidateQueries({ queryKey: marketplaceKeys.leadsRoot() })
 	});
@@ -119,8 +123,8 @@ export function createBuyFlow(): BuyFlow {
 		cancel() {
 			if (!core.requesting) asking = false;
 		},
-		async buy(leadId) {
-			await core.buy(leadId);
+		async buy(leadId, assignTo) {
+			await core.buy(leadId, assignTo);
 			// a refusal closes the dialog and the pane says why; the re-read has already corrected the card behind it
 			asking = false;
 		},

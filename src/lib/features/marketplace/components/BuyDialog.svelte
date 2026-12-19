@@ -5,6 +5,8 @@
 	 * request is answered.
 	 */
 	import { ConfirmDialog } from '#lib/components/ui/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import AssignToField from './AssignToField.svelte';
 	import type { LeadDetailView } from '../view-models';
 
 	let {
@@ -20,15 +22,17 @@
 		/** "37 of 50 left after this", when the account has an allowance */
 		allowanceAfter?: string;
 		loading: boolean;
-		onConfirm: () => void | Promise<void>;
+		onConfirm: (assignTo?: string) => void | Promise<void>;
 		onOpenChange: (open: boolean) => void;
 	} = $props();
+
+	let assignTo = $state('');
 </script>
 
 <ConfirmDialog
 	{open}
 	{onOpenChange}
-	{onConfirm}
+	onConfirm={() => onConfirm(assignTo || undefined)}
 	{loading}
 	title="Buy this lead?"
 	confirmLabel={lead.quote.free ? 'Buy for free' : `Buy for ${lead.quote.text}`}
@@ -45,6 +49,9 @@
 			<p class="text-muted-foreground">
 				A purchase is final. The lead's contact opens in your Leads.
 			</p>
+			{#if session.canAny(P.crmLeadsAssign)}
+				<AssignToField value={assignTo} onValueChange={(v) => (assignTo = v)} />
+			{/if}
 		</div>
 	{/snippet}
 </ConfirmDialog>

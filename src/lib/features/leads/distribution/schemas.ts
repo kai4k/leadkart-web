@@ -28,7 +28,7 @@ export type DistributionRule = z.infer<typeof ruleSchema>;
 /** Go's limits (`internal/crm/domain/distribution`). */
 export const MAX_RULES = 20;
 export const MAX_PER_GROUP = 100;
-export const MAX_MEMBERS_PER_RULE = 50;
+const MAX_MEMBERS_PER_RULE = 50;
 
 /**
  * The page's form. A refusal inside a rule is filed under the name Go uses (`rules[0].members`), so the client's and

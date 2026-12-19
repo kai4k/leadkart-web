@@ -534,16 +534,14 @@ test.describe('Marketplace: the cart', () => {
 			...mocks(),
 			{
 				method: 'POST',
-				path: '/api/v1/marketplace/purchases',
-				status: 409,
-				body: { error: 'lead_sold_out', message: 'raw' }
-			},
-			{
-				method: 'POST',
-				path: '/api/v1/marketplace/purchases',
-				status: 201,
-				times: 1,
-				body: fake(PurchaseDto, { id: U(50), lead_id: U(1), state: 'pending', crm_lead_id: null })
+				path: '/api/v1/marketplace/checkouts',
+				status: 200,
+				body: {
+					lines: [
+						{ lead_id: U(1), result: 'requested', purchase_id: U(50) },
+						{ lead_id: U(2), result: 'lead_sold_out' }
+					]
+				}
 			}
 		]);
 		await open(page, '/marketplace/browse', BUYER);
@@ -558,24 +556,23 @@ test.describe('Marketplace: the cart', () => {
 		const result = page.getByTestId('checkout-result');
 		await expect(result).toContainText('1 of 2 requested');
 		await expect(result.getByTestId('cart-line-note').first()).toContainText('Requested');
-		// every purchase carries its own idempotency key (a lost answer is retried under it, never bought twice)
+		// the whole cart is one command under one idempotency key (a lost answer is retried under it)
 		const sent = (await listMockCalls()).filter(
-			(c) => c.method === 'POST' && c.path === '/api/v1/marketplace/purchases'
+			(c) => c.method === 'POST' && c.path === '/api/v1/marketplace/checkouts'
 		);
-		expect(sent).toHaveLength(2);
-		for (const c of sent) expect(c['x-command-id']).toMatch(/^[0-9a-f-]{36}$/);
-		expect(new Set(sent.map((c) => c['x-command-id'])).size).toBe(2);
+		expect(sent).toHaveLength(1);
+		expect(sent[0]?.['x-command-id']).toMatch(/^[0-9a-f-]{36}$/);
 		// both lines are answered for good (one requested, one sold out): neither stays in the cart
 		await page.getByRole('button', { name: 'Done' }).click();
 		await expect(page.getByTestId('cart-button')).toContainText('Cart (0)');
 	});
 
-	test('an account refusal ends the run and keeps the rest in the cart', async ({ page }) => {
+	test('an account refusal refuses the whole cart and keeps it', async ({ page }) => {
 		await registerMocks([
 			...mocks(),
 			{
 				method: 'POST',
-				path: '/api/v1/marketplace/purchases',
+				path: '/api/v1/marketplace/checkouts',
 				status: 409,
 				body: { error: 'daily_cap_reached', message: 'raw' }
 			}
@@ -584,10 +581,21 @@ test.describe('Marketplace: the cart', () => {
 		await pickTwo(page);
 		await page.getByTestId('cart-button').click();
 		await page.getByTestId('checkout').click();
-		await expect(page.getByTestId('checkout-result')).toContainText('0 of 2 requested');
-		await expect(page.getByText('Not tried')).toBeVisible();
-		await page.getByRole('button', { name: 'Done' }).click();
+		await expect(page.getByTestId('checkout-refusal')).toBeVisible();
+		await page.getByRole('button', { name: 'Close' }).first().click();
 		await expect(page.getByTestId('cart-button')).toContainText('Cart (2)');
+	});
+
+	test('only someone who may assign leads is asked who the cart is for', async ({ page }) => {
+		await registerMocks(mocks());
+		await open(page, '/marketplace/browse', [...BUYER, 'crm.leads.assign']);
+		await pickTwo(page);
+		await page.getByTestId('cart-button').click();
+		await expect(page.getByText('Assign to (optional)')).toBeVisible();
+		await open(page, '/marketplace/browse', BUYER);
+		await page.getByTestId('cart-button').click();
+		await expect(page.getByTestId('checkout')).toBeVisible();
+		await expect(page.getByText('Assign to (optional)')).toHaveCount(0);
 	});
 
 	test('there is no cart without the permission to buy', async ({ page }) => {

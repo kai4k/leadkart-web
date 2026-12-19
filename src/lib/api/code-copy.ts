@@ -46,6 +46,8 @@ const CODES = [
 	'manager_not_eligible',
 	// ADR 0076 W5: the new owner of a lead or task is unknown, inactive or outside the actor's team
 	'assignee_not_eligible',
+	// naming another member on a purchase or checkout without `crm.leads.assign` (403)
+	'assign_not_allowed',
 	// ADR 0076 G4d: a reporting-line reason is at most 500 plain characters
 	'reason_too_long',
 	'reason_invalid_characters',

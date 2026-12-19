@@ -10,12 +10,15 @@ import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagi
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	browseResponseSchema,
+	checkoutResponseSchema,
 	listPurchasesResponseSchema,
 	listWalletEntriesResponseSchema,
 	marketplaceLeadDetailSchema,
 	purchaseSchema,
 	walletSchema,
 	type BrowseParams,
+	type CheckoutBody,
+	type CheckoutLine,
 	type MarketplaceLead,
 	type MarketplaceLeadDetail,
 	type Purchase,
@@ -78,6 +81,18 @@ export async function requestPurchase(
 	return 'state' in answer
 		? { id: answer.id, purchase: answer }
 		: { id: answer.id, purchase: null };
+}
+
+/**
+ * `POST /marketplace/checkouts`: the whole cart in one command, one result per line in the order sent. A refusal of the
+ * account or of the chosen member refuses the whole cart with nothing written. The same `commandId` sent again after a
+ * lost answer is replayed, so nothing is bought twice.
+ */
+export async function checkout(body: CheckoutBody, commandId: string): Promise<CheckoutLine[]> {
+	const answer = await api.postJson('/v1/marketplace/checkouts', body, checkoutResponseSchema, {
+		headers: { 'X-Command-Id': commandId }
+	});
+	return answer.lines;
 }
 
 export function getPurchase(

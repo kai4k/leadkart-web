@@ -1,20 +1,18 @@
 <script lang="ts">
 	/**
-	 * The cart: the leads the buyer picked, what the allowance will be after, and one Checkout. Checkout buys the lines
-	 * one after another (`checkoutMutation`) and each line leaves the cart the moment Go has answered it, so the cart is
-	 * true at every moment, even if the tab dies mid-run. The run is always visible ("Buying 12 of 50…") and can be
-	 * stopped: Stop, closing the sheet or leaving the page ends it at the next line, the lines not yet sent stay in the
-	 * cart, marked "Stopped", and a toast says how many. Buying is off, with Go's sentence, while the account blocks it.
+	 * The cart: the leads the buyer picked, what the allowance will be after, who will work them, and one Checkout. The
+	 * whole cart is one command; what Go answered for good leaves the cart, and each line says what happened. Buying is
+	 * off, with Go's sentence, while the account blocks it.
 	 */
-	import { onDestroy } from 'svelte';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { Button, Sheet, toast } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Sheet } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import type { Cart } from '../cart.svelte';
 	import { createCheckoutRun } from '../checkout-run.svelte';
 	import { checkoutMutation } from '../mutations';
+	import AssignToField from './AssignToField.svelte';
 	import CartLine from './CartLine.svelte';
 	import CheckoutResult from './CheckoutResult.svelte';
 
@@ -38,14 +36,11 @@
 	const checkout = checkoutMutation(createCommandIds());
 	const run = createCheckoutRun({
 		ids: () => cart.ids,
-		send: (ids, signal, onLine) => checkout.mutateAsync({ ids, signal, onLine }),
+		send: (body) => checkout.mutateAsync(body),
 		remove: (id) => cart.remove(id),
-		company: () => session.principal?.tenantId ?? '',
-		notify: { warn: (t) => toast.warning(t), error: (t) => toast.error(t) }
+		company: () => session.principal?.tenantId ?? ''
 	});
-	// a company switch ends the run at its next line; leaving the page ends it too
-	$effect(() => run.syncCompany());
-	onDestroy(() => run.destroy());
+	let assignTo = $state('');
 
 	const blockText = $derived(
 		block ? (codeCopy(block) ?? 'Buying is not available right now.') : ''
@@ -55,12 +50,7 @@
 	const canSeePurchases = $derived(session.canAny(P.marketplacePurchasesRead));
 
 	function close(o: boolean) {
-		if (run.running) {
-			// closing the sheet stops the run; the sheet stays to say how far it got
-			run.stop();
-			return;
-		}
-		if (!o) run.clearOutcomes();
+		if (!o && !run.running) run.clear();
 		onOpenChange(o);
 	}
 </script>
@@ -78,7 +68,7 @@
 		<Sheet.Body class="stack">
 			{#if run.running}
 				<p role="status" aria-live="polite" class="font-medium" data-testid="checkout-progress">
-					{run.stopping ? 'Stopping…' : `Buying ${run.answered} of ${run.total}…`}
+					Buying {cart.count} lead{cart.count === 1 ? '' : 's'}…
 				</p>
 			{/if}
 			{#if run.outcomes && !run.running}
@@ -115,17 +105,22 @@
 					</p>
 				{/if}
 				{#if blockText}<p class="text-meta" data-testid="cart-block">{blockText}</p>{/if}
+				{#if session.canAny(P.crmLeadsAssign)}
+					<AssignToField value={assignTo} onValueChange={(v) => (assignTo = v)} />
+				{/if}
+				{#if run.refusal}
+					<Alert variant="destructive" data-testid="checkout-refusal">{run.refusal}</Alert>
+				{/if}
 			{/if}
 		</Sheet.Body>
 		<Sheet.Footer class="border-border flex-row justify-end border-t">
-			{#if run.running}
-				<Button variant="secondary" onclick={run.stop} data-testid="checkout-stop">Stop</Button>
-			{:else if run.outcomes}
+			{#if run.outcomes}
 				<Button onclick={() => close(false)}>Done</Button>
 			{:else}
 				<Button variant="secondary" onclick={() => close(false)}>Close</Button>
 				<Button
-					onclick={run.start}
+					onclick={() => run.start(assignTo || undefined)}
+					loading={run.running}
 					disabled={cart.count === 0 || Boolean(blockText)}
 					data-testid="checkout"
 				>

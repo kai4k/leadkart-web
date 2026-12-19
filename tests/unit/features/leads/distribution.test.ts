@@ -190,3 +190,22 @@ describe('distribution rules', () => {
 		expect(state.pickers).toHaveLength(0);
 	});
 });
+
+describe('the rules write', () => {
+	it('carries its command id, which Go de-duplicates', async () => {
+		const { setDistributionRules } = await import('#lib/features/leads/distribution/api.ts');
+		const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+		vi.stubGlobal('fetch', fetch);
+		const body = {
+			rules: [],
+			cap_open_leads: null,
+			fallback_membership_id: null,
+			first_call_hours: null,
+			reason: 'r'
+		};
+		await setDistributionRules(body, 'cmd-1');
+		const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		expect(new Headers(init.headers).get('X-Command-Id')).toBe('cmd-1');
+		vi.unstubAllGlobals();
+	});
+});

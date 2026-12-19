@@ -1,7 +1,6 @@
 <script lang="ts">
 	/**
-	 * What a checkout did, one line per lead: requested (Go confirms it in a moment), refused with the sentence, not
-	 * tried, or stopped (it stays in the cart). "Confirmed in My purchases" is said only to a buyer who can open it.
+	 * What a checkout did, one line per lead: requested (Go confirms it in a moment), or refused with the sentence. "Confirmed in My purchases" is said only to a buyer who can open it.
 	 */
 	import { Alert } from '#lib/components/ui/index.ts';
 	import type { LineOutcome } from '../checkout';
@@ -14,15 +13,11 @@
 
 	const requested = $derived(outcomes.filter((o) => o.kind === 'requested').length);
 	const noteOf = (o: LineOutcome): string =>
-		o.kind === 'requested'
-			? canSeePurchases
+		o.kind === 'refused'
+			? o.text
+			: canSeePurchases
 				? 'Requested. It will be confirmed in My purchases.'
-				: 'Requested. It will be confirmed in a moment.'
-			: o.kind === 'refused'
-				? o.text
-				: o.kind === 'stopped'
-					? 'Stopped before it was sent. It is still in your cart.'
-					: 'Not tried: an earlier lead was refused for the whole account. It is still in your cart.';
+				: 'Requested. It will be confirmed in a moment.';
 </script>
 
 <div class="flex flex-col gap-3" data-testid="checkout-result">

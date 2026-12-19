@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '#lib/api/errors.ts';
 import { createCheckoutRun } from '#lib/features/marketplace/checkout-run.svelte.ts';
 import type { LineOutcome } from '#lib/features/marketplace/checkout.ts';
 
@@ -7,88 +8,69 @@ const requested = (leadId: string): LineOutcome => ({
 	leadId,
 	purchaseId: undefined
 });
+const soldOut = (leadId: string): LineOutcome => ({
+	kind: 'refused',
+	leadId,
+	code: 'allowance_exhausted',
+	text: 'x'
+});
 
-function setup(company = 'c1') {
-	let at = company;
+function setup(answer: () => Promise<LineOutcome[]>) {
+	let company = 'c1';
 	const removed: string[] = [];
-	const notices: string[] = [];
-	let release: () => void = () => {};
-	const send = vi.fn(
-		async (
-			ids: readonly string[],
-			signal: AbortSignal,
-			onLine: (o: LineOutcome) => void
-		): Promise<LineOutcome[]> => {
-			const out: LineOutcome[] = [];
-			for (const id of ids) {
-				if (signal.aborted) {
-					out.push({ kind: 'stopped', leadId: id });
-					continue;
-				}
-				await new Promise<void>((r) => (release = r));
-				const o = requested(id);
-				onLine(o);
-				out.push(o);
-			}
-			return out;
-		}
-	);
+	const send = vi.fn(answer);
 	const run = createCheckoutRun({
 		ids: () => ['a', 'b'],
 		send,
 		remove: (id) => removed.push(id),
-		company: () => at,
-		notify: { warn: (m) => notices.push(m), error: (m) => notices.push(m) }
+		company: () => company
 	});
-	return {
-		run,
-		send,
-		removed,
-		notices,
-		setCompany: (c: string) => (at = c),
-		release: () => release()
-	};
+	return { run, send, removed, switchCompany: () => (company = 'c2') };
 }
-const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe('createCheckoutRun', () => {
-	it('a second start while a run is going sends nothing more', async () => {
-		const t = setup();
-		const first = t.run.start();
-		void t.run.start();
-		await tick();
-		expect(t.send).toHaveBeenCalledTimes(1);
-		t.release();
-		await tick();
-		t.release();
+	it('sends the whole cart once, with the chosen member, and removes the settled lines', async () => {
+		const t = setup(() => Promise.resolve([requested('a'), soldOut('b')]));
+		const first = t.run.start('m1');
+		void t.run.start('m1');
+		expect(t.run.running).toBe(true);
 		await first;
-		expect(t.removed).toEqual(['a', 'b']);
-	});
-
-	it('a company change aborts the run and no later line touches the new company cart', async () => {
-		const t = setup('c1');
-		const done = t.run.start();
-		await tick();
-		t.release(); // line a answered under c1
-		await tick();
-		t.setCompany('c2');
-		t.run.syncCompany();
-		expect(t.run.stopping).toBe(true);
-		t.release(); // line b answered after the switch
-		await done;
+		expect(t.send).toHaveBeenCalledTimes(1);
+		expect(t.send).toHaveBeenCalledWith({ lead_ids: ['a', 'b'], assign_to_membership_id: 'm1' });
 		expect(t.removed).toEqual(['a']);
+		expect(t.run.outcomes).toHaveLength(2);
 		expect(t.run.running).toBe(false);
 	});
 
-	it('keeps running when the company is the same', async () => {
-		const t = setup('c1');
+	it('names no member when none was picked', async () => {
+		const t = setup(() => Promise.resolve([]));
+		await t.run.start('');
+		expect(t.send).toHaveBeenCalledWith({ lead_ids: ['a', 'b'] });
+	});
+
+	it('a refusal of the whole cart is one sentence and the cart stays', async () => {
+		const t = setup(() => Promise.reject(new ApiError(409, undefined, 'allowance_exhausted')));
+		await t.run.start();
+		expect(t.run.refusal).toBeTruthy();
+		expect(t.run.refusal).not.toContain('may already');
+		expect(t.run.outcomes).toBeNull();
+		expect(t.removed).toEqual([]);
+	});
+
+	it('a lost or failed answer says some leads may already be requested', async () => {
+		const t = setup(() => Promise.reject(new ApiError(500)));
+		await t.run.start();
+		expect(t.run.refusal).toContain('may already');
+		t.run.clear();
+		expect(t.run.refusal).toBeNull();
+	});
+
+	it('an answer for the company that was left touches nothing', async () => {
+		const t = setup(() => Promise.resolve([requested('a')]));
 		const done = t.run.start();
-		await tick();
-		t.run.syncCompany();
-		expect(t.run.stopping).toBe(false);
-		t.release();
-		await tick();
-		t.release();
+		t.switchCompany();
 		await done;
+		expect(t.removed).toEqual([]);
+		expect(t.run.outcomes).toBeNull();
 	});
 });

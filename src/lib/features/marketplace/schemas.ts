@@ -8,6 +8,8 @@
 import { z } from 'zod';
 import {
 	BrowseMarketplaceResponse,
+	CheckoutLineDto,
+	CheckoutResponse,
 	LeadWalletEntryDto,
 	LeadWalletResponse,
 	ListPurchasesResponse,
@@ -82,9 +84,23 @@ export const listWalletEntriesResponseSchema = ListWalletEntriesResponse.extend(
 
 // ── Requests ────────────────────────────────────────────────────────
 
-/** `POST /marketplace/purchases`: the lead, nothing else (Go refuses any other field). */
-export const requestPurchaseSchema = z.object({ lead_id: z.string().uuid() }).strict();
+/**
+ * `POST /marketplace/purchases`: the lead, and the member who will work it when the buyer picked one (Go refuses any
+ * other field; naming anyone but oneself needs `crm.leads.assign`).
+ */
+export const requestPurchaseSchema = z
+	.object({ lead_id: z.string().uuid(), assign_to_membership_id: z.string().uuid().optional() })
+	.strict();
 export type RequestPurchaseBody = z.output<typeof requestPurchaseSchema>;
+
+/** `POST /marketplace/checkouts`: 1 to 50 distinct leads, all for the one member when picked. */
+export type CheckoutBody = { lead_ids: string[]; assign_to_membership_id?: string };
+
+/** One line of a checkout answer, in the order sent: `requested` or why that lead was not. */
+export const checkoutResponseSchema = CheckoutResponse.extend({
+	lines: z.array(CheckoutLineDto.strip())
+}).strip();
+export type CheckoutLine = z.output<typeof checkoutResponseSchema>['lines'][number];
 
 /**
  * `GET /marketplace/leads`: Go's names; a multi-value filter is an array (repeated params); money bounds are paisa.

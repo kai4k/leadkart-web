@@ -700,6 +700,7 @@
 			"member_roles_inconsistent": "This member's roles are being updated right now. Try again in a moment.",
 			"manager_not_eligible": "This person can't be set as the manager. They must be an active, more senior member, and a reporting line can be at most 64 levels deep.",
 			"assignee_not_eligible": "That person can't take this work. They must be an active member within your team.",
+			"assign_not_allowed": "You can't assign leads to someone else. Leave Assign to empty.",
 			"reason_too_long": "The reason is too long. Keep it to 500 characters.",
 			"reason_invalid_characters": "The reason has characters that can't be saved. Use plain text.",
 			"manager_reason_too_long": "The reason is too long. Keep it to 500 characters.",

@@ -160,7 +160,7 @@
 				lead,
 				allowanceAfter,
 				loading: flow.requesting,
-				onConfirm: () => flow.buy(lead.id),
+				onConfirm: (assignTo?: string) => flow.buy(lead.id, assignTo),
 				onOpenChange: (o: boolean) => {
 					if (!o) flow.cancel();
 				}

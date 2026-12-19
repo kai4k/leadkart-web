@@ -12,6 +12,12 @@ const UUID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 
 describe('forwardedCommandId', () => {
 	it.each([
+		['POST', 'v1/marketplace/checkouts', UUID, UUID],
+		['POST', 'v1/marketplace/checkouts/x', UUID, null],
+		['PUT', 'v1/crm/distribution-rules', UUID, UUID],
+		['PUT', 'v1/crm/distribution-rules', 'attacker', null],
+		['POST', 'v1/crm/distribution-rules', UUID, null],
+		['PUT', 'v1/marketplace/checkouts', UUID, null],
 		['POST', 'v1/users/bulk', UUID, UUID],
 		['POST', 'v1/users/bulk', UUID.toUpperCase(), UUID.toUpperCase()],
 		['POST', 'v1/users/bulk', 'attacker', null],

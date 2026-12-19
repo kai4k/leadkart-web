@@ -8,6 +8,7 @@ import {
 } from '#lib/api/generated/openapi-zod.ts';
 import {
 	browseLeads,
+	checkout,
 	getWallet,
 	listPurchases,
 	requestPurchase
@@ -110,6 +111,25 @@ describe('the other reads', () => {
 	});
 });
 
+describe('checkout', () => {
+	it('posts the whole cart once under its command id and reads one result per line', async () => {
+		const [lead, purchase] = [crypto.randomUUID(), crypto.randomUUID()];
+		const f = stub(
+			json({ lines: [{ lead_id: lead, result: 'requested', purchase_id: purchase, extra: 1 }] })
+		);
+		const lines = await checkout({ lead_ids: ['a'], assign_to_membership_id: 'm' }, 'cmd-1');
+		expect(lines).toEqual([{ lead_id: lead, result: 'requested', purchase_id: purchase }]);
+		const [url, init] = f.mock.calls[0] as [string, RequestInit];
+		expect(url).toBe('/api/v1/marketplace/checkouts');
+		expect(init.method).toBe('POST');
+		expect(new Headers(init.headers).get('X-Command-Id')).toBe('cmd-1');
+		expect(JSON.parse(String(init.body))).toEqual({
+			lead_ids: ['a'],
+			assign_to_membership_id: 'm'
+		});
+	});
+});
+
 describe('the sorts are exactly what Go offers', () => {
 	it('the browse sort spec offers exactly Go five sorts', () => {
 		expect(MARKETPLACE_BROWSE_SORT.options.map((o) => o.value)).toEqual([
@@ -133,6 +153,8 @@ describe('the sorts are exactly what Go offers', () => {
 describe('every marketplace code has a sentence', () => {
 	it.each([
 		'lead_not_found',
+		'assign_not_allowed',
+		'assignee_not_eligible',
 		'lead_sold_out',
 		'already_owned',
 		'purchase_pending',
