@@ -686,6 +686,12 @@ test.describe('Payments: deposit slips', () => {
 		await expect(list).toContainText('Draft');
 		await list.getByRole('link').first().click();
 		await expect(page.getByTestId('slip-detail')).toContainText('Drawer 1');
+		// Go prints the slip; nobody outside the company gets a link to it
+		await expect(page.getByRole('link', { name: 'Print' })).toHaveAttribute(
+			'href',
+			new RegExp(`^/open/documents/deposit-slip/${U(60)}[?]variant=print&`)
+		);
+		await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Deposit slip' }).click();
 		await expect(page.getByText('Slip deposited')).toBeVisible();
 	});
