@@ -142,6 +142,8 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 				? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id })
 				: resolve('/(app)/purchase/payables/[[id=uuid]]', {});
 		},
+		// the marketplace has no page in this web build yet
+		marketplace: () => null,
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),
@@ -208,7 +210,8 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	email_change: entry(Mail, 'notifications.category.email_change'),
 	members_added: entry(Users, 'notifications.category.members_added'),
 	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere'),
-	account_security: entry(ShieldCheck, 'notifications.category.account_security')
+	account_security: entry(ShieldCheck, 'notifications.category.account_security'),
+	marketplace_allowance: entry(ShoppingBag, 'notifications.category.marketplace_allowance')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */
