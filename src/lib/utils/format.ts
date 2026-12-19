@@ -39,6 +39,9 @@ function divmod(n: number, by: number): [number, number] {
 	return [(n - rest) / by, rest];
 }
 
+/** Go's sum for an advance of any amount (`AdvanceRequiredPaise`, `any_amount`): one paisa, never a sum to print. */
+export const ANY_ADVANCE_PAISE = 1;
+
 /** Integer paise (Go `*_paise`) to "₹12,345.00"; lakh/crore grouping, always two decimals. */
 export function formatMoney(paise: number | null | undefined): string {
 	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;

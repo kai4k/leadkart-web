@@ -1,7 +1,7 @@
 import { isUuid } from '#lib/utils/uuid.ts';
 import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import type { components } from './generated/index.ts';
-import { formatMoney } from '#lib/utils/format.ts';
+import { ANY_ADVANCE_PAISE, formatMoney } from '#lib/utils/format.ts';
 import { codeCopy } from './code-copy.ts';
 import {
 	SCOPE_CHANGED_CODE,
@@ -140,7 +140,10 @@ function copyValuesOf(body: ApiErrorBody | null): Record<string, string> | undef
 		out.computed = formatMoney(body?.computed_total_paise);
 	if (Number.isSafeInteger(body?.tolerance_paise))
 		out.tolerance = formatMoney(body?.tolerance_paise);
-	if (Number.isSafeInteger(body?.required_paise)) out.required = formatMoney(body?.required_paise);
+	if (Number.isSafeInteger(body?.required_paise))
+		// any_amount's one paisa is no sum: the copy selects its own words on `any`
+		out.required =
+			body?.required_paise === ANY_ADVANCE_PAISE ? 'any' : formatMoney(body?.required_paise);
 	if (Number.isSafeInteger(body?.paid_paise)) out.paid = formatMoney(body?.paid_paise);
 	return Object.keys(out).length > 0 ? out : undefined;
 }

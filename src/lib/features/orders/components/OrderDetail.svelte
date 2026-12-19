@@ -75,6 +75,7 @@
 	} from '../view-models';
 	import {
 		advanceDue,
+		advanceShortfall,
 		advanceTray,
 		dispatchGateTray,
 		nextOrderAction,
@@ -82,7 +83,7 @@
 		type OrderAction,
 		type OrderActionKey
 	} from '../advance';
-	import { creditOverrideText, creditReasonLine } from '../credit-copy';
+	import { creditOverrideText, MAX_CREDIT_OVERRIDE_REASON, creditReasonLine } from '../credit-copy';
 	import { stockTray } from '../stock.ts';
 	import AdvanceTray from './AdvanceTray.svelte';
 	import StockTray from './StockTray.svelte';
@@ -218,11 +219,6 @@
 		(o.state === 'quotation_approved' || o.state === 'token_paid') &&
 		advanceDue(o) &&
 		!o.advance?.met;
-	/** What the advance sheet starts from; `any_amount` names no sum. */
-	const advanceShortfall = (o: OrderDto) =>
-		!o.advance || o.advance.mode === 'any_amount'
-			? undefined
-			: Math.max(0, o.advance.required_paise - o.advance.paid_paise);
 	const busy = $derived(confirm.isPending || complete.isPending || makeInvoice.isPending);
 
 	function facts(o: OrderDto) {
@@ -530,7 +526,7 @@
 					<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
 				{/if}
 			{/if}
-			{#if canManage && canOverride && advanceShort(order) && !order.stock_release}
+			{#if canManage && canOverride && advanceShort(order) && !order.stock_release && wait !== 'token'}
 				<Button variant="secondary" onclick={() => (dialog = 'confirm-short')}>
 					Confirm without advance
 				</Button>
@@ -599,7 +595,7 @@
 			variant="default"
 			confirmLabel="Confirm order"
 			reasonLabel="Why confirm anyway?"
-			reasonMaxLength={500}
+			reasonMaxLength={MAX_CREDIT_OVERRIDE_REASON}
 			messages={{
 				failed: 'The order was not confirmed. Try again.',
 				forbidden: 'You are not allowed to confirm without the advance.',

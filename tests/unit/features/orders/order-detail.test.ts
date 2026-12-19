@@ -661,6 +661,35 @@ describe('the advance and the dispatch gate', () => {
 		);
 	});
 
+	it('offers no confirm without advance while the advance is being taken', () => {
+		allow(P.ordersOrdersManage, P.ordersCreditOverride);
+		q.order = ready(
+			short({
+				token: {
+					kind: 'receipt',
+					receipt_id: U(40),
+					number: 'RCT-0007',
+					amount_paise: 50_000,
+					applied_paise: 0,
+					earmark: 'pending',
+					applying: false,
+					stalled: false
+				}
+			})
+		);
+		render();
+		expect(named('Confirm without advance')).toBeUndefined();
+	});
+
+	it("caps the override reason at Go's 300 characters", () => {
+		allow(P.ordersOrdersManage, P.ordersCreditOverride);
+		q.order = ready(short());
+		render();
+		named('Confirm without advance')!.click();
+		flushSync();
+		expect(document.body.querySelector('[name="reason"]')?.getAttribute('maxlength')).toBe('300');
+	});
+
 	it('offers no confirm without advance to a caller who may not override', () => {
 		allow(P.ordersOrdersManage);
 		q.order = ready(short());

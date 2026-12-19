@@ -5,6 +5,8 @@
  * payment.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import {
 	approveQuotation,
 	confirmOrder,
@@ -164,6 +166,17 @@ describe('a confirm refused for a short advance', () => {
 		answer({ error: 'advance_not_met', required_paise: 50_000, paid_paise: 10_000 }, 409);
 		const e = await confirmOrder(U(1)).catch((x: unknown) => x);
 		expect((e as ApiError).copyValues).toMatchObject({ required: '₹500.00', paid: '₹100.00' });
+	});
+});
+
+describe("an any_amount advance refused (Go's one-paisa sentinel)", () => {
+	it('names no sum', async () => {
+		answer({ error: 'advance_not_met', required_paise: 1, paid_paise: 0 }, 409);
+		const e = (await confirmOrder(U(1)).catch((x: unknown) => x)) as ApiError;
+		expect(e.message).toBe('No advance has been received.');
+		expect(
+			get(_)('form.errors.belowAdvance', { values: { amount: e.copyValues!.required! } })
+		).toBe('An advance amount is needed.');
 	});
 });
 

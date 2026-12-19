@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	advanceShortfall,
 	advanceTray,
 	dispatchGateTray,
 	nextOrderAction,
@@ -73,6 +74,25 @@ describe('nextOrderAction', () => {
 		expect(nextOrderAction(met)?.disabledReason).toBeUndefined();
 	});
 
+	it("never prints any_amount's one-paisa sentinel as a sum", () => {
+		const any = advance({ mode: 'any_amount', required_paise: 1 });
+		expect(nextOrderAction(order('token_paid', { advance: any }))?.disabledReason).toBe(
+			'No advance has been received.'
+		);
+		expect(advanceShortfall(order('quotation_approved', { advance: any }))).toBeUndefined();
+		// confirmed against the sentinel, the company's mode changed since
+		const snapshot = advance({ mode: 'percent', required_paise: 1 });
+		expect(advanceTray(order('confirmed', { advance: snapshot }))?.line).toBe(
+			`Any advance received: ${formatMoney(0)}`
+		);
+		expect(advanceShortfall(order('quotation_approved', { advance: snapshot }))).toBeUndefined();
+	});
+
+	it('the advance sheet starts from the shortfall', () => {
+		const part = advance({ paid_paise: 20_000 });
+		expect(advanceShortfall(order('quotation_approved', { advance: part }))).toBe(30_000);
+	});
+
 	it('Pack is disabled until the stock is held', () => {
 		for (const stock_state of ['awaiting', 'short', 'none'] as const) {
 			expect(nextOrderAction(order('confirmed', { stock_state }))?.disabledReason).toBe(
@@ -124,6 +144,14 @@ describe('advanceTray', () => {
 		expect(advanceTray(waived)?.waived).toMatch(/^Waived by Asha Rao: old customer \(.+\)$/);
 	});
 
+	it('nothing for a cancelled order no advance was paid or waived on', () => {
+		expect(advanceTray(order('cancelled', { advance: advance() }))).toBeNull();
+		const paid = advance({ paid_paise: 20_000 });
+		expect(advanceTray(order('cancelled', { advance: paid }))).not.toBeNull();
+		const waived = advance({ met: true, waived: true });
+		expect(advanceTray(order('cancelled', { advance: waived }))).not.toBeNull();
+	});
+
 	it('nothing when no advance is due', () => {
 		expect(advanceTray(order('confirmed'))).toBeNull();
 		expect(advanceTray(order('confirmed', { advance: undefined }))).toBeNull();
@@ -146,6 +174,20 @@ describe('dispatchGateTray', () => {
 		expect(
 			dispatchGateTray({ state: 'invoiced', dispatch_gate: { ...gate, rule: 'advance_met' } })
 		).toBe(`Dispatch waits for the advance: ${formatMoney(60_000)} due`);
+	});
+
+	it('names no sum while the invoice balance is not open', () => {
+		const opening = { ...gate, needed_paise: 0, counted_paise: 0 };
+		expect(dispatchGateTray({ state: 'invoiced', dispatch_gate: opening })).toBe(
+			'Dispatch waits for full payment.'
+		);
+	});
+
+	it("names no sum for any_amount's one-paisa sentinel", () => {
+		const any = { ...gate, rule: 'advance_met' as const, needed_paise: 1, counted_paise: 0 };
+		expect(dispatchGateTray({ state: 'invoiced', dispatch_gate: any })).toBe(
+			'Dispatch waits for the advance.'
+		);
 	});
 
 	it('says nothing when met, absent, or past invoiced', () => {

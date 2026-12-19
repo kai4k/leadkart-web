@@ -5,6 +5,9 @@
  */
 import type { CustomerAccountDto, OrderDto } from './schemas';
 
+/** Go's `MaxCreditOverrideReason`: the longest `credit_override_reason` a confirm takes. */
+export const MAX_CREDIT_OVERRIDE_REASON = 300;
+
 export type CreditState = CustomerAccountDto['state'];
 /** A state that is a reason a confirm is held: every state but `ok`. */
 export type CreditReason = Exclude<CreditState, 'ok'>;

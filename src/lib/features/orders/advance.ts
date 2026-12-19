@@ -2,7 +2,7 @@
  * The order's advance (the company's `payment.advance_mode`): the journey it walks, its one next action, what the
  * advance tray and the dispatch gate say. Go judges both gates (`met`); the web only words its figures.
  */
-import { formatDateTime, formatMoney } from '#lib/utils/format.ts';
+import { ANY_ADVANCE_PAISE, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { ORDER_STATE_LABEL } from '#lib/utils/wire-labels.ts';
 import { creditOverrideText } from './credit-copy';
@@ -22,6 +22,19 @@ const JOURNEY: ReadonlyArray<OrderState> = [
 
 export const advanceDue = (o: Pick<OrderDto, 'advance'>): boolean =>
 	(o.advance?.required_paise ?? 0) > 0;
+
+/**
+ * The advance asks for any payment and names no sum. Read from the sum as well as the mode: a confirmed order keeps
+ * the sum it was confirmed against when the company's mode changes.
+ */
+const namesNoSum = (a: NonNullable<OrderDto['advance']>): boolean =>
+	a.mode === 'any_amount' || a.required_paise === ANY_ADVANCE_PAISE;
+
+/** What the advance sheet starts from; nothing when no sum is named. */
+export const advanceShortfall = (o: Pick<OrderDto, 'advance'>): number | undefined =>
+	!o.advance || namesNoSum(o.advance)
+		? undefined
+		: Math.max(0, o.advance.required_paise - o.advance.paid_paise);
 
 /** The stones of the order stepper. A cancelled order shows its journey pending and a Cancelled stone in error. */
 export function orderStones(o: Pick<OrderDto, 'state' | 'advance'>): Stone<OrderState>[] {
@@ -75,7 +88,10 @@ export function nextOrderAction(
 		const { paid_paise, required_paise } = o.advance;
 		return {
 			...CONFIRM,
-			disabledReason: `The advance recorded is short: ${formatMoney(paid_paise)} of ${formatMoney(required_paise)}`
+			disabledReason:
+				required_paise === ANY_ADVANCE_PAISE
+					? 'No advance has been received.'
+					: `The advance recorded is short: ${formatMoney(paid_paise)} of ${formatMoney(required_paise)}`
 		};
 	}
 	if (next?.key === 'pack' && o.stock_state !== 'held')
@@ -90,16 +106,17 @@ export interface AdvanceTrayVm {
 }
 
 export function advanceTray(
-	o: Pick<OrderDto, 'advance' | 'credit_override'>
+	o: Pick<OrderDto, 'state' | 'advance' | 'credit_override'>
 ): AdvanceTrayVm | null {
 	const a = o.advance;
 	if (!a || !advanceDue(o)) return null;
+	// a cancelled order owes nothing: only money received or a waiver is still worth saying
+	if (o.state === 'cancelled' && a.paid_paise === 0 && !a.waived) return null;
 	const override = o.credit_override;
 	return {
-		line:
-			a.mode === 'any_amount'
-				? `Any advance received: ${formatMoney(a.paid_paise)}`
-				: `Advance ${formatMoney(a.paid_paise)} of ${formatMoney(a.required_paise)} received`,
+		line: namesNoSum(a)
+			? `Any advance received: ${formatMoney(a.paid_paise)}`
+			: `Advance ${formatMoney(a.paid_paise)} of ${formatMoney(a.required_paise)} received`,
 		...(a.waived && override
 			? { waived: `Waived by ${creditOverrideText(override, formatDateTime(override.at))}` }
 			: {}),
@@ -114,5 +131,9 @@ export function dispatchGateTray(o: Pick<OrderDto, 'state' | 'dispatch_gate'>): 
 	const gate = o.dispatch_gate;
 	if (o.state !== 'invoiced' || !gate || gate.met || gate.rule === 'none') return null;
 	const due = Math.max(0, gate.needed_paise - gate.counted_paise);
-	return `Dispatch waits for ${GATE_WAITS_FOR[gate.rule]}: ${formatMoney(due)} due`;
+	const waits = `Dispatch waits for ${GATE_WAITS_FOR[gate.rule]}`;
+	// no sum to say: the invoice's balance is not open yet (Go sends 0 needed), or any payment will do
+	const unnamed =
+		due === 0 || (gate.rule === 'advance_met' && gate.needed_paise === ANY_ADVANCE_PAISE);
+	return unnamed ? `${waits}.` : `${waits}: ${formatMoney(due)} due`;
 }
