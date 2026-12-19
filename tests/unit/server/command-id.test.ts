@@ -2,7 +2,7 @@
  * The one browser header the proxy ever forwards: `X-Command-Id`, the idempotency key of a bulk import chunk or of a
  * money write. Go replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` or
  * `/bulk/retry`, one of the leads' bulk changes (`/crm/leads/stage-changes`, `/temperature-changes`,
- * `/reminder-additions`), or one of the money writes (receipts, supplier payments, credit applications), and only when it
+ * `/reminder-additions`), the medicines' bulk `/deactivations` and `/reactivations`, or one of the money writes (receipts, supplier payments, credit applications), and only when it
  * is a UUID; every other route keeps dropping it (a replayed answer elsewhere could show a temporary password twice).
  */
 import { describe, expect, it } from 'vitest';
@@ -101,6 +101,12 @@ describe('forwardedCommandId', () => {
 		['GET', 'v1/crm/leads/reminder-additions', UUID, null],
 		['POST', 'v1/crm/leads/reminder-additions/x', UUID, null],
 		['POST', 'v1/crm/leads/bulk-assign', UUID, null],
+		['POST', 'v1/inventory/products/deactivations', UUID, UUID],
+		['POST', 'v1/inventory/products/reactivations', UUID, UUID],
+		['POST', `v1/inventory/products/${UUID}/reactivate`, UUID, null],
+		['GET', 'v1/inventory/products/deactivations', UUID, null],
+		['POST', 'v1/dispatch/consignment-notes/dispatches', UUID, UUID],
+		['GET', 'v1/dispatch/consignment-notes/dispatches', UUID, null],
 		// a marketplace purchase: a retry after a lost answer replays Go's stored 201, so a lead is never bought twice
 		['POST', 'v1/marketplace/purchases', UUID, UUID],
 		['POST', 'v1/marketplace/purchases', 'attacker', null],

@@ -217,12 +217,13 @@
 					variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
 					loading={runningId === action.id}
 					disabled={action.disabled || runningId !== null}
+					aria-label={action.shortLabel ? action.label : undefined}
 					onclick={() => runAction(action)}
 				>
 					{#if action.icon}
 						<Icon icon={action.icon} size="sm" />
 					{/if}
-					{action.label}
+					{action.shortLabel ?? action.label}
 				</Button>
 			{/if}
 		{/each}

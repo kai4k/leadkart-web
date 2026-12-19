@@ -3,4 +3,6 @@
  * product picker, and a Svelte component module is never tree-shaken, so a barrel that carried the app would load it
  * there too.
  */
+export { default as BatchRegister } from './components/BatchRegister.svelte';
+export { default as MovementRegister } from './components/MovementRegister.svelte';
 export { default as StockApp } from './components/StockApp.svelte';

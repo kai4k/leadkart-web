@@ -133,10 +133,8 @@
 	// the empty state's way out: every filter the person set, the typed search too; the Responsible chip only when it was
 	// a hand-over (a rep's capability default is not theirs to clear)
 	function clearFilters() {
-		filters.clearAll();
-		if (ownerOffered) pageFilters?.clearAll();
+		listState.clear();
 		if (handedMine) liftMine();
-		search.value = '';
 	}
 
 	const followUps = followUpsList(() =>

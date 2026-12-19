@@ -25,7 +25,12 @@ import {
 	type CreateProductRequest,
 	type FillBatchRequest,
 	type LogMovementRequest,
-	type UpdateProductRequest
+	type UpdateProductRequest,
+	BulkProductsResponse,
+	ListBatchRegisterResponse,
+	ListMovementRegisterResponse,
+	type BatchRegisterRowDto,
+	type MovementRegisterRowDto
 } from '#lib/api/generated/contract/inventory.ts';
 import { CompanyScheduleClassesDto } from '#lib/api/generated/contract/company.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
@@ -44,6 +49,9 @@ export type MovementType = Movement['type'];
 
 export const listProductsResponseSchema = ListProductsResponse;
 export const listBatchesResponseSchema = ListBatchesResponse;
+/** What a bulk deactivate or reactivate did: how many changed, and each one Go left alone, by code. */
+export const bulkProductsResponseSchema = BulkProductsResponse;
+export type BulkProductsResult = z.infer<typeof BulkProductsResponse>;
 export const fefoBatchesResponseSchema = FefoBatchesResponse;
 export const listMovementsResponseSchema = ListMovementsResponse;
 
@@ -69,19 +77,56 @@ type ProductStatus = 'active' | 'inactive' | 'all';
  */
 export type ProductMissingFilter = keyof typeof PRODUCT_WORDS | `batch.${keyof typeof BATCH_WORDS}`;
 
-/** The filters Go's `GET /inventory/products` reads; the order is fixed (newest first), there is no `sort`. */
+/** The filters and sort Go's `GET /inventory/products` reads; a list value is sent as a repeated parameter. */
 export interface ListProductsParams extends CursorParams {
 	status?: ProductStatus;
 	search?: string;
-	category?: string;
-	dosage_form?: string;
-	manufacturer?: string;
+	category?: string[];
+	dosage_form?: string[];
+	manufacturer?: string[];
+	/** schedule class ids */
+	schedule?: string[];
+	/** GST rate ids */
+	gst_rate?: string[];
+	/** HSN code, starts-with */
+	hsn?: string;
+	out_of_stock?: boolean;
+	own_brand?: boolean;
+	sort?: string;
 	low_stock?: boolean;
 	/** Only products with stock held back (C-7). */
 	quarantined?: boolean;
 	expiring_within_days?: number;
 	/** Only the products with this gap (an import left it out). */
 	missing?: ProductMissingFilter;
+}
+
+/** A batch of any medicine, with its medicine's name; a stock change likewise. */
+export type BatchRegisterRow = z.output<typeof BatchRegisterRowDto>;
+export type MovementRegisterRow = z.output<typeof MovementRegisterRowDto>;
+export const listBatchRegisterResponseSchema = ListBatchRegisterResponse;
+export const listMovementRegisterResponseSchema = ListMovementRegisterResponse;
+
+export interface ListBatchRegisterParams extends CursorParams {
+	product_id?: string;
+	status?: 'sellable' | 'quarantined' | 'expired';
+	has_stock?: boolean;
+	expiring_within_days?: number;
+	expiry_from?: string;
+	expiry_to?: string;
+	maker?: string;
+	/** batch number */
+	q?: string;
+	sort?: string;
+}
+
+export interface ListMovementRegisterParams extends CursorParams {
+	type?: MovementType[];
+	product_id?: string;
+	batch_id?: string;
+	occurred_from?: string;
+	occurred_to?: string;
+	sort?: string;
 }
 
 // ── Forms ───────────────────────────────────────────────────────────

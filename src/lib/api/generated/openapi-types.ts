@@ -13416,17 +13416,38 @@ export interface paths {
 		 *     Returns the caller's company products: the ACTIVE ones by default, `?status=inactive` for the
 		 *     inactive ones and `?status=all` for both (products are never deleted, ADR 0073). The first page
 		 *     (no `cursor`) also carries `status_counts`.
-		 *     The order is fixed: newest first, (created_at, id) DESC, keyset
-		 *     paginated with `cursor` and `page_size`; there is no `sort`
-		 *     parameter. Every item carries its stock totals and earliest expiry
+		 *     On the shared list grammar (ADR 0089): `sort` (default `created:desc`, newest first), then id. The
+		 *     other orders are `name:asc` (case and outer spaces ignored), `on_hand:desc`, `on_hand:asc`,
+		 *     `nearest_expiry:asc` (medicines with nothing to expire last) and `stock_value:desc`. The stock orders
+		 *     read a projection of the batches that follows a stock change by a moment; the figures on each row are
+		 *     live. A read that spends the list scan budget before the page fills answers a short page with
+		 *     `has_more` and a `next_cursor`. The
+		 *     answer's `sort` is the one applied and a `cursor` of one sort is refused for another. Keyset
+		 *     paginated with `cursor` and `page_size`.
+		 *     Every item carries its stock totals and earliest expiry
 		 *     (see `ProductDto`), read in the same statement as the page. Filters
 		 *     narrow the result set and combine with AND. "Today" is the current
 		 *     UTC date; a batch is expired when its expiry date is today or
 		 *     earlier.
+		 *
+		 *     Refusals this list adds to the shared ones: 400 `invalid_status_filter` (`status` is not active,
+		 *     inactive or all); `invalid_missing_filter` (a `missing` value that names no gap); `invalid_query` (a
+		 *     `search`, `dosage_form` or `manufacturer` holding the NUL character, or a `category`, `low_stock`,
+		 *     `quarantined` or `expiring_within_days` value the server cannot read, named in
+		 *     `errors{<param>: [<rule>]}`).
 		 */
 		get: {
 			parameters: {
 				query?: {
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'created:desc'
+							| 'name:asc'
+							| 'on_hand:desc'
+							| 'on_hand:asc'
+							| 'nearest_expiry:asc'
+							| 'stock_value:desc'
+						);
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -13436,20 +13457,30 @@ export interface paths {
 					page_size?: components['parameters']['PageSize'];
 					/** @description Which records the list returns (ADR 0073: records are made inactive, never deleted). Default `active`; anything else than `active`, `inactive` or `all` is 400 `invalid_status_filter`. */
 					status?: components['parameters']['StatusFilter'];
-					/** @description Exact match on `dosage_form`, case-insensitive, trimmed. */
-					dosage_form?: string;
-					/** @description Exact match on `manufacturer`, case-insensitive, trimmed. */
-					manufacturer?: string;
+					/** @description Exact match on `dosage_form`, case-insensitive, trimmed. Repeat the parameter for several values (at most 25, `too_many_values`). Too long: 400 `invalid_query` naming it `too_long`. */
+					dosage_form?: string[];
+					/** @description Exact match on `manufacturer`, case-insensitive, trimmed. Repeat the parameter for several values (at most 25, `too_many_values`). Too long: 400 `invalid_query` naming it `too_long`. */
+					manufacturer?: string[];
 					/** @description Case-insensitive substring of "sku name", trimmed. */
 					search?: string;
-					/** @description Exact match on `product_category`, case-insensitive, trimmed. One category. 400 `invalid_query`, `errors.category`: `too_long` (over 64 characters), `invalid_characters` (holds the NUL character). */
-					category?: string;
+					/** @description Exact match on `product_category`, case-insensitive, trimmed. Repeat the parameter for several categories (at most 25, `too_many_values`). 400 `invalid_query`, `errors.category`: `too_long` (over 64 characters), `invalid_characters` (holds the NUL character). */
+					category?: string[];
 					/** @description `true`: only products with `reorder_level` above 0 whose `stock_on_hand` is below it (the rule of the daily reorder alert; a product with `reorder_level` 0 is never low on stock). `false` or absent: no filter. Any other value: 400 `invalid_query`, `errors.low_stock: [invalid_type]`. */
 					low_stock?: 'true' | 'false';
 					/** @description C-7, the "Held back" view: `true` keeps only products with units set apart in quarantine (`stock_quarantined` above 0), filtered in SQL before the keyset page is cut and found through a partial index over the few batches that hold quarantined units. `false` or absent: no filter. Any other value: 400 `invalid_query`, `errors.quarantined: [invalid_type]`. */
 					quarantined?: 'true' | 'false';
 					/** @description Only products with a SELLABLE batch holding stock whose LAST SELLABLE DAY (not the printed expiry) is on or before the business day plus this many days; the bound is inclusive. 400 `invalid_query`, `errors.expiring_within_days`: `invalid_type` (not an integer), `too_small` (below 0), `too_large` (above 36500). */
 					expiring_within_days?: number;
+					/** @description Only the products on one of these entries of the company drug schedule list; repeat for several. A value that is not an id: 400 `invalid_filter`. */
+					schedule?: string[];
+					/** @description Only the products on one of these entries of the company GST rate list; repeat for several. A value that is not an id: 400 `invalid_filter`. */
+					gst_rate?: string[];
+					/** @description Only the products whose `hsn_code` starts with these digits. Anything else, or a repeated parameter: 400 `invalid_filter`. */
+					hsn?: string;
+					/** @description `true`: only products with no sellable unit. Any value but `true` or `false`: 400 `invalid_filter`. */
+					out_of_stock?: boolean;
+					/** @description `true`: only the company's own brands. Any value but `true` or `false`: 400 `invalid_filter`. */
+					own_brand?: boolean;
 					/** @description Only the products with that gap (workbook importer): a product field the product misses, or `batch.<field>`: the product has a batch that misses it. `drug_schedule` answers no product unless the company requires a schedule. Any other value: 400 `invalid_missing_filter`. */
 					missing?:
 						| 'dosage_form'
@@ -13542,15 +13573,7 @@ export interface paths {
 						'application/json': components['schemas']['ListProductsResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_cursor` — a malformed cursor, or a cursor of another company; `invalid_query` — a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_missing_filter` — a `missing` value that names no gap; `invalid_page_size` — `page_size` is not a positive integer */
-				400: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeForbidden'];
 				404: components['responses']['NotFound'];
@@ -13868,6 +13891,274 @@ export interface paths {
 				429: components['responses']['TooManyRequests'];
 			};
 		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Every batch of the company (the batch register)
+		 * @description On the shared list grammar (ADR 0089): `sort` (default `expiry:asc`, soonest printed expiry first and the batches
+		 *     without one last; `quantity:desc`, most units on hand first; `received:desc`, newest batch first), then id; the
+		 *     answer's `sort` is the one applied and a `cursor` of one sort is refused for another (`invalid_cursor`). Filters,
+		 *     all combining: `product_id`; `status` (ONE of `sellable`, `quarantined`, `expired`, `all`): `sellable` is a batch with a number and an MRP,
+		 *     inside the company's expiry cut-off, `expired` a batch whose printed month is over, `quarantined` one holding
+		 *     units set apart; `has_stock`; `expiring_within_days` (the last sellable day is on or before the business day plus that many days, as on `GET /inventory/products`; batches already past it are included);
+		 *     `expiry_from` / `expiry_to` (inclusive); `maker` and `q` (starts-with, any case) over the manufacturer's name and
+		 *     the batch number. The list is a walk of the sort's index under the list scan budget (1,000 index rows a request):
+		 *     under a sparse filter a page may be short, even empty, with `has_more: true`; keep asking while `has_more` is
+		 *     true. Gate `inventory.stock.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					sort?: components['schemas']['ListSort'] &
+						('expiry:asc' | 'quantity:desc' | 'received:desc');
+					product_id?: string;
+					status?: 'sellable' | 'quarantined' | 'expired' | 'all';
+					has_stock?: boolean;
+					expiring_within_days?: number;
+					expiry_from?: string;
+					expiry_to?: string;
+					maker?: string;
+					q?: string;
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description A page of batches */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListBatchRegisterResponse'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/movements': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The stock movements of the whole company (the movement register)
+		 * @description On the shared list grammar (ADR 0089): `sort` (default `occurred:desc`, newest first; `occurred:asc`, oldest first),
+		 *     then id; the answer's `sort` is the one applied and a `cursor` of one sort is refused for another (`invalid_cursor`).
+		 *     Filters, all combining: `type` (repeat for several); `product_id`; `batch_id`; `occurred_from` / `occurred_to`
+		 *     (the company's business days, both inclusive). The list is a walk of an index under the list scan budget (1,000
+		 *     index rows a request): under a sparse filter a page may be short, even empty, with `has_more: true`; keep asking
+		 *     while `has_more` is true. Gate `inventory.stock.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					sort?: components['schemas']['ListSort'] & ('occurred:desc' | 'occurred:asc');
+					type?: (
+						| 'inbound'
+						| 'outbound'
+						| 'adjustment'
+						| 'reservation'
+						| 'release'
+						| 'quarantine'
+						| 'release_quarantine'
+						| 'write_off'
+						| 'return_to_maker'
+					)[];
+					product_id?: string;
+					batch_id?: string;
+					occurred_from?: string;
+					occurred_to?: string;
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description A page of movements */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListMovementRegisterResponse'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -14850,6 +15141,262 @@ export interface paths {
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
 				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/products/deactivations': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Make the selected medicines inactive
+		 * @description Up to 200 `product_ids`, counted after de-duplication. Each goes through the same rule as
+		 *     `POST /inventory/products/{productId}/deactivate`, in its own transaction with its own event.
+		 *     One already inactive is skipped as `unchanged`, one not in the company as `product_not_found`.
+		 *     Retried with the same `X-Command-Id` it replays the stored answer. Gate `inventory.catalog.manage`.
+		 *
+		 *     Answers: 400 `invalid_body`, `invalid_selection` (no ids), `invalid_id`, `too_many_products`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkProductsRequest'];
+				};
+			};
+			responses: {
+				/** @description How many changed and which were skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkProductsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/products/reactivations': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Make the selected medicines active again
+		 * @description The reverse of `deactivations`, with the same limits, skip codes and answers. Gate
+		 *     `inventory.catalog.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkProductsRequest'];
+				};
+			};
+			responses: {
+				/** @description How many changed and which were skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkProductsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
 			};
 		};
 		delete?: never;
@@ -20181,8 +20728,19 @@ export interface paths {
 		 *     none, or when the order is outside the caller's orders scope). `order_id` with any list
 		 *     parameter (`status`, `cursor`, `page_size`, even empty) is 400 `invalid_filter`.
 		 *
-		 *     Without `order_id`: the list of notes, newest first (keyset on `(created_at, id)` DESC,
-		 *     ADR 0038), optionally of one `status`. A note follows its order's lead scope (ADR 0076 N-9):
+		 *     Without `order_id`: the list of notes on the shared list grammar (ADR 0089): `sort` (`created:desc`, newest
+		 *     first, then id; `dispatched:desc`, newest dispatch first; `expected_delivery:asc`, soonest expected first; under
+		 *     both the notes without that date come last. The answer's `sort` is the one applied; a cursor keeps to its
+		 *     sort). Filters, all combining: `status`, `carrier`,
+		 *     `failure_reason` (each repeatable; `failure_reason` matches the reason as recorded, a courier's words or a
+		 *     refusal code); `created_from` / `created_to`, `dispatched_from` / `dispatched_to` (the company's business days,
+		 *     both inclusive); `owner` (repeatable) / `team`, the order's lead owner (inside the caller's scope; `owner=none`
+		 *     is refused); `docket` (starts-with, any case, at least 3 characters); `customer` (starts-with over the
+		 *     customer's name, at least 3 characters; `400 customer_query_too_broad` over too many). A `docket` start that matches more than
+		 *     2000 notes is `400 search_too_broad`. The company-wide list is a
+		 *     walk under the list scan budget (1,000 index rows a request): under a sparse filter a page may be short, even
+		 *     empty, with `has_more: true`; keep asking while `has_more` is true. A note follows its order's lead scope
+		 *     (ADR 0076 N-9):
 		 *     `orders.orders.read_all` (dispatch, accounts, owners) lists every note of the company,
 		 *     `read_team` the notes of the orders of the caller's team's leads, otherwise those of the
 		 *     caller's own leads; a note outside the scope is not listed. A read, never `204`. Gate
@@ -20191,9 +20749,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
+					sort?: components['schemas']['ListSort'] &
+						('created:desc' | 'dispatched:desc' | 'expected_delivery:asc');
 					order_id?: string;
 					/** @description List only (with `order_id`: 400 `invalid_filter`). Any other value is 400 `invalid_status_filter`. */
-					status?:
+					status?: (
 						| 'pending'
 						| 'dispatching'
 						| 'dispatch_failed'
@@ -20201,7 +20761,18 @@ export interface paths {
 						| 'in_transit'
 						| 'delivered'
 						| 'failed'
-						| 'withdrawn';
+						| 'withdrawn'
+					)[];
+					carrier?: string[];
+					failure_reason?: string[];
+					owner?: string[];
+					created_from?: string;
+					created_to?: string;
+					dispatched_from?: string;
+					dispatched_to?: string;
+					team?: string;
+					docket?: string;
+					customer?: string;
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -20289,7 +20860,7 @@ export interface paths {
 							| components['schemas']['ListConsignmentNotesResponse'];
 					};
 				};
-				400: components['responses']['BadRequest'];
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeForbidden'];
 				404: components['responses']['NotFound'];
@@ -20542,6 +21113,143 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/dispatch/consignment-notes/dispatches': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Dispatch the selected notes, each on its own docket
+		 * @description Up to 100 notes, counted after de-duplication. Each goes through the same rule as
+		 *     `POST /dispatch/consignment-notes/{consignmentNoteId}/dispatch`, in its own transaction, and
+		 *     starts its own saga: `dispatched` counts the requests accepted, not goods already gone. A note the
+		 *     single call would refuse is skipped with that call's code (`consignment_note_not_found`,
+		 *     `invalid_status_transition`, `dispatch_in_progress`, `missing_field`,
+		 *     `docket_number_too_long`, `docket_number_invalid_characters`, `invalid_consignment_note` for another
+		 *     docket on a note already dispatched), and a note that failed for no reason of its own is skipped as
+		 *     `internal_error` while the others go on.
+		 *     Retried with the same `X-Command-Id` it replays the stored answer. Gate
+		 *     `dispatch.consignment_notes.manage`.
+		 *
+		 *     Answers: 400 `invalid_body`, `invalid_selection` (no notes, or one note with two dockets),
+		 *     `invalid_consignment_note_id`, `docket_number_required`, `too_many_consignment_notes`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkDispatchRequest'];
+				};
+			};
+			responses: {
+				/** @description How many were accepted and which were skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkDispatchResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -49857,6 +50565,18 @@ export interface components {
 			/** @description Fill-only, as `dosage_form`. */
 			hsn_code?: string;
 		};
+		BulkProductsRequest: {
+			product_ids: string[];
+		};
+		BulkProductsResponse: {
+			changed: number;
+			skipped: {
+				/** Format: uuid */
+				product_id: string;
+				/** @enum {string} */
+				code: 'product_not_found' | 'unchanged' | 'internal_error';
+			}[];
+		};
 		ProductCategoryDto: {
 			category: string;
 		};
@@ -49867,6 +50587,8 @@ export interface components {
 			items: components['schemas']['ProductDto'][];
 			has_more: boolean;
 			next_cursor?: string;
+			/** @description The order applied. */
+			sort: string;
 			status_counts?: components['schemas']['StatusCounts'];
 		};
 		/** @description A batch a workbook import created may be INCOMPLETE: the printed fields it had none of are null and `missing_fields` names them. A batch without its batch number or an expiry takes stock in but is never reserved, sold, invoiced or shipped (`sellable` false, its free units unsellable); one without an MRP is never reserved (the invoice prints it). `PATCH /inventory/batches/{batchId}` fills them once. One whose opening stock was a fraction landed with no stock, never rounded: `opening_stock` is its gap (only shown) and `opening_stock_pending` the value as imported, until any stock movement on it counts the stock in. */
@@ -50004,6 +50726,28 @@ export interface components {
 			items: components['schemas']['BatchDto'][];
 			has_more: boolean;
 			next_cursor?: string;
+		};
+		/** @description A batch in the company register: the batch plus its product's name. */
+		BatchRegisterRowDto: components['schemas']['BatchDto'] & {
+			product_name: string;
+		};
+		ListBatchRegisterResponse: {
+			items: components['schemas']['BatchRegisterRowDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+			/** @description The sort applied. */
+			sort: string;
+		};
+		/** @description A line of the company movement register: the movement plus its batch number and medicine name. */
+		MovementRegisterRowDto: components['schemas']['ProductMovementDto'] & {
+			product_name: string;
+		};
+		ListMovementRegisterResponse: {
+			items: components['schemas']['MovementRegisterRowDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+			/** @description The sort applied. */
+			sort: string;
 		};
 		MovementDto: {
 			/** Format: uuid */
@@ -50187,6 +50931,11 @@ export interface components {
 			items: components['schemas']['ConsignmentNoteDto'][];
 			has_more: boolean;
 			next_cursor?: string;
+			/**
+			 * @description The sort applied.
+			 * @enum {string}
+			 */
+			sort?: 'created:desc';
 		};
 		ConsignmentNoteDto: {
 			/** Format: uuid */
@@ -50296,6 +51045,30 @@ export interface components {
 			/** Format: uuid */
 			consignment_note_id: string;
 			already_existed: boolean;
+		};
+		BulkDispatchRequest: {
+			consignment_notes: {
+				/** Format: uuid */
+				consignment_note_id: string;
+				docket_number: string;
+			}[];
+		};
+		BulkDispatchResponse: {
+			dispatched: number;
+			skipped: {
+				/** Format: uuid */
+				consignment_note_id: string;
+				/** @enum {string} */
+				code:
+					| 'consignment_note_not_found'
+					| 'invalid_status_transition'
+					| 'dispatch_in_progress'
+					| 'missing_field'
+					| 'docket_number_too_long'
+					| 'docket_number_invalid_characters'
+					| 'invalid_consignment_note'
+					| 'internal_error';
+			}[];
 		};
 		MarkDispatchedRequest: {
 			docket_number: string;

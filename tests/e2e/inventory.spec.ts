@@ -35,7 +35,7 @@ const P1 = 1;
 const B1 = 11;
 const NAV = 'Stock views';
 
-const listOf = (...items: unknown[]) => ({ items, has_more: false });
+const listOf = (...items: unknown[]) => ({ items, has_more: false, sort: 'created:desc' });
 
 async function open(page: Page, path: string, permissions = STOCK_MANAGE) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });

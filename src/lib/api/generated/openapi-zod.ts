@@ -183,6 +183,7 @@ import { TierDto } from './contract/schema/TierDto';
 import { SetTierRequest } from './contract/schema/SetTierRequest';
 import { CreateProductRequest } from './contract/schema/CreateProductRequest';
 import { CreateProductResponse } from './contract/schema/CreateProductResponse';
+import { sort__8 } from './contract/schema/sort__8';
 import { ProductDto } from './contract/schema/ProductDto';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
 import { BulkAssumeTaken } from './contract/schema/BulkAssumeTaken';
@@ -192,19 +193,27 @@ import { BulkLandingReason } from './contract/schema/BulkLandingReason';
 import { ImportNote } from './contract/schema/ImportNote';
 import { BulkLandedRow } from './contract/schema/BulkLandedRow';
 import { BulkLandingAnswer } from './contract/schema/BulkLandingAnswer';
+import { sort__9 } from './contract/schema/sort__9';
+import { BatchDto } from './contract/schema/BatchDto';
+import { BatchRegisterRowDto } from './contract/schema/BatchRegisterRowDto';
+import { ListBatchRegisterResponse } from './contract/schema/ListBatchRegisterResponse';
+import { sort__10 } from './contract/schema/sort__10';
+import { MovementDto } from './contract/schema/MovementDto';
+import { ProductMovementDto } from './contract/schema/ProductMovementDto';
+import { MovementRegisterRowDto } from './contract/schema/MovementRegisterRowDto';
+import { ListMovementRegisterResponse } from './contract/schema/ListMovementRegisterResponse';
 import { BulkImportBatchRow } from './contract/schema/BulkImportBatchRow';
 import { BulkLandingBatchesRequest } from './contract/schema/BulkLandingBatchesRequest';
 import { RetryHeldRowRequest } from './contract/schema/RetryHeldRowRequest';
 import { RetryHeldRowAnswer } from './contract/schema/RetryHeldRowAnswer';
 import { UpdateProductRequest } from './contract/schema/UpdateProductRequest';
+import { BulkProductsRequest } from './contract/schema/BulkProductsRequest';
+import { BulkProductsResponse } from './contract/schema/BulkProductsResponse';
 import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
 import { ListProductCategoriesResponse } from './contract/schema/ListProductCategoriesResponse';
-import { MovementDto } from './contract/schema/MovementDto';
-import { ProductMovementDto } from './contract/schema/ProductMovementDto';
 import { ListProductMovementsResponse } from './contract/schema/ListProductMovementsResponse';
 import { AddBatchRequest } from './contract/schema/AddBatchRequest';
 import { AddBatchResponse } from './contract/schema/AddBatchResponse';
-import { BatchDto } from './contract/schema/BatchDto';
 import { ListBatchesResponse } from './contract/schema/ListBatchesResponse';
 import { FefoBatchesResponse } from './contract/schema/FefoBatchesResponse';
 import { FillBatchRequest } from './contract/schema/FillBatchRequest';
@@ -214,7 +223,6 @@ import { ListMovementsResponse } from './contract/schema/ListMovementsResponse';
 import { GstStateCode } from './contract/schema/GstStateCode';
 import { CreateLeadRequest } from './contract/schema/CreateLeadRequest';
 import { CreateLeadResponse } from './contract/schema/CreateLeadResponse';
-import { sort__8 } from './contract/schema/sort__8';
 import { CrmLeadDto } from './contract/schema/CrmLeadDto';
 import { ListLeadsResponse } from './contract/schema/ListLeadsResponse';
 import { UpdateLeadRequest } from './contract/schema/UpdateLeadRequest';
@@ -259,6 +267,8 @@ import { CreateConsignmentNoteRequest } from './contract/schema/CreateConsignmen
 import { CreateConsignmentNoteResponse } from './contract/schema/CreateConsignmentNoteResponse';
 import { ConsignmentNoteDto } from './contract/schema/ConsignmentNoteDto';
 import { ListConsignmentNotesResponse } from './contract/schema/ListConsignmentNotesResponse';
+import { BulkDispatchRequest } from './contract/schema/BulkDispatchRequest';
+import { BulkDispatchResponse } from './contract/schema/BulkDispatchResponse';
 import { MarkDispatchedRequest } from './contract/schema/MarkDispatchedRequest';
 import { MarkFailedRequest } from './contract/schema/MarkFailedRequest';
 import { QuotationLineRequest } from './contract/schema/QuotationLineRequest';
@@ -311,7 +321,7 @@ import { BulkImportOpeningReceivablesRequest } from './contract/schema/BulkImpor
 import { ApplicationLineDto } from './contract/schema/ApplicationLineDto';
 import { RecordReceiptRequest } from './contract/schema/RecordReceiptRequest';
 import { CreatedNumberResponse } from './contract/schema/CreatedNumberResponse';
-import { sort__9 } from './contract/schema/sort__9';
+import { sort__11 } from './contract/schema/sort__11';
 import { ReceiptRowDto } from './contract/schema/ReceiptRowDto';
 import { ListReceiptsResponse } from './contract/schema/ListReceiptsResponse';
 import { EffectDismissalDto } from './contract/schema/EffectDismissalDto';
@@ -395,7 +405,7 @@ import { LeadImportRow } from './contract/schema/LeadImportRow';
 import { BulkImportLeadsRequest } from './contract/schema/BulkImportLeadsRequest';
 import { FollowUpImportRow } from './contract/schema/FollowUpImportRow';
 import { BulkImportFollowUpsRequest } from './contract/schema/BulkImportFollowUpsRequest';
-import { sort__10 } from './contract/schema/sort__10';
+import { sort__12 } from './contract/schema/sort__12';
 import { CancelReminderRequest } from './contract/schema/CancelReminderRequest';
 import { RescheduleReminderRequest } from './contract/schema/RescheduleReminderRequest';
 import { DistributionRuleDto } from './contract/schema/DistributionRuleDto';
@@ -685,6 +695,7 @@ export {
 	SetTierRequest,
 	CreateProductRequest,
 	CreateProductResponse,
+	sort__8,
 	ProductDto,
 	ListProductsResponse,
 	BulkAssumeTaken,
@@ -694,19 +705,27 @@ export {
 	ImportNote,
 	BulkLandedRow,
 	BulkLandingAnswer,
+	sort__9,
+	BatchDto,
+	BatchRegisterRowDto,
+	ListBatchRegisterResponse,
+	sort__10,
+	MovementDto,
+	ProductMovementDto,
+	MovementRegisterRowDto,
+	ListMovementRegisterResponse,
 	BulkImportBatchRow,
 	BulkLandingBatchesRequest,
 	RetryHeldRowRequest,
 	RetryHeldRowAnswer,
 	UpdateProductRequest,
+	BulkProductsRequest,
+	BulkProductsResponse,
 	ProductCategoryDto,
 	ListProductCategoriesResponse,
-	MovementDto,
-	ProductMovementDto,
 	ListProductMovementsResponse,
 	AddBatchRequest,
 	AddBatchResponse,
-	BatchDto,
 	ListBatchesResponse,
 	FefoBatchesResponse,
 	FillBatchRequest,
@@ -716,7 +735,6 @@ export {
 	GstStateCode,
 	CreateLeadRequest,
 	CreateLeadResponse,
-	sort__8,
 	CrmLeadDto,
 	ListLeadsResponse,
 	UpdateLeadRequest,
@@ -761,6 +779,8 @@ export {
 	CreateConsignmentNoteResponse,
 	ConsignmentNoteDto,
 	ListConsignmentNotesResponse,
+	BulkDispatchRequest,
+	BulkDispatchResponse,
 	MarkDispatchedRequest,
 	MarkFailedRequest,
 	QuotationLineRequest,
@@ -813,7 +833,7 @@ export {
 	ApplicationLineDto,
 	RecordReceiptRequest,
 	CreatedNumberResponse,
-	sort__9,
+	sort__11,
 	ReceiptRowDto,
 	ListReceiptsResponse,
 	EffectDismissalDto,
@@ -897,7 +917,7 @@ export {
 	BulkImportLeadsRequest,
 	FollowUpImportRow,
 	BulkImportFollowUpsRequest,
-	sort__10,
+	sort__12,
 	CancelReminderRequest,
 	RescheduleReminderRequest,
 	DistributionRuleDto,
@@ -1188,6 +1208,7 @@ export const schemas = {
 	SetTierRequest,
 	CreateProductRequest,
 	CreateProductResponse,
+	sort__8,
 	ProductDto,
 	ListProductsResponse,
 	BulkAssumeTaken,
@@ -1197,19 +1218,27 @@ export const schemas = {
 	ImportNote,
 	BulkLandedRow,
 	BulkLandingAnswer,
+	sort__9,
+	BatchDto,
+	BatchRegisterRowDto,
+	ListBatchRegisterResponse,
+	sort__10,
+	MovementDto,
+	ProductMovementDto,
+	MovementRegisterRowDto,
+	ListMovementRegisterResponse,
 	BulkImportBatchRow,
 	BulkLandingBatchesRequest,
 	RetryHeldRowRequest,
 	RetryHeldRowAnswer,
 	UpdateProductRequest,
+	BulkProductsRequest,
+	BulkProductsResponse,
 	ProductCategoryDto,
 	ListProductCategoriesResponse,
-	MovementDto,
-	ProductMovementDto,
 	ListProductMovementsResponse,
 	AddBatchRequest,
 	AddBatchResponse,
-	BatchDto,
 	ListBatchesResponse,
 	FefoBatchesResponse,
 	FillBatchRequest,
@@ -1219,7 +1248,6 @@ export const schemas = {
 	GstStateCode,
 	CreateLeadRequest,
 	CreateLeadResponse,
-	sort__8,
 	CrmLeadDto,
 	ListLeadsResponse,
 	UpdateLeadRequest,
@@ -1264,6 +1292,8 @@ export const schemas = {
 	CreateConsignmentNoteResponse,
 	ConsignmentNoteDto,
 	ListConsignmentNotesResponse,
+	BulkDispatchRequest,
+	BulkDispatchResponse,
 	MarkDispatchedRequest,
 	MarkFailedRequest,
 	QuotationLineRequest,
@@ -1316,7 +1346,7 @@ export const schemas = {
 	ApplicationLineDto,
 	RecordReceiptRequest,
 	CreatedNumberResponse,
-	sort__9,
+	sort__11,
 	ReceiptRowDto,
 	ListReceiptsResponse,
 	EffectDismissalDto,
@@ -1400,7 +1430,7 @@ export const schemas = {
 	BulkImportLeadsRequest,
 	FollowUpImportRow,
 	BulkImportFollowUpsRequest,
-	sort__10,
+	sort__12,
 	CancelReminderRequest,
 	RescheduleReminderRequest,
 	DistributionRuleDto,
@@ -7328,7 +7358,7 @@ honours &#x60;X-Tenant-Id&#x60; (reads only), so it can also answer the scope er
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__10
+				schema: sort__12
 			},
 			{
 				name: 'due',
@@ -7967,8 +7997,19 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 none, or when the order is outside the caller&#x27;s orders scope). &#x60;order_id&#x60; with any list
 parameter (&#x60;status&#x60;, &#x60;cursor&#x60;, &#x60;page_size&#x60;, even empty) is 400 &#x60;invalid_filter&#x60;.
 
-Without &#x60;order_id&#x60;: the list of notes, newest first (keyset on &#x60;(created_at, id)&#x60; DESC,
-ADR 0038), optionally of one &#x60;status&#x60;. A note follows its order&#x27;s lead scope (ADR 0076 N-9):
+Without &#x60;order_id&#x60;: the list of notes on the shared list grammar (ADR 0089): &#x60;sort&#x60; (&#x60;created:desc&#x60;, newest
+first, then id; &#x60;dispatched:desc&#x60;, newest dispatch first; &#x60;expected_delivery:asc&#x60;, soonest expected first; under
+both the notes without that date come last. The answer&#x27;s &#x60;sort&#x60; is the one applied; a cursor keeps to its
+sort). Filters, all combining: &#x60;status&#x60;, &#x60;carrier&#x60;,
+&#x60;failure_reason&#x60; (each repeatable; &#x60;failure_reason&#x60; matches the reason as recorded, a courier&#x27;s words or a
+refusal code); &#x60;created_from&#x60; / &#x60;created_to&#x60;, &#x60;dispatched_from&#x60; / &#x60;dispatched_to&#x60; (the company&#x27;s business days,
+both inclusive); &#x60;owner&#x60; (repeatable) / &#x60;team&#x60;, the order&#x27;s lead owner (inside the caller&#x27;s scope; &#x60;owner&#x3D;none&#x60;
+is refused); &#x60;docket&#x60; (starts-with, any case, at least 3 characters); &#x60;customer&#x60; (starts-with over the
+customer&#x27;s name, at least 3 characters; &#x60;400 customer_query_too_broad&#x60; over too many). A &#x60;docket&#x60; start that matches more than
+2000 notes is &#x60;400 search_too_broad&#x60;. The company-wide list is a
+walk under the list scan budget (1,000 index rows a request): under a sparse filter a page may be short, even
+empty, with &#x60;has_more: true&#x60;; keep asking while &#x60;has_more&#x60; is true. A note follows its order&#x27;s lead scope
+(ADR 0076 N-9):
 &#x60;orders.orders.read_all&#x60; (dispatch, accounts, owners) lists every note of the company,
 &#x60;read_team&#x60; the notes of the orders of the caller&#x27;s team&#x27;s leads, otherwise those of the
 caller&#x27;s own leads; a note outside the scope is not listed. A read, never &#x60;204&#x60;. Gate
@@ -7976,6 +8017,11 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__8
+			},
 			{
 				name: 'order_id',
 				type: 'Query',
@@ -7985,17 +8031,69 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 				name: 'status',
 				type: 'Query',
 				schema: z
-					.enum([
-						'pending',
-						'dispatching',
-						'dispatch_failed',
-						'dispatched',
-						'in_transit',
-						'delivered',
-						'failed',
-						'withdrawn'
-					])
+					.array(
+						z.enum([
+							'pending',
+							'dispatching',
+							'dispatch_failed',
+							'dispatched',
+							'in_transit',
+							'delivered',
+							'failed',
+							'withdrawn'
+						])
+					)
 					.optional()
+			},
+			{
+				name: 'carrier',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'failure_reason',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'created_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'created_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'dispatched_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'dispatched_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'docket',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
 			},
 			{
 				name: 'cursor',
@@ -8017,7 +8115,17 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -8477,6 +8585,92 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/dispatch/consignment-notes/dispatches',
+		alias: 'postApiv1dispatchconsignmentNotesdispatches',
+		description: `Up to 100 notes, counted after de-duplication. Each goes through the same rule as
+&#x60;POST /dispatch/consignment-notes/{consignmentNoteId}/dispatch&#x60;, in its own transaction, and
+starts its own saga: &#x60;dispatched&#x60; counts the requests accepted, not goods already gone. A note the
+single call would refuse is skipped with that call&#x27;s code (&#x60;consignment_note_not_found&#x60;,
+&#x60;invalid_status_transition&#x60;, &#x60;dispatch_in_progress&#x60;, &#x60;missing_field&#x60;,
+&#x60;docket_number_too_long&#x60;, &#x60;docket_number_invalid_characters&#x60;, &#x60;invalid_consignment_note&#x60; for another
+docket on a note already dispatched), and a note that failed for no reason of its own is skipped as
+&#x60;internal_error&#x60; while the others go on.
+Retried with the same &#x60;X-Command-Id&#x60; it replays the stored answer. Gate
+&#x60;dispatch.consignment_notes.manage&#x60;.
+
+Answers: 400 &#x60;invalid_body&#x60;, &#x60;invalid_selection&#x60; (no notes, or one note with two dockets),
+&#x60;invalid_consignment_note_id&#x60;, &#x60;docket_number_required&#x60;, &#x60;too_many_consignment_notes&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkDispatchRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkDispatchResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -9580,6 +9774,144 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'get',
+		path: '/api/v1/inventory/batches',
+		alias: 'getApiv1inventorybatches',
+		description: `On the shared list grammar (ADR 0089): &#x60;sort&#x60; (default &#x60;expiry:asc&#x60;, soonest printed expiry first and the batches
+without one last; &#x60;quantity:desc&#x60;, most units on hand first; &#x60;received:desc&#x60;, newest batch first), then id; the
+answer&#x27;s &#x60;sort&#x60; is the one applied and a &#x60;cursor&#x60; of one sort is refused for another (&#x60;invalid_cursor&#x60;). Filters,
+all combining: &#x60;product_id&#x60;; &#x60;status&#x60; (ONE of &#x60;sellable&#x60;, &#x60;quarantined&#x60;, &#x60;expired&#x60;, &#x60;all&#x60;): &#x60;sellable&#x60; is a batch with a number and an MRP,
+inside the company&#x27;s expiry cut-off, &#x60;expired&#x60; a batch whose printed month is over, &#x60;quarantined&#x60; one holding
+units set apart; &#x60;has_stock&#x60;; &#x60;expiring_within_days&#x60; (the last sellable day is on or before the business day plus that many days, as on &#x60;GET /inventory/products&#x60;; batches already past it are included);
+&#x60;expiry_from&#x60; / &#x60;expiry_to&#x60; (inclusive); &#x60;maker&#x60; and &#x60;q&#x60; (starts-with, any case) over the manufacturer&#x27;s name and
+the batch number. The list is a walk of the sort&#x27;s index under the list scan budget (1,000 index rows a request):
+under a sparse filter a page may be short, even empty, with &#x60;has_more: true&#x60;; keep asking while &#x60;has_more&#x60; is
+true. Gate &#x60;inventory.stock.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__9
+			},
+			{
+				name: 'product_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['sellable', 'quarantined', 'expired', 'all']).optional()
+			},
+			{
+				name: 'has_stock',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'expiring_within_days',
+				type: 'Query',
+				schema: z.number().int().gte(0).lte(36500).optional()
+			},
+			{
+				name: 'expiry_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'expiry_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'maker',
+				type: 'Query',
+				schema: z.string().min(1).max(100).optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(1).max(100).optional()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListBatchRegisterResponse,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/inventory/batches/:batchId',
 		alias: 'getApiv1inventorybatchesBatchId',
 		description: `Requires &#x60;inventory.stock.read&#x60; OR &#x60;inventory.stock.manage&#x60;.
@@ -10116,6 +10448,139 @@ key is landed.
 	},
 	{
 		method: 'get',
+		path: '/api/v1/inventory/movements',
+		alias: 'getApiv1inventorymovements',
+		description: `On the shared list grammar (ADR 0089): &#x60;sort&#x60; (default &#x60;occurred:desc&#x60;, newest first; &#x60;occurred:asc&#x60;, oldest first),
+then id; the answer&#x27;s &#x60;sort&#x60; is the one applied and a &#x60;cursor&#x60; of one sort is refused for another (&#x60;invalid_cursor&#x60;).
+Filters, all combining: &#x60;type&#x60; (repeat for several); &#x60;product_id&#x60;; &#x60;batch_id&#x60;; &#x60;occurred_from&#x60; / &#x60;occurred_to&#x60;
+(the company&#x27;s business days, both inclusive). The list is a walk of an index under the list scan budget (1,000
+index rows a request): under a sparse filter a page may be short, even empty, with &#x60;has_more: true&#x60;; keep asking
+while &#x60;has_more&#x60; is true. Gate &#x60;inventory.stock.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__10
+			},
+			{
+				name: 'type',
+				type: 'Query',
+				schema: z
+					.array(
+						z.enum([
+							'inbound',
+							'outbound',
+							'adjustment',
+							'reservation',
+							'release',
+							'quarantine',
+							'release_quarantine',
+							'write_off',
+							'return_to_maker'
+						])
+					)
+					.optional()
+			},
+			{
+				name: 'product_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'batch_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'occurred_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'occurred_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListMovementRegisterResponse,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/inventory/product-categories',
 		alias: 'getApiv1inventoryproductCategories',
 		description: `Requires &#x60;inventory.catalog.read&#x60; OR &#x60;inventory.catalog.manage&#x60;.
@@ -10287,16 +10752,33 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 Returns the caller&#x27;s company products: the ACTIVE ones by default, &#x60;?status&#x3D;inactive&#x60; for the
 inactive ones and &#x60;?status&#x3D;all&#x60; for both (products are never deleted, ADR 0073). The first page
 (no &#x60;cursor&#x60;) also carries &#x60;status_counts&#x60;.
-The order is fixed: newest first, (created_at, id) DESC, keyset
-paginated with &#x60;cursor&#x60; and &#x60;page_size&#x60;; there is no &#x60;sort&#x60;
-parameter. Every item carries its stock totals and earliest expiry
+On the shared list grammar (ADR 0089): &#x60;sort&#x60; (default &#x60;created:desc&#x60;, newest first), then id. The
+other orders are &#x60;name:asc&#x60; (case and outer spaces ignored), &#x60;on_hand:desc&#x60;, &#x60;on_hand:asc&#x60;,
+&#x60;nearest_expiry:asc&#x60; (medicines with nothing to expire last) and &#x60;stock_value:desc&#x60;. The stock orders
+read a projection of the batches that follows a stock change by a moment; the figures on each row are
+live. A read that spends the list scan budget before the page fills answers a short page with
+&#x60;has_more&#x60; and a &#x60;next_cursor&#x60;. The
+answer&#x27;s &#x60;sort&#x60; is the one applied and a &#x60;cursor&#x60; of one sort is refused for another. Keyset
+paginated with &#x60;cursor&#x60; and &#x60;page_size&#x60;.
+Every item carries its stock totals and earliest expiry
 (see &#x60;ProductDto&#x60;), read in the same statement as the page. Filters
 narrow the result set and combine with AND. &quot;Today&quot; is the current
 UTC date; a batch is expired when its expiry date is today or
 earlier.
+
+Refusals this list adds to the shared ones: 400 &#x60;invalid_status_filter&#x60; (&#x60;status&#x60; is not active,
+inactive or all); &#x60;invalid_missing_filter&#x60; (a &#x60;missing&#x60; value that names no gap); &#x60;invalid_query&#x60; (a
+&#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; holding the NUL character, or a &#x60;category&#x60;, &#x60;low_stock&#x60;,
+&#x60;quarantined&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in
+&#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60;).
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__8
+			},
 			{
 				name: 'cursor',
 				type: 'Query',
@@ -10315,12 +10797,12 @@ earlier.
 			{
 				name: 'dosage_form',
 				type: 'Query',
-				schema: z.string().optional()
+				schema: z.array(z.string().max(50)).max(25).optional()
 			},
 			{
 				name: 'manufacturer',
 				type: 'Query',
-				schema: z.string().optional()
+				schema: z.array(z.string().max(200)).max(25).optional()
 			},
 			{
 				name: 'search',
@@ -10330,7 +10812,7 @@ earlier.
 			{
 				name: 'category',
 				type: 'Query',
-				schema: z.string().max(64).optional()
+				schema: z.array(z.string().max(64)).max(25).optional()
 			},
 			{
 				name: 'low_stock',
@@ -10346,6 +10828,34 @@ earlier.
 				name: 'expiring_within_days',
 				type: 'Query',
 				schema: z.number().int().gte(0).lte(36500).optional()
+			},
+			{
+				name: 'schedule',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'gst_rate',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'hsn',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^[0-9]{1,8}$/)
+					.optional()
+			},
+			{
+				name: 'out_of_stock',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'own_brand',
+				type: 'Query',
+				schema: z.boolean().optional()
 			},
 			{
 				name: 'missing',
@@ -10377,7 +10887,17 @@ earlier.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_cursor&#x60; — a malformed cursor, or a cursor of another company; &#x60;invalid_query&#x60; — a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter); &#x60;invalid_missing_filter&#x60; — a &#x60;missing&#x60; value that names no gap; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -11293,6 +11813,160 @@ on what lands (batches waiting on a product key) are released by the Imports mod
 			{
 				status: 422,
 				description: `&#x60;inbox_payload_invalid&#x60;: &#x60;errors&#x60; names the member of the held payload`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/products/deactivations',
+		alias: 'postApiv1inventoryproductsdeactivations',
+		description: `Up to 200 &#x60;product_ids&#x60;, counted after de-duplication. Each goes through the same rule as
+&#x60;POST /inventory/products/{productId}/deactivate&#x60;, in its own transaction with its own event.
+One already inactive is skipped as &#x60;unchanged&#x60;, one not in the company as &#x60;product_not_found&#x60;.
+Retried with the same &#x60;X-Command-Id&#x60; it replays the stored answer. Gate &#x60;inventory.catalog.manage&#x60;.
+
+Answers: 400 &#x60;invalid_body&#x60;, &#x60;invalid_selection&#x60; (no ids), &#x60;invalid_id&#x60;, &#x60;too_many_products&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkProductsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkProductsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/products/reactivations',
+		alias: 'postApiv1inventoryproductsreactivations',
+		description: `The reverse of &#x60;deactivations&#x60;, with the same limits, skip codes and answers. Gate
+&#x60;inventory.catalog.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkProductsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkProductsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -19039,7 +19713,7 @@ Gate &#x60;orders.payments.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__9
+				schema: sort__11
 			},
 			{
 				name: 'status',
@@ -28058,7 +28732,7 @@ account, &#x60;unapplied&#x60; &#x3D; all of it on account, &#x60;partly_applied
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__9
+				schema: sort__11
 			},
 			{
 				name: 'status',

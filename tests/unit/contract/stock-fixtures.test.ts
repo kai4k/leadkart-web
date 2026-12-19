@@ -21,7 +21,12 @@ const B = stockId(11);
 const page = (...items: unknown[]) => ({ items, has_more: false });
 
 const fixtures = [
-	['GET', '/api/v1/inventory/products', 200, page(stockProduct(1), stockProduct(2))],
+	[
+		'GET',
+		'/api/v1/inventory/products',
+		200,
+		{ ...page(stockProduct(1), stockProduct(2)), sort: 'created:desc' }
+	],
 	['GET', '/api/v1/inventory/products', 200, EMPTY_STOCK_PAGE],
 	['GET', `/api/v1/inventory/products/${P}`, 200, stockProduct(1)],
 	['GET', `/api/v1/inventory/products/${P}`, 404, { error: 'not_found' }],

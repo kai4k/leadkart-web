@@ -5,7 +5,7 @@ import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
-import { stockBatch, stockId, stockProduct } from './helpers/stock-fixtures';
+import { stockBatch, stockId, stockPage, stockProduct } from './helpers/stock-fixtures';
 import {
 	fakeChallan,
 	fakeDebitNote,
@@ -310,7 +310,7 @@ test.describe('Purchase writes', () => {
 				method: 'GET',
 				path: `${INV}/products`,
 				status: 200,
-				body: listOf(stockProduct(PRODUCT))
+				body: stockPage(stockProduct(PRODUCT))
 			},
 			{
 				method: 'GET',
@@ -752,7 +752,12 @@ test.describe('Purchase writes', () => {
 				status: 201,
 				body: fakeCreatedNumber({ id: ORDER_ID, number: 'PO-0001' })
 			},
-			{ method: 'GET', path: `${INV}/products`, status: 200, body: listOf(stockProduct(PRODUCT)) }
+			{
+				method: 'GET',
+				path: `${INV}/products`,
+				status: 200,
+				body: stockPage(stockProduct(PRODUCT))
+			}
 		]);
 		await page.goto('/purchase/orders');
 		await page.getByRole('button', { name: 'New order' }).first().click();
