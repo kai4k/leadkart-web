@@ -1,7 +1,8 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { fakeConsignmentNote } from '../support/fake/playwright';
+import { BulkDispatchResponse } from '../../src/lib/api/generated/openapi-zod';
+import { fake, fakeConsignmentNote } from '../support/fake/playwright';
 
 /**
  * The consignment notes list on the shared list frame: Go's filters, sorts and search, and bulk mark dispatched
@@ -64,10 +65,10 @@ test.beforeEach(async () => {
 			method: 'POST',
 			path: BULK,
 			status: 200,
-			body: {
+			body: fake(BulkDispatchResponse, {
 				dispatched: 1,
 				skipped: [{ consignment_note_id: noteId(2), code: 'dispatch_in_progress' }]
-			}
+			})
 		}
 	]);
 });

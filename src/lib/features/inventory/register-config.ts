@@ -12,7 +12,7 @@ import type { RegisterColumn } from '#lib/components/data/register.ts';
 import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { formatDate, formatDateTime } from '#lib/utils/format.ts';
-import { isUuid } from './filter-fields';
+import { isUuid } from '#lib/utils/uuid.ts';
 import type { BatchRegisterUrlFilters, MovementRegisterUrlFilters } from './register-view-models';
 import type { BatchRegisterRow, MovementRegisterRow } from './schemas';
 import { batchName, batchStatus, goText, MOVEMENT_OPTIONS, movementLine } from './view-models';

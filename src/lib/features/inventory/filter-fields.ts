@@ -3,6 +3,7 @@
  * lists (schedule and GST rate filter by id); dosage forms and makers are typed.
  */
 import type { FilterBarField, FilterBarOption } from '#lib/components/data/index.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 import { goText, isProductMissingFilter, PRODUCT_MISSING_FILTERS } from './view-models';
 
 /** The choices read when the bar is opened. */
@@ -51,8 +52,6 @@ export function productFilterFields({
 	];
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isUuid = (value: string) => UUID.test(value);
 const isTrue = (value: string) => value === 'true';
 
 /**

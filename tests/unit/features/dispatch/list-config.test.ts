@@ -2,6 +2,8 @@
  * The consignment notes list (W3 lists, row L11): every filter and sort is Go's, the view is Go's `status`, typed text
  * and people never reach the URL, and "Mark dispatched" is offered for many notes in the pending view only.
  */
+import { BulkDispatchResponse } from '#lib/api/generated/openapi-zod.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
@@ -127,7 +129,9 @@ describe('bulk mark dispatched', () => {
 	});
 
 	it('POSTs one docket per note with its command id', async () => {
-		const f = vi.fn().mockResolvedValue(json({ dispatched: 1, skipped: [] }));
+		const f = vi
+			.fn()
+			.mockResolvedValue(json(fake(BulkDispatchResponse, { dispatched: 1, skipped: [] })));
 		vi.stubGlobal('fetch', f);
 		await bulkDispatch([{ consignment_note_id: U(1), docket_number: 'DKT-1' }], 'cmd-1');
 		expect(call(f).url.pathname).toBe('/api/v1/dispatch/consignment-notes/dispatches');

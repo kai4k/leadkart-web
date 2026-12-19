@@ -1,6 +1,8 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { BulkProductsResponse } from '../../src/lib/api/generated/openapi-zod';
+import { fake } from '../support/fake/playwright';
 import {
 	CATALOG_LOOKUPS,
 	STOCK_MANAGE,
@@ -89,7 +91,10 @@ test.describe('Stock list', () => {
 				method: 'POST',
 				path: `${PRODUCTS}/deactivations`,
 				status: 200,
-				body: { changed: 1, skipped: [{ product_id: stockId(2), code: 'internal_error' }] }
+				body: fake(BulkProductsResponse, {
+					changed: 1,
+					skipped: [{ product_id: stockId(2), code: 'internal_error' }]
+				})
 			}
 		]);
 		await open(page, '/inventory/medicines');

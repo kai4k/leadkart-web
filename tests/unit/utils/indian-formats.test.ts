@@ -118,7 +118,7 @@ describe('GSTIN and PAN together (tenant_test.go)', () => {
 	});
 });
 
-const address = (over: Record<string, string> = {}) => ({
+const FORM_address = (over: Record<string, string> = {}) => ({
 	street: '123 MG Road, Block A',
 	city: 'Bangalore',
 	district: 'Bangalore Urban',
@@ -128,7 +128,7 @@ const address = (over: Record<string, string> = {}) => ({
 	...over
 });
 describe('the postal address (postaladdress_test.go)', () => {
-	it('the accepted address passes', () => expect(checkAddress(address())).toEqual({}));
+	it('the accepted address passes', () => expect(checkAddress(FORM_address())).toEqual({}));
 	it.each([
 		['street blank', { street: '' }, { street: 'required' }],
 		['street long', { street: 'X'.repeat(201) }, { street: 'too_long' }],
@@ -144,12 +144,12 @@ describe('the postal address (postaladdress_test.go)', () => {
 		['pincode 7 digits', { pincode: '1234567' }, { pincode: 'invalid_pincode' }],
 		['pincode alpha', { pincode: '12345A' }, { pincode: 'invalid_pincode' }]
 	])('%s', (_name, over, expected) => {
-		expect(checkAddress(address(over))).toEqual(expected);
+		expect(checkAddress(FORM_address(over))).toEqual(expected);
 	});
 	it('the limits are the boundary: 200 / 80 / 4 pass', () => {
 		expect(
 			checkAddress(
-				address({
+				FORM_address({
 					street: 'X'.repeat(200),
 					city: 'X'.repeat(80),
 					district: 'X'.repeat(80),
@@ -161,14 +161,14 @@ describe('the postal address (postaladdress_test.go)', () => {
 	});
 	it('lengths count UTF-8 bytes, as Go does', () => {
 		const e = String.fromCharCode(0xe9); // two bytes
-		expect(checkAddress(address({ city: e.repeat(41) }))).toEqual({ city: 'too_long' }); // 82 bytes
-		expect(checkAddress(address({ city: e.repeat(40) }))).toEqual({}); // 80 bytes
+		expect(checkAddress(FORM_address({ city: e.repeat(41) }))).toEqual({ city: 'too_long' }); // 82 bytes
+		expect(checkAddress(FORM_address({ city: e.repeat(40) }))).toEqual({}); // 80 bytes
 	});
 	it('a wholly blank address (street, city, pincode) is "not declared": Go skips it', () => {
-		expect(checkAddress(address({ street: '', city: '', pincode: '' }))).toEqual({});
+		expect(checkAddress(FORM_address({ street: '', city: '', pincode: '' }))).toEqual({});
 	});
 	it('surrounding whitespace is trimmed first, as Go does', () => {
-		expect(checkAddress(address({ street: '  x  ', pincode: ' 560001 ' }))).toEqual({});
+		expect(checkAddress(FORM_address({ street: '  x  ', pincode: ' 560001 ' }))).toEqual({});
 	});
 });
 

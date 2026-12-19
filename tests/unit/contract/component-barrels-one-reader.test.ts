@@ -89,8 +89,11 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		]
 	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
-	// the register layout of a list: the catalogue until the accounts lists adopt it (W3 lists plans 4 and 6)
-	'data:ListRegister': { file: 'data/ListRegister.svelte', readers: [DEV] },
+	// the register layout of a list: Stock's medicines, batches and movements (W3 lists plan 6), and the catalogue
+	'data:ListRegister': {
+		file: 'data/ListRegister.svelte',
+		readers: ['src/lib/features/inventory/**', DEV]
+	},
 	'data:EditableCell': {
 		file: 'data/EditableCell.svelte',
 		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
