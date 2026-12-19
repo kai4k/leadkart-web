@@ -108,8 +108,8 @@ const lines = () => lineRows('payment-allocations');
 describe('record receipt sheet', () => {
 	it('a token posts order_id and no applications, under its own title', async () => {
 		open({ earmarkOrderId: id(9) });
-		expect(document.body.textContent).toContain('Record token');
-		expect(document.body.textContent).toContain('The order takes this as its token in a moment.');
+		expect(document.body.textContent).toContain('Record advance');
+		expect(document.body.textContent).toContain('The order takes this as its advance in a moment.');
 		expect(lines()).toHaveLength(0);
 		amount('500');
 		await submit(() => expect(sentTo('recordReceipt')).toHaveLength(1));
@@ -256,7 +256,9 @@ describe('record receipt sheet', () => {
 		amount('500');
 		world.rejects.recordReceipt = refused(409, { error: 'order_not_awaiting_token' });
 		await submit(() =>
-			expect(document.body.textContent).toContain('This order is no longer waiting for its token.')
+			expect(document.body.textContent).toContain(
+				'This order is no longer waiting for its advance.'
+			)
 		);
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});

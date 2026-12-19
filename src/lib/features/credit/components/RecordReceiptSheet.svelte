@@ -112,9 +112,9 @@
 	bind:open
 	{onOpenChange}
 	size="lg"
-	title={token ? 'Record token' : 'Record receipt'}
+	title={token ? 'Record advance' : 'Record receipt'}
 	description={token
-		? 'The money the customer paid to hold this order.'
+		? "The money the customer paid as this order's advance."
 		: 'Money received from a customer, and the bills it settles.'}
 	submitLabel="Record receipt"
 	schema={receiptFormSchema}
@@ -232,7 +232,7 @@
 			/>
 		</div>
 		{#if token}
-			<p class="text-muted-foreground text-sm">The order takes this as its token in a moment.</p>
+			<p class="text-muted-foreground text-sm">The order takes this as its advance in a moment.</p>
 		{:else if form.values.customer_lead_id}
 			<OpenBillsSettlement
 				{owing}

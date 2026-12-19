@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import {
+	advanceTray,
+	dispatchGateTray,
+	nextOrderAction,
+	orderStones
+} from '#lib/features/orders/advance.ts';
+import { formatMoney } from '#lib/utils/format.ts';
+
+type Order = Parameters<typeof nextOrderAction>[0];
+const advance = (over: Partial<NonNullable<Order['advance']>> = {}) => ({
+	mode: 'fixed' as const,
+	required_paise: 50_000,
+	paid_paise: 0,
+	met: false,
+	waived: false,
+	...over
+});
+const none = advance({ mode: 'none', required_paise: 0, met: true });
+const order = (state: Order['state'], over: Partial<Order> = {}): Order => ({
+	state,
+	stock_state: 'none',
+	advance: none,
+	...over
+});
+const keys = (o: Order) => orderStones(o).map((s) => s.key);
+
+describe('orderStones', () => {
+	it('no advance due skips the Advance paid stone', () => {
+		expect(keys(order('quotation_approved'))).not.toContain('token_paid');
+		expect(keys(order('confirmed', { advance: undefined }))).not.toContain('token_paid');
+	});
+
+	it('an advance due keeps the Advance paid stone', () => {
+		const stones = orderStones(order('quotation_approved', { advance: advance() }));
+		expect(stones.map((s) => s.key)).toContain('token_paid');
+		expect(stones.find((s) => s.key === 'token_paid')?.label).toBe('Advance paid');
+	});
+
+	it('an order that stood on or passed the stone keeps it', () => {
+		expect(keys(order('token_paid'))).toContain('token_paid');
+		const passed = order('packed', { advance: advance({ required_paise: 0, paid_paise: 100 }) });
+		expect(keys(passed)).toContain('token_paid');
+	});
+});
+
+describe('nextOrderAction', () => {
+	it('Record advance while the advance is short', () => {
+		expect(nextOrderAction(order('quotation_approved', { advance: advance() }))).toEqual({
+			key: 'advance',
+			label: 'Record advance'
+		});
+	});
+
+	it('Confirm order when no advance is due', () => {
+		expect(nextOrderAction(order('quotation_approved'))).toEqual({
+			key: 'confirm',
+			label: 'Confirm order'
+		});
+		expect(nextOrderAction(order('quotation_approved', { advance: undefined }))?.key).toBe(
+			'confirm'
+		);
+	});
+
+	it('a short advance at token_paid disables Confirm and never offers Record advance', () => {
+		const short = order('token_paid', { advance: advance({ paid_paise: 20_000 }) });
+		expect(nextOrderAction(short)).toEqual({
+			key: 'confirm',
+			label: 'Confirm order',
+			disabledReason: `The advance recorded is short: ${formatMoney(20_000)} of ${formatMoney(50_000)}`
+		});
+		const met = order('token_paid', { advance: advance({ paid_paise: 50_000, met: true }) });
+		expect(nextOrderAction(met)?.disabledReason).toBeUndefined();
+	});
+
+	it('Pack is disabled until the stock is held', () => {
+		for (const stock_state of ['awaiting', 'short', 'none'] as const) {
+			expect(nextOrderAction(order('confirmed', { stock_state }))?.disabledReason).toBe(
+				'Pack waits until the stock is held.'
+			);
+		}
+		expect(nextOrderAction(order('confirmed', { stock_state: 'held' }))).toEqual({
+			key: 'pack',
+			label: 'Pack order'
+		});
+	});
+
+	it('the rest of the journey', () => {
+		expect(nextOrderAction(order('packed'))?.key).toBe('invoice');
+		expect(nextOrderAction(order('delivered'))?.key).toBe('complete');
+		expect(nextOrderAction(order('invoiced'))).toBeNull();
+	});
+});
+
+describe('advanceTray', () => {
+	it('says what was received of what is due, amber while short', () => {
+		expect(
+			advanceTray(order('quotation_approved', { advance: advance({ paid_paise: 20_000 }) }))
+		).toEqual({
+			line: `Advance ${formatMoney(20_000)} of ${formatMoney(50_000)} received`,
+			tone: 'warning'
+		});
+		const met = advance({ paid_paise: 50_000, met: true });
+		expect(advanceTray(order('confirmed', { advance: met }))?.tone).toBe('neutral');
+	});
+
+	it('any amount names no sum due', () => {
+		const any = advance({ mode: 'any_amount', required_paise: 1, paid_paise: 500, met: true });
+		expect(advanceTray(order('token_paid', { advance: any }))?.line).toBe(
+			`Any advance received: ${formatMoney(500)}`
+		);
+	});
+
+	it('says who waived it and why', () => {
+		const waived = {
+			...order('confirmed', { advance: advance({ met: true, waived: true }) }),
+			credit_override: {
+				by_membership_id: 'm',
+				by_name: 'Asha Rao',
+				reason: 'old customer',
+				at: '2026-11-12T10:40:00Z'
+			}
+		};
+		expect(advanceTray(waived)?.waived).toMatch(/^Waived by Asha Rao: old customer \(.+\)$/);
+	});
+
+	it('nothing when no advance is due', () => {
+		expect(advanceTray(order('confirmed'))).toBeNull();
+		expect(advanceTray(order('confirmed', { advance: undefined }))).toBeNull();
+	});
+});
+
+describe('dispatchGateTray', () => {
+	const gate = {
+		rule: 'full_payment' as const,
+		met: false,
+		needed_paise: 90_000,
+		counted_paise: 30_000,
+		cheques_in_hand_paise: 0
+	};
+
+	it('words the shortfall by the rule', () => {
+		expect(dispatchGateTray({ state: 'invoiced', dispatch_gate: gate })).toBe(
+			`Dispatch waits for full payment: ${formatMoney(60_000)} due`
+		);
+		expect(
+			dispatchGateTray({ state: 'invoiced', dispatch_gate: { ...gate, rule: 'advance_met' } })
+		).toBe(`Dispatch waits for the advance: ${formatMoney(60_000)} due`);
+	});
+
+	it('says nothing when met, absent, or past invoiced', () => {
+		expect(dispatchGateTray({ state: 'invoiced', dispatch_gate: { ...gate, met: true } })).toBe(
+			null
+		);
+		expect(dispatchGateTray({ state: 'invoiced' })).toBeNull();
+		expect(dispatchGateTray({ state: 'delivered', dispatch_gate: gate })).toBeNull();
+	});
+});

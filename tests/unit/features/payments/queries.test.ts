@@ -250,7 +250,7 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 			'clear',
 			q.clearChequeMutation,
 			gw.clearCheque,
-			'Cheque cleared. An order waiting for its token moves on in a moment.',
+			'Cheque cleared. An order waiting for its advance moves on in a moment.',
 			true,
 			false
 		],

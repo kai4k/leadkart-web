@@ -11,7 +11,6 @@ import type {
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
-import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -185,12 +184,6 @@ const roundOffRow = (paise: number | undefined): TableFooterRow[] =>
 /** Where the supply is made, from the record's place-of-supply code (Go always names it, BFF 5k): the state's name. */
 export const placeOfSupplyText = (record: { place_of_supply: string }): string =>
 	stateText(record.place_of_supply);
-
-/** Who let the order past a credit hold, why and when: "Asha Rao: a long-standing customer (12 Nov, 4:10 pm)". */
-export const creditOverrideText = (
-	o: NonNullable<OrderDto['credit_override']>,
-	when: string
-): string => `${o.by_name ? `${o.by_name}: ` : ''}${o.reason} (${when})`;
 
 /** The invoice's HSN summary (the GSTR-1 table 12), from the rows Go stored with it: UQC and quantity included. */
 export const TAX_SUMMARY_COLUMNS: readonly TableColumn[] = [
@@ -484,48 +477,6 @@ const ORDER_STATE_VARIANT: Record<OrderState, BadgeVariant> = {
 	cancelled: 'danger'
 };
 export const orderStateVariant = (s: OrderState): BadgeVariant => ORDER_STATE_VARIANT[s];
-
-/** Go's journey after approval, in order. */
-const JOURNEY: ReadonlyArray<OrderState> = [
-	'quotation_approved',
-	'token_paid',
-	'confirmed',
-	'packed',
-	'invoiced',
-	'dispatched',
-	'delivered',
-	'complete'
-];
-
-/** The stones of the order stepper. A cancelled order shows its journey pending and a Cancelled stone in error. */
-export const orderStones = (state: OrderState): Stone<OrderState>[] =>
-	// an order being dispatched stands on the Dispatched stone, which says so until the saga settles
-	journeyStones(
-		JOURNEY,
-		state === 'dispatching' ? 'dispatched' : state,
-		(s) =>
-			s === 'dispatched' && state === 'dispatching'
-				? ORDER_STATE_LABEL[state]
-				: ORDER_STATE_LABEL[s],
-		'cancelled'
-	);
-
-export type OrderActionKey = 'token' | 'confirm' | 'pack' | 'invoice' | 'complete';
-
-const NEXT: Partial<Record<OrderState, { key: OrderActionKey; label: string }>> = {
-	quotation_approved: { key: 'token', label: 'Record token' },
-	token_paid: { key: 'confirm', label: 'Confirm order' },
-	confirmed: { key: 'pack', label: 'Pack order' },
-	packed: { key: 'invoice', label: 'Generate invoice' },
-	delivered: { key: 'complete', label: 'Complete order' }
-};
-
-/**
- * The ONE primary action of an order in this state. Dispatch and delivery belong to the Dispatch app (a consignment
- * note moves an invoiced order on), so an invoiced or dispatched order has none here. Go still decides: a state the
- * screen shows stale is a 409 the caller reads.
- */
-export const nextOrderAction = (state: OrderState) => NEXT[state] ?? null;
 
 export interface OrderActions {
 	cancel: boolean;

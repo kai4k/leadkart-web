@@ -351,6 +351,13 @@ describe('what the order waits for by event', () => {
 	const withToken = (over: Record<string, unknown>) =>
 		fakeOrder({
 			...order('quotation_approved'),
+			advance: {
+				mode: 'percent',
+				required_paise: 50_000,
+				paid_paise: 0,
+				met: false,
+				waived: false
+			},
 			token: {
 				kind: 'receipt',
 				receipt_id: U(40),
@@ -367,7 +374,7 @@ describe('what the order waits for by event', () => {
 	it('says it is taking the token, and says no amount is final', () => {
 		q.order = ready(withToken({}));
 		render();
-		expect(section('progress')?.textContent ?? target.textContent).toContain('Taking the token…');
+		expect(section('progress')?.textContent ?? target.textContent).toContain('Taking the advance…');
 		expect(section('paid-waiting')).not.toBeNull();
 		expect(section('paid')).toBeNull();
 		expect(target.querySelector('[data-testid="order-progress"]')).not.toBeNull();
@@ -380,9 +387,9 @@ describe('what the order waits for by event', () => {
 		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
 		q.order = ready(withToken({}));
 		render();
-		expect(buttonNamed(/Record token/)).toBeUndefined();
+		expect(buttonNamed(/Record advance/)).toBeUndefined();
 		expect(target.querySelector('[data-testid="token-waiting"]')?.textContent).toContain(
-			'Taking the token…'
+			'Taking the advance…'
 		);
 	});
 
@@ -487,7 +494,7 @@ describe('what the order waits for by event', () => {
 		];
 		render();
 		expect(section('payments')?.textContent).toContain('RCT-0007');
-		expect(section('payments')?.textContent).toContain('Token of its order');
+		expect(section('payments')?.textContent).toContain('Advance of its order');
 	});
 
 	it("loads the order's receipts past the first page", () => {

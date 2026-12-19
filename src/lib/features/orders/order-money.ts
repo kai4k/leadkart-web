@@ -37,8 +37,8 @@ export function orderWait(o: WaitFacts, readsInvoices: boolean): OrderWait | nul
 }
 
 const WAITING: Readonly<Record<OrderWait, string>> = {
-	token: 'Taking the token…',
-	applying: 'Setting the token against the invoice…',
+	token: 'Taking the advance…',
+	applying: 'Setting the advance against the invoice…',
 	stock: 'Releasing stock…',
 	settlement: "Settling the customer's money…",
 	receivable: "Opening the invoice's balance…"

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { journeyStones } from '#lib/utils/journey-stones.ts';
 import { stageStones } from '#lib/features/leads/view-models.ts';
-import { orderStones } from '#lib/features/orders/view-models.ts';
+import { orderStones } from '#lib/features/orders/advance.ts';
 
 type K = 'a' | 'b' | 'c' | 'gone' | 'draft';
 const JOURNEY: readonly K[] = ['a', 'b', 'c'];
@@ -39,11 +39,14 @@ describe('journeyStones', () => {
 describe('leads and orders share it', () => {
 	it('a lost lead and a cancelled order end on an error stone', () => {
 		expect(stageStones('lost').at(-1)).toEqual({ key: 'lost', label: 'Lost', state: 'error' });
-		expect(orderStones('cancelled').at(-1)).toMatchObject({ key: 'cancelled', state: 'error' });
+		expect(orderStones({ state: 'cancelled' }).at(-1)).toMatchObject({
+			key: 'cancelled',
+			state: 'error'
+		});
 	});
 
 	it('a draft order (not yet on the journey) has no stone current and no error stone', () => {
-		const stones = orderStones('quotation_draft');
+		const stones = orderStones({ state: 'quotation_draft' });
 		expect(stones.every((s) => s.state === 'pending')).toBe(true);
 		expect(stones.some((s) => s.key === 'cancelled')).toBe(false);
 	});

@@ -60,23 +60,20 @@
 		CREDIT_NOTE_COLUMNS,
 		creditNoteFooter,
 		creditNoteRows,
-		creditOverrideText,
 		LINE_TABLE_COLUMNS,
 		lineTableFooter,
 		lineTableRows,
-		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
 		orderStateVariant,
-		orderStones,
 		orderPaid,
 		placeOfSupplyText,
 		TAX_SUMMARY_COLUMNS,
 		taxSummaryRows,
-		recordTitle,
-		type OrderActionKey
+		recordTitle
 	} from '../view-models';
-	import { creditReasonLine } from '../credit-copy';
+	import { nextOrderAction, orderStones, type OrderActionKey } from '../advance';
+	import { creditOverrideText, creditReasonLine } from '../credit-copy';
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteSheet from './CreditNoteSheet.svelte';
 	import OrderMoney from './OrderMoney.svelte';
@@ -191,7 +188,7 @@
 	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
 
 	function act(key: OrderActionKey) {
-		if (key === 'token') dialog = 'token';
+		if (key === 'advance') dialog = 'token';
 		else if (key === 'pack') dialog = 'pack';
 		else if (key === 'confirm') confirm.mutate({ id });
 		else if (key === 'invoice') makeInvoice.mutate({ id });
@@ -276,8 +273,8 @@
 
 <QueryState query={detail} noun="order" notFound="This order is no longer available to you.">
 	{#snippet children(order)}
-		{@const next = nextOrderAction(order.state)}
-		{@const stones = orderStones(order.state)}
+		{@const next = nextOrderAction(order)}
+		{@const stones = orderStones(order)}
 		{@const more = orderActions(order.state)}
 		<DetailPane
 			testId="order-detail"
@@ -479,9 +476,9 @@
 					<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
 				{/if}
 			{/if}
-			{#if next && (next.key === 'token' ? canRecord : canManage)}
-				{#if next.key === 'token' && wait === 'token'}
-					<!-- a token is being taken: a second one would be a second receipt -->
+			{#if next && (next.key === 'advance' ? canRecord : canManage)}
+				{#if next.key === 'advance' && wait === 'token'}
+					<!-- an advance is being taken: a second one would be a second receipt -->
 					<span class="caption text-muted-foreground" data-testid="token-waiting">
 						{orderWaitText(wait)}
 					</span>

@@ -98,7 +98,7 @@
 				moving={waiting}
 				stalled={r.stalled}
 				canRetry={canRecord}
-				waiting="The order takes this money as its token in a moment."
+				waiting="The order takes this money as its advance in a moment."
 				error={again.error}
 				errorFallback="The receipt could not be sent again. Try again."
 			/>

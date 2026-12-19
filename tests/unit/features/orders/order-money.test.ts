@@ -106,8 +106,8 @@ describe('orderWait', () => {
 
 describe('the words and the stall', () => {
 	it('says what each wait is for, as a thing still happening', () => {
-		expect(orderWaitText('token')).toBe('Taking the token…');
-		expect(orderWaitText('applying')).toBe('Setting the token against the invoice…');
+		expect(orderWaitText('token')).toBe('Taking the advance…');
+		expect(orderWaitText('applying')).toBe('Setting the advance against the invoice…');
 		expect(orderWaitText('stock')).toBe('Releasing stock…');
 		expect(orderWaitText('settlement')).toBe("Settling the customer's money…");
 		expect(orderWaitText('receivable')).toBe("Opening the invoice's balance…");

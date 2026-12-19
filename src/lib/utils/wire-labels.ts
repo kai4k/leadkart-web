@@ -16,7 +16,7 @@ export const LEAD_STAGE_LABEL = {
 export const ORDER_STATE_LABEL = {
 	quotation_draft: 'Quote draft',
 	quotation_approved: 'Quote approved',
-	token_paid: 'Token paid',
+	token_paid: 'Advance paid',
 	confirmed: 'Confirmed',
 	packed: 'Packed',
 	invoiced: 'Invoiced',

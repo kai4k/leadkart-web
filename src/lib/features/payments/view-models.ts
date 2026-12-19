@@ -399,7 +399,7 @@ export function allocationTargets(
 		...tokenOrders
 			.map((o) => ({
 				order_id: o.id,
-				label: `Token for ${o.number_display}`,
+				label: `Advance for ${o.number_display}`,
 				owed_paise: Math.max(o.grand_total_paise - (promised[o.id] ?? 0), 0),
 				kind: 'token' as const
 			}))
@@ -414,7 +414,7 @@ export function allocationLabel(
 	a: Pick<ChequeDto['allocations'][number], 'order_number' | 'invoice_number'>
 ): string {
 	if (a.invoice_number) return `Invoice ${a.invoice_number}`;
-	return a.order_number ? `Token for ${a.order_number}` : 'Order';
+	return a.order_number ? `Advance for ${a.order_number}` : 'Order';
 }
 
 /**

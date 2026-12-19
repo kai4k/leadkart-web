@@ -154,7 +154,7 @@ export function receiptState(
 ): { label: string; variant: BadgeVariant } {
 	if (r.cancelled_at) return { label: 'Cancelled', variant: 'danger' };
 	if (r.earmark === 'pending') return { label: 'Waiting', variant: 'warning' };
-	if (r.earmark === 'held') return { label: 'Token', variant: 'info' };
+	if (r.earmark === 'held') return { label: 'Advance', variant: 'info' };
 	if (r.on_account_paise > 0)
 		return { label: `On account ${formatMoney(r.on_account_paise)}`, variant: 'info' };
 	return { label: 'Applied', variant: 'success' };
@@ -163,7 +163,7 @@ export function receiptState(
 /** Why a token went back to the customer's account, as Go says it (`earmark_reason`). */
 const RELEASED: Readonly<Record<NonNullable<ReceiptRow['earmark_reason']>, string>> = {
 	order_cancelled: 'The order was cancelled. The money is on account.',
-	token_already_recorded: 'The order already had a token. The money is on account.',
+	token_already_recorded: 'The order already had an advance. The money is on account.',
 	order_not_awaiting_token: 'The order had moved on. The money is on account.',
 	receipt_cancelled: 'The receipt was cancelled.'
 };
@@ -171,8 +171,8 @@ const RELEASED: Readonly<Record<NonNullable<ReceiptRow['earmark_reason']>, strin
 /** What a receipt that is, or was, the token of an order says about it; nothing for money that was never one. */
 export function earmarkText(r: Pick<ReceiptRow, 'earmark' | 'earmark_reason'>): string | null {
 	if (r.earmark === 'pending') return 'Waiting for its order';
-	if (r.earmark === 'held') return 'Token of its order';
-	if (r.earmark === 'applied') return 'Token, set against the invoice';
+	if (r.earmark === 'held') return 'Advance of its order';
+	if (r.earmark === 'applied') return 'Advance, set against the invoice';
 	if (r.earmark === 'released') return r.earmark_reason ? RELEASED[r.earmark_reason] : null;
 	return null;
 }
@@ -183,7 +183,7 @@ export const MONEY_CHOICE_LABEL: Readonly<Record<MoneyChoice, string>> = {
 	refund: 'Refund it now'
 };
 export const ORDER_CHOICE_LABEL: Readonly<Record<OrderChoice, string>> = {
-	keep: 'Keep the order without a token',
+	keep: 'Keep the order without an advance',
 	back_to_quotation: 'Send the order back to its quotation',
 	cancel_order: 'Cancel the order too'
 };
@@ -202,5 +202,5 @@ export function orderEffectText(effect: OrderEffect): string {
 	if (effect.status === 'pending') return 'Changing the order…';
 	if (effect.order_state === 'cancelled') return 'The order was cancelled.';
 	if (effect.order_state?.startsWith('quotation_')) return 'The order went back to its quotation.';
-	return 'The order stays without a token.';
+	return 'The order stays without an advance.';
 }

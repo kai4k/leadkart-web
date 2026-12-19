@@ -137,7 +137,7 @@ describe('the token of an order', () => {
 		['cancel_order', 'Cancel the order too']
 	])('offers only what Go offers and sends %s once chosen', async (value, label) => {
 		open();
-		expect(radio('Keep the order without a token')).toBeUndefined();
+		expect(radio('Keep the order without an advance')).toBeUndefined();
 		expect(document.querySelector('[role="radio"][aria-checked="true"]')).toBeNull();
 		reason('Wrong customer');
 		choose(label);

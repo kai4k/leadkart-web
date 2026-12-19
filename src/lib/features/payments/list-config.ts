@@ -28,7 +28,7 @@ const RECEIPT_SORT: ListSortSpec = {
 
 const STATUSES = [
 	{ value: 'pending', label: 'Waiting for its order' },
-	{ value: 'held', label: 'Token of an order' },
+	{ value: 'held', label: 'Advance of an order' },
 	{ value: 'unapplied', label: 'All on account' },
 	{ value: 'partly_applied', label: 'Partly applied' },
 	{ value: 'applied', label: 'Applied' },
