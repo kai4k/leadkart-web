@@ -1,14 +1,12 @@
 /**
  * The public share link: whoever holds the token gets the PDF, signed in or not. No session: no cookie is read or
- * written (hooks skip the refresh under /d/) and Go is called with a plain fetch, so no Authorization or tenant header
- * can travel. The only thing forwarded is the client address, which Go rate-limits by. Never cached, never indexed,
+ * written (hooks skip the refresh under /d/) and the Go call (go.ts `fetchSharedDocument`) sends no Authorization or tenant
+ * header. The only thing forwarded is the client address, which Go rate-limits by. Never cached, never indexed,
  * and the token never leaves as a referrer.
  */
 import type { RequestHandler } from './$types';
-import { setClientAddress } from '#lib/server/client-address.ts';
-import { config } from '#lib/server/config.ts';
+import { fetchSharedDocument } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
-import { upstreamTimeout } from '#lib/server/proxy.ts';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const PRIVATE = { 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' };
@@ -35,21 +33,11 @@ function answer(upstream: Response): Response {
 	return new Response(upstream.body, { headers });
 }
 
-export const GET: RequestHandler = async ({ params, request, getClientAddress }) => {
-	if (!TOKEN.test(params.token)) return gone();
-	const headers = new Headers();
-	setClientAddress(headers, getClientAddress, request);
-	const timeout = upstreamTimeout(request.signal, config.UPSTREAM_TIMEOUT_MS);
+export const GET: RequestHandler = async (event) => {
+	if (!TOKEN.test(event.params.token)) return gone();
 	try {
-		const upstream = await fetch(`${config.GO_API_URL}/api/v1/shared-documents/${params.token}`, {
-			redirect: 'manual',
-			signal: timeout.signal,
-			headers
-		});
-		return answer(upstream);
+		return answer(await fetchSharedDocument(event.params.token, event));
 	} catch {
 		return unavailable();
-	} finally {
-		timeout.headersReceived();
 	}
 };

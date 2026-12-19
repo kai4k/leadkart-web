@@ -367,11 +367,9 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/scope.ts#readOperatorScope': 'The operator scope that fingerprint covers.'
 	},
 	'd/[token]/+server.ts': {
-		'src/lib/server/client-address.ts#setClientAddress':
-			'Forwards the client address: Go rate-limits the public route by it.',
-		'src/lib/server/config.ts#config': 'Upstream base URL and timeout.',
-		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.',
-		'src/lib/server/proxy.ts#upstreamTimeout': 'Gives up on a silent Go; pure.'
+		'src/lib/server/go.ts#fetchSharedDocument':
+			'The one GET to Go, with no session: the client address and nothing else (go.ts).',
+		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.'
 	}
 };
 
@@ -728,10 +726,10 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// New (W1 documents): GET only; two path shapes, else 404 without a call; session, Sec-Fetch-Site and the ctx
 	// fingerprint checked before the one goFetch; no cookie written; no-store. Read in full after prettier.
 	'open/[...path]/+server.ts': '0b64645a1cda9136b0c949aa',
-	// New (W1 documents, public share link): GET only; the token shape is checked before any call; plain fetch to
-	// config.GO_API_URL with x-forwarded-for only; no cookie read or written; no-store, noindex, no-referrer.
+	// New (W1 documents, public share link): GET only; the token shape is checked before any call; the call to
+	// Go through go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; no-store, noindex, no-referrer.
 	// Read in full after prettier.
-	'd/[token]/+server.ts': '5d52a8da53f5310922c70657'
+	'd/[token]/+server.ts': '36f8cc0f60bbf73482da1396'
 };
 
 /**

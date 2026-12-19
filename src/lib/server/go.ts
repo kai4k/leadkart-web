@@ -17,7 +17,7 @@
  *
  * Per CLAUDE.md rule 6 + the BFF cookie-auth ADR.
  */
-import { error, redirect, type Cookies } from '@sveltejs/kit';
+import { error, redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { getRequestEvent } from '$app/server';
 import { z } from 'zod';
 import {
@@ -27,7 +27,7 @@ import {
 } from '../api/errors.ts';
 import { isAuthExpired, refreshSession } from './auth-refresh.ts';
 import { config } from './config.ts';
-import { currentClientAddress, FORWARDED_FOR_HEADER } from './client-address.ts';
+import { currentClientAddress, FORWARDED_FOR_HEADER, setClientAddress } from './client-address.ts';
 import {
 	ACCESS_COOKIE,
 	clearImpersonation,
@@ -393,4 +393,26 @@ export async function readGoFailure(
 /** Go's `errors: { field: [msg] }` as a flat `{ field: msg }` for `fail(422, { errors })`. */
 export function flattenGoErrors(body: GoErrorBody): Record<string, string> {
 	return flattenFieldErrors(body.errors);
+}
+
+/**
+ * The one Go call with no session: the public share link (`/d/<token>`). No cookie is read, so no Authorization or
+ * tenant header can travel; only the client address, which Go rate-limits the route by. Throws when Go does not answer.
+ */
+export async function fetchSharedDocument(
+	token: string,
+	event: Pick<RequestEvent, 'request' | 'getClientAddress'>
+): Promise<Response> {
+	const headers = new Headers();
+	setClientAddress(headers, () => event.getClientAddress(), event.request);
+	const timeout = upstreamTimeout(event.request.signal, config.UPSTREAM_TIMEOUT_MS);
+	try {
+		return await fetch(`${config.GO_API_URL}/api/v1/shared-documents/${token}`, {
+			redirect: 'manual',
+			signal: timeout.signal,
+			headers
+		});
+	} finally {
+		timeout.headersReceived();
+	}
 }
