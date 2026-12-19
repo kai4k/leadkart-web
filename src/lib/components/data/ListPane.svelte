@@ -143,10 +143,11 @@
 			{#if action}{@render action()}{/if}
 		</div>
 		<!-- while rows are selected the bulk bar takes the toolbar's place in the same footprint (one row, no added height);
-			 on a phone the bar is the tab bar's and the toolbar stays -->
-		{#if selection && barInline}
+			 on a phone the bar is the tab bar's (it stays mounted here to claim that place) and the toolbar stays -->
+		{#if selection && selection.count > 0}
 			<BulkActionBar {selection} actions={bulkActions} class="static" announce={false} />
-		{:else if toolbar}
+		{/if}
+		{#if !barInline && toolbar}
 			{@render toolbar()}
 		{/if}
 	</header>
