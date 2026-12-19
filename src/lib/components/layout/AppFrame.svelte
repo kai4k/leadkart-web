@@ -115,7 +115,8 @@
 		};
 	}
 
-	const pane = 'min-h-0 min-w-0 overflow-y-auto';
+	// positioned, so what is absolute inside a pane (a visually hidden span) scrolls with it, never the screen
+	const pane = 'relative min-h-0 min-w-0 overflow-y-auto';
 	const onePaneHidden = '@max-pane-2/app-frame:hidden';
 </script>
 

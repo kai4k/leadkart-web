@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { fake } from '../support/fake/playwright.ts';
 import { DistributionRulesDto } from '#lib/api/generated/contract/crm.ts';
 
@@ -49,4 +50,16 @@ test('without the manage permission the rules are read only', async ({ page }) =
 	await page.goto('/leads/rules');
 	await expect(page.getByRole('heading', { name: 'Distribution rules' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save rules' })).toHaveCount(0);
+});
+
+test.describe('Distribution rules: the screen fits', () => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
+			await admin(page, ['crm.leads.assign', 'crm.distribution_rules.manage']);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await page.goto('/leads/rules');
+			await page.getByRole('button', { name: 'Add territory rule' }).click();
+			await screen.expectScreen(page, page.getByRole('heading', { name: 'Distribution rules' }));
+		});
+	}
 });

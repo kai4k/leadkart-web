@@ -5,6 +5,7 @@
 	 */
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import SectionFrame from '#lib/layouts/SectionFrame.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
@@ -23,12 +24,14 @@
 	);
 </script>
 
-<div class="stack stack-relaxed">
-	<PageHeader
-		title="Distribution rules"
-		description="Who a new lead goes to. Rules are tried from the top; the first that fits takes the lead."
-	/>
-	<SectionNav items={views} label={LEADS_NAV_LABEL} />
+<PageHeader
+	title="Distribution rules"
+	description="Who a new lead goes to. Rules are tried from the top; the first that fits takes the lead."
+/>
+<SectionFrame title="Distribution rules">
+	{#snippet nav()}
+		<SectionNav items={views} label={LEADS_NAV_LABEL} />
+	{/snippet}
 	<QueryState {query} noun="distribution rules">
 		{#snippet children(rules)}
 			{#if canEdit}
@@ -38,4 +41,4 @@
 			{/if}
 		{/snippet}
 	</QueryState>
-</div>
+</SectionFrame>
