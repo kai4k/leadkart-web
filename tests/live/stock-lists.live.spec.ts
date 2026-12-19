@@ -53,11 +53,12 @@ test('the Stock and Dispatch lists sort, filter and bulk-change on Go', async ({
 		const { noteId } = await openConsignmentNote(calls, made, 'lists');
 		const productId = made.productId!;
 		const name = liveName('lists-product');
-		const q = encodeURIComponent(name);
+		// Go reads a medicine search from `search` (a batch number from `q`): an unread parameter is ignored, not refused
+		const search = encodeURIComponent(name);
 
 		// ── medicines ──
 		for (const sort of PRODUCT_SORTS) {
-			const answer = await read(`/api/v1/inventory/products?sort=${sort}&q=${q}`);
+			const answer = await read(`/api/v1/inventory/products?sort=${sort}&search=${search}`);
 			expect(answer.sort, `products sort=${sort}`).toBe(sort);
 		}
 		const rate = (await read(`/api/v1/inventory/products/${productId}`)).gst_rate_bps;
@@ -69,12 +70,13 @@ test('the Stock and Dispatch lists sort, filter and bulk-change on Go', async ({
 				async () =>
 					rows(
 						await read(
-							`/api/v1/inventory/products?q=${q}&dosage_form=Tablet&hsn=30049099&gst_rate=${rateId}`
+							`/api/v1/inventory/products?search=${search}&dosage_form=Tablet&hsn=30049099&gst_rate=${rateId}`
 						)
 					).map((p) => p.id),
 				SETTLE
 			)
-			.toContain(productId);
+			// the run's name is its own: anything else in the answer means the search was not applied
+			.toEqual([productId]);
 
 		// ── batches and movements, company-wide ──
 		for (const sort of BATCH_SORTS) {
