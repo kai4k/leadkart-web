@@ -214,6 +214,15 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /tenants/{tenantId}/drug-licences needs identity.tenants.view.
+	tenantLicences: {
+		href: '/settings/tenant/licences',
+		label: 'Drug licences',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.identityTenantsView),
+		hidden: true
+	},
 	// Go: GET /company/bank-accounts needs company_settings.read (or orders.cheques.reconcile, for the deposit slip picker).
 	tenantBankAccounts: {
 		href: '/settings/tenant/bank-accounts',
@@ -941,6 +950,7 @@ export const APPS: readonly App[] = [
 		routes: [
 			'tenantSettings',
 			'tenantRules',
+			'tenantLicences',
 			'tenantBankAccounts',
 			'tenantGstRates',
 			'companyImport',

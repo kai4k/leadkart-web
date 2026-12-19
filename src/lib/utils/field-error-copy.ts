@@ -30,6 +30,8 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_pan: 'form.errors.panInvalid',
 	invalid_drug_licence: 'form.errors.drugLicenceInvalid',
 	invalid_phone: 'form.errors.phoneInvalid',
+	// a drug licence that would end before it starts
+	before_valid_from: 'form.errors.beforeValidFrom',
 	// a member's mobile another current member of the company holds (409 `errors{mobile: [mobile_taken]}`, lane OW)
 	mobile_taken: 'form.errors.mobileTaken',
 	// a reminder moved to a time that has passed (422 `due_in_past`, put on the time field by its gateway)

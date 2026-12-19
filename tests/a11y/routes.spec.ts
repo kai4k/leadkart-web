@@ -53,6 +53,7 @@ import {
 	fakeApproval,
 	fakeEmailChangeRequest,
 	fakeBankAccount,
+	fakeDrugLicence,
 	fakeCheque,
 	fakeChequeLegal,
 	fakeConsignmentNote,
@@ -1781,6 +1782,38 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/bank-accounts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company drug licences', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['identity.tenants.view', 'identity.tenants.update']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}/drug-licences`,
+					status: 200,
+					body: {
+						items: [
+							fakeDrugLicence(
+								{ valid_from: '2026-04-01', active: true, status: 'active' },
+								{ seed: 'a11y-drug-licence', include: [] }
+							)
+						],
+						has_more: false
+					}
+				}
+			]);
+			await page.goto('/settings/tenant/licences');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

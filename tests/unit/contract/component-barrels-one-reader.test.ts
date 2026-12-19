@@ -22,8 +22,14 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'form:CheckboxGroup': {
 		file: 'form/CheckboxGroup.svelte',
-		// the companies of a person to reset (Team, People) and the cheques of a deposit slip (Payments)
-		readers: ['src/lib/features/account-recovery/**', 'src/lib/features/payments/**', DEV]
+		// the companies of a person to reset (Team, People), the cheques of a deposit slip (Payments) and the forms of
+		// a drug licence (Settings)
+		readers: [
+			'src/lib/features/account-recovery/**',
+			'src/lib/features/payments/**',
+			'src/lib/features/tenant/**',
+			DEV
+		]
 	},
 	// few apps' fields (first-load task, 2026-12-10): in the barrel, every app that reads it for a text field loaded them
 	'form:MfaCodeField': {
@@ -187,7 +193,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'data:RowActionsMenu': {
 		file: 'data/RowActionsMenu.svelte',
-		readers: ['src/lib/features/inventory/**'] // Stock (batches)
+		readers: ['src/lib/features/inventory/**', 'src/lib/features/tenant/**'] // Stock (batches)
 	}
 };
 

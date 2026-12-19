@@ -113,6 +113,10 @@ const CODES = [
 	'credit_override_denied',
 	'customer_account_not_found',
 	'version_conflict',
+	// drug licences (Settings)
+	'drug_licence_limit',
+	'drug_licence_version_conflict',
+	'drug_licence_not_found',
 	// receivables: the cheque register (Go cheques_http.go, deposit_slips_http.go, helpers.go)
 	'invalid_date',
 	'cheque_allocation_fixed',
