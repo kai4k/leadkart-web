@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	orderStatus,
+	orderMoving,
 	orderWait,
 	orderWaitStalled,
 	orderWaitText,
@@ -101,6 +102,25 @@ describe('orderWait', () => {
 			stock_release: { requested_at: '2026-12-01T10:00:00Z', stalled: false }
 		});
 		expect(orderWait(o, false)).toBe('token');
+	});
+});
+
+describe('orderMoving', () => {
+	const stock = (state: 'awaiting' | 'held' | 'short') => ({
+		state,
+		stalled: false,
+		shortfalls: []
+	});
+
+	it('keeps reading while the stock is still being reserved', () => {
+		const awaiting = settled({ stock: stock('awaiting') });
+		expect(orderMoving(awaiting, false)).toBe(true);
+		expect(orderStatus(awaiting)).not.toBe(orderStatus(settled({ stock: stock('held') })));
+	});
+
+	it('stops once the stock is held or short', () => {
+		expect(orderMoving(settled({ stock: stock('held') }), false)).toBe(false);
+		expect(orderMoving(settled({ stock: stock('short') }), false)).toBe(false);
 	});
 });
 

@@ -12,7 +12,7 @@ import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { ConflictError, isApiError, ValidationError } from '#lib/api/errors.ts';
 import * as api from './api';
-import { orderStatus, orderWait } from './order-money';
+import { orderMoving, orderStatus } from './order-money';
 import type {
 	CustomerAccountRow,
 	ListOrdersParams,
@@ -114,7 +114,7 @@ export const setCustomerAccountMutation = () =>
 
 /**
  * One order, read again while it waits for an event (its token, its stock, its money's settlement, its invoice's
- * balance: `orderWait`), and when the wait ends the lists and the money it moved are read again.
+ * balance: `orderMoving`), and when the wait ends the lists and the money it moved are read again.
  * `readsInvoices` is whether the caller would see the invoice's balance (the wait for it is theirs to watch).
  */
 export function orderQuery(getId: () => string, readsInvoices: () => boolean = () => false) {
@@ -123,7 +123,7 @@ export function orderQuery(getId: () => string, readsInvoices: () => boolean = (
 		queryKey: ordersKeys.order,
 		read: (id, signal) => api.getOrder(id, signal),
 		statusOf: orderStatus,
-		isMoving: (o) => o !== undefined && orderWait(o, readsInvoices()) !== null,
+		isMoving: (o) => o !== undefined && orderMoving(o, readsInvoices()),
 		onSettle: (qc, o) => {
 			for (const queryKey of [
 				ordersKeys.orderLists(),
