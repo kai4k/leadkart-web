@@ -18,18 +18,25 @@
 		/** a visible name above the value, when the surrounding text does not give one */
 		label?: string;
 		testId?: string;
+		/** the value as shown, when it reads better grouped (set smaller, to stay on one line); Copy always takes `value` */
+		display?: string;
 		/** how to hand it over and how long it lasts: the tray's text */
-		children: Snippet;
+		children?: Snippet;
 	};
-	let { value, copyLabel, label, testId, children }: Props = $props();
+	let { value, copyLabel, label, testId, display, children }: Props = $props();
 </script>
 
 <div class="stack stack-relaxed" role="status">
-	<Alert variant="tray" tone="neutral">{@render children()}</Alert>
+	{#if children}<Alert variant="tray" tone="neutral">{@render children()}</Alert>{/if}
 	<div class="stack stack-tight">
 		{#if label}<span class="caption text-muted-foreground">{label}</span>{/if}
-		<div class="cluster material-trough rounded-md px-3 py-2">
-			<code class="body-lg font-mono break-all select-all" data-testid={testId}>{value}</code>
+		<div class="material-trough flex items-center justify-between gap-2 rounded-md px-3 py-2">
+			<code
+				class={[display ? 'body-sm' : 'body-lg', 'min-w-0 font-mono wrap-anywhere select-all']}
+				data-testid={testId}
+			>
+				{display ?? value}
+			</code>
 			<CopyButton {value} label={copyLabel} />
 		</div>
 	</div>

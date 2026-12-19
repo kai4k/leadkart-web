@@ -5,4 +5,5 @@
  */
 export { default as ProfileForm } from './components/ProfileForm.svelte';
 export { default as ChangePasswordForm } from './components/ChangePasswordForm.svelte';
+export { default as TwoStepCard } from './components/TwoStepCard.svelte';
 export { default as SessionsList } from './components/SessionsList.svelte';

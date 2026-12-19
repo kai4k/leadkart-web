@@ -41,6 +41,17 @@ export function canLiftSuspension(p: PersonDto): boolean {
 }
 
 /**
+ * LeadKart staff is who holds an ACTIVE membership in the operator's own (platform) company: Go lets only a super user
+ * act on another staff member's sign-in (`insufficient_rank`).
+ */
+export function isStaffPerson(
+	memberships: readonly Pick<PersonMembership, 'tenant_id' | 'status'>[],
+	platformTenantId: string | undefined
+): boolean {
+	return memberships.some((m) => m.tenant_id === platformTenantId && m.status === 'active');
+}
+
+/**
  * The companies whose login LeadKart staff may reset for this person: a login is (company, email) (ADR 0079 amendment,
  * 2026-12-09), so the reset lists the person's current memberships (Active or switched off; a leaver's is not one),
  * each by its membership id and company name; a switched-off one says so.

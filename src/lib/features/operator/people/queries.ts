@@ -92,6 +92,16 @@ export function liftGlobalSuspensionMutation() {
 	});
 }
 
+export function resetPersonMfaMutation() {
+	return createResourceMutation({
+		fn: ({ id, reason }: { id: string; reason: string }) => api.resetPersonMfa(id, reason),
+		writes: ({ id }, person) => [[peopleKeys.detail(id), person]],
+		invalidate: () => [],
+		successToast: 'Two-step sign-in reset',
+		ownStepUp: true
+	});
+}
+
 // ── LeadKart staff's credential actions on a person (ADR 0078) ──
 
 /**

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
+import { fakeAccessToken } from './helpers/fake-jwt';
 import { signInAsTier } from './helpers/sign-in';
 import {
 	listMockCalls,
@@ -8,6 +9,7 @@ import {
 	registerMock
 } from './helpers/mock';
 import { fake, fakePerson, fakeSearchPersonHit } from '../support/fake/playwright';
+import { StepUpResponse } from '../../src/lib/api/generated/contract/auth';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 
 /**
@@ -335,4 +337,53 @@ test.describe('People search after sign-out', () => {
 		expect(after.slice(before).filter((c) => c.path === '/api/v1/search')).toEqual([]);
 		expect(after.slice(before).some((c) => c.query.includes(SECRET))).toBe(false);
 	});
+});
+
+test('a two-step reset outside the step-up window asks for a code, then resets', async ({
+	page
+}) => {
+	await resetMock();
+	await signInAsOperator(page);
+	const enrolled = { ...PERSON_AAA, mfa_enrolled: true };
+	const persons = `/api/v1/platform/persons/${PERSON_AAA.id}`;
+	const reset = { method: 'POST', path: `${persons}/mfa-resets` } as const;
+	await registerMocks([
+		searchHit(PERSON_AAA),
+		{ method: 'GET', path: persons, status: 200, body: enrolled },
+		{ method: 'GET', path: `${persons}/memberships`, status: 200, body: { memberships: [] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [], has_more: false }
+		},
+		{ ...reset, status: 403, body: { error: 'step_up_required' } },
+		{
+			method: 'POST',
+			path: '/api/v1/auth/step-up',
+			status: 200,
+			body: fake(StepUpResponse, {
+				access_token: fakeAccessToken({ is_super_user: true }),
+				access_token_expires_at: new Date(Date.now() + 900_000).toISOString()
+			})
+		}
+	]);
+	await openPerson(page, /Alice Anderson/);
+	await page.getByRole('button', { name: 'Reset two-step sign-in' }).click();
+
+	const dialog = page.getByRole('alertdialog', { name: 'Reset two-step sign-in' });
+	await dialog.getByRole('textbox', { name: /reason/i }).fill('Lost their phone');
+	const confirm = dialog.getByRole('button', { name: 'Reset two-step sign-in' });
+	await confirm.click();
+	const code = dialog.locator('input[name="step_up_code"]');
+	await expect(code).toBeVisible();
+	await expect(dialog.getByText('You cannot reset')).toHaveCount(0);
+
+	await registerMocks([{ ...reset, status: 200, body: PERSON_AAA }]);
+	await code.fill('123456');
+	await confirm.click();
+	await expect(dialog).toBeHidden();
+	const calls = await listMockCalls();
+	expect(calls.filter((c) => c.path === '/api/v1/auth/step-up')).toHaveLength(1);
+	expect(calls.filter((c) => c.path === reset.path)).toHaveLength(2);
 });

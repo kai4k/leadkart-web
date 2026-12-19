@@ -12,7 +12,7 @@ import {
 } from '@playwright/test';
 import { asRecord, scopeContextIn, type Api } from './api.ts';
 import { COMPANY } from './company.ts';
-import { ownClient, sharedPrefix, signIn, sessionState, test } from './helpers.ts';
+import { nextOwnCode, ownClient, sharedPrefix, signIn, sessionState, test } from './helpers.ts';
 import { inOwnContext } from './session.ts';
 
 export { COMPANY };
@@ -75,9 +75,23 @@ export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
 	const reason = page.getByRole('dialog', { name: /^Enter / });
 	await reason.getByLabel(/^Reason/).selectOption({ label: 'Customer support request' });
 	await reason.getByLabel(/^Details/).fill('live suite');
-	await reason.getByRole('button', { name: 'Enter company' }).click();
+	const enter = reason.getByRole('button', { name: 'Enter company' });
+	await enter.click();
+	await confirmItsYou(page, enter, page.getByRole('heading', { level: 1, name }));
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/**
+ * The "Confirm it's you" code a dialog asks when the session's step-up is more than 5 minutes old: waits for the
+ * dialog to either ask or let the click through (`arrived`), and answers with the running file's person's next code.
+ */
+export async function confirmItsYou(page: Page, submit: Locator, arrived: Locator): Promise<void> {
+	const field = page.getByTestId('step-up');
+	await expect(field.or(arrived).first()).toBeVisible();
+	if (!(await field.isVisible())) return;
+	await field.getByRole('textbox').fill(await nextOwnCode());
+	await submit.click();
 }
 
 /** Companies, with `name` open beside the list (page state: no id in the address bar). */
@@ -101,16 +115,20 @@ export async function impersonate(page: Page, name = COMPANY): Promise<Record<st
 	await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 	await page.getByRole('textbox', { name: /reason/i }).fill('live suite: impersonation check');
 	await page.getByLabel(/duration/i).fill('15');
-	const [created] = await Promise.all([
-		page.waitForResponse(
-			(r) =>
-				r.request().method() === 'POST' &&
-				new URL(r.url()).pathname === '/api/v1/platform/impersonation/sessions'
-		),
-		page.getByRole('button', { name: /start impersonation/i }).click()
-	]);
+	const start = page.getByRole('button', { name: /start impersonation/i });
+	const banner = page.getByRole('region', { name: 'Impersonation session' });
+	// a 403 is the ask for a code (`confirmItsYou`): the answer wanted is the one after it
+	const answered = page.waitForResponse(
+		(r) =>
+			r.request().method() === 'POST' &&
+			new URL(r.url()).pathname === '/api/v1/platform/impersonation/sessions' &&
+			r.status() !== 403
+	);
+	await start.click();
+	await confirmItsYou(page, start, banner);
+	const created = await answered;
 	await page.waitForURL(/\/home$/);
-	await expect(page.getByRole('region', { name: 'Impersonation session' })).toBeVisible();
+	await expect(banner).toBeVisible();
 	return asRecord(await created.json());
 }
 

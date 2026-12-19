@@ -34,6 +34,32 @@ const SESSION_COOKIES = [
 ];
 
 describe('mintSession', () => {
+	it('steps a staff session up at the BFF and keeps the new access token', async () => {
+		const answer = (status: number, cookies: string[], location?: string) => {
+			const headers = new Headers(location ? { location } : {});
+			for (const c of cookies) headers.append('set-cookie', c);
+			return new Response(null, { status, headers });
+		};
+		const send = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(
+				answer(303, ['lk_mfa=challenge; Path=/; Max-Age=600'], '/signin/verify')
+			)
+			.mockResolvedValueOnce(answer(303, SESSION_COOKIES, '/home'))
+			.mockResolvedValueOnce(answer(403, []))
+			.mockResolvedValueOnce(answer(204, ['lk_access=stepped.up.tok; Path=/; Max-Age=600']));
+		const codes = ['111111', '222222', '333333'];
+		const state = await mintSession(BASE, CREDENTIALS, CLIENT, send, () =>
+			Promise.resolve(codes.shift()!)
+		);
+		const [url, init] = send.mock.calls[3]!;
+		expect(url).toBe(`${BASE}/api/auth/step-up`);
+		expect(init?.body).toBe(JSON.stringify({ code: '333333' }));
+		expect(init?.headers).toMatchObject({ 'x-csrf-token': 'c5rf', origin: BASE });
+		expect(state.cookies.find((c) => c.name === 'lk_access')?.value).toBe('stepped.up.tok');
+		expect(state.cookies.map((c) => c.name)).toContain('lk_refresh');
+	});
+
 	it("posts the sign-in form to the app's own action, with the Origin Kit checks and the test's client address", async () => {
 		const send = signedIn();
 		await mintSession(BASE, CREDENTIALS, CLIENT, send as unknown as typeof fetch);

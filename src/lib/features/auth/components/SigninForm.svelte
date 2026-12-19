@@ -41,7 +41,8 @@
 		'session_replaced',
 		'temporary_password_expired',
 		// ADR 0079: the company choice after the password ran out (or was used): sign in again
-		'company_choice_expired'
+		'company_choice_expired',
+		'mfa_expired'
 	]);
 	let dismissed = $state(false);
 

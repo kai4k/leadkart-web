@@ -3,6 +3,9 @@
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { auditReasonField } from '#lib/api/request-schema.ts';
 	import { FormDialog, NumberInput, TextareaField } from '#lib/components/form/index.ts';
+	import { createStepUp } from '#lib/features/auth/index.ts';
+	import StepUpField from '#lib/components/form/StepUpField.svelte';
+	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { startImpersonationMutation } from '../queries';
 	// Type-only; deliberately bypasses the tenants barrel to avoid a cycle
 	// (tenants barrel -> CompaniesApp -> impersonation -> ImpersonateModal -> tenants).
@@ -20,13 +23,21 @@
 	// Opens the session, then the page follows the BFF to the company (its Home); a refusal is shown in the form.
 	const start = startImpersonationMutation();
 
+	// Go asks a fresh second factor to start a session: the field shows on its refusal, then the start is sent again.
+	const stepUp = createStepUp();
+	useResetOnChange(() => open, stepUp);
+
 	async function onSubmit(values: z.output<typeof impersonateFormSchema>) {
 		// Opened only with a tenant; a missing one is a no-op, never a request without a target.
 		if (!tenant) return;
-		await start.mutateAsync({
+		const request = {
 			target_tenant_id: tenant.id,
 			reason: values.reason,
 			duration_minutes: values.duration_minutes
+		};
+		await stepUp.watch(async () => {
+			if (stepUp.needed) await stepUp.submit(stepUp.code);
+			await start.mutateAsync(request);
 		});
 	}
 </script>
@@ -41,6 +52,7 @@
 	schema={impersonateFormSchema}
 	initial={() => ({ reason: '', duration_minutes: 30 })}
 	{onSubmit}
+	says={stepUp.says}
 	formId="impersonate-form"
 >
 	{#snippet fields(form)}
@@ -68,5 +80,6 @@
 			}
 			error={form.errors.duration_minutes}
 		/>
+		<StepUpField {stepUp} />
 	{/snippet}
 </FormDialog>

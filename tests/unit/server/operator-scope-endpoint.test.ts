@@ -8,6 +8,9 @@ const goFetch = vi.hoisted(() => vi.fn());
 const setOperatorScope = vi.hoisted(() => vi.fn());
 const assertCsrf = vi.hoisted(() => vi.fn((): Response | null => null));
 const endHeldImpersonation = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const stepUp = vi.hoisted(() => vi.fn());
+
+vi.mock('#lib/server/auth-refresh.ts', () => ({ stepUp }));
 
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
 vi.mock('#lib/server/go.ts', () => ({ goFetch, endHeldImpersonation }));
@@ -461,5 +464,79 @@ describe('POST /api/operator/scope: a scope the cookie code refuses to sign', ()
 			expect(text).not.toContain(value);
 		}
 		spy.mockRestore();
+	});
+});
+
+describe('POST /api/operator/scope: the second factor', () => {
+	const MFA = { required: false, enrolled: true, step_up_at: null };
+	const operator = (
+		mfa: { step_up_at?: string | null; required?: boolean; enrolled?: boolean } = {}
+	) => loadCapabilities.mockResolvedValue({ ...PLATFORM, mfa: { ...MFA, ...mfa } });
+	beforeEach(() => {
+		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
+		stepUp.mockResolvedValue({ ok: true });
+	});
+
+	it('another company without a fresh step-up answers step_up_required', async () => {
+		operator({ step_up_at: new Date(Date.now() - 6 * 60_000).toISOString() });
+		expect(await json(await post())).toMatchObject({
+			status: 403,
+			body: { error: 'step_up_required' }
+		});
+		expect(setOperatorScope).not.toHaveBeenCalled();
+		expect(stepUp).not.toHaveBeenCalled();
+	});
+
+	it('asks again just before Go window closes, so the two clocks cannot cause a second prompt', async () => {
+		operator({ step_up_at: new Date(Date.now() - (4 * 60_000 + 45_000)).toISOString() });
+		expect(await json(await post())).toMatchObject({ body: { error: 'step_up_required' } });
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('a step-up of the last five minutes is enough', async () => {
+		operator({ step_up_at: new Date(Date.now() - 60_000).toISOString() });
+		expect((await post()).status).toBe(200);
+		expect(stepUp).not.toHaveBeenCalled();
+	});
+
+	it('a code steps up then enters', async () => {
+		operator();
+		stepUp.mockImplementation(() => {
+			expect(setOperatorScope).not.toHaveBeenCalled();
+			return Promise.resolve({ ok: true });
+		});
+		expect((await post({ body: { slug: 'acme', reason: REASON, code: '123456' } })).status).toBe(
+			200
+		);
+		expect(stepUp).toHaveBeenCalledWith(expect.anything(), '123456');
+		expect(setOperatorScope).toHaveBeenCalledTimes(1);
+	});
+
+	it('a refused code is answered as Go said it and enters nothing', async () => {
+		operator();
+		const refusal = { error: 'mfa_code_invalid', attempts_left: 2 };
+		stepUp.mockResolvedValue({ ok: false, response: Response.json(refusal, { status: 403 }) });
+		expect(
+			await json(await post({ body: { slug: 'acme', reason: REASON, code: '000000' } }))
+		).toEqual({ status: 403, body: refusal });
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('own company needs none', async () => {
+		operator();
+		goFetch.mockResolvedValue(
+			Response.json({ tenants: [{ ...TENANT, id: PLATFORM.tenant_id, slug: 'platform' }] })
+		);
+		expect((await post({ body: { slug: 'platform' } })).status).toBe(200);
+	});
+
+	it('unenrolled in optional (required=false, enrolled=false) enters without a code', async () => {
+		operator({ required: false, enrolled: false });
+		expect((await post()).status).toBe(200);
+	});
+
+	it('required and unenrolled is asked', async () => {
+		operator({ required: true, enrolled: false });
+		expect((await post()).status).toBe(403);
 	});
 });

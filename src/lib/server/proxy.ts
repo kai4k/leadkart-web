@@ -70,6 +70,8 @@ const TOKEN_ENDPOINTS = new Set([
 	'v1/auth/login/companies',
 	'v1/auth/login/company',
 	'v1/auth/company-switches',
+	// the step-up answers a new access token: /api/auth/step-up keeps it in the cookie
+	'v1/auth/step-up',
 	// the second step of a sign-in (F7 review M-1): the BFF's own server routes own these, never the browser
 	'v1/auth/login/mfa',
 	'v1/auth/login/mfa/enrolment',

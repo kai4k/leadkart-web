@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api, ApiAnswer, Method } from '../../live/api.ts';
-import { enrolRoster, ensureStaffRole, retireRoster, type Connect } from '../../live/enrolment.ts';
+import {
+	enrolRoster,
+	ensureStaffRole,
+	mfaSecretFor,
+	retireRoster,
+	signInToGo,
+	type Connect
+} from '../../live/enrolment.ts';
 import { FILE_PERSON, STAFF_ROLES, type StaffRole, type StaffRoster } from '../../live/people.ts';
-import { fakeRole } from '../../support/fake/vitest.ts';
+import { MfaSecretResponse } from '#lib/api/generated/contract/auth.ts';
+import { fake, fakeRole } from '../../support/fake/vitest.ts';
 
 /**
  * The live suite's writes for its people: the setup enrols one staff person per spec file through Go's public API, the
@@ -16,6 +24,10 @@ const RUN_STARTS = Date.UTC(2026, 10, 29, 10, 15, 0);
 const HOUR = 3_600_000;
 const ADMIN = { email: 'root@leadkart.local', password: 'Root-Password-1!' };
 const noSleep = { sleep: () => Promise.resolve(), now: () => RUN_STARTS };
+/** Go's code, as modelled: never a wait for a real 30 s step. */
+const CODE = '123456';
+const factor = { ...noSleep, totp: () => Promise.resolve(CODE) };
+const SECRET = 'JBSWY3DPEHPK3PXP';
 /** Go's level for the suite's roles: the least authority there is in the platform company. */
 const LEAST = 99;
 
@@ -27,12 +39,13 @@ interface Member {
 	mustChange: boolean;
 	roles: string[];
 	switchedOffFor?: string;
+	enrolled?: boolean;
 }
 /** Go's role, from the contract: a test names only the fields the suite reads (id, name, level, flags, permissions). */
 type Role = ReturnType<typeof fakeRole>;
 
 /** Go, as far as the suite uses it: sign-in, change-password, users, roles. Pages of two users, to prove the cursor. */
-function fakeGo() {
+function fakeGo(mode: 'optional' | 'required' = 'optional') {
 	let n = 0;
 	const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 	const members: Member[] = [
@@ -48,12 +61,23 @@ function fakeGo() {
 	const failing = new Set<string>();
 	const absent = new Set<string>(); // `METHOD path` -> a member Go does not know: 404 user_not_found
 	const gone = new Set<string>(); // `METHOD path` -> a route Go no longer has: 404 with no error code
+	const stepped = new Set<string>(); // access tokens a code stepped up
 
 	const ok = (body: unknown, status = 200): ApiAnswer => ({ status, body });
 	const refuse = (status: number, error: string): ApiAnswer => ({ status, body: { error } });
 	const who = (token?: string) => {
 		const s = token ? sessions.get(token) : undefined;
 		return s?.live ? members.find((m) => m.email === s.email) : undefined;
+	};
+
+	const open = (m: Member) => {
+		const access = `access-${sessions.size}-${m.email}`;
+		sessions.set(access, { email: m.email, live: true });
+		return {
+			access_token: access,
+			refresh_token: `refresh-${access}`,
+			must_change_password: m.mustChange
+		};
 	};
 
 	const connect: Connect = (token) => {
@@ -76,13 +100,20 @@ function fakeGo() {
 			if (key === 'POST /api/v1/auth/login') {
 				const m = members.find((x) => x.email === b.email && x.password === b.password);
 				if (!m || m.status !== 'active') return refuse(401, 'invalid_credentials');
-				const access = `access-${sessions.size}-${m.email}`;
-				sessions.set(access, { email: m.email, live: true });
-				return ok({
-					access_token: access,
-					refresh_token: `refresh-${access}`,
-					must_change_password: m.mustChange
-				});
+				if (mode === 'required') {
+					const error = m.enrolled ? 'mfa_required' : 'mfa_enrolment_required';
+					return { status: 403, body: { error, mfa_token: `mfa:${m.email}` } };
+				}
+				return ok(open(m));
+			}
+			if (path.startsWith('/api/v1/auth/login/mfa')) {
+				const m = members.find((x) => `mfa:${x.email}` === b.mfa_token)!;
+				if (path === '/api/v1/auth/login/mfa/enrolment')
+					return ok(fake(MfaSecretResponse, { secret: SECRET, otpauth_uri: 'otpauth://totp/x' }));
+				if (b.code !== CODE) return refuse(403, 'mfa_code_invalid');
+				if (path === '/api/v1/auth/login/mfa') return ok(open(m));
+				m.enrolled = true;
+				return ok({ recovery_codes: ['aaaaa-bbbbb'], session: open(m) });
 			}
 			if (key === 'POST /api/v1/auth/logout') {
 				const s = sessions.get(b.refresh_token!.replace(/^refresh-/, ''));
@@ -90,6 +121,14 @@ function fakeGo() {
 				return ok(null, 204);
 			}
 			if (!caller) return refuse(401, 'unauthorized');
+			if (key === 'POST /api/v1/auth/step-up') {
+				if (b.code !== CODE) return refuse(403, 'mfa_code_invalid');
+				const access = `stepped-${token}`;
+				sessions.get(token!)!.live = false;
+				sessions.set(access, { email: caller.email, live: true });
+				stepped.add(access);
+				return ok({ access_token: access });
+			}
 			if (key === 'POST /api/v1/auth/change-password') {
 				if (b.current_password !== caller.password) return refuse(401, 'invalid_credentials');
 				caller.password = b.new_password!;
@@ -166,6 +205,7 @@ function fakeGo() {
 
 	return {
 		connect,
+		stepped,
 		members,
 		roles,
 		sessions,
@@ -508,5 +548,70 @@ describe("the global teardown switches off the run's people", () => {
 		await expect(
 			enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep)
 		).rejects.toThrow(/route is gone/);
+	});
+});
+
+describe('where Go requires a second factor', () => {
+	it('signInToGo enrols on mfa_enrolment_required, then types the code it enrolled', async () => {
+		const go = fakeGo('required');
+		const first = await signInToGo(go.connect, ADMIN.email, ADMIN.password, factor);
+		expect(go.calls).toEqual([
+			'POST /api/v1/auth/login',
+			'POST /api/v1/auth/login/mfa/enrolment',
+			'POST /api/v1/auth/login/mfa/enrolment/confirmation',
+			'POST /api/v1/auth/step-up'
+		]);
+		expect(mfaSecretFor(ADMIN.email)).toBe(SECRET);
+		expect(first.refresh).toContain(ADMIN.email);
+
+		go.calls.length = 0;
+		await signInToGo(go.connect, ADMIN.email, ADMIN.password, factor);
+		expect(go.calls).toEqual([
+			'POST /api/v1/auth/login',
+			'POST /api/v1/auth/login/mfa',
+			'POST /api/v1/auth/step-up'
+		]);
+	});
+
+	it('a person this run did not enrol is named, never a secret', async () => {
+		const go = fakeGo('required');
+		go.member(ADMIN.email)!.enrolled = true;
+		await expect(signInToGo(go.connect, ADMIN.email, ADMIN.password, factor)).rejects.toThrow(
+			/root@leadkart\.local has a second factor this run did not enrol/
+		);
+	});
+
+	it('a code step already used is typed again once, with the next', async () => {
+		const go = fakeGo('required');
+		const totp = vi.fn(() => Promise.resolve(CODE)).mockResolvedValueOnce('000000');
+		await signInToGo(go.connect, ADMIN.email, ADMIN.password, { ...noSleep, totp });
+		expect(
+			go.calls.filter((c) => c === 'POST /api/v1/auth/login/mfa/enrolment/confirmation')
+		).toHaveLength(2);
+	});
+
+	it('a scoped call after signInToGo carries a stepped-up token', async () => {
+		const go = fakeGo('required');
+		const session = await signInToGo(go.connect, ADMIN.email, ADMIN.password, factor);
+		expect(go.stepped.has(session.access)).toBe(true);
+		expect((await go.connect(session.access)('GET', '/api/v1/roles')).status).toBe(200);
+	});
+
+	it('signInToGo and enrolRoster step up right after sign-in; a forced password change does not', async () => {
+		const go = fakeGo('required');
+		const admin = await signInToGo(go.connect, ADMIN.email, ADMIN.password, factor);
+		go.calls.length = 0;
+		const roster = await enrolRoster(
+			go.connect,
+			go.connect(admin.access),
+			RUN,
+			() => undefined,
+			factor
+		);
+		for (const person of Object.values(roster)) expect(mfaSecretFor(person.email)).toBe(SECRET);
+		expect(go.calls).not.toContain('POST /api/v1/auth/step-up');
+		const person = Object.values(roster)[0]!;
+		const later = await signInToGo(go.connect, person.email, person.password, factor);
+		expect(go.stepped.has(later.access)).toBe(true);
 	});
 });

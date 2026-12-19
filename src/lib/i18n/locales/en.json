@@ -4,6 +4,44 @@
 		"tagline": "Pharma SaaS — leads, orders, dispatch."
 	},
 	"auth": {
+		"stepUp": {
+			"title": "Confirm it's you",
+			"description": "You have been in this company for a while. Confirm your second factor to carry on.",
+			"submit": "Confirm"
+		},
+		"mfa": {
+			"backToSignIn": "Back to sign in",
+			"verify": {
+				"title": "Two-step sign-in",
+				"subtitle": "Enter the 6-digit code from your authenticator app",
+				"recoverySubtitle": "Enter one of the recovery codes you saved",
+				"submit": "Verify"
+			},
+			"code": "6-digit code",
+			"recoveryCode": "Recovery code",
+			"useRecovery": "Use a recovery code instead",
+			"useApp": "Use your authenticator app instead",
+			"setup": {
+				"title": "Set up two-step sign-in",
+				"subtitle": "Scan the code with an authenticator app, then enter the 6-digit code it shows.",
+				"qrLabel": "QR code for your authenticator app",
+				"secretLabel": "Or type this key into the app",
+				"copySecret": "Copy key",
+				"submit": "Turn on two-step sign-in",
+				"shownOnce": "Two-step sign-in is on",
+				"shownOnceHint": "Your recovery codes were shown once. You can make new ones from Security in your account.",
+				"continue": "Continue"
+			},
+			"recovery": {
+				"title": "Save your recovery codes",
+				"subtitle": "Each code works once. Keep them somewhere safe, away from your phone.",
+				"copy": "Copy codes",
+				"copied": "Codes copied",
+				"download": "Download",
+				"saved": "I have saved these",
+				"list": "Recovery codes"
+			}
+		},
 		"brand": {
 			"headline": "LeadKart runs a PCD pharma company from one place: leads, orders, stock, dispatch and payments.",
 			"features": {
@@ -37,7 +75,8 @@
 				"sessionExpired": "Your session ended. Sign in again.",
 				"sessionReplaced": "You were signed out because you signed in on another device.",
 				"passwordChanged": "Your password was changed. Sign in with your new password.",
-				"companyChoiceExpired": "Choosing a company took too long. Sign in again."
+				"companyChoiceExpired": "Choosing a company took too long. Sign in again.",
+				"mfaExpired": "Two-step sign-in took too long. Sign in again."
 			}
 		},
 		"suspended": {
@@ -82,7 +121,11 @@
 			"passwordTooLong": "Password is too long.",
 			"currentPasswordRequired": "Enter your current password.",
 			"companyNotAvailable": "That company is no longer available. Choose another.",
-			"companyAlreadyCurrent": "You are already working in that company."
+			"companyAlreadyCurrent": "You are already working in that company.",
+			"mfaCodeInvalidLeft": "That code isn't right. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
+			"mfaCodeFormat": "Enter the 6-digit code from your authenticator app, or a recovery code.",
+			"mfaTotpFormat": "Enter the 6-digit code from your authenticator app.",
+			"stepUpCodeInvalidLeft": "That code isn't right. {attempts, plural, one {# attempt left} other {# attempts left}}."
 		},
 		"chooseCompany": {
 			"title": "Choose a company",
@@ -126,6 +169,29 @@
 			"email": {
 				"title": "Sign-in email",
 				"description": "LeadKart sends no email, so an address changes only when an admin approves your request or edits it for you."
+			},
+			"twoStep": {
+				"title": "Two-step sign-in",
+				"description": "A code from your authenticator app, asked for after your password.",
+				"loadFailed": "Two-step sign-in could not be loaded. Refresh the page to try again.",
+				"setUpOn": "Set up on {date}",
+				"codesLeft": "{count, plural, one {# recovery code left} other {# recovery codes left}}",
+				"notSetUp": "Your account needs two-step sign-in. You set it up the next time you sign in.",
+				"newCodes": "New recovery codes",
+				"replace": "Replace authenticator",
+				"dialog": {
+					"codes": {
+						"title": "New recovery codes",
+						"description": "Your old codes stop working as soon as the new ones are made.",
+						"submit": "Make new codes"
+					},
+					"replace": {
+						"title": "Replace authenticator",
+						"description": "Your current authenticator keeps working until a code from the new one is accepted.",
+						"submit": "Continue",
+						"prove": "Use this authenticator"
+					}
+				}
 			}
 		}
 	},
@@ -583,6 +649,10 @@
 			"tenant_not_active": "This tenant is not active. Changes are disabled.",
 			"tenant_suspended": "Your company's account is suspended.",
 			"admin_tier_required": "Only the Company Owner and Administrators can do this.",
+			"mfa_code_invalid": "That code isn't right. Try the next one your app shows.",
+			"mfa_challenge_expired": "Two-step sign-in took too long. Sign in again.",
+			"mfa_not_offered": "Two-step sign-in is not offered for this account.",
+			"step_up_required": "Confirm it's you with a code from your authenticator app.",
 			"service_busy": "The service is busy. Try again in a moment.",
 			"session_not_found": "This session was already removed.",
 			"current_session_unknown": "We could not tell which session is this device. Sign in again, then try once more.",
