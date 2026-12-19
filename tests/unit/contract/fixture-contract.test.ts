@@ -423,3 +423,23 @@ describe('guard configuration', () => {
 
 // Pinned on purpose: adding an entry here must be a reviewed change.
 const EXPECTED_UNVALIDATED: string[] = [String.raw`^\/api\/v1\/platform\/persons$`];
+
+describe('a file answer', () => {
+	const id = '00000000-0000-4000-8000-000000000001';
+	const file = (over: Partial<MockFixture>): MockFixture => ({
+		method: 'GET',
+		path: `/api/v1/documents/purchase-order/${id}`,
+		status: 200,
+		bodyBase64: 'JVBERi0=',
+		...over
+	});
+
+	it('passes as bytes on a status Go documents for the route', () => {
+		expect(validateFixture(file({}))).toBeNull();
+	});
+
+	it('is refused on another status, and a JSON route never takes bytes', () => {
+		expect(validateFixture(file({ status: 201 }))).not.toBeNull();
+		expect(validateFixture(file({ path: `/api/v1/purchase/orders/${id}` }))).not.toBeNull();
+	});
+});

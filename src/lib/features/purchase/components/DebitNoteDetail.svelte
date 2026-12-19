@@ -21,6 +21,7 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { FormDialog, TextField } from '#lib/components/form/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { DocumentActions } from '#lib/features/documents/index.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -102,7 +103,7 @@
 		{@const canApply = mayRecord && n.unapplied_paise > 0}
 		<DetailPane
 			testId="debit-note-detail"
-			footer={mayCredit || retry || canApply ? noteFooter : undefined}
+			footer={mayCredit || retry || canApply || n.status === 'issued' ? noteFooter : undefined}
 		>
 			{#snippet title()}{n.number} · {n.supplier_name}{/snippet}
 			{#snippet meta()}<p>Return to supplier · {formatDate(n.created_at)}</p>{/snippet}
@@ -153,6 +154,14 @@
 		</DetailPane>
 
 		{#snippet noteFooter()}
+			{#if n.status === 'issued'}
+				<DocumentActions
+					source={{ kind: 'debit-note', id }}
+					title="Debit note"
+					number={n.number}
+					canShare
+				/>
+			{/if}
 			{#if retry}
 				<Button loading={again.isPending} onclick={tryAgain}>Try again</Button>
 			{:else if mayCredit}

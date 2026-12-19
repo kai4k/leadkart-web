@@ -319,7 +319,12 @@ const CODES = [
 	// GST law (BFF 5k): the state of a lead from the one list; the lines of a credit note
 	'state_code_invalid',
 	'credit_note_exceeds_invoice',
-	'credit_note_invalid'
+	'credit_note_invalid',
+	// documents from Go: the PDF, its renderer, its share links
+	'document_not_ready',
+	'renderer_unavailable',
+	'already_revoked',
+	'share_link_not_found'
 ] as const;
 
 /**

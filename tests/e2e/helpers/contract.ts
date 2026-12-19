@@ -209,6 +209,11 @@ function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
 		if (f.status === 201 && documented.includes(201) && CREATED_ID_ONLY.safeParse(f.body).success)
 			return null;
 	}
+	// a file answer (`format: binary`) has no generated schema: bytes, on a status Go documents for this route
+	if (f.bodyBase64 !== undefined && f.body === undefined && isBodyless(schema))
+		return f.status !== 204 && documented.includes(f.status)
+			? null
+			: `the Go route does not answer a file with ${f.status}`;
 	const shape = bodyError(schema, f);
 	if (shape) return shape;
 	// The status itself, where the generated types document it (e.g. POST /roles answers 201, not 200).

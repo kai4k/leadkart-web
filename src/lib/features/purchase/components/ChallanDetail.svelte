@@ -14,6 +14,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { DocumentActions } from '#lib/features/documents/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { challanQuery } from '../queries';
@@ -45,10 +46,7 @@
 <QueryState {query} noun="challan" notFound="This challan doesn't exist or you don't have access.">
 	{#snippet children(c)}
 		{@const tone = challanTone(c.state)}
-		<DetailPane
-			testId="job-work-challan-detail"
-			footer={mayManage && c.state === 'open' ? challanFooter : undefined}
-		>
+		<DetailPane testId="job-work-challan-detail" footer={challanFooter}>
 			{#snippet title()}{c.number} · {c.job_worker_name}{/snippet}
 			{#snippet meta()}<p>Job-work challan · {formatDate(c.challan_date)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={tone.variant}>{tone.label}</Badge>{/snippet}
@@ -95,7 +93,15 @@
 		</DetailPane>
 
 		{#snippet challanFooter()}
-			<Button onclick={() => receive.show()}>Receive from job worker</Button>
+			<DocumentActions
+				source={{ kind: 'job-work-challan', id }}
+				title="Job-work challan"
+				number={c.number}
+				canShare
+			/>
+			{#if mayManage && c.state === 'open'}
+				<Button onclick={() => receive.show()}>Receive from job worker</Button>
+			{/if}
 		{/snippet}
 
 		<LazyComponent

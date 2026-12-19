@@ -21,7 +21,7 @@ import {
 /**
  * The writes of Purchase, each through its own form, against the mock Go API: book goods in (the printed expiry month
  * goes as that month's last day), enter a bill from a receipt, return goods (only held-back units, GST and HSN on the
- * line, a short note with no batch), send material to a contract manufacturer, raise an order and print it. The
+ * line, a short note with no batch), send material to a contract manufacturer, raise an order and get its PDF. The
  * filters of the lists, the fit of the two summary panes and the sheets under axe are here too.
  */
 
@@ -783,9 +783,7 @@ test.describe('Purchase writes', () => {
 		});
 	});
 
-	test('a purchase order prints as a document of its own: the number, the lines and the value with GST', async ({
-		page
-	}) => {
+	test('a placed purchase order prints and downloads the PDF Go archived', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: `${P}/orders`, status: 200, body: listOf(order()) },
 			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() }
@@ -794,20 +792,15 @@ test.describe('Purchase writes', () => {
 		const detail = page.getByTestId('purchase-order-detail');
 		await expect(detail.getByText('Order value with GST')).toBeVisible();
 		await expect(detail.getByText('Taxable value')).toBeVisible();
-		const printed = page.getByTestId('purchase-order-print');
-		// on screen the printed document is out of sight
-		await expect(printed).toBeHidden();
-		await expect(
-			footer(page, 'purchase-order-detail').getByRole('button', { name: 'Print' })
-		).toBeVisible();
-		await page.emulateMedia({ media: 'print' });
-		await expect(printed).toBeVisible();
-		await expect(detail).toBeHidden();
-		await expect(printed).toContainText('Purchase order PO-0001');
-		await expect(printed).toContainText('Sun Pharma');
-		await expect(printed).toContainText('Paracip 500');
-		await expect(printed).toContainText('Order value');
-		await expect(printed).toContainText('Deliver to the godown gate');
+		const actions = footer(page, 'purchase-order-detail');
+		await expect(actions.getByRole('link', { name: 'Print' })).toHaveAttribute(
+			'href',
+			new RegExp(`/open/documents/purchase-order/${ORDER_ID}\\?variant=print`)
+		);
+		await expect(actions.getByRole('link', { name: 'Download' })).toHaveAttribute(
+			'href',
+			/variant=share&disposition=attachment/
+		);
 	});
 
 	test('a cancelled order has nothing to print', async ({ page }) => {
@@ -827,8 +820,7 @@ test.describe('Purchase writes', () => {
 		]);
 		await page.goto(`/purchase/orders/${ORDER_ID}`);
 		await expect(page.getByTestId('purchase-order-detail')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Print' })).toHaveCount(0);
-		await expect(page.getByTestId('purchase-order-print')).toHaveCount(0);
+		await expect(page.getByTestId('document-actions')).toHaveCount(0);
 	});
 });
 

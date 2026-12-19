@@ -34,6 +34,8 @@ export interface MockFixture {
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;
+	/** The answer's bytes (a PDF), instead of a JSON `body`; name its content-type in `headers`. */
+	bodyBase64?: string;
 	/** Serve this fixture for its first N hits only, then fall back to the previous one. */
 	times?: number;
 	/**
