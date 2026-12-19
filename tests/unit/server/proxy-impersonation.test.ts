@@ -256,6 +256,18 @@ describe('starting a session through the proxy', () => {
 		expect(ended['x-tenant-id']).toBeUndefined();
 	});
 
+	it('a replayed create answer ({ session_id }, no token) holds nothing and ends that session at Go', async () => {
+		const jar = newJar();
+		upstream
+			.mockResolvedValueOnce(Response.json({ session_id: SESSION }, { status: 201 }))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		const res = await call(jar, CREATE, { method: 'POST' });
+		expect(res.status).toBe(502);
+		expect(jar.store.has('lk_imp')).toBe(false);
+		expect(String(upstream.mock.calls[1]![0])).toContain(`/api/${CREATE}/${SESSION}`);
+		expect((upstream.mock.calls[1]![1] as RequestInit).method).toBe('DELETE');
+	});
+
 	it('a create with no answer (Go too slow): the sessions this operator just opened on that company end', async () => {
 		const jar = newJar();
 		upstream
