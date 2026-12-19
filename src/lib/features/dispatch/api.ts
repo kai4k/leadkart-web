@@ -4,7 +4,7 @@
  * HTTP shape and parse only: no business logic, no state.
  */
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	bulkDispatchResponseSchema,
@@ -13,23 +13,8 @@ import {
 	type BulkDispatchResult,
 	type BulkDispatchRow,
 	type ConsignmentNote,
-	type ConsignmentStatus
+	type ListNotesParams
 } from './schemas';
-
-export interface ListNotesParams extends CursorParams {
-	status?: ConsignmentStatus;
-	sort?: string;
-	carrier?: string[];
-	failure_reason?: string[];
-	created_from?: string;
-	created_to?: string;
-	dispatched_from?: string;
-	dispatched_to?: string;
-	owner?: string[];
-	team?: string;
-	docket?: string;
-	customer?: string;
-}
 
 /**
  * One keyset page of consignment notes in the caller's orders scope (ADR 0076 N-9); the answer says which sort it used.

@@ -3,7 +3,6 @@
  * that says what changed and what was skipped, and which skipped rows stay ticked. Pure; each feature brings its own
  * words for Go's skip codes.
  */
-import type { BulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 
 /** A row Go left alone, by its code; the id's field name is each endpoint's own. */
 type Skip = { code: string };
@@ -48,7 +47,7 @@ export function selectionLimitError(count: number, limit: number): string | unde
  * try again; the ones already at the target (`unchanged`) are done and are not.
  */
 export function keepSkipped<S extends Skip>(
-	selection: BulkSelection<{ id: string }>,
+	selection: { clear(): void; toggle(id: string): void },
 	skipped: readonly S[],
 	idOf: (skip: S) => string
 ): void {

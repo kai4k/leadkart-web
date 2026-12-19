@@ -12,18 +12,18 @@ import type { CommandIds } from '#lib/utils/command-ids.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { BulkDispatchSkipCode, ConsignmentNote } from './schemas';
+import type { BulkDispatchSkipCode, ConsignmentNote, ListNotesParams } from './schemas';
 
 const dispatchKeys = {
 	all: queryRoots.dispatch,
 	lists: () => [...dispatchKeys.all, 'list'] as const,
-	list: (params: api.ListNotesParams) => [...dispatchKeys.lists(), params] as const,
+	list: (params: ListNotesParams) => [...dispatchKeys.lists(), params] as const,
 	detail: (id: string) => [...dispatchKeys.all, 'detail', id] as const
 };
 
 /** Every page of the notes the params name, loaded as the list scrolls; `getParams` is read reactively. */
 export function consignmentNotesList(
-	getParams: () => api.ListNotesParams = () => ({})
+	getParams: () => ListNotesParams = () => ({})
 ): InfiniteList<ConsignmentNote, { sort?: string }> {
 	return createInfiniteList<ConsignmentNote, { sort?: string }>({
 		read: () => {

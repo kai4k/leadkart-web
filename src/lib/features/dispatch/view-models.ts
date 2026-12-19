@@ -7,8 +7,7 @@
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
-import type { ListNotesParams } from './api';
-import type { ConsignmentNote, ConsignmentStatus } from './schemas';
+import type { ConsignmentNote, ConsignmentStatus, ListNotesParams } from './schemas';
 
 // ── The app's views (its section nav) ───────────────────────────────
 

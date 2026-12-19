@@ -4,6 +4,7 @@
  * a dispatch that Go's saga refused is `dispatch_failed` and may be pressed again (X4E-4).
  */
 import { z } from 'zod';
+import type { CursorParams } from '#lib/api/pagination.ts';
 import { requiredText } from '#lib/api/request-schema.ts';
 import {
 	BulkDispatchResponse,
@@ -56,3 +57,18 @@ export type BulkDispatchRow = { consignment_note_id: string; docket_number: stri
  * whatever the form holds, so the one schema serves any selection (a form reads its schema once).
  */
 export const bulkDispatchSchema = z.object({}).catchall(requiredText(100));
+
+export interface ListNotesParams extends CursorParams {
+	status?: ConsignmentStatus;
+	sort?: string;
+	carrier?: string[];
+	failure_reason?: string[];
+	created_from?: string;
+	created_to?: string;
+	dispatched_from?: string;
+	dispatched_to?: string;
+	owner?: string[];
+	team?: string;
+	docket?: string;
+	customer?: string;
+}

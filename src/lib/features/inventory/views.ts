@@ -5,8 +5,7 @@
  */
 import { resolve } from '$app/paths';
 import { listViews, type Caps } from '#lib/config/nav.ts';
-import { canAny } from '#lib/features/auth/capabilities.ts';
-import { P } from '#lib/features/auth/permissions.ts';
+import { canAny, P } from '#lib/features/auth/index.ts';
 
 export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
 
