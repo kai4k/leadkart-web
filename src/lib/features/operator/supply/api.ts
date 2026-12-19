@@ -4,6 +4,15 @@ import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagi
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	callListResponseSchema,
+	catalogueDetailSchema,
+	catalogueListResponseSchema,
+	tierSchema,
+	type CatalogueDetail,
+	type CatalogueLead,
+	type CatalogueListParams,
+	type EditListingBody,
+	type ReverifyBody,
+	type SetTierBody,
 	contactDetailSchema,
 	contactListResponseSchema,
 	createdContactSchema,
@@ -68,8 +77,54 @@ export async function listCalls(
 	);
 }
 
-export function listTiers(signal?: AbortSignal): Promise<Tier[]> {
-	return api.get('/v1/platform/catalogue/tiers', tierListSchema, { signal });
+const CATALOGUE = '/v1/platform/catalogue/leads';
+const listingPath = (id: string) => `${CATALOGUE}/${seg(id)}`;
+
+export async function listCatalogue(
+	{ cursor, page_size, ...filters }: CatalogueListParams & CursorParams = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<Page<CatalogueLead>> {
+	return toPage(
+		await api.get(CATALOGUE, catalogueListResponseSchema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal,
+			via
+		}),
+		'items'
+	);
+}
+
+export function getListing(
+	id: string,
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<CatalogueDetail> {
+	return api.get(listingPath(id), catalogueDetailSchema, { signal, via });
+}
+
+export function editListing(id: string, body: EditListingBody) {
+	return api.patchResource(listingPath(id), body, catalogueDetailSchema);
+}
+
+export function unlistListing(id: string, reason: string) {
+	return api.postResource(`${listingPath(id)}/unlist`, { reason }, catalogueDetailSchema);
+}
+
+export function relistListing(id: string, reason: string) {
+	return api.postResource(`${listingPath(id)}/relist`, { reason }, catalogueDetailSchema);
+}
+
+export function reverifyListing(id: string, body: ReverifyBody) {
+	return api.postResource(`${listingPath(id)}/reverifications`, body, catalogueDetailSchema);
+}
+
+export function setTier(code: string, body: SetTierBody) {
+	return api.putResource(`/v1/platform/catalogue/tiers/${seg(code)}`, body, tierSchema);
+}
+
+export function listTiers(signal?: AbortSignal, via?: LoadTransport): Promise<Tier[]> {
+	return api.get('/v1/platform/catalogue/tiers', tierListSchema, { signal, ...via });
 }
 
 /** The whole form, not a patch of it: Go replaces the contact's fields. */

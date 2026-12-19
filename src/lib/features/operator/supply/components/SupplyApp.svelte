@@ -8,20 +8,23 @@
 	import type { ListState, PageFiltersBase } from '#lib/hooks/index.ts';
 	import { Truck } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import type { ContactUrlFilters } from '../filter-fields';
+	import type { CatalogueUrlFilters, ContactUrlFilters } from '../filter-fields';
 	import { supplyViewsFor, type SupplyView } from '../views';
+	import CatalogueView from './CatalogueView.svelte';
 	import QueueView from './QueueView.svelte';
 	import UploadsView from './UploadsView.svelte';
 
 	let {
 		view,
 		id,
-		listState
+		listState,
+		catalogueState
 	}: {
 		view: SupplyView;
 		id?: string;
 		/** the contacts list's state (the page owns it: its snapshot brings the search back on Back) */
 		listState: ListState<ContactUrlFilters, PageFiltersBase>;
+		catalogueState: ListState<CatalogueUrlFilters, PageFiltersBase>;
 	} = $props();
 
 	const offered = $derived(supplyViewsFor(session.canAny));
@@ -40,7 +43,9 @@
 		/>
 	{:else}
 		{#key view}
-			{#if view === 'uploads'}
+			{#if view === 'catalogue'}
+				<CatalogueView {id} listState={catalogueState} />
+			{:else if view === 'uploads'}
 				<UploadsView {id} />
 			{:else}
 				<QueueView {view} {id} listState={view === 'contacts' ? listState : undefined} />

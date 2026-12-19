@@ -4,7 +4,14 @@ import type { LoadTransport } from '#lib/api/client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { ContactCall, ContactListParams, ContactRow, ContactUpload } from './schemas';
+import type {
+	CatalogueLead,
+	CatalogueListParams,
+	ContactCall,
+	ContactListParams,
+	ContactRow,
+	ContactUpload
+} from './schemas';
 
 export const supplyKeys = {
 	all: queryRoots.supply,
@@ -13,6 +20,9 @@ export const supplyKeys = {
 	contact: (id: string) => [...supplyKeys.all, 'contact', id] as const,
 	calls: (id: string) => [...supplyKeys.all, 'calls', id] as const,
 	tiers: () => [...supplyKeys.all, 'tiers'] as const,
+	catalogueRoot: () => [...supplyKeys.all, 'catalogue'] as const,
+	catalogue: (params: CatalogueListParams) => [...supplyKeys.catalogueRoot(), params] as const,
+	listing: (id: string) => [...supplyKeys.all, 'listing', id] as const,
 	uploadsRoot: () => [...supplyKeys.all, 'uploads'] as const,
 	uploads: (sort: string | undefined) => [...supplyKeys.uploadsRoot(), sort ?? ''] as const,
 	upload: (id: string) => [...supplyKeys.all, 'upload', id] as const
@@ -52,12 +62,13 @@ export function callsList(getId: () => string): InfiniteList<ContactCall> {
 	});
 }
 
+export const tiersRead = (via?: LoadTransport) => ({
+	queryKey: supplyKeys.tiers(),
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.listTiers(signal, via)
+});
+
 export function tiersQuery(enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: supplyKeys.tiers(),
-		queryFn: ({ signal }) => api.listTiers(signal),
-		enabled: enabled()
-	}));
+	return createQuery(() => ({ ...tiersRead(), enabled: enabled() }));
 }
 
 export const uploadsRead = (sort: string | undefined, via?: LoadTransport) => ({
@@ -75,5 +86,21 @@ export function uploadQuery(getId: () => string) {
 		queryKey: supplyKeys.upload(getId()),
 		queryFn: ({ signal }) => api.getUpload(getId(), signal),
 		refetchInterval: (query) => (query.state.data?.state === 'approving' ? PUBLISH_POLL_MS : false)
+	}));
+}
+
+export const catalogueRead = (params: CatalogueListParams, via?: LoadTransport) => ({
+	queryKey: supplyKeys.catalogue(params),
+	queryFn: ({ cursor, signal }: PageRead) => api.listCatalogue({ ...params, cursor }, signal, via)
+});
+
+export function catalogueList(getParams: () => CatalogueListParams): InfiniteList<CatalogueLead> {
+	return createInfiniteList<CatalogueLead>({ read: () => catalogueRead(getParams()) });
+}
+
+export function listingQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: supplyKeys.listing(getId()),
+		queryFn: ({ signal }) => api.getListing(getId(), signal)
 	}));
 }

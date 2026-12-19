@@ -1,1 +1,1 @@
-<!-- /supply is a redirect to the queue (see +page.ts) -->
+<!-- /supply is a redirect to the first view (see +page.ts) -->

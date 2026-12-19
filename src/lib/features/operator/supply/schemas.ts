@@ -8,6 +8,13 @@ import { checkGstin, checkPan, PIN_PATTERN } from '#lib/utils/indian-formats.ts'
 import {
 	ContactDetailDto,
 	type ApproveUploadRequest,
+	CatalogueLeadDetailDto,
+	CatalogueLeadDto,
+	type EditListingRequest,
+	LeadBuyerDto,
+	ListCatalogueResponse,
+	type ReverifyRequest,
+	type SetTierRequest,
 	type LogVerificationCallRequest,
 	type RejectUnverifiedContactRequest,
 	type VerifyUnverifiedContactRequest,
@@ -57,6 +64,23 @@ export type Tier = z.output<typeof tierSchema>;
 export type TierCode = Tier['code'];
 export const tierListSchema = z.array(tierSchema);
 
+export const catalogueLeadSchema = CatalogueLeadDto.strip();
+export type CatalogueLead = z.output<typeof catalogueLeadSchema>;
+export const catalogueListResponseSchema = ListCatalogueResponse.extend({
+	items: z.array(catalogueLeadSchema)
+}).strip();
+
+/** A listing in full, with who bought it. */
+export const catalogueDetailSchema = z
+	.object({
+		...CatalogueLeadDto.shape,
+		...CatalogueLeadDetailDto.def.right.shape,
+		buyers: z.array(LeadBuyerDto.strip())
+	})
+	.strip();
+export type CatalogueDetail = z.output<typeof catalogueDetailSchema>;
+export type LeadBuyer = CatalogueDetail['buyers'][number];
+
 /** One uploaded file: what it added, and the approval that verified it as a whole, if any. */
 export const uploadSchema = ContactUploadDto.extend({
 	state_counts: ContactUploadStateCountsDto.strip().optional(),
@@ -90,6 +114,23 @@ export type ContactListParams = {
 	page_size?: number;
 };
 
+export type CatalogueListParams = {
+	listing_state?: string[];
+	availability?: string[];
+	tier?: string[];
+	verified_via?: string[];
+	gst_verified?: boolean;
+	verified_from?: string;
+	verified_to?: string;
+	q?: string;
+	sort?: string;
+	page_size?: number;
+};
+
+export type EditListingBody = z.input<typeof EditListingRequest>;
+export type ReverifyBody = z.input<typeof ReverifyRequest>;
+export type SetTierBody = z.input<typeof SetTierRequest>;
+
 // ── Forms ───────────────────────────────────────────────────────────
 
 /** Rupees as typed, or empty. Go takes 0 to 1,00,000 rupees. */
@@ -116,6 +157,24 @@ export const verifyContactSchema = z.object({
 	gst_verified: z.boolean(),
 	consent_given: z.literal(true, { error: 'form.errors.consentRequired' }),
 	public_note: z.string().max(500, 'form.tooLong')
+});
+
+export const editListingSchema = z.object({
+	...tierTerms,
+	gst_verified: z.boolean(),
+	public_note: z.string().max(500, 'form.tooLong'),
+	reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong')
+});
+
+export const reverifySchema = z.object({
+	consent_given: z.literal(true, { error: 'form.errors.consentRequired' }),
+	notes: z.string().max(2000, 'form.tooLong')
+});
+
+export const editTierSchema = z.object({
+	default_sale_limit: saleLimit,
+	base_price: optionalRupees.refine((v) => v.trim().length > 0, 'form.required'),
+	reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong')
 });
 
 export const approveUploadSchema = z.object({

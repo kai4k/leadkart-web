@@ -5,14 +5,22 @@
 	 */
 	import { NumberInput, Select, TextField } from '#lib/components/form/index.ts';
 	import type { Form } from '#lib/hooks/index.ts';
-	import type { approveUploadSchema, Tier, verifyContactSchema } from '../schemas';
+	import type {
+		approveUploadSchema,
+		editListingSchema,
+		Tier,
+		verifyContactSchema
+	} from '../schemas';
 	import { tierOptions, verifyDefaults } from '../view-models';
 
 	let {
 		form,
 		tiers
 	}: {
-		form: Form<typeof verifyContactSchema> | Form<typeof approveUploadSchema>;
+		form:
+			| Form<typeof verifyContactSchema>
+			| Form<typeof approveUploadSchema>
+			| Form<typeof editListingSchema>;
 		tiers: readonly Tier[];
 	} = $props();
 

@@ -25,6 +25,7 @@
 		stateBadge
 	} from '../view-models';
 	import EditContactSheet from './EditContactSheet.svelte';
+	import NumberHeldNote from './NumberHeldNote.svelte';
 	import LogCallDialog from './LogCallDialog.svelte';
 	import RejectDialog from './RejectDialog.svelte';
 	import VerifyDialog from './VerifyDialog.svelte';
@@ -135,11 +136,9 @@
 								label: `Contact added ${formatDate(d.at)}`
 							}))}
 					/>
-					{#if c.duplicates.some((d) => d.kind === 'lead')}
-						<p class="body-sm text-muted-foreground">
-							A lead in the catalogue also has this number.
-						</p>
-					{/if}
+					{#each c.duplicates.filter((d) => d.kind === 'lead') as d (d.id)}
+						<NumberHeldNote holder={{ kind: 'lead', id: d.id }} />
+					{/each}
 				</div>
 			{/if}
 			<DescriptionList items={contactFacts(c)} />

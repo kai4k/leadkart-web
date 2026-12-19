@@ -87,3 +87,101 @@ test('do not contact needs a reason', async ({ page }) => {
 		)
 		.toBe(true);
 });
+
+const LEAD_ID = '00000000-0000-4000-8000-0000000000e1';
+const LEAD = {
+	id: LEAD_ID,
+	source_contact_id: ID,
+	contact_name: 'Ramesh Kumar',
+	mobile_e164: '+919876543210',
+	email: '',
+	pincode: '133001',
+	city: 'Ambala',
+	district: 'Ambala',
+	state: 'Haryana',
+	street: '',
+	business_type: '',
+	medicine_system: '',
+	product_ranges: [],
+	dosage_forms: [],
+	order_value: '',
+	buy_timeline: '',
+	has_drug_licence: true,
+	has_gst: false,
+	gst_verified: false,
+	tier: 'standard',
+	sale_limit: 6,
+	purchase_count: 2,
+	slots_left: 4,
+	base_price_paisa: 50000,
+	price_override_paisa: null,
+	current_price_paisa: 50000,
+	listing_state: 'listed',
+	unlisted_reason: null,
+	last_verified_at: AT,
+	verified_via: 'call',
+	consent_recorded: true,
+	public_note: '',
+	do_not_contact: false,
+	buyers: []
+};
+const TIERS = {
+	items: [
+		{
+			code: 'standard',
+			default_sale_limit: 6,
+			base_price_paisa: 50000,
+			updated_at: AT,
+			updated_by: null
+		}
+	]
+};
+
+async function catalogueStaff(page: Page) {
+	await signInAsTier(page, {
+		tier: 'platform-super',
+		permissions: ['platform.marketplace_catalogue.manage'],
+		is_super_user: true,
+		tenant_id: TEST_TENANT_ID,
+		tenant_slug: TEST_TENANT_SLUG
+	});
+	await registerMocks([
+		{
+			method: 'GET',
+			path: '/api/v1/platform/catalogue/leads',
+			status: 200,
+			body: { items: [LEAD], has_more: false }
+		},
+		{ method: 'GET', path: `/api/v1/platform/catalogue/leads/${LEAD_ID}`, status: 200, body: LEAD },
+		{ method: 'GET', path: '/api/v1/platform/catalogue/tiers', status: 200, body: TIERS },
+		{
+			method: 'POST',
+			path: `/api/v1/platform/catalogue/leads/${LEAD_ID}/unlist`,
+			status: 200,
+			body: { ...LEAD, listing_state: 'unlisted', unlisted_reason: 'Wrong city' }
+		}
+	]);
+}
+
+test('unlisting a lead asks why', async ({ page }) => {
+	await catalogueStaff(page);
+	await page.goto(`/supply/catalogue/${LEAD_ID}`);
+	await page.getByRole('button', { name: 'Unlist', exact: true }).click();
+	const dialog = page.getByRole('alertdialog');
+	await dialog.getByRole('textbox').fill('Wrong city');
+	await dialog.getByRole('button', { name: 'Unlist', exact: true }).click();
+	await expect
+		.poll(async () =>
+			(await listMockCalls()).some(
+				(call) => call.method === 'POST' && call.path.endsWith('/unlist')
+			)
+		)
+		.toBe(true);
+});
+
+test('tiers say who a change applies to', async ({ page }) => {
+	await catalogueStaff(page);
+	await page.goto('/supply/tiers');
+	await expect(page.getByText('Applies to leads published from now on.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Edit Standard' })).toBeVisible();
+});

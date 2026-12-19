@@ -2,7 +2,7 @@
 import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
 import type { UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
-import { CONTACT_STATE_LABEL } from './view-models';
+import { CONTACT_STATE_LABEL, TIER_LABEL } from './view-models';
 
 export type ContactUrlFilters = {
 	state?: string[];
@@ -48,3 +48,63 @@ export const CONTACT_URL_FILTERS: UrlFiltersSchema<ContactUrlFilters> = {
 };
 
 export const CONTACT_URL_ACCEPT: UrlFilterAccept = filterAccept(CONTACT_FILTER_FIELDS);
+
+export type CatalogueUrlFilters = {
+	listing_state?: string[];
+	availability?: string[];
+	tier?: string[];
+	verified_via?: string[];
+	gst_verified?: string;
+	verified_from?: string;
+	verified_to?: string;
+};
+
+export const CATALOGUE_FILTER_FIELDS: FilterBarField[] = [
+	{
+		key: 'listing_state',
+		label: 'Listing',
+		type: 'multi-select',
+		options: [
+			{ value: 'listed', label: 'Listed' },
+			{ value: 'unlisted', label: 'Unlisted' }
+		]
+	},
+	{
+		key: 'availability',
+		label: 'Availability',
+		type: 'multi-select',
+		options: [
+			{ value: 'open', label: 'Open' },
+			{ value: 'sold_out', label: 'Sold out' }
+		]
+	},
+	{
+		key: 'tier',
+		label: 'Tier',
+		type: 'multi-select',
+		options: Object.entries(TIER_LABEL).map(([value, label]) => ({ value, label }))
+	},
+	{
+		key: 'verified_via',
+		label: 'Verified',
+		type: 'multi-select',
+		options: [
+			{ value: 'call', label: 'By a call' },
+			{ value: 'batch', label: 'With an upload' }
+		]
+	},
+	{ key: 'gst_verified', label: 'GST verified', type: 'boolean' },
+	{ key: 'verified', label: 'Verified on', type: 'date-range' }
+];
+
+export const CATALOGUE_URL_FILTERS: UrlFiltersSchema<CatalogueUrlFilters> = {
+	listing_state: { type: 'string[]', label: 'Listing' },
+	availability: { type: 'string[]', label: 'Availability' },
+	tier: { type: 'string[]', label: 'Tier' },
+	verified_via: { type: 'string[]', label: 'Verified' },
+	gst_verified: { type: 'string', label: 'GST verified' },
+	verified_from: { type: 'string', label: 'Verified from' },
+	verified_to: { type: 'string', label: 'Verified to' }
+};
+
+export const CATALOGUE_URL_ACCEPT: UrlFilterAccept = filterAccept(CATALOGUE_FILTER_FIELDS);

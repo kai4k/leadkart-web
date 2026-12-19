@@ -2,6 +2,10 @@
 import type { ListConfig } from '#lib/components/data/list-config.ts';
 import type { ListSortSpec } from '#lib/hooks/index.ts';
 import {
+	CATALOGUE_FILTER_FIELDS,
+	CATALOGUE_URL_ACCEPT,
+	CATALOGUE_URL_FILTERS,
+	type CatalogueUrlFilters,
 	CONTACT_FILTER_FIELDS,
 	CONTACT_URL_ACCEPT,
 	CONTACT_URL_FILTERS,
@@ -35,4 +39,20 @@ export const SUPPLY_UPLOADS_SORT: ListSortSpec = {
 		{ value: 'uploaded_at:desc', label: 'Newest' },
 		{ value: 'uploaded_at:asc', label: 'Oldest first' }
 	]
+};
+
+export const SUPPLY_CATALOGUE_SORT: ListSortSpec = {
+	options: [
+		{ value: 'last_verified_at:desc', label: 'Newest' },
+		{ value: 'purchase_count:desc', label: 'Most bought' },
+		{ value: 'slots:asc', label: 'Fewest slots' }
+	]
+};
+
+export const SUPPLY_CATALOGUE_LIST: ListConfig<CatalogueUrlFilters> = {
+	key: 'platform.catalogue_leads',
+	fields: CATALOGUE_FILTER_FIELDS,
+	url: CATALOGUE_URL_FILTERS,
+	accept: CATALOGUE_URL_ACCEPT,
+	sort: SUPPLY_CATALOGUE_SORT
 };

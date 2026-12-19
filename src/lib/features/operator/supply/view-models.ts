@@ -9,12 +9,18 @@ import {
 	ORDER_VALUE_LABEL,
 	profileLabel
 } from '#lib/utils/lead-profile-labels.ts';
-import { formatDate, formatDateTime, formatMoneyWhole } from '#lib/utils/format.ts';
-import { rupeesToPaise } from '#lib/utils/money.ts';
+import { formatDate, formatDateTime, formatMoneyWhole, plural } from '#lib/utils/format.ts';
+import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import type { SupplyView } from './views';
 import type {
 	ApproveUploadBody,
+	CatalogueDetail,
+	CatalogueLead,
+	CatalogueListParams,
+	EditListingBody,
+	LeadBuyer,
+	SetTierBody,
 	CallOutcome,
 	ContactFormValues,
 	ContactCall,
@@ -46,7 +52,7 @@ const STATE_TONE: Record<ContactState, BadgeVariant> = {
 	rejected: 'secondary'
 };
 
-const TIER_LABEL: Record<TierCode, string> = {
+export const TIER_LABEL: Record<TierCode, string> = {
 	standard: 'Standard',
 	priority: 'Priority',
 	premium: 'Premium'
@@ -67,6 +73,12 @@ export const REJECT_REASON_LABEL: Record<RejectBody['reason_code'], string> = {
 	duplicate: 'Duplicate',
 	unreachable: 'Could not be reached',
 	other: 'Other'
+};
+
+const TIER_TONE: Record<TierCode, BadgeVariant> = {
+	standard: 'secondary',
+	priority: 'brand',
+	premium: 'warning'
 };
 
 /** The queue is the contacts still to be decided. */
@@ -359,3 +371,166 @@ export function approvalFacts(
 		{ label: 'Reason', value: approval.reason }
 	];
 }
+
+// ── Catalogue ───────────────────────────────────────────────────────
+
+export function catalogueListParams(
+	f: {
+		listing_state?: string[];
+		availability?: string[];
+		tier?: string[];
+		verified_via?: string[];
+		gst_verified?: string;
+		verified_from?: string;
+		verified_to?: string;
+	},
+	search?: string,
+	sort?: string
+): CatalogueListParams {
+	const typed = (search ?? '').trim().slice(0, SEARCH_MAX);
+	const q = typed.length >= 2 ? typed : undefined;
+	const list = (v?: string[]) => (v?.length ? v : undefined);
+	const out: CatalogueListParams = {
+		listing_state: list(f.listing_state),
+		availability: list(f.availability),
+		tier: list(f.tier),
+		verified_via: list(f.verified_via),
+		gst_verified: f.gst_verified === 'true' ? true : undefined,
+		verified_from: f.verified_from || undefined,
+		verified_to: f.verified_to || undefined,
+		q,
+		sort: q ? undefined : sort || undefined
+	};
+	return Object.fromEntries(
+		Object.entries(out).filter(([, v]) => v !== undefined)
+	) as CatalogueListParams;
+}
+
+const slotsLabel = (l: Pick<CatalogueLead, 'slots_left' | 'sale_limit'>) =>
+	l.slots_left > 0 ? `${l.slots_left} of ${l.sale_limit} left` : 'Sold out';
+
+export function toCatalogueRow(l: CatalogueLead) {
+	return {
+		id: l.id,
+		name: l.contact_name,
+		mobile: l.mobile_e164,
+		place: [l.city, l.state].filter(Boolean).join(', '),
+		tierLabel: TIER_LABEL[l.tier],
+		tierTone: TIER_TONE[l.tier],
+		price: formatMoneyWhole(l.current_price_paisa),
+		slots: slotsLabel(l),
+		bought: plural(l.purchase_count, 'company', 'companies'),
+		verified: formatDate(l.last_verified_at),
+		unlisted: l.listing_state === 'unlisted'
+	};
+}
+
+/** What staff may do to a listing. A number marked do-not-contact is neither relisted nor re-verified. */
+export function listingActions(l: Pick<CatalogueLead, 'listing_state' | 'do_not_contact'>) {
+	const listed = l.listing_state === 'listed';
+	return {
+		edit: true,
+		unlist: listed,
+		relist: !listed && !l.do_not_contact,
+		reverify: !l.do_not_contact
+	};
+}
+
+export function listingFacts(l: CatalogueDetail) {
+	const fact = (label: string, value: string | undefined) => ({ label, value });
+	const override = l.price_override_paisa;
+	return [
+		fact('Mobile', phoneLabel(l.mobile_e164)),
+		fact('Email', l.email),
+		fact('Place', [l.city, l.district, l.state].filter(Boolean).join(', ')),
+		fact('PIN code', l.pincode),
+		fact('Address', l.street),
+		fact('Price', formatMoneyWhole(l.current_price_paisa)),
+		fact('Price set by', override === null ? 'The tier' : 'This lead'),
+		fact('Buyers', `${l.purchase_count} of ${l.sale_limit}`),
+		fact('Business', profileLabel(BUSINESS_TYPE_LABEL, l.business_type)),
+		fact('Medicine system', profileLabel(MEDICINE_SYSTEM_LABEL, l.medicine_system)),
+		fact('Expected order', profileLabel(ORDER_VALUE_LABEL, l.order_value)),
+		fact('Wants to buy', profileLabel(BUY_TIMELINE_LABEL, l.buy_timeline)),
+		fact('Products', l.product_ranges?.join(', ')),
+		fact('Dosage forms', l.dosage_forms?.join(', ')),
+		fact('Drug licence', yesNo(l.has_drug_licence)),
+		fact('GST', l.gst_verified ? 'Verified' : yesNo(l.has_gst)),
+		fact('Public note', l.public_note),
+		fact('Last verified', formatDate(l.last_verified_at)),
+		fact('Verified', l.verified_via === 'call' ? 'By a call' : 'With an upload')
+	];
+}
+
+export function buyerRow(b: LeadBuyer) {
+	const paid = b.amount_paisa !== null ? formatMoneyWhole(b.amount_paisa) : '';
+	const terms =
+		b.pricing_mode === 'complimentary' ? 'Free' : b.pricing_mode === 'paid' ? `Paid ${paid}` : '';
+	const list =
+		b.list_price_paisa !== null ? `List price ${formatMoneyWhole(b.list_price_paisa)}` : '';
+	return {
+		id: b.tenant_id,
+		company: b.company_name,
+		date: formatDate(b.purchased_at),
+		terms: [terms, list].filter(Boolean).join(', '),
+		pending: b.state === 'pending'
+	};
+}
+
+const rupeeText = (paise: number | null) => (paise === null ? '' : String(paiseToRupees(paise)));
+
+export const editListingValues = (l: CatalogueDetail) => ({
+	tier: l.tier,
+	sale_limit: l.sale_limit,
+	price_override: rupeeText(l.price_override_paisa),
+	gst_verified: l.gst_verified,
+	public_note: l.public_note ?? '',
+	reason: ''
+});
+
+/** Only what changed: Go reads an absent field as unchanged, and a null price override as "back to the tier price". */
+export function editListingBody(
+	v: ReturnType<typeof editListingValues>,
+	lead: CatalogueDetail
+): EditListingBody {
+	const was = editListingValues(lead);
+	const price = v.price_override.trim();
+	const note = v.public_note.trim();
+	const paise = price ? rupeesToPaise(Number(price)) : null;
+	return {
+		...(v.tier !== was.tier ? { tier: v.tier } : {}),
+		...(v.sale_limit !== was.sale_limit ? { sale_limit: v.sale_limit } : {}),
+		...(paise !== lead.price_override_paisa ? { price_override_paisa: paise } : {}),
+		...(v.gst_verified !== was.gst_verified ? { gst_verified: v.gst_verified } : {}),
+		...(note !== was.public_note.trim() ? { public_note: note } : {}),
+		reason: v.reason.trim()
+	};
+}
+
+// ── Tiers ───────────────────────────────────────────────────────────
+
+export const TIER_NOTE = 'Applies to leads published from now on.';
+
+export const tierRow = (t: Tier) => ({
+	code: t.code,
+	name: TIER_LABEL[t.code],
+	saleLimit: t.default_sale_limit,
+	price: formatMoneyWhole(t.base_price_paisa),
+	changed: formatDate(t.updated_at)
+});
+
+export const editTierValues = (t: Tier) => ({
+	default_sale_limit: t.default_sale_limit,
+	base_price: rupeeText(t.base_price_paisa),
+	reason: ''
+});
+
+export const editTierBody = (v: {
+	default_sale_limit: number;
+	base_price: string;
+	reason: string;
+}): SetTierBody => ({
+	default_sale_limit: v.default_sale_limit,
+	base_price_paisa: rupeesToPaise(Number(v.base_price.trim())),
+	reason: v.reason.trim()
+});
