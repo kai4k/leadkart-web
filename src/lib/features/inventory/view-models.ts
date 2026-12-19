@@ -296,6 +296,12 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 	return_to_maker: { label: 'Returned to maker', variant: 'neutral' }
 };
 
+/** Every movement type as a filter option, in the order of the table above. */
+export const MOVEMENT_OPTIONS = Object.entries(MOVEMENT).map(([value, { label }]) => ({
+	value,
+	label
+}));
+
 /** What a person calls each movement they may log by hand. */
 const ACTION_LABEL: Readonly<Record<LoggableMovement, string>> = {
 	inbound: 'Stock in',

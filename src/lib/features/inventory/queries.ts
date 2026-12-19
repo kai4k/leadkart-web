@@ -19,7 +19,11 @@ import type { ProductBulkKind } from './bulk-actions';
 import type {
 	AddBatchBody,
 	Batch,
+	BatchRegisterRow,
 	CreateProductBody,
+	ListBatchRegisterParams,
+	ListMovementRegisterParams,
+	MovementRegisterRow,
 	FillBatchBody,
 	ListProductsParams,
 	LogMovementBody,
@@ -40,6 +44,9 @@ const keys = {
 	fefo: (id: string) => [...keys.product(id), 'fefo'] as const,
 	ledger: (id: string) => [...keys.product(id), 'ledger'] as const,
 	batchLedger: (batchId: string) => [...sharedKeys.batchLedgers(), batchId] as const,
+	batchRegister: (p: ListBatchRegisterParams) => [...keys.lists(), 'batch-register', p] as const,
+	movementRegister: (p: ListMovementRegisterParams) =>
+		[...keys.lists(), 'movement-register', p] as const,
 	search: (q: string) => [...root, 'product-search', q] as const,
 	categories: () => [...root, 'categories'] as const,
 	scheduleClasses: () => [...root, 'schedule-classes'] as const
@@ -58,6 +65,30 @@ export function productsList(
 		read: () => ({
 			queryKey: keys.list(getParams()),
 			queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
+		})
+	});
+}
+
+/** Every batch of the company, narrowed and sorted by Go. */
+export function batchRegisterList(
+	getParams: () => ListBatchRegisterParams
+): InfiniteList<BatchRegisterRow, { sort?: string }> {
+	return createInfiniteList<BatchRegisterRow, { sort?: string }>({
+		read: () => ({
+			queryKey: keys.batchRegister(getParams()),
+			queryFn: ({ cursor, signal }) => api.listBatchRegister({ ...getParams(), cursor }, signal)
+		})
+	});
+}
+
+/** Every stock change of the company, narrowed and sorted by Go. */
+export function movementRegisterList(
+	getParams: () => ListMovementRegisterParams
+): InfiniteList<MovementRegisterRow, { sort?: string }> {
+	return createInfiniteList<MovementRegisterRow, { sort?: string }>({
+		read: () => ({
+			queryKey: keys.movementRegister(getParams()),
+			queryFn: ({ cursor, signal }) => api.listMovementRegister({ ...getParams(), cursor }, signal)
 		})
 	});
 }

@@ -23,11 +23,17 @@ import {
 	listProductsResponseSchema,
 	bulkProductsResponseSchema,
 	batchSchema,
+	listBatchRegisterResponseSchema,
+	listMovementRegisterResponseSchema,
 	productCategoriesResponseSchema,
 	productSchema,
 	scheduleClassesSchema,
 	type AddBatchBody,
 	type Batch,
+	type BatchRegisterRow,
+	type ListBatchRegisterParams,
+	type ListMovementRegisterParams,
+	type MovementRegisterRow,
 	type BulkProductsResult,
 	type CreateProductBody,
 	type FillBatchBody,
@@ -96,6 +102,36 @@ export const deactivateProducts = bulkProducts('/v1/inventory/products/deactivat
 export const reactivateProducts = bulkProducts('/v1/inventory/products/reactivations');
 
 // ── Batches ─────────────────────────────────────────────────────────
+
+/** One keyset page of every batch in the company; the answer says which sort it used. */
+export async function listBatchRegister(
+	params: ListBatchRegisterParams = {},
+	signal?: AbortSignal
+): Promise<Page<BatchRegisterRow, { sort?: string }>> {
+	const { has_stock, cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/inventory/batches', listBatchRegisterResponseSchema, {
+		query: {
+			...filters,
+			has_stock: has_stock ? 'true' : undefined,
+			...cursorQuery({ cursor, page_size })
+		},
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
+}
+
+/** One keyset page of every stock change in the company. */
+export async function listMovementRegister(
+	params: ListMovementRegisterParams = {},
+	signal?: AbortSignal
+): Promise<Page<MovementRegisterRow, { sort?: string }>> {
+	const { cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/inventory/movements', listMovementRegisterResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
+}
 
 export interface ListBatchesParams extends CursorParams {
 	/** include batches past their last sale day (Go leaves them out by default) */

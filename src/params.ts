@@ -36,7 +36,7 @@ export const params = defineParams({
 		'slips'
 	]),
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
-	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive']),
+	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive', 'batches', 'movements']),
 	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
 	dispatchview: oneOf([
 		'all',

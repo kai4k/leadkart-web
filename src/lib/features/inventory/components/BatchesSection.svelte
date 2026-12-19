@@ -5,6 +5,7 @@
 	 * row's menu changes that batch's stock, fills what an import left out (fill-only) or opens its ledger. Quantities
 	 * are Go's; nothing is summed here.
 	 */
+	import { page } from '$app/state';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import RowActionsMenu from '#lib/components/data/RowActionsMenu.svelte';
@@ -24,7 +25,9 @@
 	type Props = { product: Product; mode: 'fefo' | 'all'; canManage: boolean };
 	let { product, mode, canManage }: Props = $props();
 
-	let showExpired = $state(false);
+	// a row of the Batches register opens the medicine with its batch in view, expired or not
+	const picked = $derived(page.url.searchParams.get('batch'));
+	let showExpired = $state(Boolean(page.url.searchParams.get('batch')));
 	const fefo = fefoBatchesQuery(
 		() => product.id,
 		() => mode === 'fefo'
@@ -117,6 +120,9 @@
 	{@const s = batchStatus(batch, now, product.expiry_alert_threshold_days)}
 	<span class="inline-flex flex-wrap gap-1">
 		<Badge variant={s.variant} size="sm">{s.label}</Badge>
+		{#if batch.id === picked}
+			<Badge variant="info" size="sm">From the register</Badge>
+		{/if}
 		{#if batch.missing_fields.length > 0}
 			<Badge variant="warning" size="sm">Missing details</Badge>
 		{/if}

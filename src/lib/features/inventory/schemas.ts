@@ -26,7 +26,11 @@ import {
 	type FillBatchRequest,
 	type LogMovementRequest,
 	type UpdateProductRequest,
-	BulkProductsResponse
+	BulkProductsResponse,
+	ListBatchRegisterResponse,
+	ListMovementRegisterResponse,
+	type BatchRegisterRowDto,
+	type MovementRegisterRowDto
 } from '#lib/api/generated/contract/inventory.ts';
 import { CompanyScheduleClassesDto } from '#lib/api/generated/contract/company.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
@@ -95,6 +99,34 @@ export interface ListProductsParams extends CursorParams {
 	expiring_within_days?: number;
 	/** Only the products with this gap (an import left it out). */
 	missing?: ProductMissingFilter;
+}
+
+/** A batch of any medicine, with its medicine's name; a stock change likewise. */
+export type BatchRegisterRow = z.output<typeof BatchRegisterRowDto>;
+export type MovementRegisterRow = z.output<typeof MovementRegisterRowDto>;
+export const listBatchRegisterResponseSchema = ListBatchRegisterResponse;
+export const listMovementRegisterResponseSchema = ListMovementRegisterResponse;
+
+export interface ListBatchRegisterParams extends CursorParams {
+	product_id?: string;
+	status?: 'sellable' | 'quarantined' | 'expired';
+	has_stock?: boolean;
+	expiring_within_days?: number;
+	expiry_from?: string;
+	expiry_to?: string;
+	maker?: string;
+	/** batch number */
+	q?: string;
+	sort?: string;
+}
+
+export interface ListMovementRegisterParams extends CursorParams {
+	type?: MovementType[];
+	product_id?: string;
+	batch_id?: string;
+	occurred_from?: string;
+	occurred_to?: string;
+	sort?: string;
 }
 
 // ── Forms ───────────────────────────────────────────────────────────

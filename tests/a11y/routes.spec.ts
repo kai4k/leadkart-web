@@ -7,7 +7,7 @@ import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
-import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { stockBatch, stockMovement, stockProduct } from '../e2e/helpers/stock-fixtures';
 import { gstRatesList } from '../e2e/helpers/gst-rate-fixtures';
 import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
@@ -2360,6 +2360,46 @@ function defineRoutes() {
 			await page.goto(`/inventory/medicines/${STOCK_PRODUCT.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
+		});
+
+		test('inventory — the batch and movement registers', async ({ page }) => {
+			await signInAsTier(page, {
+				...TENANT_CRM,
+				permissions: ['inventory.catalog.read', 'inventory.stock.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/batches',
+					status: 200,
+					body: {
+						items: [{ ...stockBatch(10, 1), product_name: 'Paracip 500' }],
+						has_more: false,
+						sort: 'expiry:asc'
+					}
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/movements',
+					status: 200,
+					body: {
+						items: [
+							{ ...stockMovement(20, 10, 1), batch_number: 'PCM-2211', product_name: 'Paracip 500' }
+						],
+						has_more: false,
+						sort: 'occurred:desc'
+					}
+				}
+			]);
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
+			for (const view of ['batches', 'movements']) {
+				await page.goto(`/inventory/${view}`);
+				await expect(page.getByTestId(`${view}-list`).getByRole('link')).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			}
 		});
 
 		// the Import inbox of each app (workbook importer): a held row open beside the rows still to fix, and an empty inbox

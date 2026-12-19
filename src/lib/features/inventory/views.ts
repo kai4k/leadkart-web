@@ -5,8 +5,12 @@
  */
 import { resolve } from '$app/paths';
 import { listViews, type Caps } from '#lib/config/nav.ts';
+import { canAny } from '#lib/features/auth/capabilities.ts';
+import { P } from '#lib/features/auth/permissions.ts';
 
 export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
+
+export type RegisterView = 'batches' | 'movements';
 
 /**
  * The expiring view: a sellable batch whose LAST SALE DAY falls within this many days (Go's `expiring_within_days`,
@@ -23,14 +27,21 @@ export const STOCK_VIEWS: ReadonlyArray<{ id: StockView; label: string }> = [
 	{ id: 'inactive', label: 'Inactive' }
 ];
 
+/** The company-wide registers: every batch and every stock change, for whoever may read stock. */
+export const REGISTER_VIEWS: ReadonlyArray<{ id: RegisterView; label: string }> = [
+	{ id: 'batches', label: 'Batches' },
+	{ id: 'movements', label: 'Movements' }
+];
+
 export const STOCK_NAV_LABEL = 'Stock views';
 
 /**
- * The views for a caller who may read Stock, then the Import inbox for one who may import medicines (never inside a
- * company's scope: `inTenantContext`, where the guard refuses it).
+ * The views for a caller who may read Stock (the registers only with stock read), then the Import inbox for one who
+ * may import medicines (never inside a company's scope: `inTenantContext`, where the guard refuses it).
  */
 export function stockViews(caps: Caps, inTenantContext = false) {
-	const lists = STOCK_VIEWS.map((v) => ({
+	const registers = canAny(caps, [P.inventoryStockRead], inTenantContext) ? REGISTER_VIEWS : [];
+	const lists = [...STOCK_VIEWS, ...registers].map((v) => ({
 		href: resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: v.id }),
 		label: v.label
 	}));

@@ -1,7 +1,14 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { CATALOG_LOOKUPS, STOCK_MANAGE, stockId, stockProduct } from './helpers/stock-fixtures';
+import {
+	CATALOG_LOOKUPS,
+	STOCK_MANAGE,
+	stockBatch,
+	stockId,
+	stockMovement,
+	stockProduct
+} from './helpers/stock-fixtures';
 
 /**
  * The medicines list on the shared list frame: Go's filters and sorts, the register, and bulk deactivate behind a
@@ -100,5 +107,87 @@ test.describe('Stock list', () => {
 		expect(JSON.parse(call!.body).product_ids.sort()).toEqual([stockId(1), stockId(2)]);
 		expect(call!['x-command-id']).toBeTruthy();
 		await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(1);
+	});
+});
+
+test.describe('Stock registers', () => {
+	const BATCHES = '/api/v1/inventory/batches';
+	const MOVEMENTS = '/api/v1/inventory/movements';
+	const product = `${PRODUCTS}/${stockId(1)}`;
+	const batch = stockBatch(10, 1, { batch_number: 'PCM-2211' });
+
+	test.beforeEach(async () => {
+		await resetMock();
+		await registerMocks([
+			...CATALOG_LOOKUPS,
+			{
+				method: 'GET',
+				path: BATCHES,
+				status: 200,
+				body: {
+					items: [{ ...batch, product_name: 'Paracip 500' }],
+					has_more: false,
+					sort: 'expiry:asc'
+				}
+			},
+			{
+				method: 'GET',
+				path: MOVEMENTS,
+				status: 200,
+				body: {
+					items: [
+						{
+							...stockMovement(20, 10, 1),
+							batch_number: 'PCM-2211',
+							product_name: 'Paracip 500'
+						}
+					],
+					has_more: false,
+					sort: 'occurred:desc'
+				}
+			},
+			{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } },
+			{ method: 'GET', path: product, status: 200, body: stockProduct(1) },
+			{ method: 'GET', path: `${product}/fefo-batches`, status: 200, body: { items: [batch] } },
+			{
+				method: 'GET',
+				path: `${product}/batches`,
+				status: 200,
+				body: { items: [batch], has_more: false, sort: 'created:desc' }
+			},
+			{
+				method: 'GET',
+				path: `${product}/movements`,
+				status: 200,
+				body: { items: [], has_more: false, sort: 'occurred:desc' }
+			}
+		]);
+	});
+
+	test('a batch row opens its medicine with the batch in view', async ({ page }) => {
+		await open(page, '/inventory/batches');
+		const list = page.getByTestId('batches-list');
+		await list.getByRole('link', { name: 'Paracip 500' }).click();
+		await expect(page).toHaveURL(
+			new RegExp(`/inventory/batches/${stockId(1)}\\?tab=all&batch=${stockId(10)}$`)
+		);
+		await expect(page.getByText('From the register')).toBeVisible();
+	});
+
+	test('a movement row opens its medicine at the stock history', async ({ page }) => {
+		await open(page, '/inventory/movements?type=inbound');
+		const list = page.getByTestId('movements-list');
+		await expect(list.getByText('Paracip 500').first()).toBeVisible();
+		const sent = (await listMockCalls()).filter((c) => c.path === MOVEMENTS).at(-1)!;
+		expect(new URLSearchParams(sent.query).getAll('type')).toEqual(['inbound']);
+		await list.getByRole('link').first().click();
+		await expect(page).toHaveURL(new RegExp(`/inventory/movements/${stockId(1)}\\?.*tab=ledger`));
+	});
+
+	test('a phone shows the batch register as rows', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await open(page, '/inventory/batches');
+		await expect(page.getByTestId('batches-list').getByRole('link')).toContainText('Paracip 500');
+		await expect(page.locator('[data-slot="list-register"]')).toHaveCount(0);
 	});
 });

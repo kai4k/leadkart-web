@@ -144,7 +144,7 @@
 		onColumnsChange={(ids) => (layout.columns = ids)}
 		rowHref={(p) => openPath(p.id)}
 		noun="medicines"
-		caption={title}
+		caption="{title} register"
 	/>
 {/snippet}
 
