@@ -7,27 +7,35 @@
 	 * "This month" and the quarter are the company's business calendar (`calendarAt`), the same on the server render
 	 * and in any browser zone. "Set targets" is the grid of one month, with no detail pane; it exists for a caller who
 	 * holds `orders.targets.manage` (its route is guarded the same way).
+	 *
+	 * The tree has the shared list toolbar (`TARGETS_LIST`): name search, achievement band (URL), team (a member, page
+	 * state, for a caller with a team) and sort, all over the rows already loaded.
 	 */
+	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
-	import { ListRow } from '#lib/components/data/index.ts';
-	import { AppPebble, Badge, EmptyState, Progress } from '#lib/components/ui/index.ts';
+	import { ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import type { FilterBarField, MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
+	import { AppPebble, Badge, Button, EmptyState, Progress } from '#lib/components/ui/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
-	import { createPaneSelection } from '#lib/hooks/index.ts';
+	import { createListState, createPaneSelection, type ListState } from '#lib/hooks/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
+	import { nameMemberFilters } from '#lib/features/users/index.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { formatPeriodLong } from '#lib/utils/format.ts';
+	import { TARGETS_LIST, type TargetsPage, type TargetsUrl } from '../list-config';
 	import { targetsBoardQuery } from '../queries';
 	import {
 		TARGET_VIEWS,
 		calendarAt,
 		elapsedShare,
 		quarterName,
+		targetList,
 		targetRow,
 		viewRange,
 		type TargetView
@@ -35,7 +43,20 @@
 	import SetTargetsGrid from './SetTargetsGrid.svelte';
 	import TargetDetail from './TargetDetail.svelte';
 
-	let { view }: { view: TargetView } = $props();
+	let {
+		view,
+		listState,
+		memberField
+	}: {
+		view: TargetView;
+		/** the list's state, owned by the page so Back restores it (`export const snapshot`) */
+		listState?: ListState<TargetsUrl, TargetsPage>;
+		/** the field the team filter is picked with (`MemberFilterField`, handed in by the page) */
+		memberField?: Component<MemberFieldProps>;
+	} = $props();
+
+	// svelte-ignore state_referenced_locally
+	const list = listState ?? createListState(TARGETS_LIST);
 
 	// the company's calendar is fixed per visit: a month turning over under an open page is a reload
 	const calendar = calendarAt(new Date());
@@ -56,6 +77,37 @@
 	const selection = createPaneSelection('targets');
 	const open = $derived(board.data?.nodes.find((n) => n.membership_id === selection.id));
 	const share = $derived(elapsedShare(range, calendar));
+
+	// a team filter only for a caller who has someone under them in the tree
+	const teamOffered = $derived(
+		Boolean(memberField) && (board.data?.nodes.some((n) => n.depth > 0) ?? false)
+	);
+	nameMemberFilters(() => list.page);
+	const fields = $derived<FilterBarField[]>(
+		teamOffered && memberField
+			? [
+					...list.config.fields,
+					{
+						key: 'team',
+						label: 'Team',
+						type: 'member',
+						member: { component: memberField, multiple: false }
+					}
+				]
+			: list.config.fields
+	);
+	const rowsOf = (nodes: Parameters<typeof targetList>[0]) =>
+		targetList(nodes, {
+			team: list.page?.values.team,
+			band: list.filters.filters.band,
+			search: list.search.value,
+			sort: list.sort.value
+		});
+	function clearFilters() {
+		list.search.value = '';
+		list.page?.clearAll();
+		list.filters.clearAll();
+	}
 	const heading = $derived(
 		view === 'quarter'
 			? $_('targets.quarter', { values: quarterName(calendar.thisMonth) })
@@ -70,14 +122,30 @@
 
 {#snippet treeList()}
 	<section aria-label={heading} class="flex h-full min-h-0 flex-col" data-testid="targets-list">
-		<header class="bg-card border-border flex shrink-0 items-center gap-2 border-b p-3">
-			<AppPebble app="reports" icon={APP_ICONS.reports} size="xs" />
-			<h2 class="h6 min-w-0 flex-1 truncate">{heading}</h2>
-			{#if board.data}
-				<Badge size="sm" variant="neutral">
-					{$_('targets.basis', { values: { basis: board.data.basis } })}
-				</Badge>
-			{/if}
+		<!-- ListPane's header: an open filter bar scrolls inside it and never takes more than 60% of the pane -->
+		<header
+			class="bg-card border-border flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b p-3"
+		>
+			<div class="flex items-center gap-2">
+				<AppPebble app="reports" icon={APP_ICONS.reports} size="xs" />
+				<h2 class="h6 min-w-0 flex-1 truncate">{heading}</h2>
+				{#if board.data}
+					<Badge size="sm" variant="neutral">
+						{$_('targets.basis', { values: { basis: board.data.basis } })}
+					</Badge>
+				{/if}
+			</div>
+			<ListToolbar
+				search={{
+					value: list.search.value,
+					onSearch: (q) => (list.search.value = q),
+					label: $_('targets.search')
+				}}
+				{fields}
+				urlFilters={list.filters}
+				pageFilters={list.page}
+				sort={list.sort}
+			/>
 		</header>
 		<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto">
 			<QueryState query={board} noun="targets" isEmpty={(b) => b.nodes.length === 0}>
@@ -89,11 +157,21 @@
 					/>
 				{/snippet}
 				{#snippet children(b)}
+					{@const shown = rowsOf(b.nodes)}
+					{#if shown.length === 0}
+						<EmptyState icon={TrendingUp} title={$_('targets.empty.filtered')}>
+							{#snippet action()}
+								<Button size="sm" variant="secondary" onclick={clearFilters}>
+									{$_('list.clearFilters')}
+								</Button>
+							{/snippet}
+						</EmptyState>
+					{/if}
 					<ul class="m-0 list-none p-0">
-						{#each b.nodes as node (node.membership_id)}
+						{#each shown as { node, depth } (node.membership_id)}
 							{@const row = targetRow(node, share)}
 							<li data-testid={`target-row-${node.membership_id}`}>
-								<div class="tree-level" style:--depth={row.depth}>
+								<div class="tree-level" style:--depth={depth}>
 									<ListRow
 										onclick={() => selection.open(node.membership_id)}
 										current={node.membership_id === selection.id}

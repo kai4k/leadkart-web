@@ -37,6 +37,7 @@ vi.mock('#lib/features/auth/index.ts', () => ({
 		}
 	}
 }));
+vi.mock('#lib/features/users/index.ts', () => ({ nameMemberFilters: () => {} }));
 const queries = vi.hoisted(() => ({
 	targetsBoardQuery: (getRange: () => unknown) => {
 		h.range = getRange();

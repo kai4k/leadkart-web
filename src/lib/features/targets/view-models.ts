@@ -236,3 +236,45 @@ export function nodeLines(node: TargetNode): LineEdit[] {
 /** The months an Owner or Administrator may reopen (with a reason): the twelve before this one, newest first. */
 export const pastMonths = (cal: TargetCalendar): Period[] =>
 	Array.from({ length: 12 }, (_, i) => addMonths(cal.thisMonth, -(i + 1)));
+
+export type TargetBand = 'below' | 'on_track' | 'above';
+
+/** Below 80 %, on track 80 to 99 %, met from 100 %; a row with no target is in no band. */
+export function achievementBand(percent: number | null): TargetBand | null {
+	if (percent === null) return null;
+	if (percent >= 100) return 'above';
+	return percent >= 80 ? 'on_track' : 'below';
+}
+
+/**
+ * The rows the list shows, from Go's pre-order tree. A team is that member and everyone under them, indented from the
+ * member. A band, a search or another sort breaks the tree apart, so those rows are flat (depth 0).
+ */
+export function targetList(
+	nodes: readonly TargetNode[],
+	by: { team: string | undefined; band: string | undefined; search: string; sort: string }
+): { node: TargetNode; depth: number }[] {
+	let scope = nodes;
+	if (by.team) {
+		const from = nodes.findIndex((n) => n.membership_id === by.team);
+		const root = nodes[from];
+		if (!root) return [];
+		const next = nodes.findIndex((n, i) => i > from && n.depth <= root.depth);
+		scope = nodes.slice(from, next === -1 ? undefined : next);
+	}
+	const base = scope[0]?.depth ?? 0;
+	const term = by.search.trim().toLowerCase();
+	const percent = (n: TargetNode) => percentOf(n.team_achieved_paise, n.team_target_paise);
+	const flat = Boolean(by.band || term) || by.sort !== 'team:asc';
+	const kept = scope.filter(
+		(n) =>
+			(!by.band || achievementBand(percent(n)) === by.band) &&
+			(!term || n.name.toLowerCase().includes(term))
+	);
+	const byName = (a: TargetNode, b: TargetNode) => a.name.localeCompare(b.name);
+	if (by.sort === 'name:asc') kept.sort(byName);
+	if (by.sort === 'achievement:desc') {
+		kept.sort((a, b) => (percent(b) ?? -1) - (percent(a) ?? -1) || byName(a, b));
+	}
+	return kept.map((node) => ({ node, depth: flat ? 0 : node.depth - base }));
+}
