@@ -35,8 +35,7 @@ const FIELDS: FilterBarField[] = [
 		type: 'multi-select',
 		options: taskOptions(PRIORITY_LABEL)
 	},
-	{ key: 'due', label: 'Due', type: 'date-range', presets: DAY_PRESETS },
-	{ key: 'open', label: 'Open tasks only', type: 'boolean' }
+	{ key: 'due', label: 'Due', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 /** The bar's fields; the people filters come with the member field, which only a person who may pick one is given. */
@@ -63,7 +62,7 @@ const URL_FILTERS: UrlFiltersSchema<TaskUrlFilters> = {
 	state: { type: 'string[]', label: 'State' },
 	type: { type: 'string[]', label: 'Type' },
 	priority: { type: 'string[]', label: 'Priority' },
-	open: { type: 'string', label: 'Open tasks only' },
+	open: { type: 'string', label: 'Open tasks' },
 	due_from: { type: 'string', label: 'Due from' },
 	due_to: { type: 'string', label: 'Due to' }
 };
@@ -78,7 +77,8 @@ export const TASKS_LIST: ListConfig<TaskUrlFilters, TaskPageFilters> = {
 	key: 'tasks.work_items',
 	fields: FIELDS,
 	url: URL_FILTERS,
-	accept: filterAccept(FIELDS),
+	// `open` has no bar field: the Open / All chips hold it
+	accept: { ...filterAccept(FIELDS), open: (v) => v === 'true' || v === 'false' },
 	page: PAGE_FILTERS,
 	saved: {
 		url: ['state', 'type', 'priority', 'open', 'due_from', 'due_to'],

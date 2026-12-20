@@ -19,7 +19,13 @@
 	import { createMemberPicker } from '#lib/features/users/index.ts';
 	import { createTaskMutation } from '../queries';
 	import { createTaskSchema } from '../schemas';
-	import { createTaskRequest, PRIORITY_LABEL, taskOptions, TYPE_LABEL } from '../view-models';
+	import {
+		createTaskRequest,
+		PRIORITY_LABEL,
+		taskOptions,
+		TYPE_LABEL,
+		TASK_REFUSED
+	} from '../view-models';
 
 	type Props = { open: boolean; onOpenChange: (open: boolean) => void };
 	let { open = $bindable(false), onOpenChange }: Props = $props();
@@ -51,7 +57,7 @@
 	onSubmit={(values) => submit(createTaskRequest(values))}
 	formId="new-task-form"
 	validateOn="blur"
-	errorLines={{ 422: 'Go could not give this task to that person. Pick someone else.' }}
+	errorLines={{ 422: TASK_REFUSED }}
 >
 	{#snippet fields(form)}
 		<TextField

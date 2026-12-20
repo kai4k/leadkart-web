@@ -6,10 +6,17 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createMemberPicker } from '#lib/features/users/index.ts';
 	import { reassignTaskMutation } from '../queries';
-	import { reassignTaskSchema } from '../schemas';
+	import { REASON_MAX_BYTES, reassignTaskSchema } from '../schemas';
+	import { otherMembers, TASK_REFUSED } from '../view-models';
 
-	type Props = { taskId: string; open: boolean; onOpenChange: (open: boolean) => void };
-	let { taskId, open = $bindable(false), onOpenChange }: Props = $props();
+	type Props = {
+		taskId: string;
+		/** who holds it now: not offered */
+		holder: string | undefined;
+		open: boolean;
+		onOpenChange: (open: boolean) => void;
+	};
+	let { taskId, holder, open = $bindable(false), onOpenChange }: Props = $props();
 
 	const mutation = reassignTaskMutation();
 	useResetOnChange(() => open, mutation);
@@ -33,14 +40,14 @@
 		})}
 	formId="reassign-task-form"
 	validateOn="blur"
-	errorLines={{ 422: 'Pick someone in your team who can take this task.' }}
+	errorLines={{ 422: TASK_REFUSED }}
 >
 	{#snippet fields(form)}
 		<Combobox
 			label="New assignee"
 			name="new_assignee_membership_id"
 			placeholder="Type a name"
-			options={picker.options}
+			options={otherMembers(picker.options, holder)}
 			value={form.values.new_assignee_membership_id}
 			onValueChange={(v) => {
 				form.values.new_assignee_membership_id = v;
@@ -55,7 +62,7 @@
 		<TextareaField
 			label="Reason (optional)"
 			name="reason"
-			maxlength={500}
+			maxlength={REASON_MAX_BYTES}
 			bind:value={() => form.values.reason ?? '', (v) => (form.values.reason = v)}
 			error={form.errors.reason}
 		/>

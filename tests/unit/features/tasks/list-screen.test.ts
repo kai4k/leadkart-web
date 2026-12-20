@@ -18,7 +18,12 @@ import { TASKS_LIST, taskListFields } from '#lib/features/tasks/list-config.ts';
 import { createTaskSchema, reassignTaskSchema } from '#lib/features/tasks/schemas.ts';
 import {
 	createTaskRequest,
+	openChoicePatch,
+	openOnly,
+	otherMembers,
 	taskActions,
+	TASK_REFUSED,
+	taskListEmpty,
 	taskListParams,
 	taskRow
 } from '#lib/features/tasks/view-models.ts';
@@ -101,13 +106,7 @@ describe("the config is Go's tasks.work_items list", () => {
 		expect(taskListFields(member).map((f) => f.key)).toEqual(
 			expect.arrayContaining(['assignee', 'team'])
 		);
-		expect(taskListFields().map((f) => f.key)).toEqual([
-			'state',
-			'type',
-			'priority',
-			'due',
-			'open'
-		]);
+		expect(taskListFields().map((f) => f.key)).toEqual(['state', 'type', 'priority', 'due']);
 	});
 });
 
@@ -136,7 +135,7 @@ describe('the list query', () => {
 			team: U(2),
 			sort: 'priority:desc'
 		});
-		expect(taskListParams({})).toEqual({});
+		expect(taskListParams({})).toEqual({ open: true });
 	});
 
 	it('the gateway repeats multi values and reads back the sort Go applied', async () => {
@@ -145,6 +144,47 @@ describe('the list query', () => {
 		expect(call(f).url.pathname).toBe('/api/v1/tasks/work-items');
 		expect(call(f).url.searchParams.getAll('state')).toEqual(['pending', 'overdue']);
 		expect(page.meta?.sort).toBe('created:desc');
+	});
+});
+
+describe('open tasks by default', () => {
+	it('shows open tasks until the person asks for all, and the URL says which', () => {
+		expect(openOnly({})).toBe(true);
+		expect(taskListParams({ open: 'false' })).toEqual({});
+		expect(openChoicePatch(null, {})).toEqual({ open: 'false' });
+		expect(openChoicePatch('open', { open: 'false' })).toEqual({ open: undefined });
+	});
+
+	it('a chosen state is not narrowed to open ones unless the person says so', () => {
+		// Go ANDs the two: finished states with open=true would list nothing
+		expect(taskListParams({ state: ['completed'] })).toEqual({ state: ['completed'] });
+		expect(openChoicePatch('open', { state: ['pending'] })).toEqual({ open: 'true' });
+		expect(taskListParams({ state: ['pending'], open: 'true' })).toMatchObject({ open: true });
+	});
+
+	it('an empty list says why, without saying whose tasks the person sees', () => {
+		expect(taskListEmpty({ narrowed: true, open: true }).title).toBe('No tasks match');
+		expect(taskListEmpty({ narrowed: false, open: true }).title).toBe('No open tasks');
+		expect(taskListEmpty({ narrowed: false, open: false }).title).toBe('No tasks yet');
+		for (const open of [true, false]) {
+			expect(taskListEmpty({ narrowed: false, open }).description).not.toMatch(/to you|by you/);
+		}
+	});
+});
+
+describe('refusals', () => {
+	it('the line for an unnamed refusal blames no one and names no backend', () => {
+		expect(TASK_REFUSED).not.toMatch(/\bGo\b|person|assignee|team/i);
+		for (const name of ['NewTaskSheet', 'ReassignTaskDialog']) {
+			const source = readFileSync(`src/lib/features/tasks/components/${name}.svelte`, 'utf8');
+			expect(source).toContain('errorLines={{ 422: TASK_REFUSED }}');
+		}
+	});
+
+	it('the current holder is not offered again', () => {
+		const options = [{ value: U(1) }, { value: U(2) }];
+		expect(otherMembers(options, U(1))).toEqual([{ value: U(2) }]);
+		expect(otherMembers(options, undefined)).toEqual(options);
 	});
 });
 
@@ -240,6 +280,36 @@ describe('the forms', () => {
 	it('a reassignment needs a new assignee; the reason is optional', () => {
 		expect(reassignTaskSchema.safeParse({ new_assignee_membership_id: '' }).success).toBe(false);
 		expect(reassignTaskSchema.safeParse({ new_assignee_membership_id: U(2) }).success).toBe(true);
+	});
+});
+
+describe('lengths are counted in bytes, as Go counts them', () => {
+	const reassign = (reason: string) =>
+		reassignTaskSchema.safeParse({ new_assignee_membership_id: U(2), reason }).success;
+	const create = (patch: { title?: string; description?: string }) =>
+		createTaskSchema.safeParse({
+			title: 'T',
+			type: 'manual',
+			priority: 'low',
+			assigned_to_membership_id: U(1),
+			due_date: '2026-12-21',
+			due_time: '10:00',
+			...patch
+		}).success;
+
+	it('a title takes 200 bytes, a description 4000, a reassignment reason 1000', () => {
+		expect(create({ title: 'é'.repeat(100) })).toBe(true);
+		expect(create({ title: 'é'.repeat(101) })).toBe(false);
+		expect(create({ description: 'é'.repeat(2000) })).toBe(true);
+		expect(create({ description: 'é'.repeat(2001) })).toBe(false);
+		expect(reassign('é'.repeat(500))).toBe(true);
+		expect(reassign('é'.repeat(501))).toBe(false);
+	});
+
+	it('the cancel dialog counts bytes to the same 1000', () => {
+		const source = readFileSync('src/lib/features/tasks/components/TaskDetail.svelte', 'utf8');
+		expect(source).toContain('reasonMaxBytes={REASON_MAX_BYTES}');
+		expect(source).toContain('reasonMaxLength={REASON_MAX_BYTES}');
 	});
 });
 

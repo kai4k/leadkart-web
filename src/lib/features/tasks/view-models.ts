@@ -124,6 +124,42 @@ const entries = <T extends string>(values: readonly string[] | undefined): T[] |
 	return kept.length ? kept : undefined;
 };
 
+/**
+ * The list shows open tasks until the person asks for all (`open=false` in the URL). Go ANDs `open` with the states,
+ * so a chosen state is not narrowed by the default, only by an explicit `open=true`.
+ */
+export const openOnly = (url: TaskUrlFilters): boolean =>
+	url.open === 'true' || (url.open !== 'false' && !url.state?.length);
+
+/** What picking "Open" or "All" (null) writes to the URL; the default is left out of it. */
+export const openChoicePatch = (
+	choice: string | null,
+	url: TaskUrlFilters
+): Pick<TaskUrlFilters, 'open'> => {
+	if (choice === null) return { open: 'false' };
+	return { open: url.state?.length ? 'true' : undefined };
+};
+
+/** An empty list's words. They never say whose tasks are listed: own, team or company is Go's by permission. */
+export function taskListEmpty({ narrowed, open }: { narrowed: boolean; open: boolean }): {
+	title: string;
+	description: string;
+} {
+	if (narrowed) return { title: 'No tasks match', description: 'Change the filters to see more.' };
+	return open
+		? { title: 'No open tasks', description: 'Choose All to see finished and cancelled ones.' }
+		: { title: 'No tasks yet', description: 'Tasks you can see are listed here.' };
+}
+
+/** A refusal with no sentence of its own (code-copy): it cannot know which field Go refused. */
+export const TASK_REFUSED = 'The task was not accepted. Check the details and try again.';
+
+/** The people a task may be moved to: everyone offered except its holder. */
+export const otherMembers = <T extends { value: string }>(
+	options: T[],
+	holder: string | undefined
+): T[] => options.filter((o) => o.value !== holder);
+
 export function taskListParams(
 	url: TaskUrlFilters,
 	{ assignee, team }: TaskPageFilters = {},
@@ -133,7 +169,7 @@ export function taskListParams(
 		state: entries(url.state),
 		type: entries(url.type),
 		priority: entries(url.priority),
-		open: url.open === 'true' ? true : undefined,
+		open: openOnly(url) ? true : undefined,
 		due_from: url.due_from,
 		due_to: url.due_to,
 		assignee: entries(assignee),

@@ -2,13 +2,13 @@
 	/**
 	 * The Tasks app: the tasks in the caller's scope (own, their team's or the company's, by permission; Go decides),
 	 * soonest due first, with the open task beside the list. The route is `/tasks/{id?}`. The filters and sort are Go's
-	 * and live in the URL; the assignee and team are page state (a member's id never goes in the URL). No filter is on
-	 * by default: finished tasks show unless the person narrows the list.
+	 * and live in the URL; the assignee and team are page state (a member's id never goes in the URL). Open tasks show
+	 * by default; the All chip includes finished and cancelled ones.
 	 */
 	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
-	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, ListToolbar, StatusChips } from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
@@ -29,7 +29,13 @@
 	} from '#lib/features/users/index.ts';
 	import { TASKS_LIST, taskListFields } from '../list-config';
 	import { tasksList } from '../queries';
-	import { taskListParams, taskRow } from '../view-models';
+	import {
+		openChoicePatch,
+		openOnly,
+		taskListEmpty,
+		taskListParams,
+		taskRow
+	} from '../view-models';
 	import NewTaskSheet from './NewTaskSheet.svelte';
 	import TaskDetail from './TaskDetail.svelte';
 
@@ -55,7 +61,11 @@
 		taskListParams(listState.filters.filters, people?.values, listState.sort.value)
 	);
 	listState.readBack(() => tasks);
-	const filtered = $derived(listState.filters.hasActive || (people?.chips.length ?? 0) > 0);
+	const open = $derived(openOnly(listState.filters.filters));
+	// narrowed by something other than the Open / All chips
+	const narrowed = $derived(
+		listState.filters.activeChips.some((c) => c.key !== 'open') || (people?.chips.length ?? 0) > 0
+	);
 	// one names call for the rows on screen
 	const names = memberNamesQuery(() => tasks.items.map((t) => t.assigned_to_membership_id));
 	const holder = (memberId: string) => attributionName(names.data ?? new Map(), memberId);
@@ -86,16 +96,10 @@
 				noun="tasks"
 				testId="tasks-list"
 				rowKey={(t) => t.id}
-				empty={filtered
-					? {
-							title: 'No tasks match',
-							description: 'Change the filters to see more.',
-							clear: listState.clear
-						}
-					: {
-							title: 'No tasks yet',
-							description: 'Tasks given to you, or given by you, are listed here.'
-						}}
+				empty={{
+					...taskListEmpty({ narrowed, open }),
+					clear: narrowed ? listState.clear : undefined
+				}}
 				action={mayCreate ? newTask : undefined}
 			>
 				{#snippet toolbar()}
@@ -106,7 +110,17 @@
 						pageFilters={people}
 						sort={listState.sort}
 						bind:filtersOpen
-					/>
+					>
+						{#snippet status()}
+							<StatusChips
+								label="Which tasks"
+								options={[{ value: 'open', label: 'Open' }]}
+								value={open ? 'open' : null}
+								onChange={(choice) =>
+									listState.filters.setMany(openChoicePatch(choice, listState.filters.filters))}
+							/>
+						{/snippet}
+					</ListToolbar>
 				{/snippet}
 				{#snippet row(task)}
 					{@const r = taskRow(task, holder(task.assigned_to_membership_id))}

@@ -109,7 +109,8 @@ const approval = (t: Target, n: NotificationDto): string => {
 /**
  * Where each kind of target opens, the one table. A batch is listed by the expiring view (a batch already expired on
  * hand is not: the expiring view holds sellable batches only, so that notice opens the whole catalogue, where its
- * stock shows); a product opens in the low-stock view. Tasks have no page in this build.
+ * stock shows); a product opens in the low-stock view. A task opens beside the tasks list; the tasks digest opens
+ * the list.
  */
 const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) => string | null>> =
 	{
@@ -123,8 +124,11 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 			const id = recordId(t);
 			return id ? `${leadsView('mine')}?handover=${id}` : leadsView('mine');
 		},
-		work_item: () => null,
-		tasks: () => null,
+		work_item: (t) => {
+			const id = recordId(t);
+			return id ? resolve('/(app)/tasks/[[id=uuid]]', { id }) : null;
+		},
+		tasks: () => resolve('/(app)/tasks/[[id=uuid]]', {}),
 		// a marketplace notice (an allowance alert): the wallet, where the allowance and its charges show
 		marketplace: () =>
 			resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view: 'wallet' }),

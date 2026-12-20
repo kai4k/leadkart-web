@@ -3,6 +3,7 @@
  * was made from one; `assigned_by_membership_id` is whoever last reassigned it (ADR 0076 G4e).
  */
 import { z } from 'zod';
+import { optionalText, requiredText } from '#lib/api/request-schema.ts';
 import {
 	type BulkReassignWorkItemsRequest,
 	BulkReassignWorkItemsResponse,
@@ -75,9 +76,12 @@ export interface ListTasksParams {
 }
 
 /** The new-task form: what, who, and when (a day and a time on the business clock). */
+/** Go's cap on a cancellation or reassignment reason, in UTF-8 bytes. */
+export const REASON_MAX_BYTES = 1000;
+
 export const createTaskSchema = z.object({
-	title: z.string().trim().min(1, 'form.required').max(200),
-	description: z.string().trim().max(4000).optional(),
+	title: requiredText(200, 'form.required'),
+	description: optionalText(4000).optional(),
 	type: CreateWorkItemRequest.shape.type,
 	priority: CreateWorkItemRequest.shape.priority.unwrap(),
 	assigned_to_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
@@ -91,6 +95,6 @@ export const createTaskResponseSchema = CreateWorkItemResponse;
 /** The reassign form: the new assignee and, optionally, why. */
 export const reassignTaskSchema = z.object({
 	new_assignee_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
-	reason: z.string().max(500).optional()
+	reason: optionalText(REASON_MAX_BYTES).optional()
 });
 export type ReassignTaskRequest = z.input<typeof ReassignWorkItemRequest>;

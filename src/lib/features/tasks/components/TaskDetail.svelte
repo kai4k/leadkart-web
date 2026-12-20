@@ -17,6 +17,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { ConflictError } from '#lib/api/errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
@@ -28,7 +29,7 @@
 		startTaskMutation,
 		taskQuery
 	} from '../queries';
-	import type { WorkItem } from '../schemas';
+	import { REASON_MAX_BYTES, type WorkItem } from '../schemas';
 	import { PRIORITY_LABEL, taskActions, taskStateBadge, TYPE_LABEL } from '../view-models';
 	import ReassignTaskDialog from './ReassignTaskDialog.svelte';
 	import TaskHistoryDialog from './TaskHistoryDialog.svelte';
@@ -77,8 +78,9 @@
 		try {
 			await submitComplete({ id });
 			completeDialog.onOpenChange(false);
-		} catch {
-			/* reported */
+		} catch (error) {
+			// the task finished meanwhile: the question no longer applies
+			if (error instanceof ConflictError) completeDialog.onOpenChange(false);
 		}
 	}
 
@@ -188,6 +190,8 @@
 	confirmLabel="Cancel task"
 	reasonLabel="Reason (required, audited)"
 	reasonRequired
+	reasonMaxLength={REASON_MAX_BYTES}
+	reasonMaxBytes={REASON_MAX_BYTES}
 	messages={{
 		failed: $_('reasonConfirm.cancelTask.failed'),
 		forbidden: $_('reasonConfirm.cancelTask.forbidden'),
@@ -202,6 +206,7 @@
 {#if can.reassign}
 	<ReassignTaskDialog
 		taskId={id}
+		holder={query.data?.assigned_to_membership_id}
 		bind:open={reassignDialog.open}
 		onOpenChange={reassignDialog.onOpenChange}
 	/>

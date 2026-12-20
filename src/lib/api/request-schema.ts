@@ -54,14 +54,18 @@ export const optionalMobileField = z.union([z.literal(''), mobileField]);
 /** "Why are you doing this": required after trimming, capped at 500 bytes. Suspend, delete, deactivate, write-off. */
 export const reasonField = requiredText(500, 'form.errors.reasonRequired');
 
+/** Free text that may be left out: trimmed, at most `maxBytes` UTF-8 bytes, blank means none. */
+export const optionalText = (maxBytes: number) =>
+	z
+		.string()
+		.trim()
+		.refine((text) => utf8Bytes(text) <= maxBytes, 'form.tooLong');
+
 /**
  * A reason that may be left out (a reporting-line change, ADR 0076 G4d): trimmed, at most 500 bytes, blank means none.
  * Go also refuses control characters (422 `reason_invalid_characters`), which the BFF's code copy explains.
  */
-export const optionalReasonField = z
-	.string()
-	.trim()
-	.refine((text) => utf8Bytes(text) <= 500, 'form.tooLong');
+export const optionalReasonField = optionalText(500);
 
 /**
  * A reason kept on the audit trail (an impersonation session, a permission request): at least 10 bytes AFTER trimming
