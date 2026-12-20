@@ -6,6 +6,7 @@
 export * from './api';
 export * from './schemas';
 export * from './view-models';
+export { PERMISSION_REQUESTS_LIST, permissionRequestFields } from './list-config';
 export { permissionRequestDetailQuery, permissionRequestsList } from './queries';
 export { default as PermissionRequestDetail } from './components/PermissionRequestDetail.svelte';
 export { default as CreatePermissionRequestSheet } from './components/CreatePermissionRequestSheet.svelte';

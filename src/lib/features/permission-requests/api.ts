@@ -20,12 +20,13 @@ import {
 	type CreatePermissionRequestResponse,
 	type PermissionRequestDto
 } from './schemas';
+import type { PermissionRequestListParams } from './types';
+
+export type { PermissionRequestListParams };
 
 export type ListRole = 'requester' | 'approver';
 
-export interface ListParams extends CursorParams {
-	role?: ListRole;
-}
+export interface ListParams extends CursorParams, PermissionRequestListParams {}
 
 export async function listPermissionRequests(
 	params: ListParams = {},
@@ -34,7 +35,14 @@ export async function listPermissionRequests(
 ): Promise<Page<PermissionRequestDto>> {
 	return toPage(
 		await api.get('/v1/permission-requests', listPermissionRequestsResponseSchema, {
-			query: { role: params.role, ...cursorQuery(params) },
+			query: {
+				role: params.role,
+				sort: params.sort,
+				requester: params.requester,
+				created_from: params.created_from,
+				created_to: params.created_to,
+				...cursorQuery(params)
+			},
 			signal,
 			via
 		}),

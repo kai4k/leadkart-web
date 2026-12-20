@@ -140,3 +140,25 @@ describe('findInApproverQueue (the detail page learns can_approve from the queue
 		expect(await findInApproverQueue('zzz')).toBeNull();
 	});
 });
+
+describe('the approver queue (§5bs)', () => {
+	it('sends the sort, each requester and the days', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(JSON.stringify({ requests: [], sort: 'created:desc', has_more: false }), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		await listPermissionRequests({
+			role: 'approver',
+			sort: 'created:desc',
+			requester: ['m1', 'm2'],
+			created_from: '2026-12-01',
+			created_to: '2026-12-19'
+		});
+		expect(fetchMock.mock.calls[0]![0]).toBe(
+			'/api/v1/permission-requests?role=approver&sort=created%3Adesc&requester=m1&requester=m2&created_from=2026-12-01&created_to=2026-12-19'
+		);
+	});
+});

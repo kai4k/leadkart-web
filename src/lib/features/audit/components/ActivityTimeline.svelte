@@ -73,7 +73,7 @@
 <QueryState
 	query={list.query}
 	noun={$_('audit.timeline.noun')}
-	isEmpty={() => list.items.length === 0}
+	isEmpty={() => list.items.length === 0 && !list.hasNextPage}
 >
 	{#snippet empty()}
 		<EmptyState

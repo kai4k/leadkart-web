@@ -64,7 +64,7 @@ describe('permissionRequestDetailQuery reads its id through a getter (one observ
 describe('the queue copy of a request (RW2-M20: no scan when the queue list already holds it)', () => {
 	const row = { id: 'r1', can_approve: true };
 	it('is taken from the loaded "Awaiting my decision" pages, without a call to Go', async () => {
-		h.qc.setQueryData(['permission-requests', 'list', 'approver'], {
+		h.qc.setQueryData(['permission-requests', 'list', { role: 'approver', sort: 'created:asc' }], {
 			pages: [
 				{ items: [{ id: 'r0' }], has_more: true },
 				{ items: [row], has_more: false }
@@ -99,11 +99,11 @@ describe('the queue copy of a request (RW2-M20: no scan when the queue list alre
 describe('permissionRequestsList (m10: every page is reachable)', () => {
 	it('keys on the role getter and threads the cursor to the gateway', async () => {
 		let role: 'requester' | 'approver' = 'requester';
-		permissionRequestsList(() => role);
+		permissionRequestsList(() => ({ role }));
 		const key = () => listRead().queryKey;
-		expect(key()).toEqual(['permission-requests', 'list', 'requester']);
+		expect(key()).toEqual(['permission-requests', 'list', { role: 'requester' }]);
 		role = 'approver';
-		expect(key()).toEqual(['permission-requests', 'list', 'approver']);
+		expect(key()).toEqual(['permission-requests', 'list', { role: 'approver' }]);
 
 		gw.listPermissionRequests.mockResolvedValue({ items: [], has_more: false });
 		const signal = new AbortController().signal;
@@ -112,6 +112,25 @@ describe('permissionRequestsList (m10: every page is reachable)', () => {
 			{ role: 'approver', cursor: 'c2' },
 			signal,
 			undefined // no load transport: the page's own read
+		);
+	});
+});
+
+describe('permissionRequestsList filters', () => {
+	it('a changed filter is a new key, so no cursor of the old one is reused', async () => {
+		let requester = undefined as string[] | undefined;
+		permissionRequestsList(() => ({ role: 'approver', sort: 'created:asc', requester }));
+		const before = JSON.stringify(listRead().queryKey);
+		requester = ['m1'];
+		expect(JSON.stringify(listRead().queryKey)).not.toBe(before);
+
+		gw.listPermissionRequests.mockResolvedValue({ items: [], has_more: false });
+		const signal = new AbortController().signal;
+		await listRead().queryFn({ cursor: undefined, signal });
+		expect(gw.listPermissionRequests).toHaveBeenCalledWith(
+			{ role: 'approver', sort: 'created:asc', requester: ['m1'], cursor: undefined },
+			signal,
+			undefined
 		);
 	});
 });

@@ -2,11 +2,30 @@
 import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
 import { formatDate } from '#lib/utils/format.ts';
 import type { ActivityDto } from './schemas';
-import type { ActivityParams } from './types';
+import { z } from 'zod';
+import type { ActivityParams, AuditModule } from './types';
 
-/** The feed's filter as Go reads it: who did it, and the chosen days as instants. */
-export function activityParams(actor: string, range: DayRange): ActivityParams {
-	return { actor: actor || undefined, ...dayRangeInstants(range) };
+/** The most records one read can name (Go's cap on `record_id`). */
+export const MAX_RECORD_IDS = 20;
+
+/** Whether the text reads as a record id: Go refuses anything else. */
+export function isRecordId(value: string): boolean {
+	return z.uuid().safeParse(value).success;
+}
+
+/** The feed's filter as Go reads it: who did it, the chosen days as instants, the modules and the records. */
+export function activityParams(
+	actor: string,
+	range: DayRange,
+	modules: AuditModule[] = [],
+	recordIds: string[] = []
+): ActivityParams {
+	return {
+		actor: actor || undefined,
+		module: modules.length ? modules : undefined,
+		record_id: recordIds.length ? recordIds : undefined,
+		...dayRangeInstants(range)
+	};
 }
 
 /** The "When" chip of the feed: the chosen days as the app shows a day ("1 Dec 2026"), or null with none. */

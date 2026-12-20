@@ -3,6 +3,7 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
+import type { PermissionRequestListParams } from './types';
 import type { PermissionRequestDto, PermissionRequestState } from './schemas';
 
 export const permissionRequestState = defineStatusMap<PermissionRequestState>({
@@ -29,6 +30,30 @@ export const PERMISSION_REQUEST_BOXES = {
 	queue: { label: 'Awaiting my decision', role: 'approver' }
 } as const satisfies Record<string, { label: string; role: 'requester' | 'approver' }>;
 export type PermissionRequestBox = keyof typeof PERMISSION_REQUEST_BOXES;
+
+export type PermissionRequestUrlFilters = { created_from?: string; created_to?: string };
+export type PermissionRequestPageFilters = { requester?: string[] };
+
+/** Go's cap on `requester` (§5bs). */
+const MAX_REQUESTERS = 25;
+
+/** A box's read, from its list state: only the approver's queue takes a sort and filters. */
+export function permissionRequestListParams(
+	box: PermissionRequestBox,
+	url: PermissionRequestUrlFilters,
+	page: PermissionRequestPageFilters | undefined,
+	sort: string
+): PermissionRequestListParams {
+	const { role } = PERMISSION_REQUEST_BOXES[box];
+	if (role === 'requester') return { role };
+	return {
+		role,
+		sort,
+		requester: page?.requester?.slice(0, MAX_REQUESTERS),
+		created_from: url.created_from,
+		created_to: url.created_to
+	};
+}
 
 export interface PermissionRequestRowVm {
 	id: string;

@@ -39,7 +39,7 @@ const failed = (error: unknown, refetch = vi.fn()): Query => ({
 });
 
 /** A keyset-paged list over the query: what the timeline reads (its pages are the query's one answer). */
-function listOf(query: Query, fetchNextPage = vi.fn()) {
+function listOf(query: Query, fetchNextPage = vi.fn(), extra: object = {}) {
 	return {
 		query: { ...query, fetchNextPage },
 		sentinelRef: null,
@@ -54,15 +54,16 @@ function listOf(query: Query, fetchNextPage = vi.fn()) {
 		isFetching: false,
 		isFetchingNextPage: false,
 		hasNextPage: Boolean(query.data?.next_cursor),
-		truncated: false
+		truncated: false,
+		...extra
 	};
 }
 
-function render(query: Query, fetchNextPage = vi.fn()) {
+function render(query: Query, fetchNextPage = vi.fn(), extra: object = {}) {
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(ActivityTimeline as never, {
 		target,
-		props: { list: listOf(query, fetchNextPage) }
+		props: { list: listOf(query, fetchNextPage, extra) }
 	});
 	flushSync();
 }
@@ -233,6 +234,14 @@ describe('ActivityTimeline: request rows (ADR 0087)', () => {
 });
 
 describe('ActivityTimeline: keyset pages', () => {
+	it('an empty page with more to come is not "No activity": Keep searching reads on', () => {
+		const keepSearching = vi.fn();
+		render(loaded([], 'cursor-2'), vi.fn(), { paused: true, keepSearching });
+		expect(text()).not.toContain('No activity');
+		button('Keep searching')!.click();
+		expect(keepSearching).toHaveBeenCalledTimes(1);
+	});
+
 	it('Load more is offered when Go has another page, and reads the next one', () => {
 		const fetchNextPage = vi.fn();
 		render(loaded([event()], 'cursor-2'), fetchNextPage);
