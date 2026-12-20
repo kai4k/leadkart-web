@@ -17,7 +17,9 @@ const h = vi.hoisted(() => ({
 	goto: undefined as unknown as Mock,
 	orderAsked: [] as string[],
 	orderRequests: [] as unknown[],
-	emailRolesAsked: [] as string[]
+	emailRolesAsked: [] as string[],
+	params: [] as Array<() => unknown>,
+	bulk: undefined as unknown as Mock
 }));
 
 vi.mock('$app/state', async () => {
@@ -27,8 +29,17 @@ vi.mock('$app/state', async () => {
 	};
 });
 const approvalsQueries = vi.hoisted(() => ({
-	approvalsList: (getBox: () => string, getKind: () => string, enabled: () => boolean) => {
-		if (enabled()) h.orderAsked.push(`${getBox()}/${getKind()}`);
+	bulkApproveMutation: () => ({ mutateAsync: h.bulk }),
+	approvalsList: (
+		getBox: () => string,
+		getKind: () => string,
+		enabled: () => boolean,
+		getParams: () => unknown
+	) => {
+		if (enabled()) {
+			h.orderAsked.push(`${getBox()}/${getKind()}`);
+			h.params.push(getParams);
+		}
 		return {
 			get items() {
 				return h.orderRequests;
@@ -59,7 +70,11 @@ vi.mock('$app/navigation', async (importOriginal) => {
 	h.goto = vi.fn(() => Promise.resolve());
 	return { ...(await importOriginal<Record<string, unknown>>()), goto: h.goto };
 });
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../stubs/Empty.svelte')).default
+}));
 vi.mock('#lib/features/users/index.ts', () => ({
+	nameMemberFilters: () => {},
 	// the Administrator-tier rule for acting on a sign-in (identity.users.update, not below the tier, no impersonation)
 	createMemberPermissions: () => ({
 		get recoverAccounts() {
@@ -82,6 +97,8 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 	const Empty = (await import('../stubs/Empty.svelte')).default;
 	return {
 		PERMISSION_REQUEST_BOXES: vm.PERMISSION_REQUEST_BOXES,
+		PERMISSION_QUEUE_LIST: (await import('#lib/features/permission-requests/list-config.ts'))
+			.PERMISSION_QUEUE_LIST,
 		permissionRequestRow: vm.permissionRequestRow,
 		PermissionRequestDetail: Empty,
 		CreatePermissionRequestSheet: Empty,
@@ -90,7 +107,12 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 				return h.open;
 			}
 		}),
-		permissionRequestsList: (getRole: () => string) => {
+		permissionRequestsList: (
+			getRole: () => string,
+			enabled: () => boolean,
+			getParams: () => unknown
+		) => {
+			if (enabled()) h.params.push(getParams);
 			// the role the app asks Go for, read once as the list is made
 			h.asked.push(getRole());
 			return {
@@ -149,6 +171,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 	};
 });
 
+import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
 import ApprovalsApp from '#lib/features/approvals/components/ApprovalsApp.svelte';
 import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
@@ -175,6 +198,8 @@ beforeEach(() => {
 	h.orderAsked = [];
 	h.orderRequests = [];
 	h.emailRolesAsked = [];
+	h.params = [];
+	h.bulk = vi.fn();
 	h.goto?.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -189,7 +214,10 @@ const open = (props: {
 	kind?: 'permissions' | 'discounts' | 'write-offs' | 'email-changes';
 	id?: string;
 }) => {
-	component = mount(ApprovalsApp, { target, props: { kind: 'permissions', ...props } });
+	component = mount(ApprovalsApp, {
+		target,
+		props: { kind: 'permissions', memberField: MemberFieldStub, ...props }
+	});
 	flushSync();
 };
 
@@ -363,5 +391,63 @@ describe('requesting', () => {
 		h.maySubmit = false;
 		open({ box: 'mine' });
 		expect(target.textContent).not.toContain('Request permission');
+	});
+});
+
+describe('oldest first and bulk approve (ADR 0089)', () => {
+	const ids = ['00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052'];
+	const two = () =>
+		ids.map((id, i) =>
+			fakeApproval({ id, kind: 'discount', state: 'pending', ref: `QT-000${i + 1}` })
+		);
+	const tick = () => {
+		for (const box of target.querySelectorAll<HTMLElement>('[role="checkbox"]')) box.click();
+		flushSync();
+	};
+	const press = (label: string) => {
+		const found = [...document.querySelectorAll('button')].find((b) => {
+			// the bulk bar's icon button is named with the count it acts on
+			const name = b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '';
+			return name === label || name.startsWith(`${label} (`);
+		});
+		expect(found, label).toBeTruthy();
+		found?.click();
+		flushSync();
+	};
+
+	it('the queue asks Go for its own default order: nothing but the box and kind', () => {
+		open({ box: 'queue', kind: 'discounts' });
+		expect(h.params.at(-1)?.()).toEqual({});
+	});
+
+	it('approves the ticked requests, lists each skipped one with why, and keeps it ticked', async () => {
+		h.orderRequests = two();
+		h.bulk.mockResolvedValue({
+			approved: 1,
+			skipped: [{ approval_id: ids[1], code: 'not_pending' }]
+		});
+		open({ box: 'queue', kind: 'discounts' });
+		tick();
+		press('Approve selected');
+		press('Approve');
+		await vi.waitFor(() =>
+			expect(document.body.textContent).toContain('Already decided or withdrawn.')
+		);
+		expect(h.bulk).toHaveBeenCalledWith(expect.objectContaining({ ids, note: '' }));
+		expect(document.body.textContent).toContain('1 request approved, 1 skipped');
+		expect(document.body.textContent).toContain('QT-0002');
+		expect(
+			[...target.querySelectorAll('[role="checkbox"]')].map((c) => c.getAttribute('aria-checked'))
+		).toEqual(['false', 'true']);
+	});
+
+	it('nothing is ticked in one’s own box or in the permission queue', () => {
+		h.orderRequests = two();
+		open({ box: 'mine', kind: 'discounts' });
+		expect(target.querySelector('[role="checkbox"]')).toBeNull();
+		unmount(component!);
+		h.requests = [request];
+		open({ box: 'queue' });
+		expect(target.querySelector('[role="checkbox"]')).toBeNull();
 	});
 });

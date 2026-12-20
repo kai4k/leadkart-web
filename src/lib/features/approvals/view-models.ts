@@ -5,7 +5,9 @@
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { formatBps, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
-import type { Approval, ApprovalState } from './schemas';
+import { codeCopy } from '#lib/api/code-copy.ts';
+import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
+import type { Approval, ApprovalState, BulkApproveResult } from './schemas';
 
 /** The app's two boxes by the name in its path (`/approvals/{queue|mine}/…`, the `requestbox` matcher). */
 export type ApprovalsBox = 'queue' | 'mine';
@@ -114,4 +116,27 @@ export function decisionLine(a: Approval): string | null {
 		default:
 			return null;
 	}
+}
+
+/** Why one request of a bulk approve was left alone; `not_pending`'s shared sentence is about purchases. */
+const bulkSkipReason = (code: string): string =>
+	code === 'not_pending'
+		? 'Already decided or withdrawn.'
+		: (codeCopy(code) ?? 'Could not be approved.');
+
+/** What a bulk approve did: the count, and every request it skipped with why. */
+export function bulkApproveSummary(
+	result: BulkApproveResult,
+	nameOf: (approvalId: string) => string
+): TransferSummary {
+	return transferSummary(
+		{ assigned: result.approved, skipped: result.skipped, remaining: 0 },
+		{ one: 'request', other: 'requests' },
+		(s) => s.approval_id,
+		nameOf,
+		{
+			verb: 'approved',
+			why: Object.fromEntries(result.skipped.map((s) => [s.code, bulkSkipReason(s.code)]))
+		}
+	);
 }

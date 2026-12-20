@@ -5,31 +5,45 @@
  */
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import type { RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approvalSchema,
 	listApprovalsSchema,
+	bulkApproveSchema,
 	type Approval,
+	type BulkApproveResult,
 	type ApprovalBox,
 	type ApprovalKind
 } from './schemas';
 
-/** One keyset page of a box, newest first. `to_decide` needs the kind (each has its own permission and limit). */
+/** One keyset page of a box, oldest first unless asked. `to_decide` needs the kind (each has its own limit). */
 export async function listApprovals(
-	params: { box: ApprovalBox; kind: ApprovalKind } & CursorParams,
+	params: { box: ApprovalBox; kind: ApprovalKind } & RequestListParams & CursorParams,
 	signal?: AbortSignal,
 	via?: LoadTransport
-): Promise<Page<Approval>> {
-	const { cursor, page_size, box, kind } = params;
-	return toPage(
-		await api.get('/v1/orders/approvals', listApprovalsSchema, {
-			query: { box, kind, ...cursorQuery({ cursor, page_size }) },
-			signal,
-			via
-		}),
-		'items'
-	);
+): Promise<Page<Approval> & { meta: { sort?: string } }> {
+	const { cursor, page_size, ...query } = params;
+	const res = await api.get('/v1/orders/approvals', listApprovalsSchema, {
+		query: { ...query, ...cursorQuery({ cursor, page_size }) },
+		signal,
+		via
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
+
+/** Approve up to 50 at once, each under the single route's rules; a refused one is answered with its code. */
+export const bulkApprove = (
+	approvalIds: string[],
+	note: string,
+	commandId: string
+): Promise<BulkApproveResult> =>
+	api.postJson(
+		'/v1/orders/approvals/bulk-approve',
+		{ approval_ids: approvalIds, ...(note ? { note } : {}) },
+		bulkApproveSchema,
+		{ headers: { 'X-Command-Id': commandId } }
+	);
 
 export const getApproval = (id: string, signal?: AbortSignal): Promise<Approval> =>
 	api.get(`/v1/orders/approvals/${seg(id)}`, approvalSchema, { signal });

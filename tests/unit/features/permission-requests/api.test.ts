@@ -28,7 +28,12 @@ describe('permission-requests gateway', () => {
 		expect(fetchMock.mock.calls[0]![0]).toBe(
 			'/api/v1/permission-requests?role=approver&page_size=20'
 		);
-		expect(page).toEqual({ items: [], has_more: true, next_cursor: 'c2' });
+		expect(page).toEqual({
+			items: [],
+			has_more: true,
+			next_cursor: 'c2',
+			meta: { sort: 'created:asc' }
+		});
 	});
 });
 

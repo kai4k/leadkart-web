@@ -6,28 +6,50 @@
 	 * (this feature); permission requests and email changes (a member's request for a different sign-in email, ADR
 	 * 0078) are Identity's (`features/permission-requests`, `features/email-change-requests`). Go sends a request only to its requester or
 	 * to someone who may decide it, so a request outside the caller's reach is the not-found state; what may be decided
-	 * is Go's answer. One list pane serves every kind: each kind brings its list and its row view-model.
+	 * is Go's answer. One list pane serves every kind: each kind brings its list and its row view-model. The Orders lists
+	 * and the permission queue sort and filter as Go offers them (oldest first), with saved views; the queue of discounts
+	 * or write-offs also approves in bulk.
 	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
+	import type { Component } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { ListPane, StatusListRow, type StatusRow } from '#lib/components/data/index.ts';
+	import ListToolbar from '#lib/components/data/ListToolbar.svelte';
+	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
+	import {
+		requesterField,
+		requestListParams,
+		type RequestPageFilters,
+		type RequestUrlFilters
+	} from '#lib/components/data/request-list-config.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
-	import { createDialogState, createPaneSelection, type InfiniteList } from '#lib/hooks/index.ts';
+	import {
+		createDialogState,
+		createListState,
+		createPaneSelection,
+		type InfiniteList,
+		type ListState
+	} from '#lib/hooks/index.ts';
+	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
+	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import {
 		attributionName,
 		createMemberPermissions,
-		memberNamesQuery
+		memberNamesQuery,
+		nameMemberFilters
 	} from '#lib/features/users/index.ts';
 	import { permissionDescription } from '#lib/features/roles/index.ts';
 	import {
 		CreatePermissionRequestSheet,
+		PERMISSION_QUEUE_LIST,
 		PERMISSION_REQUEST_BOXES,
 		PermissionRequestDetail,
 		permissionRequestDetailQuery,
@@ -42,6 +64,9 @@
 		emailChangeRow,
 		type EmailChangeRequest
 	} from '#lib/features/email-change-requests/index.ts';
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
+	import { BULK_APPROVE_LIMIT, bulkApproveActions } from '../bulk-actions';
+	import { APPROVALS_MINE_LIST, APPROVALS_QUEUE_LIST } from '../list-config';
 	import { approvalsList } from '../queries';
 	import { ORDER_APPROVAL_KINDS, type Approval } from '../schemas';
 	import {
@@ -52,17 +77,46 @@
 		type ApprovalsBox
 	} from '../view-models';
 	import ApprovalDetail from './ApprovalDetail.svelte';
+	import BulkApprove from './BulkApprove.svelte';
 
-	let { box, kind, id }: { box: ApprovalsBox; kind: ApprovalKindPath; id?: string } = $props();
+	type Props = {
+		box: ApprovalsBox;
+		kind: ApprovalKindPath;
+		id?: string;
+		/** the users feature's member picker, for the queue's requester filter */
+		memberField: Component<MemberFieldProps>;
+	};
+	let { box, kind, id, memberField }: Props = $props();
 
 	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]' as const;
 	const isPermissions = $derived(kind === 'permissions');
 	const isEmailChanges = $derived(kind === 'email-changes');
 
+	// ── sort, filters and saved views: one state per box that takes them ──
+	type RequestList = ListState<RequestUrlFilters, RequestPageFilters>;
+	const queueList = createListState(APPROVALS_QUEUE_LIST);
+	const mineList = createListState(APPROVALS_MINE_LIST);
+	const permissionList = createListState(PERMISSION_QUEUE_LIST);
+	// the list on screen; email changes and one's own permission history take no sort or filter (Go)
+	const active: RequestList | undefined = $derived(
+		isEmailChanges
+			? undefined
+			: isPermissions
+				? box === 'queue'
+					? permissionList
+					: undefined
+				: box === 'queue'
+					? queueList
+					: mineList
+	);
+	const paramsOf = (l: RequestList) =>
+		requestListParams(l.filters.filters, l.page?.values.requester, l.sort.value);
+
 	// ── permission requests (Identity) ──
 	const requests = permissionRequestsList(
 		() => PERMISSION_REQUEST_BOXES[box].role,
-		() => isPermissions
+		() => isPermissions,
+		() => (box === 'queue' ? paramsOf(permissionList) : {})
 	);
 	// ── email-change requests (Identity) ──
 	const emailChanges = emailChangeList(
@@ -117,8 +171,23 @@
 	const orderRequests = approvalsList(
 		() => (box === 'queue' ? 'to_decide' : 'mine'),
 		() => orderKind,
-		() => !isPermissions && !isEmailChanges
+		() => !isPermissions && !isEmailChanges,
+		() => paramsOf(box === 'queue' ? queueList : mineList)
 	);
+	queueList.readBack(() => (active === queueList ? orderRequests : undefined));
+	mineList.readBack(() => (active === mineList ? orderRequests : undefined));
+	permissionList.readBack(() => (active === permissionList ? requests : undefined));
+
+	// a requester is picked among the members Go lets this person assign to, so the field needs that right
+	const requesterOffered = $derived(session.canAny(...ACTION.leadAssign));
+	nameMemberFilters(() => (requesterOffered ? queueList.page : undefined));
+	nameMemberFilters(() => (requesterOffered ? permissionList.page : undefined));
+	const fields = $derived(
+		active?.page && requesterOffered
+			? [...active.config.fields, requesterField(memberField)]
+			: (active?.config.fields ?? [])
+	);
+	let filtersOpen = $state(false);
 
 	// ── one list pane, whatever the kind ──
 	type Request = PermissionRequestDto | Approval | EmailChangeRequest;
@@ -181,13 +250,40 @@
 		path: (requestId) => (requestId ? openPath(requestId) : listPath)
 	});
 	const title = $derived(APPROVAL_KINDS[kind].boxLabel[box]);
-	const empty = $derived(
+	const filtered = $derived(
+		(active?.filters.hasActive ?? false) || (active?.page?.hasActive ?? false)
+	);
+
+	// ── bulk approve: the ticked rows (cleared when the box, kind or filters change) ──
+	const picked = createBulkSelection<{ id: string }>(
+		() => `${box}|${kind}|${active?.scopeKey ?? ''}`,
+		() => orderRequests.items
+	);
+	// the requests under confirmation, taken as it opens so a refetch cannot change them under the reader
+	let approving = $state.raw<Approval[]>([]);
+	const openBulk = () => {
+		const refused = selectionLimitError(picked.count, BULK_APPROVE_LIMIT);
+		if (refused) return void toast.error(refused);
+		approving = orderRequests.items.filter((r) => picked.selected.has(r.id));
+	};
+	const bulkActions = $derived(mayDecide(kind) ? bulkApproveActions({ box, kind }, openBulk) : []);
+
+	const unfiltered = $derived(
 		box === 'queue'
 			? { title: 'Inbox zero', description: 'Nothing is waiting on your decision.' }
 			: {
 					title: 'No requests yet',
 					description: APPROVAL_KINDS[kind].emptyMine
 				}
+	);
+	const empty = $derived(
+		filtered
+			? {
+					title: 'No requests match',
+					description: 'Change or clear the filters.',
+					clear: () => active?.clear()
+				}
+			: unfiltered
 	);
 </script>
 
@@ -208,6 +304,9 @@
 				rowKey={(r) => r.id}
 				{empty}
 				action={isPermissions && maySubmit ? submitAction : undefined}
+				toolbar={active ? toolbar : undefined}
+				selection={bulkActions.length > 0 ? picked : undefined}
+				{bulkActions}
 			>
 				{#snippet row(request)}
 					{@const r = pane.row(request)}
@@ -238,6 +337,33 @@
 		{/snippet}
 	</AppFrame>
 </div>
+
+{#snippet views()}
+	{#if active}<SavedViewsMenu list={active} />{/if}
+{/snippet}
+
+{#snippet toolbar()}
+	{#if active}
+		{#key active}
+			<ListToolbar
+				{views}
+				{fields}
+				urlFilters={active.filters}
+				pageFilters={active.page}
+				sort={active.sort}
+				bind:filtersOpen
+			/>
+		{/key}
+	{/if}
+{/snippet}
+
+{#if bulkActions.length > 0}
+	<BulkApprove
+		requests={approving}
+		onClose={() => (approving = [])}
+		onApproved={(result) => keepSkipped(picked, result.skipped, (s) => s.approval_id)}
+	/>
+{/if}
 
 {#snippet submitAction()}
 	<Button size="sm" onclick={() => create.show()}>

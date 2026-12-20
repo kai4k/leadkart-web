@@ -15,6 +15,7 @@ import type { LoadTransport } from '#lib/api/client.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { paramsKey, type RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { CreatePermissionRequest, PermissionRequestDto } from './schemas';
@@ -24,7 +25,10 @@ const permissionRequestsKeys = {
 	all: queryRoots.permissionRequests,
 	/** The prefix of every list scope (own history, approver queue). */
 	lists: () => [...permissionRequestsKeys.all, 'list'] as const,
-	list: (role: ListRole = 'requester') => [...permissionRequestsKeys.lists(), role] as const,
+	/** every filtered or sorted read of one box */
+	box: (role: ListRole) => [...permissionRequestsKeys.lists(), role] as const,
+	list: (role: ListRole, params: RequestListParams) =>
+		[...permissionRequestsKeys.box(role), ...paramsKey(params)] as const,
 	detail: (id: string) => [...permissionRequestsKeys.all, 'detail', id] as const,
 	queueItems: () => [...permissionRequestsKeys.all, 'queue-item'] as const,
 	queueItem: (id: string) => [...permissionRequestsKeys.queueItems(), id] as const
@@ -40,20 +44,25 @@ const decisionCache = {
 };
 
 /** One box's list read: its key and its page read (the list, and the first screen a load reads). */
-export const permissionRequestsRead = (role: ListRole, via?: LoadTransport) => ({
-	queryKey: permissionRequestsKeys.list(role),
+export const permissionRequestsRead = (
+	role: ListRole,
+	via?: LoadTransport,
+	params: RequestListParams = {}
+) => ({
+	queryKey: permissionRequestsKeys.list(role, params),
 	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
-		api.listPermissionRequests({ role, cursor }, signal, via)
+		api.listPermissionRequests({ ...params, role, cursor }, signal, via)
 });
 
 /** Every page of the caller's requests, loaded as the list scrolls; `getRole` is read reactively. */
 export function permissionRequestsList(
 	getRole: () => ListRole = () => 'requester',
 	/** holds the list back while another section of the Approvals app is the open one */
-	enabled: () => boolean = () => true
-): InfiniteList<PermissionRequestDto> {
-	return createInfiniteList<PermissionRequestDto>({
-		read: () => permissionRequestsRead(getRole()),
+	enabled: () => boolean = () => true,
+	getParams: () => RequestListParams = () => ({})
+): InfiniteList<PermissionRequestDto, { sort?: string }> {
+	return createInfiniteList<PermissionRequestDto, { sort?: string }>({
+		read: () => permissionRequestsRead(getRole(), undefined, getParams()),
 		enabled
 	});
 }
@@ -90,10 +99,10 @@ export function permissionRequestQueueItemQuery(getId: () => string, getEnabled:
 
 /** The request on a page of the approver queue already in the cache, if any. */
 function loadedInQueue(qc: QueryClient, id: string): PermissionRequestDto | undefined {
-	const queue = qc.getQueryData<InfiniteData<Page<PermissionRequestDto>>>(
-		permissionRequestsKeys.list('approver')
-	);
-	for (const page of queue?.pages ?? []) {
+	const queues = qc.getQueriesData<InfiniteData<Page<PermissionRequestDto>>>({
+		queryKey: permissionRequestsKeys.box('approver')
+	});
+	for (const page of queues.flatMap(([, queue]) => queue?.pages ?? [])) {
 		const hit = page.items.find((r) => r.id === id);
 		if (hit) return hit;
 	}

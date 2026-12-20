@@ -8,32 +8,42 @@ import { createQuery } from '@tanstack/svelte-query';
 import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { paramsKey, type RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { bulkRequestKey, bulkSummary } from '#lib/utils/bulk.ts';
+import type { CommandIds } from '#lib/utils/command-ids.ts';
 import * as api from './api';
 import type { Approval, ApprovalBox, ApprovalKind } from './schemas';
 
 const approvalsKeys = {
 	all: queryRoots.approvals,
 	lists: () => [...approvalsKeys.all, 'list'] as const,
-	list: (box: ApprovalBox, kind: ApprovalKind) => [...approvalsKeys.lists(), box, kind] as const,
+	list: (box: ApprovalBox, kind: ApprovalKind, params: RequestListParams) =>
+		[...approvalsKeys.lists(), box, kind, ...paramsKey(params)] as const,
 	detail: (id: string) => [...approvalsKeys.all, 'detail', id] as const
 };
 
 /** Every page of one box of one kind, loaded as the list scrolls; both getters are read reactively. */
 /** One box and kind's list read: its key and its page read (the list, and the first screen a load reads). */
-export const approvalsRead = (box: ApprovalBox, kind: ApprovalKind, via?: LoadTransport) => ({
-	queryKey: approvalsKeys.list(box, kind),
+export const approvalsRead = (
+	box: ApprovalBox,
+	kind: ApprovalKind,
+	via?: LoadTransport,
+	params: RequestListParams = {}
+) => ({
+	queryKey: approvalsKeys.list(box, kind, params),
 	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
-		api.listApprovals({ box, kind, cursor }, signal, via)
+		api.listApprovals({ ...params, box, kind, cursor }, signal, via)
 });
 
 export function approvalsList(
 	getBox: () => ApprovalBox,
 	getKind: () => ApprovalKind,
-	enabled: () => boolean = () => true
-): InfiniteList<Approval> {
-	return createInfiniteList<Approval>({
-		read: () => approvalsRead(getBox(), getKind()),
+	enabled: () => boolean = () => true,
+	getParams: () => RequestListParams = () => ({})
+): InfiniteList<Approval, { sort?: string }> {
+	return createInfiniteList<Approval, { sort?: string }>({
+		read: () => approvalsRead(getBox(), getKind(), undefined, getParams()),
 		enabled
 	});
 }
@@ -71,3 +81,18 @@ export const rejectApprovalMutation = () =>
 
 export const withdrawApprovalMutation = () =>
 	decision((v: { id: string }) => api.withdrawApproval(v.id), 'Request withdrawn');
+
+/** Approve the ticked requests under one command id; a failed call keeps the id, so sending again is safe. */
+export function bulkApproveMutation() {
+	return createResourceMutation({
+		fn: (v: { ids: string[]; note: string; commandIds: CommandIds }) =>
+			v.commandIds.run(bulkRequestKey(v.ids, { note: v.note }), (commandId) =>
+				api.bulkApprove(v.ids, v.note, commandId)
+			),
+		invalidate: () => [approvalsKeys.all, queryRoots.orders, queryRoots.home],
+		invalidateOnError: () => [approvalsKeys.lists()],
+		successToast: (_v, data) => bulkSummary(data.approved, data.skipped.length, 'approved'),
+		successToastVariant: (_v, data) => (data.skipped.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}

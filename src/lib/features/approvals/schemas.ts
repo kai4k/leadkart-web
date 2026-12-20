@@ -4,13 +4,19 @@
  * balance above it. `value` and `limit` are basis points for a discount and paise for a write-off.
  */
 import type { z } from 'zod';
-import { ApprovalDto, ListApprovalsResponse } from '#lib/api/generated/contract/orders.ts';
+import {
+	ApprovalDto,
+	BulkApproveResponse,
+	ListApprovalsResponse
+} from '#lib/api/generated/contract/orders.ts';
 
 export const approvalSchema = ApprovalDto;
 export type Approval = z.output<typeof approvalSchema>;
 export type ApprovalState = Approval['state'];
 export type ApprovalKind = Approval['kind'];
 export const listApprovalsSchema = ListApprovalsResponse;
+export const bulkApproveSchema = BulkApproveResponse;
+export type BulkApproveResult = z.output<typeof bulkApproveSchema>;
 
 /** The two kinds of the Approvals app this feature serves, by the name in the path. */
 export const ORDER_APPROVAL_KINDS = {
