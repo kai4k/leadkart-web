@@ -286,6 +286,8 @@
 	const showingFrom = $derived(page * pageSize + 1);
 	const showingTo = $derived(Math.min(data.length, showingFrom + rows.length - 1));
 	const SKELETON_ROWS = 5;
+	// a cursor page of no rows that says `has_more` is a short page, not an empty list: the table and its footer stay
+	const moreToLoad = $derived(pagination.mode === 'cursor' && pagination.list.hasNextPage);
 </script>
 
 <svelte:window
@@ -330,7 +332,7 @@
 <QueryState
 	query={queryLike}
 	{noun}
-	isEmpty={(d) => d.length === 0}
+	isEmpty={(d) => d.length === 0 && !moreToLoad}
 	skeleton={tableSkeleton}
 	{empty}
 >

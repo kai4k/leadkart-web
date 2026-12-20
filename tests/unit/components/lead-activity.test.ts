@@ -29,7 +29,8 @@ type Kind =
 const lists = vi.hoisted(() => ({
 	state: {} as Record<string, 'pending' | 'error' | 'empty' | 'ready'>,
 	active: {} as Record<string, () => boolean>,
-	items: {} as Record<string, unknown[]>
+	items: {} as Record<string, unknown[]>,
+	searching: {} as Record<string, boolean>
 }));
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadList: (kind: Kind, _id: () => string, active: () => boolean = () => true) => {
@@ -41,7 +42,12 @@ vi.mock('#lib/features/leads/queries.ts', () => ({
 			get state() {
 				return lists.state[kind] ?? 'empty';
 			},
-			hasNextPage: false,
+			get hasNextPage() {
+				return lists.searching[kind] ?? false;
+			},
+			get searching() {
+				return lists.searching[kind] ?? false;
+			},
 			isFetchingNextPage: false,
 			truncated: false,
 			sentinelRef: null,
@@ -64,6 +70,7 @@ beforeEach(() => {
 	held.set = new Set([P.crmLeadsRead]);
 	lists.state = {};
 	lists.items = {};
+	lists.searching = {};
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -121,6 +128,15 @@ describe('the tasks tab', () => {
 		expect(triggers()).toContain('Tasks');
 		expect(lists.active.tasks()).toBe(true);
 		expect(target.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
+	it('an empty first page with more to come is searching, not "No open tasks" (Go §5bu)', () => {
+		held.set.add(P.tasksRead);
+		lists.state = { tasks: 'ready' };
+		lists.searching = { tasks: true };
+		render('tasks');
+		expect(target.textContent).not.toContain('No open tasks');
+		expect(target.textContent).toMatch(/searching/i);
 	});
 
 	it('names a task state in words', () => {

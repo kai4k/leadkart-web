@@ -31,7 +31,8 @@ const list = (items: Row[]) => ({
 	isFetching: false,
 	isFetchingNextPage: false,
 	hasNextPage: false,
-	truncated: false
+	truncated: false,
+	keepSearching: vi.fn()
 });
 
 function render(over: Partial<ComponentProps<typeof Host>> = {}) {
@@ -96,6 +97,15 @@ describe('HandoverPanel states', () => {
 		button('Reassign selected tasks (1)').click();
 		flushSync();
 		expect(dialog()).toEqual({ open: 'true', ids: 't2' });
+	});
+
+	// Go §5bu: a task page can be empty with has_more true
+	it('an empty first page with more to come is not the empty list: it can be loaded on', () => {
+		const more = { ...list([]), state: 'ready', hasNextPage: true, searching: false, paused: true };
+		render({ list: more as never });
+		expect(target.textContent).not.toContain('No tasks to hand over');
+		button('Keep searching').click();
+		expect(more.keepSearching).toHaveBeenCalled();
 	});
 
 	it('an empty list says who holds nothing, in their scope', () => {
