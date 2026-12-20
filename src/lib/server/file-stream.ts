@@ -20,7 +20,7 @@ export function streamFile(
 	}
 	const headers = new Headers({
 		...extra,
-		'content-type': type,
+		'content-type': media,
 		'cache-control': 'private, no-store',
 		'x-content-type-options': 'nosniff',
 		'content-security-policy': PDF_TYPES.includes(media)

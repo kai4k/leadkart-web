@@ -22,7 +22,7 @@ export function noTasksToHandOver(membershipId: string) {
 			method: 'GET' as const,
 			path: '/api/v1/tasks/work-items',
 			status: 200,
-			body: { items: [], has_more: false }
+			body: { items: [], has_more: false, sort: 'due:asc' }
 		},
 		{
 			method: 'GET' as const,

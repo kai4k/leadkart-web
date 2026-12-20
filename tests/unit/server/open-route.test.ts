@@ -153,6 +153,14 @@ describe('GET /open/…', () => {
 		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
 	});
 
+	it('sends only the checked type, never what trails it', async () => {
+		server.goFetch.mockResolvedValue(
+			new Response('%PDF', { headers: { 'content-type': 'application/pdf; x=1, text/html' } })
+		);
+		const res = await call(`documents/purchase-order/${id}`);
+		expect(res.headers.get('content-type')).toBe('application/pdf');
+	});
+
 	it('says so when Go refuses the reader', async () => {
 		server.goFetch.mockResolvedValue(Response.json({ code: 'forbidden' }, { status: 403 }));
 		const res = await call(`documents/purchase-order/${id}`);
