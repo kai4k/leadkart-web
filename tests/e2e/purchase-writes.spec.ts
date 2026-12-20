@@ -12,6 +12,8 @@ import {
 	fakeGoodsReceipt,
 	fakePayable,
 	fakePurchaseBill,
+	fakePurchaseBillLine,
+	fakePurchaseBillPreview,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchasePayment,
@@ -241,6 +243,33 @@ test.describe('Purchase writes', () => {
 			supplierOptions,
 			{
 				method: 'POST',
+				path: `${P}/bill-previews`,
+				status: 200,
+				body: fakePurchaseBillPreview({
+					lines: [
+						fakePurchaseBillLine({
+							grn_id: GRN_ID,
+							grn_line_no: 1,
+							taxable_paise: 125_000,
+							discount_paise: 0,
+							cgst_paise: 11_250,
+							sgst_paise: 11_250,
+							igst_paise: 0
+						})
+					],
+					taxable_paise: 125_000,
+					discount_paise: 0,
+					cgst_paise: 11_250,
+					sgst_paise: 11_250,
+					igst_paise: 0,
+					total_paise: 147_500,
+					computed_total_paise: 147_500,
+					invoice_total_tolerance_paise: 100,
+					invoice_total_within_tolerance: true
+				})
+			},
+			{
+				method: 'POST',
 				path: `${P}/bills`,
 				status: 201,
 				body: fakeCreatedNumber({ id: BILL_ID, number: 'PB-0001' })
@@ -274,6 +303,13 @@ test.describe('Purchase writes', () => {
 		await sheet.getByLabel("Supplier's invoice number").fill('INV-77');
 		// the total printed on the invoice (5g review fixes): Go checks the lines against it
 		await sheet.getByLabel('Invoice total').fill('1400');
+		// Go's figures, before anything is saved: on the line and in the totals
+		await expect(sheet.getByTestId('bill-lines-row')).toContainText('CGST ₹112.50');
+		await expect(sheet.getByTestId('bill-preview')).toContainText('₹1,475.00');
+		expect(await sentTo(`${P}/bill-previews`)).toMatchObject({
+			supplier_id: SUPPLIER_ID,
+			lines: [{ grn_id: GRN_ID, grn_line_no: 1, qty: 100, rate_paise: 1250 }]
+		});
 		await sheet.getByRole('button', { name: 'Save bill' }).click();
 		// the bill is saved from the receipt it bills: the sheet closes and the receipt stays open
 		await expect(sheet).toBeHidden();

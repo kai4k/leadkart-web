@@ -146,6 +146,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		awaitingOrdersQuery: read('awaitingOrders'),
 		unbilledReceiptsQuery: read('unbilledReceipts'),
 		billsOfSupplierQuery: read('billsOfSupplier'),
+		billPreviewQuery: read('billPreview'),
 		payablesOfSupplierQuery: read('payablesOfSupplier'),
 		...Object.fromEntries(
 			[

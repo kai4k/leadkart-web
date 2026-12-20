@@ -44,6 +44,9 @@ import {
 	type Itc04Table,
 	type ReorderSuggestion,
 	type BillBody,
+	billPreviewSchema,
+	type BillPreview,
+	type BillPreviewBody,
 	type BillRow,
 	type Challan,
 	type ChallanBody,
@@ -191,6 +194,9 @@ export const listBills = (p: Params = {}, s?: AbortSignal): Promise<Page<BillRow
 	listPage('/v1/purchase/bills', billPageSchema, p, s);
 export const getBill = (id: string, signal?: AbortSignal): Promise<PurchaseBillDto> =>
 	api.get(`/v1/purchase/bills/${seg(id)}`, billSchema, { signal });
+/** Works a bill out and keeps nothing: a read, though it is a POST. */
+export const previewBill = (body: BillPreviewBody, signal?: AbortSignal): Promise<BillPreview> =>
+	api.postJson('/v1/purchase/bill-previews', body, billPreviewSchema, { signal });
 export const postBill = (body: BillBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/bills', body, createdSchema);
 /**

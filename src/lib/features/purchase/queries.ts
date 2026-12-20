@@ -6,7 +6,7 @@
  * Goods in and returns are sagas (X4E-5): the press answers Pending, the open detail is read again until Inventory
  * answers, and the settle re-reads the godown with what the outcome moved (the order or the bill, the lists).
  */
-import { createQuery, type QueryKey } from '@tanstack/svelte-query';
+import { createQuery, skipToken, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
@@ -17,6 +17,7 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
 	AdjustBody,
+	BillPreviewBody,
 	PurchaseBillDto,
 	ChallanReceiptBody,
 	Created,
@@ -606,3 +607,28 @@ export const receiveChallanMutation = () =>
 		({ id, body }: { id: string; body: ChallanReceiptBody }) => api.receiveChallan(id, body),
 		'Job-work receipt recorded'
 	);
+
+/**
+ * A bill worked out before it is saved. A POST that only reads, so it is a query and invalidates nothing. Each body has
+ * its own key, so a slow answer for earlier figures lands on those figures, never on newer ones; the answer carries the
+ * body it was asked with. `client` is for a caller outside the query context.
+ */
+export function billPreviewQuery(
+	getBody: () => BillPreviewBody | undefined,
+	client?: () => QueryClient
+) {
+	return createQuery(() => {
+		const body = getBody();
+		return {
+			queryKey: [...queryRoots.purchase, 'bill-preview', body],
+			// no body: nothing to ask yet
+			queryFn: body
+				? async ({ signal }: { signal: AbortSignal }) => ({
+						asked: JSON.stringify(body),
+						preview: await api.previewBill(body, signal)
+					})
+				: skipToken,
+			refetchOnWindowFocus: false
+		};
+	}, client);
+}

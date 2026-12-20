@@ -687,6 +687,46 @@ describe('supplier bill form', () => {
 		});
 	});
 
+	it("shows Go's totals before saving, each line matched on its receipt and line number", () => {
+		const r = receipt();
+		world.data.billPreview = {
+			asked: 'earlier figures',
+			preview: {
+				lines: r.lines.map((l) => ({
+					grn_id: r.id,
+					grn_line_no: l.line_no,
+					taxable_paise: 123400,
+					discount_paise: 0,
+					cgst_paise: 0,
+					sgst_paise: 0,
+					igst_paise: 22212
+				})),
+				taxable_paise: 123400,
+				discount_paise: 0,
+				cgst_paise: 0,
+				sgst_paise: 0,
+				igst_paise: 22212,
+				charges_exempt_paise: 0,
+				tcs_paise: 0,
+				round_off_paise: -12,
+				total_paise: 145600
+			}
+		};
+		vi.useFakeTimers();
+		try {
+			open(BillFormSheet, { receipt: r });
+			vi.advanceTimersByTime(500);
+			flushSync();
+			expect(lineRows('bill-lines')[0]!.textContent).toContain('1,234.00 · IGST ₹222.12');
+			const totals = document.querySelector('[data-testid="bill-preview"]')!.textContent!;
+			expect(totals).toContain('1,456.00');
+			// the answer is not for what is on the form
+			expect(totals).toContain('Out of date');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('a new submit drops what the last mismatch said', async () => {
 		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), {
 			error: 'invoice_total_mismatch',

@@ -379,3 +379,16 @@ describe('the ITC-04 file', () => {
 		expect(await file.blob.text()).toBe('a,b\n');
 	});
 });
+
+describe('working a bill out before it is saved', () => {
+	it('posts the figures to the preview path and reads the totals back', async () => {
+		const { PurchaseBillPreview } = await import('#lib/api/generated/index.ts');
+		const answer = fake(PurchaseBillPreview);
+		const last = stub(() => json(answer));
+		const got = await gw.previewBill({ supplier_id: ID });
+		expect(last().url.pathname).toBe('/api/v1/purchase/bill-previews');
+		expect(last().method).toBe('POST');
+		expect(last().body).toEqual({ supplier_id: ID });
+		expect(got.total_paise).toBe(answer.total_paise);
+	});
+});

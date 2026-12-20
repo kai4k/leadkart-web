@@ -54,6 +54,8 @@ import {
 	PlatformStatsResponse,
 	ProductDto,
 	PurchaseBill,
+	PurchaseBillLine,
+	PurchaseBillPreview,
 	PurchaseChallan,
 	PurchaseDebitNote,
 	PurchaseCreditApplication,
@@ -587,6 +589,8 @@ export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt, {
 	refine: purchaseSaga('received', receiptFailure)
 });
 export const fakePurchaseBill = factory(PurchaseBill, { refine: billMoney });
+export const fakePurchaseBillLine = factory(PurchaseBillLine);
+export const fakePurchaseBillPreview = factory(PurchaseBillPreview);
 export const fakePurchasePayment = factory(PurchasePayment);
 export const fakeDebitNote = factory(PurchaseDebitNote, {
 	refine: purchaseSaga('issued', debitNoteFailure)

@@ -9,37 +9,23 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { ApiError } from '#lib/api/errors.ts';
 	import { onField, onFieldNames } from '#lib/api/on-field.ts';
-	import { Button, DescriptionList, type DescriptionItem } from '#lib/components/ui/index.ts';
+	import { DescriptionList, type DescriptionItem } from '#lib/components/ui/index.ts';
 	import {
 		DatePicker,
 		FormSheet,
 		NumberInput,
 		Select,
-		TextField,
-		type LineColumn
+		TextField
 	} from '#lib/components/form/index.ts';
-	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import Switch from '#lib/components/form/Switch.svelte';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { GST_SLAB_OPTIONS } from '#lib/utils/gst-slabs.ts';
 	import * as api from '../api';
 	import { postBillMutation, purchaseKeys, unbilledReceiptsQuery } from '../queries';
-	import {
-		billFormSchema,
-		type BillChargeForm,
-		type BillLineForm,
-		type GoodsReceipt
-	} from '../schemas';
-	import {
-		BILL_CHARGE_LABEL,
-		billLinesFromReceipt,
-		mismatchRows,
-		newBillCharge,
-		todayIso,
-		toBillBody
-	} from '../view-models';
+	import { billFormSchema, type BillLineForm, type GoodsReceipt } from '../schemas';
+	import { billLinesFromReceipt, mismatchRows, todayIso, toBillBody } from '../view-models';
+	import BillAmounts from './BillAmounts.svelte';
 	import SupplierSelect from './SupplierSelect.svelte';
 
 	type Props = {
@@ -75,44 +61,6 @@
 		});
 		return billLinesFromReceipt(g);
 	}
-
-	const COLUMNS: LineColumn<BillLineForm>[] = [
-		{ key: 'qty', label: 'Quantity billed', kind: 'integer', min: 1 },
-		{ key: 'rate_rupees', label: "Supplier's rate", kind: 'money' },
-		// taken off in this order: trade, then scheme, then cash
-		{
-			key: 'trade_discount_pct',
-			label: 'Trade discount',
-			kind: 'percent',
-			max: 100,
-			zeroIsBlank: true
-		},
-		{ key: 'scheme_discount_rupees', label: 'Scheme discount', kind: 'money', zeroIsBlank: true },
-		{
-			key: 'cash_discount_pct',
-			label: 'Cash discount',
-			kind: 'percent',
-			max: 100,
-			zeroIsBlank: true
-		}
-	];
-	const CHARGE_COLUMNS: LineColumn<BillChargeForm>[] = [
-		{
-			key: 'kind',
-			label: 'Kind',
-			kind: 'select',
-			options: Object.entries(BILL_CHARGE_LABEL).map(([value, label]) => ({ value, label }))
-		},
-		{
-			key: 'gst_rate_slab',
-			label: 'GST',
-			kind: 'select',
-			optional: true,
-			options: [{ value: '', label: 'No GST' }, ...GST_SLAB_OPTIONS]
-		},
-		{ key: 'amount_rupees', label: 'Amount', kind: 'money', zeroIsBlank: true },
-		{ key: 'label', label: 'Label', kind: 'text', optional: true, hint: 'Needed for Other' }
-	];
 </script>
 
 <FormSheet
@@ -239,45 +187,6 @@
 				}
 			/>
 		{/if}
-		<LineItemsEditor
-			bind:lines={form.values.lines}
-			columns={COLUMNS}
-			label="Bill lines"
-			title={(l) => l.label}
-			name="lines"
-			errors={form.errors}
-			fieldsPerRow={3}
-			testId="bill-lines"
-		/>
-		<LineItemsEditor
-			bind:lines={form.values.charges}
-			columns={CHARGE_COLUMNS}
-			label="Freight and other charges"
-			title={(c) => BILL_CHARGE_LABEL[c.kind]}
-			name="charges"
-			errors={form.errors}
-			testId="bill-charges"
-		>
-			{#snippet adder()}
-				<Button
-					variant="secondary"
-					size="sm"
-					disabled={form.values.charges.length >= 10}
-					onclick={() => (form.values.charges = [...form.values.charges, newBillCharge()])}
-				>
-					Add charge
-				</Button>
-			{/snippet}
-		</LineItemsEditor>
-		<NumberInput
-			label="TCS"
-			name="tcs_rupees"
-			prefix="₹"
-			min={0}
-			precision={2}
-			hint="Tax collected at source, as printed on the invoice"
-			bind:value={() => form.values.tcs_rupees || null, (v) => (form.values.tcs_rupees = v ?? 0)}
-			error={form.errors.tcs_rupees}
-		/>
+		<BillAmounts bind:values={form.values} errors={form.errors} />
 	{/snippet}
 </FormSheet>
