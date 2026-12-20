@@ -19,10 +19,10 @@ const DEADLINE_MS = 10_000;
 const BACK_OFF_MS = 60_000;
 
 /** Why a submit went without a solution. */
-export type CaptchaProblem =
+type CaptchaProblem =
 	{ reason: 'unavailable' | 'unsolved' } | { reason: 'rate_limited'; retryAfterSeconds?: number };
 
-export interface CaptchaResult {
+interface CaptchaResult {
 	payload?: string;
 	/** Absent with no payload: Go issues no challenge. */
 	problem?: CaptchaProblem;
