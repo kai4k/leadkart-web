@@ -607,6 +607,9 @@
 		},
 		"code": {
 			"unknown_list": "Views can't be saved on this list.",
+			"captcha_required": "We could not check your browser. Make sure JavaScript is on, then sign in again.",
+			"captcha_invalid": "The browser check expired or did not pass. Sign in again.",
+			"captcha_not_configured": "The browser check is not set up. Try signing in again.",
 			"invalid_name": "Give the view a name of 60 characters or fewer.",
 			"invalid_visibility": "A view is either yours or shared with the team.",
 			"invalid_payload": "These filters can't be saved as a view. Change them and try again.",
@@ -1675,6 +1678,7 @@
 			"post:/purchase/goods-receipts": "Recorded a goods receipt",
 			"post:/purchase/goods-receipts/{}/retry": "Retried a goods receipt",
 			"post:/purchase/bills": "Entered a supplier bill",
+			"post:/purchase/bill-previews": "Checked a supplier bill's totals",
 			"post:/purchase/bills/{}/variance-acceptances": "Accepted a bill's rate difference",
 			"post:/purchase/payments": "Recorded a supplier payment",
 			"post:/purchase/payments/{}/cancellations": "Cancelled a supplier payment",

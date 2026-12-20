@@ -8,6 +8,7 @@ export { LoginRequest } from './schema/LoginRequest';
 export { LoginResponse } from './schema/LoginResponse';
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { CaptchaChallenge } from './schema/CaptchaChallenge';
 export { CompanyChoiceListRequest } from './schema/CompanyChoiceListRequest';
 export { CompanyChoiceListResponse } from './schema/CompanyChoiceListResponse';
 export { CompanyChoiceRequest } from './schema/CompanyChoiceRequest';

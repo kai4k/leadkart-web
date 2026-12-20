@@ -10,6 +10,7 @@ export const LoginRequest = /*#__PURE__*/ z
 	.object({
 		email: /*#__PURE__*/ z.string().email(),
 		password: /*#__PURE__*/ z.string(),
-		device_label: /*#__PURE__*/ z.string().optional()
+		device_label: /*#__PURE__*/ z.string().optional(),
+		captcha: /*#__PURE__*/ z.string().max(4096).optional()
 	})
 	.passthrough();
