@@ -140,6 +140,25 @@ describe('correcting a batch', () => {
 		});
 		expect((sent[0] as { commandId: string }).commandId).toBeTruthy();
 	});
+
+	it('refuses a blanked value on its field and sends nothing, other changes included', async () => {
+		component = mount(CorrectBatchSheet, {
+			target,
+			props: { open: true, onOpenChange: () => {}, productId: 'p-1', batch: full() }
+		});
+		flushSync();
+		type('batch_number', 'PCM2212');
+		type('manufacturer_name', '');
+		type('mrp_rupees', '');
+		type('reason', 'Label differs');
+		submit('batch-correct-form');
+		await until(() => {
+			expect(input('manufacturer_name')!.getAttribute('aria-invalid')).toBe('true');
+			expect(input('mrp_rupees')!.getAttribute('aria-invalid')).toBe('true');
+		});
+		expect(document.body.textContent).toContain('This cannot be left empty.');
+		expect(sent).toEqual([]);
+	});
 });
 
 describe('correcting a medicine', () => {
@@ -178,6 +197,20 @@ describe('correcting a medicine', () => {
 			id: p.id,
 			body: { reason: 'Carton says 15', pack_size: '10 x 15' }
 		});
+	});
+
+	it('refuses a blanked value on its field and sends nothing', async () => {
+		component = mount(CorrectProductSheet, {
+			target,
+			props: { open: true, onOpenChange: () => {}, product: made() }
+		});
+		flushSync();
+		type('pack_size', '');
+		type('hsn_code', '30042099');
+		type('reason', 'Carton differs');
+		submit('product-correct-form');
+		await until(() => expect(input('pack_size')!.getAttribute('aria-invalid')).toBe('true'));
+		expect(sent).toEqual([]);
 	});
 });
 

@@ -212,6 +212,22 @@ export function withScheduleMode<S extends z.ZodType<{ drug_schedule: string }>>
 }
 
 /**
+ * A correction never clears a value: Go reads a member left out as unchanged and takes no empty text (BFF 5bs, 5bt).
+ * So a value the record holds, blanked in the form, is that field's own error rather than a change silently dropped.
+ * `printed` is what the form opened with, read when the form is checked.
+ */
+export function refusingBlanked<S extends z.ZodType<object>>(schema: S, printed: () => object): S {
+	return schema.superRefine((values, ctx) => {
+		const now = values as Record<string, unknown>;
+		for (const [key, was] of Object.entries(printed())) {
+			const held = was !== '' && was !== undefined;
+			if (key !== 'reason' && held && (now[key] === '' || now[key] === undefined))
+				ctx.addIssue({ code: 'custom', path: [key], message: 'form.errors.cannotBeEmpty' });
+		}
+	});
+}
+
+/**
  * Correct what a medicine was made with (Go's `CorrectProductRequest`): the value the person changed, with the reason.
  * A medicine an import left without one is filled from Edit, never corrected.
  */

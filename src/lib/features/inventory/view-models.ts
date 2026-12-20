@@ -522,7 +522,7 @@ export function fillBatchBody(v: FillBatchForm): FillBatchBody {
 
 // ── Corrections ─────────────────────────────────────────────────────
 
-/** What a correction sends: the reason, and each member the person changed. A blanked one is left as it is. */
+/** What a correction sends: the reason, and each member the person changed (a blanked one never gets here). */
 const changed = <F extends object>(initial: F, values: F, key: keyof F): boolean =>
 	values[key] !== initial[key] && values[key] !== '' && values[key] !== undefined;
 

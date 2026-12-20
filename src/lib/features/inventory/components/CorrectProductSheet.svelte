@@ -7,7 +7,7 @@
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { correctProductMutation } from '../queries';
-	import { correctProductFormSchema, type Product } from '../schemas';
+	import { correctProductFormSchema, refusingBlanked, type Product } from '../schemas';
 	import { productCorrectionBody, productCorrectionInitial } from '../view-models';
 	import CorrectionReason from './CorrectionReason.svelte';
 	import { identityFields } from './ProductFields.svelte';
@@ -27,7 +27,7 @@
 	title="Correct {product.name}"
 	description="For a typing mistake. Invoices already raised keep what they say."
 	submitLabel="Save correction"
-	schema={correctProductFormSchema}
+	schema={refusingBlanked(correctProductFormSchema, () => printed)}
 	initial={() => printed}
 	onSubmit={async (values) => {
 		await submit({ id: product.id, body: productCorrectionBody(printed, values) });

@@ -8,7 +8,7 @@
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { correctBatchMutation } from '../queries';
-	import { correctBatchFormSchema, type Batch } from '../schemas';
+	import { correctBatchFormSchema, refusingBlanked, type Batch } from '../schemas';
 	import { batchCorrectionBody, batchCorrectionInitial, batchName } from '../view-models';
 	import CorrectionReason from './CorrectionReason.svelte';
 
@@ -32,7 +32,7 @@
 	title="Correct batch {batchName(batch)}"
 	description="For a typing mistake, before the batch is used. What you do not change stays as it is."
 	submitLabel="Save correction"
-	schema={correctBatchFormSchema}
+	schema={refusingBlanked(correctBatchFormSchema, () => printed)}
 	initial={() => printed}
 	onSubmit={async (values) => {
 		await submit({ productId, batchId: batch.id, body: batchCorrectionBody(printed, values) });

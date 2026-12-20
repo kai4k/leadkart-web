@@ -134,6 +134,9 @@
 		tcs_rupees: 0
 	})}
 	onSubmit={async (v) => {
+		// what the last refusal said was about the last figures sent
+		mismatch = undefined;
+		parts = [];
 		try {
 			const made = await post.mutateAsync(toBillBody(v));
 			if (made) onCreated?.(made.id);

@@ -976,14 +976,19 @@ export const BILL_CHARGE_LABEL: Record<BillChargeForm['kind'], string> = {
 	other: 'Other charge'
 };
 
-/** A bill's totals as Go worked them; a charge, discount or TCS row only when there is one. */
+/** The discount is already off the amount it stands beside, so it is said in that row's name, never as a row to add. */
+const afterDiscount = (label: string, paise: number) =>
+	paise ? `${label}, after ${formatMoney(paise)} discount` : label;
+
+/**
+ * A bill's totals as Go worked them: the rows above "Bill total" add up to it. Charges with GST are inside the taxable
+ * value (the charges table lists them); charges without GST, TCS and round off show only when there is one.
+ */
 export function billTotals(b: PurchaseBillDto): DescriptionItem[] {
 	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
 	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
 	return [
-		...some('Discount', b.discount_paise),
-		row('Taxable value', b.taxable_paise),
-		...some('Charges with GST', b.charges_taxable_paise),
+		row(afterDiscount('Taxable value', b.discount_paise), b.taxable_paise),
 		...(b.igst_paise > 0
 			? [row('IGST', b.igst_paise)]
 			: [row('CGST', b.cgst_paise), row('SGST', b.sgst_paise)]),
@@ -1026,8 +1031,7 @@ export function mismatchRows(computed: unknown): DescriptionItem[] {
 	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
 	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
 	return [
-		row('Lines, after discounts', c.lines_taxable_paise),
-		...some('Discount taken off', c.discount_paise),
+		row(afterDiscount('Lines', c.discount_paise), c.lines_taxable_paise),
 		...some('Charges with GST', c.charges_taxable_paise),
 		row('GST', c.tax_paise),
 		...some('Charges without GST', c.charges_exempt_paise),

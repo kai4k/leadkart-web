@@ -678,13 +678,43 @@ describe('supplier bill form', () => {
 		fill(document, 'invoice_total_rupees', '1');
 		await submit('purchase-bill-form', () => {
 			const parts = document.querySelector('[data-testid="bill-computed"]')!.textContent!;
-			expect(parts).toContain('Lines, after discounts');
+			expect(parts).toContain('Lines, after');
 			expect(parts).toContain('2,700.00');
 			expect(parts).toContain('300.00');
 			expect(parts).toContain('Charges with GST');
 			expect(parts).not.toContain('Charges without GST');
 			expect(parts).toContain('3,776.60');
 		});
+	});
+
+	it('a new submit drops what the last mismatch said', async () => {
+		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'invoice_total_mismatch',
+			computed_total_paise: 3360,
+			tolerance_paise: 100,
+			computed: {
+				lines_taxable_paise: 3000,
+				discount_paise: 0,
+				charges_taxable_paise: 0,
+				charges_exempt_paise: 0,
+				tax_paise: 360,
+				tcs_paise: 0,
+				round_off_paise: 0,
+				total_paise: 3360
+			}
+		} as never);
+		open(BillFormSheet, { receipt: receipt() });
+		fill(document, 'invoice_no', 'INV-47');
+		fill(document, 'invoice_total_rupees', '1');
+		await submit('purchase-bill-form', () =>
+			expect(document.querySelector('[data-testid="bill-computed"]')).not.toBeNull()
+		);
+		world.rejects.postBill = Object.assign(new ConflictError('x'), { code: 'duplicate_bill' });
+		await submit('purchase-bill-form', () => {
+			expect(sentTo('postBill')).toHaveLength(2);
+			expect(document.querySelector('[data-testid="bill-computed"]')).toBeNull();
+		});
+		expect(document.body.textContent).not.toContain('The lines and GST come to');
 	});
 
 	it("Go's TCS refusal is said on the TCS field", async () => {

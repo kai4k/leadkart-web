@@ -282,8 +282,7 @@ describe('supplier bill', () => {
 		});
 		const root = mountIn(BillDetail, { id: ID });
 		const text = root.textContent!;
-		for (const part of ['Discount', 'Charges with GST', 'Charges without GST', 'TCS'])
-			expect(text).toContain(part);
+		for (const part of ['discount', 'Charges without GST', 'TCS']) expect(text).toContain(part);
 		const charges = root.querySelector('[data-testid="bill-charges-table"]')!.textContent!;
 		expect(charges).toContain('Freight');
 		expect(charges).toContain('Loading');

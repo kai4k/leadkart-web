@@ -971,6 +971,7 @@
 			"notNegative": "Enter 0 or more.",
 			"expiryMonthInvalid": "Enter the printed month as MM/YYYY, for example 09/2027.",
 			"amountPositive": "Enter an amount greater than 0.",
+			"cannotBeEmpty": "This cannot be left empty.",
 			"expiryAfterManufacture": "The expiry date must be after the manufacture date.",
 			"mobileInvalid": "Enter +91 followed by a 10-digit mobile number starting 6 to 9.",
 			"dueInPast": "Pick a time that has not passed yet.",

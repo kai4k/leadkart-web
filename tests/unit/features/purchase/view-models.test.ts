@@ -9,6 +9,8 @@ import {
 	activeTone,
 	ageingBands,
 	billLinesFromReceipt,
+	billTotals,
+	mismatchRows,
 	billRow,
 	billingTone,
 	challanOutstanding,
@@ -390,6 +392,55 @@ describe('order and receipt lines', () => {
 		expect(gst?.value).toContain('50.00');
 		expect(value).toMatchObject({ strong: true });
 		expect(value?.value).toContain('1,400.00');
+	});
+});
+
+describe("a bill's total rows", () => {
+	const paise = (value: unknown) =>
+		Math.round(Number(String(value).replace(/[^0-9.-]/g, '')) * 100);
+	/** every row above the total is a part of it */
+	const partsOf = (rows: ReturnType<typeof billTotals>, total: string) => {
+		const at = rows.findIndex((r) => r.label === total);
+		return {
+			sum: rows.slice(0, at).reduce((s, r) => s + paise(r.value), 0),
+			total: paise(rows[at]?.value)
+		};
+	};
+
+	it('add up to the bill total: charges and the discount are already inside the taxable value', () => {
+		const rows = billTotals({
+			discount_paise: 5000,
+			taxable_paise: 110000,
+			charges_taxable_paise: 10000,
+			charges_exempt_paise: 500,
+			cgst_paise: 9900,
+			sgst_paise: 9900,
+			igst_paise: 0,
+			tcs_paise: 100,
+			round_off_paise: -40,
+			total_paise: 130360,
+			paid_paise: 0,
+			debited_paise: 0,
+			outstanding_paise: 130360
+		} as Parameters<typeof billTotals>[0]);
+		expect(partsOf(rows, 'Bill total')).toEqual({ sum: 130360, total: 130360 });
+		expect(rows[0]?.label).toContain('after');
+		expect(rows[0]?.label).toContain('50.00');
+	});
+
+	it("add up to Go's total on a mismatch: the lines are already net of the discount", () => {
+		const rows = mismatchRows({
+			lines_taxable_paise: 100000,
+			discount_paise: 5000,
+			charges_taxable_paise: 10000,
+			charges_exempt_paise: 500,
+			tax_paise: 19800,
+			tcs_paise: 100,
+			round_off_paise: -40,
+			total_paise: 130360
+		});
+		expect(partsOf(rows, 'Total')).toEqual({ sum: 130360, total: 130360 });
+		expect(rows[0]?.label).toContain('50.00');
 	});
 });
 
