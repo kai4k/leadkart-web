@@ -79,6 +79,7 @@ export const P = {
 	crmLeadsManage: 'crm.leads.manage',
 	/** Import the company's leads and their follow-ups (admin tier). */
 	crmLeadsImport: 'crm.leads.import',
+	crmLeadsExport: 'crm.leads.export',
 
 	// Marketplace (tenant plane since 2026-12-17: Go moved the routes out of /platform).
 	marketplaceLeadsBrowse: 'marketplace.leads.browse',
@@ -97,9 +98,12 @@ export const P = {
 	ordersOrdersReadTeam: 'orders.orders.read_team',
 	ordersOrdersReadAll: 'orders.orders.read_all',
 	ordersOrdersManage: 'orders.orders.manage',
+	ordersOrdersExport: 'orders.orders.export',
 	ordersInvoicesRead: 'orders.invoices.read',
+	ordersInvoicesExport: 'orders.invoices.export',
 	ordersPaymentsRead: 'orders.payments.read',
 	ordersPaymentsRecord: 'orders.payments.record',
+	ordersPaymentsExport: 'orders.payments.export',
 	/** Sets the monthly sales targets of the members under the caller (never their own). */
 	ordersTargetsManage: 'orders.targets.manage',
 	// Discount and write-off approvals (Go: orders.approval_requests). The decide routes check the kind's approve
@@ -109,6 +113,7 @@ export const P = {
 	ordersWriteOffsApprove: 'orders.write_offs.approve',
 	// Type a quotation line's rate instead of a discount, where the company allows it (pricing.rate_override).
 	ordersQuotationsOverrideRate: 'orders.quotations.override_rate',
+	ordersQuotationsExport: 'orders.quotations.export',
 	ordersCreditManage: 'orders.credit.manage',
 	ordersCreditOverride: 'orders.credit.override',
 	ordersChequesReconcile: 'orders.cheques.reconcile',
@@ -120,8 +125,10 @@ export const P = {
 	inventoryCatalogManage: 'inventory.catalog.manage',
 	// The workbook importer (ADR 0081, Administrator tier only): products and batches, and their Import inbox.
 	inventoryCatalogImport: 'inventory.catalog.import',
+	inventoryCatalogExport: 'inventory.catalog.export',
 	inventoryStockRead: 'inventory.stock.read',
 	inventoryStockManage: 'inventory.stock.manage',
+	inventoryStockExport: 'inventory.stock.export',
 
 	// Dispatch.
 	dispatchRead: 'dispatch.consignment_notes.read',
@@ -132,20 +139,26 @@ export const P = {
 	purchaseSuppliersManage: 'purchase.suppliers.manage',
 	// The workbook importer (ADR 0081, Administrator tier only): suppliers, and their Import inbox.
 	purchaseSuppliersImport: 'purchase.suppliers.import',
+	purchaseSuppliersExport: 'purchase.suppliers.export',
 	purchaseOrdersRead: 'purchase.orders.read',
 	purchaseOrdersManage: 'purchase.orders.manage',
+	purchaseOrdersExport: 'purchase.orders.export',
 	purchaseReceiptsManage: 'purchase.receipts.manage',
 	purchaseReceiptsDirect: 'purchase.receipts.direct',
 	purchaseBillsRead: 'purchase.bills.read',
 	purchaseBillsManage: 'purchase.bills.manage',
 	/** Releases a bill held for a rate variance: the checker's step, never the member who entered the bill. */
 	purchaseBillsAcceptVariance: 'purchase.bills.accept_variance',
+	purchaseBillsExport: 'purchase.bills.export',
 	purchasePaymentsRead: 'purchase.payments.read',
 	purchasePaymentsRecord: 'purchase.payments.record',
+	purchasePaymentsExport: 'purchase.payments.export',
 	purchaseMaterialsRead: 'purchase.materials.read',
 	purchaseMaterialsManage: 'purchase.materials.manage',
+	purchaseMaterialsExport: 'purchase.materials.export',
 	purchaseJobworkRead: 'purchase.jobwork.read',
 	purchaseJobworkManage: 'purchase.jobwork.manage',
+	purchaseJobworkExport: 'purchase.jobwork.export',
 
 	// Tasks.
 	tasksRead: 'tasks.work_items.read',
@@ -160,7 +173,13 @@ export const P = {
 
 	// Home. "Complete your data" (GET /data-completeness): company-wide counts, so Go gives it to the full-scope roles
 	// only (tenant.admin implies it).
-	homeDataCompletenessView: 'home.data_completeness.view'
+	homeDataCompletenessView: 'home.data_completeness.view',
+	reportsGstView: 'reports.gst.view',
+	reportsGstExport: 'reports.gst.export',
+	reportsPurchaseView: 'reports.purchase.view',
+	reportsPurchaseExport: 'reports.purchase.export',
+	reportsSalesView: 'reports.sales.view',
+	reportsSalesExport: 'reports.sales.export'
 } as const;
 
 /**

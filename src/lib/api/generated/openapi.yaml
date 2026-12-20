@@ -194,6 +194,8 @@ tags:
     description: Caller-self introspection (`/me/*`)
   - name: preferences
     description: The signed-in person's saved look, per person across companies
+  - name: saved-views
+    description: Saved list views, private or shared with the creator's team
   - name: sessions
     description: Refresh-token family management (per-device sign-out)
   - name: tenants
@@ -232,6 +234,8 @@ tags:
     description: Company commerce settings - the versioned policy, its history and the company own GST rate list (ADR 0070)
   - name: home
     description: The Home screen summary, one call per Home, composed from the facts each module states about its own data (web contract A-1)
+  - name: documents
+    description: Documents - the printed letterhead images and, later, the documents rendered and shared from them (ADR 0091)
   - name: imports
     description: The import log - one line per bulk import of a company (who, which file, how many created and failed, running, done or stopped), fed by each kind's chunk events (ADR 0080)
 
@@ -1161,6 +1165,125 @@ paths:
               schema: { $ref: '#/components/schemas/ListAuditEventsResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
+  # ===== SAVED LIST VIEWS ===============================================
+  /api/v1/saved-views:
+    get:
+      tags: [saved-views]
+      summary: The views the caller may open one list with
+      description: |
+        The caller's own live views of the list and the `team` views of the managers above them,
+        by name. Needs only a signed-in session and ignores `X-Tenant-Id` (the views are the
+        caller's own); an impersonation session is refused writes.
+      parameters:
+        - { name: list_key, in: query, required: true, schema: { type: string } }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The views
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedViewListDto' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SessionRefused' }
+        '422': { description: "`unknown_list`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      tags: [saved-views]
+      summary: Save a view of a list
+      description: |
+        At most 50 live views per person per list. `payload` is the view document:
+        `{v: 1, layout: list|register, sort?: "key:asc|desc", url?: {name: string|string[]},
+        page?: {name: id|id[]}, columns?: string[]}`, at most 8 KB. `sort` must be one the list offers.
+        `url` takes only the filters the list declares storable, each value of its declared kind (one of
+        a closed set, a date, a number, a flag or a record id): never typed text, a free facet, a
+        member or `record_id` key (docs/BFF_API_CHANGES.md lists the keys); `page` takes only the list's
+        declared member keys, as lower-case UUIDs. `columns` are at most 64 unique column ids
+        (`^[A-Za-z][A-Za-z0-9_.-]{0,59}$`). Anything else is `invalid_payload`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSavedViewRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedViewCreatedDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "`forbidden` (no membership), `impersonation_not_allowed` or `tenant_scope_read_only`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`view_name_taken` (a live view of yours on this list has the name, whatever the case)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large` or `too_many_views`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/saved-views/{viewId}:
+    patch:
+      tags: [saved-views]
+      summary: Rename, share or re-save a view (its creator only)
+      parameters:
+        - { name: viewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSavedViewRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "`forbidden` (no membership), `impersonation_not_allowed` or `tenant_scope_read_only`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: "`view_not_found` (also someone else's view)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`view_name_taken`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`invalid_name`, `invalid_visibility`, `invalid_payload` or `payload_too_large`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/saved-views/{viewId}/archivals:
+    post:
+      tags: [saved-views]
+      summary: Archive a view (its creator or a company admin; repeating succeeds)
+      parameters:
+        - { name: viewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '204': { description: Archived }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "`forbidden` (no membership), `impersonation_not_allowed` or `tenant_scope_read_only`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: "`view_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/saved-view-defaults:
+    put:
+      tags: [saved-views]
+      summary: Choose or clear the view a list opens with
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetDefaultSavedViewRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The list's views as the GET answers them
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedViewListDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "`forbidden` (no membership), `impersonation_not_allowed` or `tenant_scope_read_only`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: "`view_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`unknown_list`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
   # ===== SESSIONS =======================================================
   /api/v1/auth/sessions:
     get:
@@ -1388,14 +1511,14 @@ paths:
   /api/v1/tenants/{tenantId}/statutory:
     patch:
       tags: [tenants]
-      summary: Update tenant statutory IDs (GST / PAN / drug licence)
+      summary: Update tenant statutory IDs (GST / PAN)
       description: |
         Empty strings clear the corresponding declaration; the aggregate
         accepts a zero Statutory VO for tenants that haven't yet
         onboarded their compliance IDs.
-        A malformed GST, PAN or drug-licence number is 422 `validation_failed` with an
-        `errors` entry under `gst_number` (`["invalid_gstin"]`), `pan_number` (`["invalid_pan"]`) or
-        `drug_licence_number` (`["invalid_drug_licence"]`). Each value is a stable code, never a sentence.
+        A malformed GST or PAN number is 422 `validation_failed` with an
+        `errors` entry under `gst_number` (`["invalid_gstin"]`) or `pan_number` (`["invalid_pan"]`).
+        Each value is a stable code, never a sentence. Drug licences are not statutory IDs: see `/drug-licences`.
         When both a GSTIN and a PAN are sent, the PAN must be the one embedded in the GSTIN
         (characters 3 to 12); otherwise the answer is 422 `tenant_invalid` with
         `errors{pan_number: ["gstin_pan_mismatch"]}`, nothing is written and the message echoes
@@ -1423,6 +1546,144 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '409': { description: "Conflict with the current state of the resource (see the `error` code)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /api/v1/tenants/{tenantId}/drug-licences:
+    get:
+      tags: [tenants]
+      summary: List the company's drug licences
+      description: |
+        Every licence the company keeps, active and inactive (at most 20, so one page holds them all and `has_more` is false).
+        A licence is never deleted, only made inactive.
+        Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
+      x-required-permissions: [identity.tenants.view]
+      parameters:
+        - { $ref: '#/components/parameters/TenantId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The licences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DrugLicenceListResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [tenants]
+      summary: Record a drug licence
+      description: |
+        A company with no licence in force has the `drug_licence` gap, which blocks invoicing.
+        Refusals: 422 `validation_failed` with `errors{forms: required|invalid|duplicate, number: required|invalid,
+        issuing_state_code: required|invalid, valid_from: required|invalid_date, valid_to: invalid_date|before_valid_from}`;
+        409 `drug_licence_duplicate` (the company keeps the number already, active or not); 422 `drug_licence_limit`
+        (the company keeps 20 licences already).
+        Requires `identity.tenants.update` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
+      x-required-permissions: [identity.tenants.update]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/TenantId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddDrugLicenceRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedDrugLicenceResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409': { description: "`drug_licence_duplicate`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /api/v1/tenants/{tenantId}/drug-licences/{licenceId}:
+    put:
+      tags: [tenants]
+      summary: Replace a drug licence
+      description: |
+        Full replace of the licence's values, against the version the form was loaded at
+        (409 `drug_licence_version_conflict`). Field refusals are those of the create; 409
+        `drug_licence_duplicate`; 404 `drug_licence_not_found`.
+        Requires `identity.tenants.update` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
+      x-required-permissions: [identity.tenants.update]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/TenantId' }
+        - { name: licenceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditDrugLicenceRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The licence, as the list shows it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DrugLicenceDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409': { description: "`drug_licence_version_conflict` or `drug_licence_duplicate`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /api/v1/tenants/{tenantId}/drug-licences/{licenceId}/deactivations:
+    post:
+      tags: [tenants]
+      summary: Make a drug licence inactive
+      description: |
+        No body. An inactive licence stays in the list and no longer counts for the `drug_licence` gap.
+        Requires `identity.tenants.update` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
+      x-required-permissions: [identity.tenants.update]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/TenantId' }
+        - { name: licenceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The licence, as the list shows it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DrugLicenceDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`drug_licence_version_conflict`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /api/v1/tenants/{tenantId}/drug-licences/{licenceId}/activations:
+    post:
+      tags: [tenants]
+      summary: Make a drug licence active again
+      description: |
+        No body.
+        Requires `identity.tenants.update` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
+      x-required-permissions: [identity.tenants.update]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/TenantId' }
+        - { name: licenceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The licence, as the list shows it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DrugLicenceDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`drug_licence_version_conflict`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
 
   /api/v1/tenants/{tenantId}/admin-contact:
     patch:
@@ -1584,6 +1845,7 @@ paths:
         Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4).
 
         Optional filters (ADR 0076 A3), combined with AND: `actor` is a membership id and keeps what that member of the company did ("everything X did in this company"), active or not, so a member who has left still has their trail; `from` (inclusive) and `to` (exclusive) are RFC 3339 times. An `actor` that is not a member of this company, or unknown, matches nothing (an empty page, the same answer for both). A value that does not parse is 400 `invalid_filter`. The platform-access rows (`platform.scope.read` / `.write`) are never part of this feed; they are read through `GET /platform/audit/access`.
+      x-list-key: identity.activity
       x-required-permissions: [identity.tenants.view]
       parameters:
         - $ref: '#/components/parameters/TenantId'
@@ -1605,6 +1867,33 @@ paths:
           required: false
           description: "Exclusive upper bound of `occurred_at` (RFC 3339)."
           schema: { type: string, format: date-time }
+        - name: module
+          in: query
+          required: false
+          description: "Keep the events of these modules (repeated). A write's module is its route's, an event's its action prefix."
+          schema:
+            type: array
+            items: { type: string, enum: [companysettings, crm, dispatch, documents, identity, imports, inventory, notifications, orders, platform, purchase, tasks] }
+          style: form
+          explode: true
+        - name: record_id
+          in: query
+          required: false
+          description: "Keep the writes whose path named one of these records (repeated, at most 20; a lead and the leads merged into it)."
+          schema:
+            type: array
+            maxItems: 20
+            items: { type: string, format: uuid }
+          style: form
+          explode: true
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - { type: string, enum: ["created:desc"] }
+            default: "created:desc"
       responses:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '200':
@@ -1613,7 +1902,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ListAuditEventsResponse' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
-        '400': { description: "`invalid_filter` — `actor` is not a UUID or `from` / `to` is not an RFC 3339 time; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer; `invalid_tenant_id`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
 
   # ===== USERS ==========================================================
   /api/v1/users:
@@ -3495,10 +3784,17 @@ paths:
       responses:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '201':
-          description: Session opened
+          description: Session opened. A replayed open (same `X-Command-Id`) answers the `session_id` alone, the access token is never stored; open another session (new `X-Command-Id`) if the token was lost.
+          headers:
+            X-Idempotent-Replay:
+              description: "`true` when the answer is the stored one of the first open: it then holds the session_id alone."
+              schema: { type: string }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CreateImpersonationSessionResponse' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CreateImpersonationSessionResponse'
+                  - $ref: '#/components/schemas/ReplayedImpersonationSessionResponse'
         '403':
           description: '`forbidden`, or `step_up_required`: the operator holds a second factor (or the staff mode is required) and their last step-up is over 5 minutes old; step up (`POST /auth/step-up`) and retry. Asked last, after the target and reason checks.'
           content:
@@ -3647,6 +3943,7 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '422': { $ref: '#/components/responses/Unprocessable' }
     get:
+      x-list-key: identity.permission_requests
       tags: [permission-requests]
       summary: List the caller's requests (?role=requester|approver)
       description: |
@@ -3656,7 +3953,11 @@ paths:
         for authority reasons. One call examines a bounded window of the tenant's pending requests
         (at most `page_size`, capped at 100); a page may therefore hold fewer items than `page_size`
         while `has_more` is true, and `next_cursor` continues after the last request examined.
-        Keyset-paginated per ADR 0038.
+        The approver queue is oldest first by default, takes `sort`, `requester` and `created_from`/`created_to`, and
+        answers `sort`; the requester's own history is newest first and takes none of them. Keyset-paginated per
+        ADR 0038; a cursor belongs to its sort.
+        Refusals: `400 invalid_sort`, `invalid_filter`, `invalid_created_from`, `invalid_created_to`,
+        `invalid_created_range`, `invalid_cursor`.
         Every item of the approver queue carries `can_approve`: whether APPROVING it as asked would
         pass for the caller (the stored permission is requestable and within their authority, decided on
         the same stored facts approve uses). Deny is allowed for every listed item. A caller who can decide
@@ -3670,17 +3971,31 @@ paths:
             type: string
             enum: [requester, approver]
             default: requester
+        - name: sort
+          in: query
+          required: false
+          description: The approver queue sorts either way; the requester's history is newest first only.
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['created:asc', 'created:desc']
+            default: 'created:asc'
+          x-view-sorts:
+            requester: ['created:desc']
+        - { name: requester,    in: query, required: false, description: 'Approver queue only; membership ids.', schema: { type: array, maxItems: 25, items: { type: string, format: uuid } }, style: form, explode: true }
+        - { name: created_from, in: query, required: false, description: 'Approver queue only; a business day.', schema: { type: string, format: date } }
+        - { name: created_to,   in: query, required: false, description: 'Approver queue only; a business day, inclusive.', schema: { type: string, format: date } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/PageSize' }
         - $ref: '#/components/parameters/XTenantId'
       responses:
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '200':
           description: Page of requests
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListPermissionRequestsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/TenantScopeNotSupported' }
 
   /api/v1/permission-requests/{requestId}:
@@ -5703,6 +6018,36 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /api/v1/inventory/products/{productId}/corrections:
+    post:
+      tags: [inventory]
+      summary: Correct a Product's HSN code, pack size or dosage form
+      description: |
+        Requires `inventory.catalog.manage`. Changes an identity field typed wrong, with a reason. Only the
+        members sent change; `PATCH` only fills these fields.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/ProductId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectProductRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The product, as `GET /inventory/products/{productId}` returns it (ADR 0074)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductDto' }
+        '204': { $ref: '#/components/responses/MutationCommittedNoBody' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`concurrency_conflict`: the product changed at the same moment; retry.', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: '`field_not_set` (`errors{<member>: [field_not_set]}`): the product has no value there yet; fill it with `PATCH`. `nothing_to_correct` (no member differs from the product) or `validation_failed` (rules on `CorrectProductRequest`).', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
   /api/v1/inventory/products/{productId}/deactivate:
     post:
       tags: [inventory]
@@ -6013,6 +6358,37 @@ paths:
         '409': { description: '`concurrency_conflict`: the batch changed at the same moment; retry. `already_exists` (`errors{batch_number: [already_exists]}`): another batch of the product has that batch number.', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: '`field_already_set` (`errors{<member>: [field_already_set]}`) or `validation_failed` (rules on `FillBatchRequest`).', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
 
+  /api/v1/inventory/batches/{batchId}/corrections:
+    post:
+      tags: [inventory]
+      summary: Correct the printed details of a Batch not yet used
+      description: |
+        Requires `inventory.stock.manage`. Changes printed details typed wrong, with a reason, while the
+        batch has not been committed: its first reservation, sale or return to the maker commits it
+        (`committed` true) and it is then not corrected. Only the members sent change.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/BatchId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectBatchRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchDto' }
+        '204': { $ref: '#/components/responses/MutationCommittedNoBody' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`batch_committed`: the batch has been reserved, sold or returned to its maker. `batch_number_taken` (`errors{batch_number: [batch_number_taken]}`): another batch of the product has that batch number. `concurrency_conflict`: the batch changed at the same moment; retry.', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: '`field_not_set` (`errors{<member>: [field_not_set]}`): the batch has no value there yet; fill it with `PATCH /inventory/batches/{batchId}`. `nothing_to_correct` (no member differs from the batch) or `validation_failed` (rules on `CorrectBatchRequest`).', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
   /api/v1/inventory/batches/{batchId}/movements:
     post:
       tags: [inventory]
@@ -6133,7 +6509,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '422': { description: "`phone_invalid`, `pincode_invalid`, `state_code_invalid` (not a code of `GstStateCode`), `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, `assignee_not_eligible`, or `<field>_too_long` / `<field>_invalid_characters`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed` with `errors.state_code` `gstin_state_mismatch`, `errors.pan_number` `gstin_pan_mismatch` or `invalid`, `errors.email` `invalid`; else `phone_invalid`, `pincode_invalid`, `state_code_invalid` (not a code of `GstStateCode`), `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, `gstin_invalid`, `assignee_not_eligible`, or `<field>_too_long` / `<field>_invalid_characters`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     get:
       tags: [crm]
       x-list-key: crm.leads
@@ -6326,7 +6702,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '422': { description: "`phone_invalid`, `pincode_invalid`, `state_code_invalid` (not a code of `GstStateCode`, nor \"\"), `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, or `<field>_too_long` / `<field>_invalid_characters`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed` with `errors.state_code` `gstin_state_mismatch`, `errors.pan_number` `gstin_pan_mismatch` or `invalid`, `errors.email` `invalid`; else `gstin_invalid`, `phone_invalid`, `pincode_invalid`, `state_code_invalid` (not a code of `GstStateCode`, nor \"\"), `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, or `<field>_too_long` / `<field>_invalid_characters`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     get:
       tags: [crm]
       summary: Get one CRM lead by ID
@@ -6957,24 +7333,39 @@ paths:
     get:
       tags: [tasks]
       summary: List work items (cursor-paginated, filterable)
+      x-list-key: tasks.work_items
       description: |
         Cursor-paginated list, scoped by permission (ADR 0076 section 2.3). Own (no
         scope permission): the tasks assigned to the caller plus the ones the caller assigned
         to someone else. `tasks.work_items.read_team` adds the caller's whole reporting subtree
         at any depth, leavers included. `tasks.work_items.read_all` (or `tenant.admin`,
-        operator reach) sees the company. A `?assignee=` outside the caller's scope is 403.
+        operator reach) sees the company. `?assignee=` and `?team=` only narrow: one outside the
+        caller's scope is not refused, it keeps just what the caller already sees (the tasks they
+        assigned), so it may return rows or an empty page.
         A scope that cannot be resolved is 500, never an empty list.
 
         `lead_id` keeps the tasks raised for one CRM lead and `open=true` keeps only the tasks that are
         not finished (pending, in progress or overdue). Both only narrow: they never widen what the
         caller's scope shows (a task on the lead assigned outside the scope stays hidden), and both
-        are served by an index with the keyset order (`due_at`, `id`, newest first) unchanged, so a
-        handover page never receives pages of finished tasks. A `lead_id` that is not a UUID or an
+        keep the list's sort. A `lead_id` that is not a UUID or an
         `open` that is not `true` or `false` is 400. A `page_size` that is not a positive integer is
         400 `invalid_page_size`.
+
+        `sort` is `due:asc` (default, soonest due first), `created:desc` or `priority:desc` (urgent first; within a
+        priority the latest due first). The page answers it, and `cursor` belongs to it (another sort's cursor is 400
+        `invalid_cursor`). A read that stops at its scan budget answers a short, even empty, page with `has_more`:
+        keep loading.
       parameters:
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/PageSize' }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['due:asc', 'created:desc', 'priority:desc']
+            default: 'due:asc'
         - name: lead_id
           in: query
           required: false
@@ -6984,21 +7375,14 @@ paths:
           required: false
           description: "`true` keeps only open tasks (pending, in_progress, overdue)."
           schema: { type: boolean }
-        - name: state
+        - { name: state, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [pending, in_progress, completed, overdue, cancelled] } } }
+        - { name: type, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [manual, follow_up, custom] } } }
+        - { name: priority, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [low, medium, high, urgent] } } }
+        - { name: assignee, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
+        - name: team
           in: query
           required: false
-          schema: { type: string, enum: [pending, in_progress, completed, overdue, cancelled] }
-        - name: type
-          in: query
-          required: false
-          schema: { type: string, enum: [manual, follow_up, custom] }
-        - name: priority
-          in: query
-          required: false
-          schema: { type: string, enum: [low, medium, high, urgent] }
-        - name: assignee
-          in: query
-          required: false
+          description: "A member and everyone under them, cut to the caller's scope; adds to `assignee`."
           schema: { type: string, format: uuid }
         - name: batch_id
           in: query
@@ -7012,6 +7396,8 @@ paths:
           in: query
           required: false
           schema: { type: string, format: date-time }
+        - { name: due_from, in: query, required: false, description: "First business day due, inclusive.", schema: { type: string, format: date } }
+        - { name: due_to, in: query, required: false, description: "Last business day due, inclusive.", schema: { type: string, format: date } }
         - $ref: '#/components/parameters/XTenantId'
       responses:
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -7020,7 +7406,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListWorkItemsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -7679,27 +8065,52 @@ paths:
         '500': { $ref: '#/components/responses/InternalServerError' }
     get:
       tags: [orders]
-      summary: List the company's quotations, newest first (cursor-paginated)
+      summary: List the company's quotations, sorted and filtered (cursor-paginated)
       description: |
         Requires `orders.quotations.read` (the same permission as the single read), narrowed by the
         caller's lead scope exactly as the order list is (`orders.quotations.read_team` /
         `read_all`, ADR 0075; the single read answers 404 outside it). Lists only the
         caller's company; an operator acting in a company through `X-Tenant-Id` lists that company.
 
-        Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
-        `status` (`draft`, `approved`, `rejected`; anything else is 400 `invalid_status_filter`),
+        `sort` (ADR 0089): by the placed instant (`created_at`) or by `grand_total_paise`, then id; the
+        answer names the sort applied. A cursor belongs to its sort: sent with another it is 400
+        `invalid_cursor`. Filters (all optional): `status` (repeated: `draft`, `approved`, `rejected`;
+        anything else is 400 `invalid_status_filter`), `owner` (repeated member ids) and `team` (one
+        member id), which narrow the caller's lead scope and never widen it (outside it: an empty page;
+        `owner=none` is 400 `invalid_filter`), `amount_min` and `amount_max` (paise on the grand total,
+        inclusive; 400 `invalid_amount_min`, `invalid_amount_max`, `invalid_amount_range`),
+        `needs_approval=true` (a discount approval is waiting), `number` (the sequence digits or the
+        printed number; anything else is 400 `invalid_filter`),
         `customer_lead_id` (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to`
         (calendar days, `YYYY-MM-DD`, of the company's business day: its UTC offset in the commerce
         policy, `expiry.business_day_utc_offset_minutes`, +05:30 by default; each inclusive of its
         day; 400 `invalid_placed_from`, `invalid_placed_to`, or `invalid_placed_range` when from is
         after to). A bad `cursor` is 400 `invalid_cursor`, a `page_size` that is not a positive
         integer 400 `invalid_page_size`. Each item is the same shape as `GET /orders/quotations/{quotationId}`.
+      x-list-key: orders.quotations
       x-required-permissions: [orders.quotations.read]
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/XTenantId'
-        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, approved, rejected] } }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['placed:desc', 'placed:asc', 'amount:desc', 'amount:asc']
+            default: 'placed:desc'
+        - name: status
+          in: query
+          required: false
+          schema: { type: array, maxItems: 25, items: { type: string, enum: [draft, approved, rejected] } }
+        - { name: owner, in: query, required: false, style: form, explode: true, schema: { type: array, maxItems: 25, items: { type: string, format: uuid } } }
+        - { name: team, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: amount_min, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: amount_max, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: needs_approval, in: query, required: false, schema: { type: boolean } }
+        - { name: number, in: query, required: false, schema: { type: string } }
         - { name: customer_lead_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: customer, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 }, description: "LB-10: quotations whose customer's name STARTS with this text (case-insensitive), inside the caller's scope, with the other filters. 3 to 100 characters (400 `customer_query_too_short` / `customer_query_too_long`); a start that matches more than 2000 leads is 400 `customer_query_too_broad` (type more of the name). A prefix, not 'contains': behind row-level security Postgres can serve only comparisons from an index, so a prefix range is what stays indexed at any company size." }
         - { name: placed_from, in: query, required: false, schema: { type: string, format: date } }
@@ -7711,7 +8122,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListQuotationsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -7883,7 +8294,7 @@ paths:
   /api/v1/orders/approvals:
     get:
       tags: [orders]
-      summary: A box of discount and write-off approval requests, newest first (cursor-paginated)
+      summary: A box of discount and write-off approval requests, longest waiting first (cursor-paginated)
       description: |
         `box=to_decide` (with `kind`, required): the pending requests the caller may decide right now
         under the decide rule (a member below them in the reporting tree, or anyone for the
@@ -7897,20 +8308,71 @@ paths:
         permission still sees and withdraws their own; approve and reject need one of the first four.
         403 `permission_required` otherwise; the caller's own company (no operator scope). 400
         `invalid_box`, `invalid_kind`, `invalid_cursor`.
+
+        `sort` (ADR 0089): `created:asc` (default, the longest waiting first) or `created:desc`; the answer names
+        it and a cursor belongs to it. Filters (all optional): `requester` (repeatable membership ids; within what
+        the box already shows, so one outside it gives an empty page), `created_from` and `created_to` (calendar
+        days of the company's business day on which it was asked, `YYYY-MM-DD`, inclusive; 400
+        `invalid_created_from`, `invalid_created_to`, `invalid_created_range`).
+      x-list-key: orders.approvals
       parameters:
         - { name: box, in: query, required: true, schema: { type: string, enum: [to_decide, mine] } }
         - { name: kind, in: query, required: false, schema: { type: string, enum: [discount, write_off] } }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['created:asc', 'created:desc']
+            default: 'created:asc'
+        - { name: requester, in: query, required: false, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: created_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: created_to, in: query, required: false, schema: { type: string, format: date } }
       responses:
         '200':
           description: A page
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListApprovalsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/orders/approvals/bulk-approve:
+    post:
+      tags: [orders]
+      summary: Approve a selection of discount and write-off requests
+      description: |
+        Up to 50 `approval_ids` (a repeated id counts once), one optional `note`, kept as each approved request's
+        `decision_reason`. Each request goes through the single approve route's rules in its own transaction. A
+        refused one is skipped with a code: `not_pending` (already decided or withdrawn), `approval_not_found`
+        (outside the caller's chain), `not_decider` (self decision, not senior, over the caller's limit, no decide
+        permission for that kind, or an impersonation session), otherwise the code that route answers
+        (`write_off_outlived`, `exceeds_outstanding`, `receivable_opening`, ...). A fault answers 500; what was
+        approved before it stays approved, and a retry skips it as `not_pending`.
+        The answer is its own envelope, not a request; `approved` is a count.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkApproveRequest' }
+      responses:
+        '200':
+          description: How many were approved and what was skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkApproveResponse' }
+        '400': { description: "`invalid_body`, `invalid_selection` (no ids), `invalid_approval_id`, `too_many_approvals`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "`permission_required`, `tenant_scope_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "A `note` over 1000 bytes or holding U+0000; nothing is approved", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
@@ -8147,7 +8609,7 @@ paths:
 
         `company.missing`: the company profile's own gaps (its `missing_fields`), blocking first:
         `gstin` blocks quoting, invoicing and purchasing; `state` (the admin address's state) blocks
-        invoicing; `pan`, `drug_licence`, `phone`, `address` are only shown.
+        invoicing; `drug_licence` (no licence in force) blocks invoicing; `pan`, `phone`, `address` are only shown.
 
         Each module's counts are one bounded read in one tenant transaction (the product counts and the
         company's schedule policy they depend on in the same one); the modules are read concurrently, so
@@ -8170,15 +8632,25 @@ paths:
   /api/v1/orders/receivables:
     get:
       tags: [orders]
-      summary: What customers owe, oldest due date first (cursor-paginated)
+      summary: What customers owe, sorted and filtered (cursor-paginated)
       description: |
         Open receivables (outstanding above zero), one row per invoice or opening receivable (what a
         customer owed at the cut-over to LeadKart, `document_kind: opening`), with the due date and the
         due status derived on the company's business date (`expiry.business_day_utc_offset_minutes`):
         `not_due`, `due_soon` (within `credit.due_soon_days`), `due_today`, `overdue`. Only `overdue`
         is red. `bucket` is the ageing bucket in days PAST due: `not_due`, `1-30`, `31-60`, `61-90`,
-        `90+`. Ordered by `(due_on, document_id)`; keyset. Follows the caller's orders lead scope
-        (ADR 0075); the `customer_lead_id` filter cannot reach past it. Filters (all optional):
+        `90+`. Follows the caller's orders lead scope
+        (ADR 0075); no filter can reach past it.
+
+        `sort` (ADR 0089): `due:asc` (the default, oldest due date first), `outstanding:desc`,
+        `outstanding:asc` or `issued:desc`, then document id; the answer names the sort applied. A cursor
+        belongs to its sort: sent with another it is 400 `invalid_cursor`. `owner` (member ids, repeatable)
+        and `team` narrow to those members' customers inside the caller's scope. `issued_from` and
+        `issued_to` (business days, inclusive; 400 `invalid_issued_from`, `invalid_issued_to`,
+        `invalid_issued_range`), `outstanding_min` and `outstanding_max` (paise, inclusive; 400
+        `invalid_outstanding_min`, `invalid_outstanding_max`, `invalid_outstanding_range`),
+        `cheque_in_hand=true` (a cheque in hand or at the bank stands against the document) and `number`
+        (the start of the invoice number, any case). Other filters (all optional):
         `status` (400 `invalid_status_filter`), `bucket` (400 `invalid_bucket_filter`),
         `customer_lead_id` (400 `invalid_customer_lead_id`), `customer` (starts-with, same rules as the
         order list). A credit (an advance received, an opening credit, an overpaid invoice) is never listed, and it covers
@@ -8186,11 +8658,28 @@ paths:
         `missing=bill_number` narrows to the opening bills imported without a number (Complete your data;
         the `opening_receivable` count of `GET /data-completeness` is exactly these rows); any other value
         is 400 `invalid_missing_filter`. Gate `orders.payments.read`.
+      x-list-key: orders.receivables
       x-required-permissions: [orders.payments.read]
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/XTenantId'
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['due:asc', 'outstanding:desc', 'outstanding:asc', 'issued:desc']
+            default: 'due:asc'
+        - { name: owner, in: query, required: false, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: team, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: issued_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: issued_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: outstanding_min, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: outstanding_max, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: cheque_in_hand, in: query, required: false, schema: { type: boolean } }
+        - { name: number, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 20 } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [not_due, due_soon, due_today, overdue] } }
         - { name: missing, in: query, required: false, schema: { type: string, enum: [bill_number] }, description: 'Only the opening bills without a number.' }
         - { name: bucket, in: query, required: false, schema: { type: string, enum: [not_due, 1-30, 31-60, 61-90, 90+] } }
@@ -8203,7 +8692,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListReceivablesResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -8380,18 +8869,39 @@ paths:
         Bank deposit slips, newest first, with their cheque count and total (keyset). Slips are accounts'
         own documents (they list cheques of every customer), so every slip route is gated by
         `orders.cheques.reconcile` and none is narrowed by a lead scope.
+
+        `sort` (ADR 0089): `date:desc` only, the instant the slip was made; the answer names it. A cursor
+        belongs to its sort. Filters (all optional): `bank_account` (repeatable, any of), `state`
+        (repeatable: `draft`, `deposited`), `date_from` and `date_to` (calendar days of the company's
+        business day on which the slip was made, `YYYY-MM-DD`, inclusive; 400 `invalid_date_from`,
+        `invalid_date_to`, `invalid_date_range`), `number` (the slip's number, `DS-0007`; anything else
+        is 400 `invalid_filter`).
+      x-list-key: orders.deposit_slips
       x-required-permissions: [orders.cheques.reconcile]
       parameters:
         - { $ref: '#/components/parameters/PageSize' }
         - { $ref: '#/components/parameters/Cursor' }
         - $ref: '#/components/parameters/XTenantId'
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['date:desc']
+            default: 'date:desc'
+        - { name: bank_account, in: query, required: false, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: state, in: query, required: false, schema: { type: array, items: { type: string, enum: [draft, deposited] } } }
+        - { name: date_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: date_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: number, in: query, required: false, schema: { type: string, maxLength: 20 } }
       responses:
         '200':
           description: A page of slips
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListDepositSlipsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -8559,22 +9069,48 @@ paths:
         set (terms, limit or hold), or who holds credit to apply (a receipt on account, an opening credit, an
         overpaid invoice). Ordered longest overdue first: by the oldest open due date, then the
         customers who owe nothing, then by lead id (keyset; pass `next_cursor` back as `cursor`).
+        That is the one `sort` (ADR 0089), `oldest_due:asc`, and the answer names it.
+
+        Filters (all optional): `owner` (member ids, repeatable) and `team` narrow to those members'
+        customers inside the caller's scope; `hold` is the stored hold (`auto`, `on` or `off`);
+        `over_limit=true` keeps the customers whose net `outstanding_paise` is over the limit that applies
+        to them (their own, else the company default; 0 is no limit); `has_overdue=true` those with
+        `overdue_paise` above 0. At most one of `customer` (starts-with on the name), `phone` (4 to 10
+        digits from the start, +91 allowed) or `gstin` (the whole 15 characters, any case) may be sent; each
+        finds the customer through its lead (400 `customer_query_too_broad` when too many match).
         `outstanding_paise` is the net balance: the open receivables less the credit to apply (negative when the
         customer is in credit); `overdue_paise` is the part of the open receivables due before today less the
         company's `credit.overdue_grace_days`, bill by bill (an unapplied credit clears no bill). The unbilled exposure and the credit `state` are on the single
         read (`GET /orders/customer-accounts/{leadId}`). Gate `orders.payments.read`.
+      x-list-key: orders.customer_accounts
       x-required-permissions: [orders.payments.read]
       parameters:
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/PageSize' }
         - $ref: '#/components/parameters/XTenantId'
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['oldest_due:asc']
+            default: 'oldest_due:asc'
+        - { name: owner, in: query, required: false, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: team, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: hold, in: query, required: false, schema: { type: string, enum: [auto, 'on', 'off'] } }
+        - { name: over_limit, in: query, required: false, schema: { type: boolean } }
+        - { name: has_overdue, in: query, required: false, schema: { type: boolean } }
+        - { name: customer, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 } }
+        - { name: phone, in: query, required: false, schema: { type: string } }
+        - { name: gstin, in: query, required: false, schema: { type: string, minLength: 15, maxLength: 15 } }
       responses:
         '200':
           description: One page
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListCustomerAccountsResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -9520,7 +10056,7 @@ paths:
   /api/v1/orders/cheques:
     get:
       tags: [orders]
-      summary: The cheque register (cursor-paginated; work lists oldest cheque date first, history lists newest first)
+      summary: The cheque register, sorted and filtered (cursor-paginated)
       description: |
         A cheque is an instrument with a life before it is money: `in_hand`, `deposited`, then `cleared`
         or `bounced` (or `returned` to the drawer). The payment rows are written only when it clears.
@@ -9528,16 +10064,44 @@ paths:
         arrived and it is not stale), `post_dated` (in hand, its date is ahead), `stale` (in hand, more
         than three months past its date: it can only be handed back), `in_clearing` (deposited),
         `bounced` (open bounces only), `cleared`, `returned`, `settled` (bounced, then paid); anything
-        else is 400 `invalid_cheque_view`. The work lists (`to_deposit`, `post_dated`, `stale`,
-        `in_clearing`, no view) are oldest cheque date first; the history lists (`bounced`, `cleared`,
-        `returned`, `settled`) are newest first, so the latest are on the first page. Follows the
-        caller's orders lead scope (ADR 0075). Gate `orders.payments.read`.
+        else is 400 `invalid_cheque_view`. Follows the caller's orders lead scope (ADR 0075). Gate
+        `orders.payments.read`.
+
+        `sort` (ADR 0089): by `cheque_date` (oldest first by default; the history lists `bounced`,
+        `cleared`, `returned` and `settled` default to newest first) or by `amount_paise`, then id; the
+        answer names the sort applied. A cursor belongs to its sort: sent with another it is 400
+        `invalid_cursor`. Filters (all optional): `cheque_from` and `cheque_to` (calendar days,
+        `YYYY-MM-DD`, inclusive; 400 `invalid_cheque_from`, `invalid_cheque_to`, `invalid_cheque_range`;
+        inside a view they narrow it), `amount_min` and `amount_max` (paise, inclusive; 400
+        `invalid_amount_min`, `invalid_amount_max`, `invalid_amount_range`), `bank` (the start of the
+        drawee bank's name, any case), `number` (the start of the cheque number, 1 to 6 digits; anything
+        else is 400 `invalid_filter` or `search_query_too_long`).
+      x-list-key: orders.cheques
       x-required-permissions: [orders.payments.read]
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/XTenantId'
         - { name: view, in: query, required: false, schema: { type: string, enum: [to_deposit, post_dated, stale, in_clearing, bounced, cleared, returned, settled] } }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['cheque_date:asc', 'cheque_date:desc', 'amount:desc']
+            default: 'cheque_date:asc'
+          x-view-sorts:
+            bounced: ['cheque_date:desc', 'cheque_date:asc', 'amount:desc']
+            cleared: ['cheque_date:desc', 'cheque_date:asc', 'amount:desc']
+            returned: ['cheque_date:desc', 'cheque_date:asc', 'amount:desc']
+            settled: ['cheque_date:desc', 'cheque_date:asc', 'amount:desc']
+        - { name: cheque_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: cheque_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: amount_min, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: amount_max, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: bank, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: number, in: query, required: false, schema: { type: string, pattern: '^[0-9]{1,6}$' } }
         - { name: customer_lead_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: customer, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 } }
       responses:
@@ -9547,7 +10111,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListChequesResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -9985,7 +10549,7 @@ paths:
   /api/v1/orders/orders:
     get:
       tags: [orders]
-      summary: List the company's orders, newest first (cursor-paginated)
+      summary: List the company's orders, sorted and filtered (cursor-paginated)
       description: |
         Requires `orders.orders.read` (the same permission as the single read). Lists only the
         caller's company; an operator acting in a company through `X-Tenant-Id` lists that company.
@@ -9994,20 +10558,46 @@ paths:
         `orders.orders.read_all` (the whole company); the same scope narrows the single read, which
         answers 404 outside it, and the `customer_lead_id` filter cannot reach past it.
 
-        Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
-        `status` (an order state; anything else is 400 `invalid_status_filter`), `customer_lead_id`
+        `sort` (ADR 0089): by the placed instant (`created_at`, newest first by default) or by
+        `grand_total_paise`, then id; the answer names the sort applied. A cursor belongs to its sort:
+        sent with another it is 400 `invalid_cursor`. Filters (all optional): `status` (repeated order
+        states; anything else is 400 `invalid_status_filter`), `owner` (repeated member ids) and `team`
+        (one member id), which narrow the caller's lead scope and never widen it (outside it: an empty
+        page; `owner=none` is 400 `invalid_filter`), `amount_min` and `amount_max` (paise on the grand
+        total, inclusive; 400 `invalid_amount_min`, `invalid_amount_max`, `invalid_amount_range`),
+        `invoiced=true` (has an invoice), `dispatched=true` (has been dispatched), `number` (the sequence
+        digits or the printed number; anything else is 400 `invalid_filter`), `customer_lead_id`
         (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to` (calendar days,
         `YYYY-MM-DD`, of the company's business day: its UTC offset in the commerce policy,
         `expiry.business_day_utc_offset_minutes`, +05:30 by default; each inclusive of its day; 400
         `invalid_placed_from`, `invalid_placed_to`, or `invalid_placed_range` when from is after to).
         A bad `cursor` is 400 `invalid_cursor`, a `page_size` that is not a positive integer 400
         `invalid_page_size`. Each item is the same shape as `GET /orders/orders/{orderId}`.
+      x-list-key: orders.orders
       x-required-permissions: [orders.orders.read]
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/XTenantId'
-        - { name: status, in: query, required: false, schema: { type: string, enum: [quotation_draft, quotation_approved, token_paid, confirmed, packed, invoiced, dispatching, dispatched, delivered, complete, cancelled] } }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['placed:desc', 'placed:asc', 'amount:desc', 'amount:asc']
+            default: 'placed:desc'
+        - name: status
+          in: query
+          required: false
+          schema: { type: array, maxItems: 25, items: { type: string, enum: [quotation_draft, quotation_approved, token_paid, confirmed, packed, invoiced, dispatching, dispatched, delivered, complete, cancelled] } }
+        - { name: owner, in: query, required: false, style: form, explode: true, schema: { type: array, maxItems: 25, items: { type: string, format: uuid } } }
+        - { name: team, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: amount_min, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: amount_max, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: invoiced, in: query, required: false, schema: { type: boolean } }
+        - { name: dispatched, in: query, required: false, schema: { type: boolean } }
+        - { name: number, in: query, required: false, schema: { type: string } }
         - { name: customer_lead_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: customer, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 }, description: "LB-10: orders whose customer's name STARTS with this text; same rules and errors as on the quotation list." }
         - { name: placed_from, in: query, required: false, schema: { type: string, format: date } }
@@ -10020,7 +10610,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListOrdersResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -11375,7 +11965,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance]
+            enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance, purchase_job_work_return_due]
       responses:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '403': { $ref: '#/components/responses/PasswordChangeRequired' }
@@ -11784,6 +12374,59 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/company/document-settings:
+    get:
+      tags: [company]
+      summary: Read what the company prints on its documents
+      description: |
+        Letterhead images and contacts, signatory, the bank account and UPI id money is paid to, terms and
+        the labels of each copy. A company that has saved none reads the defaults at version 0. The bank
+        account number is masked. Requires `company_settings.read`.
+      x-required-permissions: [company_settings.read]
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentSettingsDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+    put:
+      tags: [company]
+      summary: Save what the company prints on its documents
+      description: |
+        Requires `company_settings.manage`. Replaces every setting; `expected_version` is the version read
+        (409 `document_settings_version_conflict` when it moved on). `logo_file_id` and
+        `signature_file_id` are uploaded images of purpose `letterhead_logo` and `signature`;
+        `print_bank_account_id` is an active company bank account; `phone` is an Indian mobile number.
+        A refused field is named in `errors`.
+      x-required-permissions: [company_settings.manage]
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveDocumentSettingsRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The settings as saved (`204` when the caller may not read them)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentSettingsDto' }
+        '204': { description: Saved; the caller may not read the settings }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/company/drug-schedule-classes:
@@ -12802,9 +13445,13 @@ paths:
     get:
       tags: [purchase]
       summary: List goods receipts
-      description: Newest first (keyset). `to_bill=true` lists the receipts a bill has not fully taken. Gate `purchase.orders.read`. `q` is a receipt number (`GRN-0012`) or the start of the supplier's name.
+      description: Newest first (keyset). `to_bill=true` lists the receipts a bill has not fully taken. `status` narrows to one status (400 `invalid_filter` otherwise); with `to_bill=true` any status but `received` is an empty page. Gate `purchase.orders.read`. `q` is a receipt number (`GRN-0012`) or the start of the supplier's name.
       parameters:
         - { $ref: '#/components/parameters/PurchaseSearch' }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, received, failed, cancelling, cancelled] }
         - name: to_bill
           in: query
           required: false
@@ -12888,15 +13535,19 @@ paths:
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: "`duplicate_bill`, `over_billed`, `receipt_not_received` (a receipt still waiting for Inventory, or failed, is not billable)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-        '422': { description: "`invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, the bill takes its tax heads from it, set it first); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `lines[i].grn_id`; read canonical, so an upper-case UUID names the same record)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise`, `computed` (PurchaseBillComputedParts) and the company's `tolerance_paise`), `validation_failed` `errors.tcs_paise: [tcs_too_high]`, `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, the bill takes its tax heads from it, set it first); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `lines[i].grn_id`; read canonical, so an upper-case UUID names the same record)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
     get:
       tags: [purchase]
       summary: List bills
-      description: Newest first (keyset). Gate `purchase.bills.read`. `q` is a bill number (`PB-0012`) or the start of the supplier's name.
+      description: Newest first (keyset). `status` narrows to `live` or `cancelled` bills (400 `invalid_filter` otherwise). Gate `purchase.bills.read`. `q` is a bill number (`PB-0012`) or the start of the supplier's name.
       parameters:
         - { $ref: '#/components/parameters/PurchaseSearch' }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [live, cancelled] }
         - name: supplier_id
           in: query
           required: false
@@ -12946,7 +13597,34 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "`no_variance_to_accept`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`no_variance_to_accept`, `bill_cancelled`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/purchase/bills/{billId}/cancellations:
+    post:
+      tags: [purchase]
+      summary: Cancel a purchase bill
+      description: |
+        Cancels a bill nothing has settled (no payment, credit application or debit note), gate
+        `purchase.bills.manage`. The bill is kept: `status` turns `cancelled`, `outstanding_paise` 0, and the
+        supplier's invoice number may be entered again. Its receipts take the billed quantities back by event;
+        `cancellation.receipts_released` turns true once all have.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: billId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseReasonRequest' } } }
+      responses:
+        '200': { description: The bill as GET returns it, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseBill' } } } }
+        '204': { description: Written; the caller may not read bills }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`bill_has_settlements`, `already_cancelled`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`invalid_bill`: the reason is missing or over 500 characters", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/purchase/payments:
@@ -13550,9 +14228,13 @@ paths:
     get:
       tags: [purchase]
       summary: List job-work challans
-      description: Newest first (keyset). `open=true` lists the challans that still have material with the job worker. Gate `purchase.jobwork.read`. `q` is a challan number (`JW-0012`) or the start of the job worker's name.
+      description: Newest first (keyset). `open=true` lists the challans that still have material with the job worker. `return_due` narrows to the open challans whose inputs are due back within 30 days (`soon`) or are due today or past it (`overdue`); 400 `invalid_filter` otherwise. Gate `purchase.jobwork.read`. `q` is a challan number (`JW-0012`) or the start of the job worker's name.
       parameters:
         - { $ref: '#/components/parameters/PurchaseSearch' }
+        - name: return_due
+          in: query
+          required: false
+          schema: { type: string, enum: [soon, overdue] }
         - name: open
           in: query
           required: false
@@ -13597,22 +14279,12 @@ paths:
         Table 4 (goods sent to job workers, with the type of goods and the rate of each tax head) and table
         5A (goods received back, with the job worker's challan and date, the nature of the job work and the
         losses) for `from` to `to` (at most 366 days, at most 10,000 rows a table, else 422
-        `period_too_large`). JSON keeps paise and ISO dates. With `format=csv` and `table=4` or `table=5A`
-        one table is written per file in the offline tool's columns: rupees with two decimals, dd-mm-yyyy
-        dates, the state only for an unregistered job worker, every text cell neutralised against formula
-        injection. Tables 5B and 5C are out of scope. Filing stays outside LeadKart. Gate `purchase.jobwork.read`.
+        `period_too_large`). JSON keeps paise and ISO dates; a table is downloaded from
+        `/api/v1/purchase/job-work-returns/export` (`format` or `table` here is `400 invalid_filter`).
+        Tables 5B and 5C are out of scope. Filing stays outside LeadKart. Gate `purchase.jobwork.read`.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
-        - name: format
-          in: query
-          required: false
-          schema: { type: string, enum: [json, csv], default: json }
-        - name: table
-          in: query
-          required: false
-          description: Required with format=csv
-          schema: { type: string, enum: ['4', '5A'] }
         - $ref: '#/components/parameters/XTenantId'
       responses:
         '200':
@@ -13620,13 +14292,44 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PurchaseItc04' }
-            text/csv:
-              schema: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: "`period_too_large`; `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: the tax heads need the company's GST state, read from its GSTIN; record it first)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/purchase/job-work-returns/export:
+    get:
+      tags: [purchase]
+      summary: Download one ITC-04 table as CSV
+      x-required-permissions: [purchase.jobwork.read, purchase.jobwork.export]
+      description: |
+        One table of the ITC-04 return of `from` to `to` (at most 366 days), one table per file, in the
+        offline tool's columns: rupees with two decimals, dd-mm-yyyy dates, the state only for an
+        unregistered job worker, every text cell neutralised against formula injection. Gates
+        `purchase.jobwork.read` and `purchase.jobwork.export`. The caller's own company only
+        (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation session
+        (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+        One export at a time per member, two per company, four per process. A client that reads
+        nothing for 30 seconds is cut off. `HEAD` answers `405`.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: table, in: query, required: true, schema: { type: string, enum: ['4', '5A'] } }
+      responses:
+        '200':
+          description: The file, sent as an attachment
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`export_too_large` (with `max_rows`), `period_too_large` or `missing_field` (the company's GSTIN)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { description: "`export_busy` (the member's, the company's or the process's export slots are taken, as `message` says; `Retry-After`) or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/purchase/job-work-challans/{challanId}:
     get:
@@ -13917,6 +14620,244 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
+  /api/v1/files:
+    post:
+      tags: [documents]
+      summary: Upload a letterhead image
+      description: |
+        Keeps one picture for the printed letterhead: `purpose` `letterhead_logo` or `signature`. `file` is a
+        PNG or JPEG of at most 1 MB and 4096 px a side. It is re-encoded as PNG (its metadata is dropped) and
+        archived; it is never changed or deleted. Requires `company_settings.manage`. The body may be 1 MB
+        plus 64 KB of multipart envelope; every other route keeps the 1 MiB cap. An `X-Command-Id` replay is
+        matched on the raw body, so a retry must send the same bytes, multipart boundary included.
+      x-required-permissions: [company_settings.manage]
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [purpose, file]
+              properties:
+                purpose: { type: string, enum: [letterhead_logo, signature] }
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: The new file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '413': { description: "`file_too_large`: the picture, or its PNG copy, is over 1 MB", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.purpose` is `invalid`; `errors.file` is `required`, `unsupported_type`, `too_many_pixels` or `invalid`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/files/{fileId}:
+    get:
+      tags: [documents]
+      summary: One uploaded image's metadata
+      description: Requires `company_settings.read` or `company_settings.manage`.
+      x-required-permissions: [company_settings.read, company_settings.manage]
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200':
+          description: The file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`file_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/files/{fileId}/contents:
+    get:
+      tags: [documents]
+      summary: One uploaded image's bytes
+      description: |
+        The PNG itself (`Cache-Control: private, max-age=0`). Requires `company_settings.read` or
+        `company_settings.manage`.
+      x-required-permissions: [company_settings.read, company_settings.manage]
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200':
+          description: The picture
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`file_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/documents/{kindId}/{sourceId}:
+    get:
+      tags: [documents]
+      summary: Print one business document as a PDF
+      description: |
+        The archived A4 PDF of one business document. The first print renders it and keeps it; every later
+        print of the same source version serves that file, even while the renderer is down. `variant=print`
+        is every copy the company prints of this kind, joined; `variant=share` is the first copy alone. A
+        kind with one copy serves the same file for both. `from` and `to` narrow a kind printed for a period
+        and are ignored otherwise. Requires the kind's own read permission; a kind that follows leads also
+        answers `document_not_found` for a document outside the caller's lead scope.
+      parameters:
+        - { name: kindId, in: path, required: true, schema: { type: string, enum: [purchase-order, debit-note, job-work-challan, deposit-slip] }, description: "The document kind" }
+        - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: variant, in: query, required: false, schema: { type: string, enum: [print, share], default: print } }
+        - { name: disposition, in: query, required: false, schema: { type: string, enum: [inline, attachment], default: inline } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200':
+          description: The PDF, `Cache-Control private, no-store`, named after the document's number
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`document_not_found`: unknown kind, no such document, or outside the caller's lead scope", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`document_not_ready`: the document is not in a state that is printed", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.variant`, `errors.disposition`, `errors.from` or `errors.to` is `invalid`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '503':
+          description: "`renderer_unavailable`: nothing is archived yet and the renderer cannot be reached"
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds to wait }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/shared-documents/{shareTokenId}:
+    get:
+      tags: [documents]
+      summary: Open a shared document
+      description: |
+        Public: the share token is the credential. Answers the PDF the link was made for. An unknown,
+        expired or revoked link and a file that is gone all answer the same 404. Limited per client
+        address (30 a minute, bursts of 10). Never cached; the token is kept out of logs and traces.
+      security: []
+      parameters:
+        - { name: shareTokenId, in: path, required: true, schema: { type: string }, description: The share token }
+      responses:
+        '200': { description: The document, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '404': { description: shared_document_not_found, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/documents/{kindId}/{sourceId}/share-links:
+    post:
+      tags: [documents]
+      summary: Create an expiring share link for one document
+      description: |
+        Prints the document (or reuses its archived copy) and makes a link that opens that file for
+        `expires_in_days`. The token is answered once, here; only its SHA-256 is kept. Requires the kind's
+        own read permission and, for a kind that follows leads, the document in the caller's lead scope.
+      parameters:
+        - { name: kindId, in: path, required: true, schema: { type: string, enum: [purchase-order, debit-note, job-work-challan, deposit-slip] } }
+        - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                variant: { type: string, enum: [print, share], default: share }
+                expires_in_days: { type: integer, minimum: 1, maximum: 30, default: 7 }
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+      responses:
+        '201':
+          description: The link and its token. A replayed create (same `X-Command-Id`) answers the id alone, the token is never stored; create another link (new `X-Command-Id`) if the token was lost.
+          headers:
+            X-Idempotent-Replay:
+              description: "`true` when the answer is the stored one of the first create: it then holds the id alone."
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CreatedShareLinkDto'
+                  - $ref: '#/components/schemas/ReplayedShareLinkDto'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`document_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`document_not_ready`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.expires_in_days` (`out_of_range`), `errors.variant`, `errors.from` or `errors.to`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '503': { description: "`renderer_unavailable`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    get:
+      tags: [documents]
+      summary: List a document's share links
+      description: The document's links, newest first, at most 100. No token is ever listed.
+      parameters:
+        - { name: kindId, in: path, required: true, schema: { type: string, enum: [purchase-order, debit-note, job-work-challan, deposit-slip] } }
+        - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: The links, content: { application/json: { schema: { $ref: '#/components/schemas/ShareLinkListDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`document_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/documents/{kindId}/{sourceId}/share-links/{linkId}/revocations:
+    post:
+      tags: [documents]
+      summary: Revoke a share link
+      parameters:
+        - { name: kindId, in: path, required: true, schema: { type: string, enum: [purchase-order, debit-note, job-work-challan, deposit-slip] } }
+        - { name: sourceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200': { description: The revoked link, content: { application/json: { schema: { $ref: '#/components/schemas/ShareLinkDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`document_not_found` or `share_link_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`already_revoked`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.reason`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
 components:
   securitySchemes:
     BearerAuth:
@@ -13945,6 +14886,12 @@ components:
         ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
         row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
       schema: { type: string }
+
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
 
     XCommandId:
       name: X-Command-Id
@@ -14184,6 +15131,24 @@ components:
       required: true
       schema: { type: string, format: uuid }
   responses:
+    ReportRefused:
+      description: '`report_too_large` (with `max_rows`), `period_too_long` or `invalid_return_period`.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RowCapProblem' }
+    ExportTooLarge:
+      description: '`export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX): more rows than one file takes. Refused before any byte.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RowCapProblem' }
+    ExportBusy:
+      description: '`export_busy`: one export at a time per member, two per company, four per process; `message` says which is taken. Try again after `Retry-After`.'
+      headers:
+        Retry-After:
+          schema: { type: integer, example: 5 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     MutationCommittedNoBody:
       description: >-
         The write committed and the caller gets no body (ADR 0074): the caller may write the resource
@@ -14415,6 +15380,132 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    # ===== Reports and list export (ADR 0092) ==========================
+    ExportFormat:
+      type: string
+      description: The `format` of an export route. Each route says which it offers; a list offers `csv` and `xlsx`.
+      enum: [csv, xlsx, json]
+
+    Gstr1Section:
+      type: string
+      description: A section of GSTR-1.
+      enum: [summary, b2b, b2cl, b2cs, cdnr, cdnur, nil, hsn-b2b, hsn-b2c, docs]
+
+    ReportRef:
+      type: object
+      description: The record a report row is about.
+      required: [kind, id]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [order, bill, debit_note] }
+        id: { type: string, format: uuid }
+
+    ReportColumn:
+      type: object
+      required: [key, label, kind, total, priority]
+      additionalProperties: false
+      properties:
+        key: { type: string, description: 'The member of each row.' }
+        label: { type: string }
+        kind: { type: string, enum: [text, date, money, quantity, rate, flag], description: '`money` is integer paise, `rate` integer basis points, `date` a YYYY-MM-DD string, `flag` a boolean, `quantity` an integer, `text` a string.' }
+        total: { type: boolean, description: 'Whether `totals` sums it.' }
+        priority: { type: integer, minimum: 1, maximum: 3, description: 'A narrow table keeps 1 longest.' }
+
+    Report:
+      type: object
+      description: 'The report envelope v0: every row of the period in one answer (over 5,000 rows is 422 `report_too_large`).'
+      required: [key, title, period, generated_at, columns, rows, totals, row_count, has_more]
+      additionalProperties: false
+      properties:
+        key: { type: string }
+        title: { type: string }
+        period:
+          type: object
+          required: [from, to]
+          additionalProperties: false
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        generated_at: { type: string, format: date-time }
+        columns: { type: array, items: { $ref: '#/components/schemas/ReportColumn' } }
+        rows:
+          type: array
+          items:
+            type: object
+            description: One member per column key, typed by the column's kind, null when it has no value.
+            properties:
+              ref: { $ref: '#/components/schemas/ReportRef' }
+            additionalProperties: {}
+        totals:
+          type: object
+          description: The sum of each column whose `total` is true, keyed by column key.
+          additionalProperties: { type: integer, format: int64 }
+        row_count: { type: integer, minimum: 0 }
+        has_more: { type: boolean, description: 'Always false in v0.' }
+
+    RowCapProblem:
+      description: 'The 422 of a report or an export over its cap: the ErrorResponse problem with the cap.'
+      allOf:
+        - { $ref: '#/components/schemas/ErrorResponse' }
+        - type: object
+          properties:
+            max_rows: { type: integer, description: 'Only on `report_too_large` and `export_too_large`.' }
+
+    FileCreated:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    CreatedShareLinkDto:
+      type: object
+      required: [id, token, path, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        token: { type: string, description: Answered once; a secret }
+        path: { type: string, description: "The web app's path for the token" }
+        expires_at: { type: string, format: date-time }
+
+    ReplayedShareLinkDto:
+      type: object
+      description: A replayed share-link create. The token is shown once and never stored.
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    ShareLinkDto:
+      type: object
+      required: [id, variant, expires_at, created_at, created_by_name]
+      properties:
+        id: { type: string, format: uuid }
+        variant: { type: string, enum: [print, share] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        created_by_name: { type: string }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        revoke_reason: { type: string }
+        revoked_by_name: { type: string }
+
+    ShareLinkListDto:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ShareLinkDto' } }
+        has_more: { type: boolean, description: older links exist beyond the newest 50 }
+
+    FileDto:
+      type: object
+      required: [id, purpose, content_type, size_bytes, width, height, sha256, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        purpose: { type: string, enum: [letterhead_logo, signature] }
+        content_type: { type: string, enum: [image/png] }
+        size_bytes: { type: integer, format: int64 }
+        width: { type: integer }
+        height: { type: integer }
+        sha256: { type: string, description: hex }
+        created_at: { type: string, format: date-time }
+
     # ===== Errors ======================================================
     StatusCounts:
       type: object
@@ -15251,6 +16342,54 @@ components:
         transparency:   { type: string, enum: [glass, reduced, 'off'], description: 'glass is see-through, reduced is "Tinted", off is "Solid".' }
         shortcuts:      { type: boolean, description: 'Single-key shortcuts on or off; on by default.' }
 
+    SavedViewDto:
+      type: object
+      required: [id, name, visibility, mine, is_default, payload, created_by_membership_id, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        visibility: { type: string, enum: [private, team] }
+        mine: { type: boolean }
+        is_default: { type: boolean }
+        payload: { type: object, additionalProperties: true }
+        created_by_membership_id: { type: string, format: uuid }
+        updated_at: { type: string, format: date-time }
+
+    SavedViewListDto:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SavedViewDto' } }
+
+    CreateSavedViewRequest:
+      type: object
+      required: [list_key, name, visibility, payload]
+      properties:
+        list_key: { type: string }
+        name: { type: string, maxLength: 60 }
+        visibility: { type: string, enum: [private, team] }
+        payload: { type: object, additionalProperties: true }
+
+    SavedViewCreatedDto:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    UpdateSavedViewRequest:
+      type: object
+      properties:
+        name: { type: string, maxLength: 60 }
+        visibility: { type: string, enum: [private, team] }
+        payload: { type: object, additionalProperties: true }
+
+    SetDefaultSavedViewRequest:
+      type: object
+      required: [list_key, view_id]
+      properties:
+        list_key: { type: string }
+        view_id: { type: string, format: uuid, nullable: true }
+
     PreferencesDto:
       description: |
         The look as GET and PUT answer it. The enum lists are also CHECK constraints in the
@@ -15436,7 +16575,6 @@ components:
         suspended_at: { type: string, format: date-time }
         gst_number:           { type: string }
         pan_number:           { type: string }
-        drug_licence_number:  { type: string }
         admin_phone:          { type: string }
         admin_address: { $ref: '#/components/schemas/AdminAddressDto' }
         password_policy: { $ref: '#/components/schemas/PasswordPolicyDto' }
@@ -15446,7 +16584,7 @@ components:
         currency:    { type: string }
         missing_fields:
           type: array
-          description: 'The company''s own gaps (gstin, state, pan, drug_licence, phone, address), each with the actions it blocks (no `gstin` blocks quoting, invoicing and purchasing; no `state` blocks invoicing; the rest are shown); always present, empty when complete.'
+          description: 'The company''s own gaps (gstin, state, pan, drug_licence, phone, address), each with the actions it blocks (no `gstin` blocks quoting, invoicing and purchasing; no `state` blocks invoicing; `drug_licence`, meaning no licence in force, blocks invoicing; the rest are shown); always present, empty when complete.'
           items: { $ref: '#/components/schemas/MissingFieldGap' }
         incomplete:  { type: boolean, description: '`missing_fields` is not empty.' }
 
@@ -15510,12 +16648,60 @@ components:
     UpdateTenantStatutoryRequest:
       type: object
       description: Full replace. Every field is required (an empty string clears that declaration); a body that omits one is 400 `invalid_body` and nothing is changed.
-      required: [gst_number, pan_number, drug_licence_number]
+      required: [gst_number, pan_number]
       properties:
         gst_number:           { type: string }
         pan_number:           { type: string, description: "When `gst_number` is also sent, must equal the PAN embedded in it (characters 3 to 12), else 422 `tenant_invalid` with `errors{pan_number: [\"gstin_pan_mismatch\"]}`." }
-        drug_licence_number:  { type: string }
         expected_version:     { type: integer, format: int64, minimum: 0, description: "Optional: see `UpdateTenantProfileRequest.expected_version`." }
+
+    DrugLicenceDto:
+      type: object
+      required: [id, forms, number, issuing_state_code, valid_from, active, status, version]
+      properties:
+        id:                 { type: string, format: uuid }
+        forms:              { type: array, items: { type: string }, description: 'The drug licence forms the licence is granted on (e.g. `20B`, `21B`).' }
+        number:             { type: string }
+        issuing_state_code: { type: string, description: 'GST state code of the licensing authority.' }
+        valid_from:         { type: string, format: date }
+        valid_to:           { type: string, format: date, description: 'Absent: no end date.' }
+        active:             { type: boolean }
+        status:             { type: string, enum: [active, expired, inactive], description: '`expired`: active but past `valid_to`.' }
+        version:            { type: integer, format: int64, minimum: 1 }
+
+    DrugLicenceListResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DrugLicenceDto' } }
+        has_more: { type: boolean, description: 'Always false: a company keeps at most 20 licences and the list is whole.' }
+
+    CreatedDrugLicenceResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    AddDrugLicenceRequest:
+      type: object
+      required: [forms, number, issuing_state_code, valid_from]
+      properties:
+        forms:              { type: array, items: { type: string } }
+        number:             { type: string }
+        issuing_state_code: { type: string }
+        valid_from:         { type: string, format: date }
+        valid_to:           { type: string, format: date, description: 'Absent or empty: no end date.' }
+
+    EditDrugLicenceRequest:
+      type: object
+      description: Full replace; an absent `valid_to` clears the end date.
+      required: [forms, number, issuing_state_code, valid_from, expected_version]
+      properties:
+        forms:              { type: array, items: { type: string } }
+        number:             { type: string }
+        issuing_state_code: { type: string }
+        valid_from:         { type: string, format: date }
+        valid_to:           { type: string, format: date }
+        expected_version:   { type: integer, format: int64, minimum: 1 }
 
     UpdateTenantAdminContactRequest:
       type: object
@@ -16584,6 +17770,13 @@ components:
         access_token_expires_at_utc: { type: string, format: date-time }
         token_type:                  { type: string, enum: [Bearer] }
 
+    ReplayedImpersonationSessionResponse:
+      type: object
+      description: A replayed impersonation session open. The access token is answered once and never stored.
+      required: [session_id]
+      properties:
+        session_id: { type: string, format: uuid }
+
     ImpersonationSessionDto:
       type: object
       required: [session_id, operator_id, target_tenant_id, tenant_display_name, reason, created_at, expires_at]
@@ -16659,13 +17852,14 @@ components:
 
     ListAuditEventsResponse:
       type: object
-      required: [events, has_more]
+      required: [events, has_more, sort]
       properties:
         events:
           type: array
           items: { $ref: '#/components/schemas/AuditEventDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort:        { type: string, enum: ["created:desc"], description: "The applied order." }
 
     # ===== Permission requests (ADR 0055) ==============================
     CreatePermissionRequestRequest:
@@ -16736,12 +17930,13 @@ components:
 
     ListPermissionRequestsResponse:
       type: object
-      required: [requests, has_more]
+      required: [requests, has_more, sort]
       properties:
         requests:
           type: array
           items: { $ref: '#/components/schemas/PermissionRequestDto' }
         has_more:    { type: boolean }
+        sort:        { type: string, enum: ['created:asc', 'created:desc'] }
         next_cursor: { type: string }
 
     # =========================================================================
@@ -16850,6 +18045,8 @@ components:
         address_line2:               { type: string, maxLength: 200 }
         drug_licence_numbers:        { type: string, maxLength: 200, description: 'The drug licence numbers as one text (as the workbook had them).' }
         contact_person:              { type: string, maxLength: 200 }
+        email:                       { type: string, maxLength: 254, description: 'The customer billing email; absent when none.' }
+        pan_number:                  { type: string, description: 'The customer PAN; absent when none.' }
         extra_profile:
           type: object
           additionalProperties: true
@@ -16899,6 +18096,13 @@ components:
         business_type:          { type: string, enum: [PCD, ThirdParty] }
         medicine_system:        { type: string, enum: [Allopathic, Ayurvedic] }
         assignee_membership_id: { type: string, format: uuid, description: 'defaults to the creator' }
+        gstin:                  { type: string, description: '15 characters (a valid GSTIN, stored upper case; else 422 `gstin_invalid`). Its first two digits fill `state_code` when that is empty (else 422 `errors.state_code` `gstin_state_mismatch`); its PAN fills `pan_number` when that is empty (else 422 `errors.pan_number` `gstin_pan_mismatch`).' }
+        address_line1:          { type: string, maxLength: 200 }
+        address_line2:          { type: string, maxLength: 200 }
+        drug_licence_numbers:   { type: string, maxLength: 200 }
+        contact_person:         { type: string, maxLength: 200 }
+        email:                  { type: string, maxLength: 254, description: 'One `@` with text on both sides (else 422 `errors.email` `invalid`).' }
+        pan_number:             { type: string, description: 'Stored upper case; 422 `errors.pan_number` `invalid` when not a PAN.' }
 
     CreateLeadResponse:
       type: object
@@ -16928,6 +18132,8 @@ components:
         address_line2:   { type: string, maxLength: 200 }
         drug_licence_numbers: { type: string, maxLength: 200 }
         contact_person:  { type: string, maxLength: 200 }
+        email:           { type: string, maxLength: 254, description: 'One `@` with text on both sides (else 422 `errors.email` `invalid`); "" clears it.' }
+        pan_number:      { type: string, description: 'Stored upper case (422 `errors.pan_number` `invalid` when not a PAN, `gstin_pan_mismatch` when not the PAN of the GSTIN); "" clears it, and a lead with a GSTIN takes the GSTIN PAN again.' }
 
     ListLeadsResponse:
       type: object
@@ -17972,7 +19178,7 @@ components:
       type: object
       required: [id, tenant_id, sku, name, dosage_form, pack_size, hsn_code, gst_rate_bps, is_active, created_at, updated_at, product_category, reorder_level, expiry_alert_threshold_days, stock_on_hand, stock_reserved, stock_available, stock_unsellable, stock_quarantined, default_sale_rate_paise, gst_rate_id, own_brand, missing_fields, incomplete]
       description: |
-        A product a workbook import created may be INCOMPLETE: `dosage_form`, `pack_size`, `hsn_code`, `gst_rate_bps` and `gst_rate_id` are then null, and `missing_fields` names each gap with the actions it blocks (a missing `hsn_code` or `gst_rate` blocks quoting and invoicing; `gst_rate` also purchasing). `drug_schedule` is a gap only where the company requires a schedule. `PATCH /inventory/products/{productId}` fills `dosage_form`, `pack_size` and `hsn_code` once.
+        A product a workbook import created may be INCOMPLETE: `dosage_form`, `pack_size`, `hsn_code`, `gst_rate_bps` and `gst_rate_id` are then null, and `missing_fields` names each gap with the actions it blocks (a missing `hsn_code` or `gst_rate` blocks quoting and invoicing; `gst_rate` also purchasing). `drug_schedule` is a gap only where the company requires a schedule. `PATCH /inventory/products/{productId}` fills `dosage_form`, `pack_size` and `hsn_code` once; a value typed wrong is changed by `POST /inventory/products/{productId}/corrections`.
       properties:
         id:            { type: string, format: uuid }
         tenant_id:     { type: string, format: uuid }
@@ -18031,6 +19237,7 @@ components:
         product_category:            { type: string, maxLength: 64, description: 'Optional. Absent or blank: `General`. Trimmed; at most 64 characters.' }
         reorder_level:               { type: integer, minimum: 0, maximum: 2147483647, default: 0, description: 'Optional. Units below which the product is low on stock; 0 (the default) switches the low-stock alert off. 422 `validation_failed`, `errors.reorder_level`: `too_small` (below 0), `too_large` (above 2147483647).' }
         expiry_alert_threshold_days: { type: integer, minimum: 0, maximum: 36500, default: 90, description: 'Optional. Absent: 90. An explicit 0 switches the expiry alert off and is stored as 0. 422 `validation_failed`, `errors.expiry_alert_threshold_days`: `too_small` (below 0), `too_large` (above 36500).' }
+        own_brand:     { type: boolean, description: 'Optional. Whether the company sells the product under its own brand. Omitted or null: not known.' }
 
     CreateProductResponse:
       type: object
@@ -18056,6 +19263,18 @@ components:
         dosage_form:   { type: string, minLength: 1, maxLength: 50, description: 'Fill-only: fills a dosage form an import left missing. A product that has another one answers 422 `field_already_set` (`errors.dosage_form: [field_already_set]`); the same value again changes nothing.' }
         pack_size:     { type: string, minLength: 1, maxLength: 100, description: 'Fill-only, as `dosage_form`.' }
         hsn_code:      { type: string, minLength: 4, maxLength: 8, pattern: '^([0-9]{4}|[0-9]{6}|[0-9]{8})$', description: 'Fill-only, as `dosage_form`.' }
+        own_brand:     { type: boolean, description: 'Whether the company sells the product under its own brand. Omitted or null leaves it.' }
+
+    CorrectProductRequest:
+      type: object
+      required: [reason]
+      description: |
+        Omitted or null members stay as they are.
+      properties:
+        reason:       { type: string, minLength: 1, maxLength: 500, description: 'Why the details are changed; kept in the audit trail.' }
+        hsn_code:     { type: [string, 'null'], minLength: 4, maxLength: 8, pattern: '^([0-9]{4}|[0-9]{6}|[0-9]{8})$' }
+        pack_size:    { type: [string, 'null'], minLength: 1, maxLength: 100 }
+        dosage_form:  { type: [string, 'null'], minLength: 1, maxLength: 50 }
 
     BulkProductsRequest:
       type: object
@@ -18106,7 +19325,7 @@ components:
 
     BatchDto:
       type: object
-      required: [id, product_id, tenant_id, batch_number, manufacture_date, expiry_date, manufacturer_name, manufacturing_licence_number, mrp_paise, purchase_price_paise, supplier_id, source_key, opening_stock_pending, missing_fields, incomplete, quantity_on_hand, quantity_reserved, quantity_quarantined, quantity_available, quantity_unsellable, expiry_month, sellable, last_sellable_day, past_printed_expiry, version, created_at, updated_at]
+      required: [id, product_id, tenant_id, batch_number, manufacture_date, expiry_date, manufacturer_name, manufacturing_licence_number, mrp_paise, purchase_price_paise, supplier_id, source_key, opening_stock_pending, missing_fields, incomplete, quantity_on_hand, quantity_reserved, quantity_quarantined, quantity_available, quantity_unsellable, expiry_month, sellable, last_sellable_day, past_printed_expiry, version, created_at, updated_at, committed, replaced_by_batch_id, rebatch_in_transit]
       description: |
         A batch a workbook import created may be INCOMPLETE: the printed fields it had none of are null and `missing_fields` names them. A batch without its batch number or an expiry takes stock in but is never reserved, sold, invoiced or shipped (`sellable` false, its free units unsellable); one without an MRP is never reserved (the invoice prints it). `PATCH /inventory/batches/{batchId}` fills them once. One whose opening stock was a fraction landed with no stock, never rounded: `opening_stock` is its gap (only shown) and `opening_stock_pending` the value as imported, until any stock movement on it counts the stock in.
       properties:
@@ -18140,6 +19359,23 @@ components:
         version:                       { type: integer, format: int64, description: 'Optimistic-concurrency token (Vernon IDDD ch.10)' }
         created_at:                    { type: string, format: date-time }
         updated_at:                    { type: string, format: date-time }
+        committed:                     { type: boolean, description: 'True once the batch has been reserved, sold or returned to its maker: its printed details are then not corrected (`POST /inventory/batches/{batchId}/corrections` answers 409 `batch_committed`).' }
+        replaced_by_batch_id:          { type: [string, 'null'], format: uuid, description: 'The batch that replaced this one; null.' }
+        rebatch_in_transit:            { type: [object, 'null'], description: 'A move of this batch''s stock to another batch that has not finished; null.' }
+
+    CorrectBatchRequest:
+      type: object
+      required: [reason]
+      description: |
+        Omitted or null members stay as they are. Refusals: `errors.expiry` (`invalid_format`: not a `YYYY-MM` month), `errors.manufacture_date` (`in_future`).
+      properties:
+        reason:                        { type: string, minLength: 1, maxLength: 500, description: 'Why the details are changed; kept in the audit trail.' }
+        batch_number:                  { type: [string, 'null'], minLength: 1, maxLength: 100 }
+        expiry:                        { type: [string, 'null'], pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', description: 'The month printed on the label.' }
+        manufacture_date:              { type: [string, 'null'], format: date-time }
+        mrp_paise:                     { type: [integer, 'null'], format: int64, minimum: 0 }
+        manufacturer_name:             { type: [string, 'null'], minLength: 1, maxLength: 200 }
+        manufacturing_licence_number:  { type: [string, 'null'], minLength: 1, maxLength: 100 }
 
     AddBatchRequest:
       type: object
@@ -18329,13 +19565,14 @@ components:
 
     ListWorkItemsResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/WorkItemDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort:        { type: string, enum: ['due:asc', 'created:desc', 'priority:desc'] }
 
     CreateWorkItemRequest:
       type: object
@@ -18385,7 +19622,7 @@ components:
         items:       { type: array, items: { $ref: '#/components/schemas/ConsignmentNoteDto' } }
         has_more:    { type: boolean }
         next_cursor: { type: string }
-        sort:        { type: string, enum: ['created:desc'], description: 'The sort applied.' }
+        sort:        { type: string, enum: ['created:desc', 'dispatched:desc', 'expected_delivery:asc'], description: 'The sort applied.' }
 
     ConsignmentNoteDto:
       type: object
@@ -18602,6 +19839,28 @@ components:
         has_more:    { type: boolean }
         next_cursor: { type: string }
 
+    BulkApproveRequest:
+      type: object
+      required: [approval_ids]
+      additionalProperties: false
+      properties:
+        approval_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
+        note:         { type: string, description: At most 1000 bytes. Kept on every request this call approves. }
+
+    BulkApproveResponse:
+      type: object
+      required: [approved, skipped]
+      properties:
+        approved: { type: integer }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [approval_id, code]
+            properties:
+              approval_id: { type: string, format: uuid }
+              code:        { type: string, description: '`not_pending`, `approval_not_found`, `not_decider`, or the code the single approve route answers.' }
+
     ApprovalDto:
       type: object
       description: A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off.
@@ -18633,11 +19892,12 @@ components:
 
     ListApprovalsResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:       { type: array, items: { $ref: '#/components/schemas/ApprovalDto' } }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort:        { $ref: '#/components/schemas/ListSort' }
 
     RejectApprovalRequest:
       type: object
@@ -18674,23 +19934,25 @@ components:
 
     ListQuotationsResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/QuotationDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string, description: 'Present when has_more is true; pass it back as `cursor`.' }
+        sort:        { type: string, description: "The sort the list applied (ADR 0089), `placed:desc` when none was asked." }
 
     ListOrdersResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/OrderDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string, description: 'Present when has_more is true; pass it back as `cursor`.' }
+        sort:        { type: string, description: 'The sort the list applied (ADR 0089).' }
 
     QuotationDto:
       type: object
@@ -20015,11 +21277,12 @@ components:
 
     ListReceivablesResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:       { type: array, items: { $ref: '#/components/schemas/ReceivableDto' } }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort:        { $ref: '#/components/schemas/ListSort' }
 
     ConfirmOrderRequest:
       type: object
@@ -20029,13 +21292,14 @@ components:
 
     ListCustomerAccountsResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/CustomerAccountRowDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string, description: 'Present when has_more is true; pass it back as `cursor`.' }
+        sort:        { type: string, description: 'The sort applied.' }
 
     CustomerAccountRowDto:
       type: object
@@ -20132,11 +21396,12 @@ components:
 
     ListDepositSlipsResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/DepositSlipDto' } }
         has_more: { type: boolean }
         next_cursor: { type: string }
+        sort: { type: string, description: 'The sort the list applied (ADR 0089).' }
 
     CreateDepositSlipRequest:
       type: object
@@ -20190,6 +21455,57 @@ components:
         branch: { type: string, maxLength: 100 }
         ifsc: { type: string, pattern: '^[A-Za-z]{4}0[A-Za-z0-9]{6}$' }
         account_number: { type: string, pattern: '^[0-9]{6,20}$' }
+
+    DocumentSettingsFields:
+      type: object
+      properties:
+        logo_file_id: { type: string, description: 'Empty for none; else a file of purpose `letterhead_logo`.' }
+        signature_file_id: { type: string, description: 'Empty for none; else a file of purpose `signature`.' }
+        phone: { type: string, description: 'Indian mobile number, stored as +91…' }
+        email: { type: string, maxLength: 254 }
+        website: { type: string, maxLength: 200, description: 'An http or https address.' }
+        signatory_name: { type: string, maxLength: 100 }
+        signatory_title: { type: string, maxLength: 60 }
+        print_bank_account_id: { type: string, description: 'Empty for none; else an active company bank account.' }
+        upi_id: { type: string, maxLength: 255 }
+        show_upi_qr: { type: boolean, description: 'Needs `upi_id`.' }
+        invoice_terms: { type: string, maxLength: 2000 }
+        declaration: { type: string, maxLength: 1000 }
+        jurisdiction: { type: string, maxLength: 100 }
+        copy_labels:
+          type: object
+          description: |
+            Labels per document kind (invoice, credit-note, debit-note, job-work-challan, packing-slip);
+            a kind left out keeps its default, an empty list prints one unlabelled copy.
+          additionalProperties: { type: array, maxItems: 3, items: { type: string, maxLength: 40 } }
+
+    PrintBankAccountDto:
+      type: object
+      required: [id, label, bank, branch, ifsc, account_number_masked]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        bank: { type: string }
+        branch: { type: string }
+        ifsc: { type: string }
+        account_number_masked: { type: string }
+
+    DocumentSettingsDto:
+      allOf:
+        - $ref: '#/components/schemas/DocumentSettingsFields'
+        - type: object
+          required: [version]
+          properties:
+            print_bank_account: { $ref: '#/components/schemas/PrintBankAccountDto' }
+            version: { type: integer, format: int64, description: '0 until first saved.' }
+
+    SaveDocumentSettingsRequest:
+      allOf:
+        - $ref: '#/components/schemas/DocumentSettingsFields'
+        - type: object
+          required: [expected_version]
+          properties:
+            expected_version: { type: integer, format: int64, minimum: 0 }
 
     ChequeAllocationDto:
       type: object
@@ -20263,11 +21579,12 @@ components:
 
     ListChequesResponse:
       type: object
-      required: [items, has_more]
+      required: [items, has_more, sort]
       properties:
         items:       { type: array, items: { $ref: '#/components/schemas/ChequeDto' } }
         has_more:    { type: boolean }
         next_cursor: { type: string }
+        sort:        { type: string, description: 'The sort the list applied (ADR 0089).' }
 
     RecordChequeRequest:
       type: object
@@ -20451,7 +21768,7 @@ components:
       required: [id, category, title, state, created_at]
       properties:
         id:                 { type: string, format: uuid }
-        category:           { type: string, enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance] }
+        category:           { type: string, enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance, purchase_job_work_return_due] }
         title:              { type: string }
         body:               { type: string }
         state:              { type: string, enum: [unread, read, dismissed] }
@@ -20476,11 +21793,12 @@ components:
             `opening_receivable` (the due-soon and overdue alerts of an opening receivable, what a customer owed at
             the cut-over; categories `invoice_due_soon` / `invoice_overdue`, preflight M4) carries its id: open it
             with GET /orders/opening-receivables/{openingReceivableId}. `opening_payable` (the due alert of an
-            opening payable, category `purchase_bill_due`, preflight M4) carries its id: open it with GET /purchase/opening-payables/{openingPayableId}.
+            opening payable, category `purchase_bill_due`, preflight M4) carries its id: open it with GET /purchase/opening-payables/{openingPayableId}. A job-work challan (kind
+            `job_work_challan`, category `purchase_job_work_return_due`) carries its id: GET /purchase/job-work-challans/{challanId}.
             Absent for a notice with no page (a manual one, or a source this list does not know yet).
           required: [kind]
           properties:
-            kind: { type: string, enum: [lead, leads, lead_batch, lead_handover, work_item, tasks, order, invoice, cheque, approval_request, targets, batch, product, purchase_order, purchase_bill, team, permission_requests, account, email_change_request, staff_email_change_request, team_member, opening_receivable, opening_payable, marketplace] }
+            kind: { type: string, enum: [lead, leads, lead_batch, lead_handover, work_item, tasks, order, invoice, cheque, approval_request, targets, batch, product, purchase_order, purchase_bill, team, permission_requests, account, email_change_request, staff_email_change_request, team_member, opening_receivable, opening_payable, marketplace, job_work_challan] }
             id:   { type: string, format: uuid }
         created_at:         { type: string, format: date-time }
         read_at:            { type: string, format: date-time }
@@ -20942,6 +22260,9 @@ components:
         grn_line_no: { type: integer, minimum: 1 }
         qty: { type: integer, format: int64, minimum: 1 }
         rate_paise: { type: integer, format: int64, minimum: 0, description: Absent takes the receipt's rate; 0 bills the line free }
+        trade_discount_bps: { type: integer, minimum: 0, maximum: 10000, default: 0, description: "Off quantity x rate, first" }
+        scheme_discount_paise: { type: integer, format: int64, minimum: 0, default: 0, description: An amount off what the trade discount left }
+        cash_discount_bps: { type: integer, minimum: 0, maximum: 10000, default: 0, description: Off what the trade and scheme discounts left }
 
     PurchaseBillRequest:
       type: object
@@ -20959,14 +22280,51 @@ components:
             The total printed on the supplier's invoice. The lines and their tax (each head on its own) must
             come within the company's `purchase.invoice_total_tolerance_paise` of it (commerce policy, default
             100 = one rupee, at most 10000); the difference is `round_off_paise` and the bill owes exactly this
-            total. Beyond it: 422 `invoice_total_mismatch` with `invoice_total_paise`, `computed_total_paise`
+            total. Beyond it: 422 `invoice_total_mismatch` with `invoice_total_paise`, `computed_total_paise`, `computed` (PurchaseBillComputedParts)
             and `tolerance_paise`. A rate further than `purchase.rate_tolerance_bps` (default 200) from its
             reference rate holds the bill for review.
         lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/PurchaseBillLineRequest' } }
+        charges: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/PurchaseBillChargeRequest' }, description: Header charges of the invoice }
+        tcs_paise: { type: integer, format: int64, minimum: 0, default: 0, description: "Tax collected at source, outside GST; at most 1% of the value before it (422 `tcs_too_high`)" }
+
+    PurchaseBillChargeRequest:
+      type: object
+      required: [kind, amount_paise]
+      properties:
+        kind: { type: string, enum: [freight, packing, insurance, other] }
+        label: { type: string, maxLength: 60, description: Required for `other` }
+        amount_paise: { type: integer, format: int64, minimum: 1 }
+        gst_rate_bps: { type: [integer, 'null'], description: "The GST slab; null or absent is a charge without GST" }
+
+    PurchaseBillCharge:
+      type: object
+      required: [kind, label, amount_paise, gst_rate_bps, cgst_paise, sgst_paise, igst_paise]
+      properties:
+        kind: { type: string, enum: [freight, packing, insurance, other] }
+        label: { type: string }
+        amount_paise: { type: integer, format: int64 }
+        gst_rate_bps: { type: [integer, 'null'] }
+        cgst_paise: { type: integer, format: int64 }
+        sgst_paise: { type: integer, format: int64 }
+        igst_paise: { type: integer, format: int64 }
+
+    PurchaseBillComputedParts:
+      type: object
+      description: "lines_taxable + charges_taxable + charges_exempt + tax + tcs + round_off = total (discount is already off the lines)"
+      required: [lines_taxable_paise, discount_paise, charges_taxable_paise, charges_exempt_paise, tax_paise, tcs_paise, round_off_paise, total_paise]
+      properties:
+        lines_taxable_paise: { type: integer, format: int64 }
+        discount_paise: { type: integer, format: int64 }
+        charges_taxable_paise: { type: integer, format: int64 }
+        charges_exempt_paise: { type: integer, format: int64 }
+        tax_paise: { type: integer, format: int64 }
+        tcs_paise: { type: integer, format: int64 }
+        round_off_paise: { type: integer, format: int64 }
+        total_paise: { type: integer, format: int64 }
 
     PurchaseBillLine:
       type: object
-      required: [grn_id, grn_line_no, kind, item_id, description, gst_rate_bps, qty, rate_paise, taxable_paise, cgst_paise, sgst_paise, igst_paise]
+      required: [grn_id, grn_line_no, kind, item_id, description, gst_rate_bps, qty, rate_paise, gross_paise, trade_discount_bps, scheme_discount_paise, cash_discount_bps, discount_paise, taxable_paise, cgst_paise, sgst_paise, igst_paise]
       properties:
         grn_id: { type: string, format: uuid }
         grn_line_no: { type: integer }
@@ -20977,6 +22335,11 @@ components:
         gst_rate_bps: { type: integer }
         qty: { type: integer, format: int64 }
         rate_paise: { type: integer, format: int64 }
+        gross_paise: { type: integer, format: int64, description: Quantity x rate }
+        trade_discount_bps: { type: integer }
+        scheme_discount_paise: { type: integer, format: int64 }
+        cash_discount_bps: { type: integer }
+        discount_paise: { type: integer, format: int64, description: What the three discounts took off gross_paise }
         taxable_paise: { type: integer, format: int64 }
         cgst_paise: { type: integer, format: int64 }
         sgst_paise: { type: integer, format: int64 }
@@ -20984,7 +22347,7 @@ components:
 
     PurchaseBill:
       type: object
-      required: [id, number, supplier_id, supplier_name, invoice_no, fiscal_year, bill_date, due_on, review, itc_eligible, lines, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, paid_paise, debited_paise, outstanding_paise, version, created_at, updated_at]
+      required: [id, number, supplier_id, supplier_name, invoice_no, fiscal_year, bill_date, due_on, review, itc_eligible, lines, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, paid_paise, debited_paise, outstanding_paise, charges, discount_paise, charges_taxable_paise, charges_exempt_paise, tcs_paise, status, version, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, example: PB-0003 }
@@ -20995,6 +22358,16 @@ components:
         bill_date: { type: string, format: date }
         due_on: { type: string, format: date }
         review: { type: string, enum: [ok, needs_review] }
+        status: { type: string, enum: [live, cancelled] }
+        cancellation:
+          type: object
+          description: Present on a cancelled bill only
+          required: [reason, cancelled_at, cancelled_by_name, receipts_released]
+          properties:
+            reason: { type: string }
+            cancelled_at: { type: string, format: date-time }
+            cancelled_by_name: { type: string }
+            receipts_released: { type: boolean, description: True once every receipt the bill billed has taken the quantities back }
         itc_eligible: { type: boolean }
         supplier_state: { type: string }
         company_state: { type: string }
@@ -21003,7 +22376,12 @@ components:
         cgst_paise: { type: integer, format: int64 }
         sgst_paise: { type: integer, format: int64 }
         igst_paise: { type: integer, format: int64 }
-        round_off_paise: { type: integer, format: int64, minimum: -100, maximum: 100, description: The supplier's invoice total less the lines and their tax }
+        round_off_paise: { type: integer, format: int64, minimum: -10000, maximum: 10000, description: The supplier's invoice total less the computed total }
+        charges: { type: array, items: { $ref: '#/components/schemas/PurchaseBillCharge' } }
+        discount_paise: { type: integer, format: int64, description: The line discounts in total }
+        charges_taxable_paise: { type: integer, format: int64, description: Charges with GST (already inside taxable_paise) }
+        charges_exempt_paise: { type: integer, format: int64 }
+        tcs_paise: { type: integer, format: int64 }
         total_paise: { type: integer, format: int64, description: The supplier's invoice total }
         paid_paise: { type: integer, format: int64 }
         debited_paise: { type: integer, format: int64 }
@@ -21023,7 +22401,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, supplier_id, supplier_name, invoice_no, bill_date, due_on, review, total_paise, outstanding_paise, created_at]
+            required: [id, number, supplier_id, supplier_name, invoice_no, bill_date, due_on, review, status, total_paise, outstanding_paise, created_at]
             properties:
               id: { type: string, format: uuid }
               number: { type: string }
@@ -21033,6 +22411,7 @@ components:
               bill_date: { type: string, format: date }
               due_on: { type: string, format: date }
               review: { type: string, enum: [ok, needs_review] }
+              status: { type: string, enum: [live, cancelled] }
               total_paise: { type: integer, format: int64 }
               outstanding_paise: { type: integer, format: int64 }
               created_at: { type: string, format: date-time }
@@ -21221,7 +22600,7 @@ components:
     PurchaseDebitNoteLine:
       type: object
       description: A line as the server stamped it, with its tax by head.
-      required: [line_no, description, gst_rate_bps, qty, rate_paise, cgst_paise, sgst_paise, igst_paise]
+      required: [line_no, description, gst_rate_bps, qty, rate_paise, taxable_paise, cgst_paise, sgst_paise, igst_paise]
       properties:
         line_no: { type: integer }
         product_id: { type: string, format: uuid }
@@ -21234,6 +22613,12 @@ components:
         gst_rate_bps: { type: integer, enum: [0, 500, 1800, 4000] }
         qty: { type: integer, format: int64, minimum: 1 }
         rate_paise: { type: integer, format: int64, minimum: 1 }
+        taxable_paise:
+          type: integer
+          format: int64
+          description: |
+            The line's value before GST. For units of a bill line it is their pro-rata share of that line's exact
+            taxable value, counted over the bill's live notes, so `qty * rate_paise` only approximates it.
         cgst_paise: { type: integer, format: int64 }
         sgst_paise: { type: integer, format: int64 }
         igst_paise: { type: integer, format: int64 }
@@ -21246,7 +22631,8 @@ components:
         given, must be the batch's, else 422 `item_mismatch`); its rate, HSN and GST come from that receipt
         line (the bill's rate when the note's bill billed it). A short or rate_difference line names
         `bill_line_no` of the note's bill (else 422 `bill_line_required`); a rate_difference line states
-        `rate_paise`, the difference per unit (at most the billed rate).
+        `rate_paise`, the difference per unit (at most the billed rate, and `qty * rate_paise` at most what is left
+        of the billed line's taxable value).
       required: [qty]
       properties:
         batch_id: { type: string, format: uuid }
@@ -21273,7 +22659,7 @@ components:
 
     PurchaseDebitNote:
       type: object
-      required: [id, number, supplier_id, supplier_name, reason, supplier_credit_ref, lines, amount_paise, unapplied_paise, created_at, status, stalled]
+      required: [id, number, supplier_id, supplier_name, reason, supplier_credit_ref, lines, round_off_paise, amount_paise, unapplied_paise, created_at, status, stalled]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, example: DN-0002 }
@@ -21287,7 +22673,13 @@ components:
         cgst_paise: { type: integer, format: int64 }
         sgst_paise: { type: integer, format: int64 }
         igst_paise: { type: integer, format: int64 }
-        amount_paise: { type: integer, format: int64, description: 'The value with GST, what comes off the bill' }
+        round_off_paise:
+          type: integer
+          format: int64
+          description: |
+            The bill's invoice round-off (signed), on the note that debits the last units of the whole bill, so a
+            fully returned bill owes nothing (a rounded-up total only as far as is still owed); 0 on any other note.
+        amount_paise: { type: integer, format: int64, description: 'What comes off the bill: the value with GST plus `round_off_paise`' }
         unapplied_paise: { type: integer, format: int64, minimum: 0, description: 'The credit an issued note that names no bill still holds to apply (POST /purchase/credit-applications, `source_kind: debit_note`); 0 for any other note.' }
         version: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }

@@ -139,8 +139,7 @@ const SECTION_VALUES: { [S in TenantSectionId]: (t: Tenant) => TenantSectionValu
 	profile: (t) => ({ legal_name: t.legal_name, display_name: t.display_name }),
 	statutory: (t) => ({
 		gst_number: text(t.gst_number),
-		pan_number: text(t.pan_number),
-		drug_licence_number: text(t.drug_licence_number)
+		pan_number: text(t.pan_number)
 	}),
 	'admin-contact': (t) => ({
 		phone: text(t.admin_phone),

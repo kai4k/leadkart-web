@@ -11,6 +11,7 @@ export const ListPermissionRequestsResponse = /*#__PURE__*/ z
 	.object({
 		requests: /*#__PURE__*/ z.array(PermissionRequestDto),
 		has_more: /*#__PURE__*/ z.boolean(),
+		sort: /*#__PURE__*/ z.enum(['created:asc', 'created:desc']),
 		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

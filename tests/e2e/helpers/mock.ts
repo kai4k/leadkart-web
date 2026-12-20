@@ -34,6 +34,8 @@ export interface MockFixture {
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;
+	/** The answer's bytes (a PDF), instead of a JSON `body`; name its content-type in `headers`. */
+	bodyBase64?: string;
 	/**
 	 * A file instead of `body` (CSV, XLSX): `text` sent as is, or `chunks` streamed, each after its delay, with the
 	 * headers out at once. Only on a 2xx whose `content-type` (named in `headers`) the Go route declares.

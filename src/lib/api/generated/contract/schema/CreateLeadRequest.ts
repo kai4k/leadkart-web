@@ -16,5 +16,12 @@ export const CreateLeadRequest = /*#__PURE__*/ z.object({
 	pincode: /*#__PURE__*/ z.string(),
 	business_type: /*#__PURE__*/ z.enum(['PCD', 'ThirdParty']).optional(),
 	medicine_system: /*#__PURE__*/ z.enum(['Allopathic', 'Ayurvedic']).optional(),
-	assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional()
+	assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+	gstin: /*#__PURE__*/ z.string().optional(),
+	address_line1: /*#__PURE__*/ z.string().max(200).optional(),
+	address_line2: /*#__PURE__*/ z.string().max(200).optional(),
+	drug_licence_numbers: /*#__PURE__*/ z.string().max(200).optional(),
+	contact_person: /*#__PURE__*/ z.string().max(200).optional(),
+	email: /*#__PURE__*/ z.string().max(254).optional(),
+	pan_number: /*#__PURE__*/ z.string().optional()
 });

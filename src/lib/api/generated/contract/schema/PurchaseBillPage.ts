@@ -19,6 +19,7 @@ export const PurchaseBillPage = /*#__PURE__*/ z
 					bill_date: /*#__PURE__*/ z.string(),
 					due_on: /*#__PURE__*/ z.string(),
 					review: /*#__PURE__*/ z.enum(['ok', 'needs_review']),
+					status: /*#__PURE__*/ z.enum(['live', 'cancelled']),
 					total_paise: /*#__PURE__*/ z.number().int(),
 					outstanding_paise: /*#__PURE__*/ z.number().int(),
 					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })

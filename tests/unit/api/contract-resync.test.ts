@@ -1,5 +1,5 @@
 /**
- * The web follows the Go API as pinned in `src/lib/api/generated/SOURCE.json` (leadkart-go fix/commerce-integrity 7b098be, BFF_API_CHANGES.md):
+ * The web follows the Go API as pinned in `src/lib/api/generated/SOURCE.json` (leadkart-go, BFF_API_CHANGES.md):
  * one named test per row the web acts on at the feature layer.
  */
 import { readFileSync } from 'node:fs';
@@ -98,9 +98,9 @@ describe('row 54: the company name comes from the server', () => {
 
 describe('the pin', () => {
 	// the commit is the pin: a branch moves and names nothing a commit does not, so none is recorded
-	it('SOURCE.json records leadkart-go 40e7225b (credit sales, the advance, dispatch and stock gates), its commit only', () => {
+	it('SOURCE.json records leadkart-go cb029ce4 (the w2 batch: plans, imports, password-only sign-in), its commit only', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(Object.keys(pin).sort()).toEqual(['commit', 'repo', 'spec']);
-		expect(pin.commit.startsWith('40e7225b')).toBe(true);
+		expect(pin.commit.startsWith('cb029ce4')).toBe(true);
 	});
 });

@@ -373,7 +373,8 @@ describe('the ITC-04 file', () => {
 	it('is one named table of the same period as CSV, a blob', async () => {
 		const last = stub(() => new Response('a,b\n', { headers: { 'content-type': 'text/csv' } }));
 		const file = await gw.itc04Csv('2026-04-01', '2026-06-30', '5A');
-		expect(last().url.searchParams.get('format')).toBe('csv');
+		expect(last().url.pathname).toBe('/api/v1/purchase/job-work-returns/export');
+		expect(last().url.searchParams.has('format')).toBe(false);
 		expect(last().url.searchParams.get('table')).toBe('5A');
 		expect(await file.blob.text()).toBe('a,b\n');
 	});

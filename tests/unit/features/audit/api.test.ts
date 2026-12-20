@@ -35,7 +35,7 @@ function answer(body: unknown) {
 
 describe('audit gateway: the tenant feed', () => {
 	it("asks Go's route, /v1/tenants/{tenantId}/audit/events, with cursor and page_size", async () => {
-		const fetchMock = answer({ events: [], has_more: false });
+		const fetchMock = answer({ events: [], sort: 'created:desc', has_more: false });
 		await listTenantActivity(TENANT, { cursor: 'abc', pageSize: 25 });
 		expect(fetchMock.mock.calls[0]![0]).toBe(
 			`/api/v1/tenants/${TENANT}/audit/events?cursor=abc&page_size=25`
@@ -44,7 +44,7 @@ describe('audit gateway: the tenant feed', () => {
 
 	it('narrows by actor (a membership id), from and to (ADR 0076 A3)', async () => {
 		const ACTOR = '55555555-5555-4555-8555-555555555555';
-		const fetchMock = answer({ events: [], has_more: false });
+		const fetchMock = answer({ events: [], sort: 'created:desc', has_more: false });
 		await listTenantActivity(TENANT, {
 			actor: ACTOR,
 			from: '2026-11-01T00:00:00.000Z',
@@ -59,7 +59,7 @@ describe('audit gateway: the tenant feed', () => {
 	});
 
 	it("maps Go's page (events, has_more, next_cursor) to the timeline's entries", async () => {
-		answer({ events: [EVENT], has_more: true, next_cursor: 'next' });
+		answer({ events: [EVENT], sort: 'created:desc', has_more: true, next_cursor: 'next' });
 		expect(await listTenantActivity(TENANT)).toEqual({
 			items: [
 				{
@@ -85,6 +85,7 @@ describe('audit gateway: the tenant feed', () => {
 				{ ...EVENT, actor_name: 'Suresh Yadav' },
 				{ ...EVENT, id: '55555555-5555-4555-8555-555555555555', actor_id: undefined }
 			],
+			sort: 'created:desc',
 			has_more: false
 		});
 		const page = await listTenantActivity(TENANT);
@@ -94,6 +95,7 @@ describe('audit gateway: the tenant feed', () => {
 	it('carries the support marker of a row LeadKart staff wrote (and no name)', async () => {
 		answer({
 			events: [{ ...EVENT, actor_id: undefined, changed_by_support: true }],
+			sort: 'created:desc',
 			has_more: false
 		});
 		const [event] = (await listTenantActivity(TENANT)).items;
@@ -114,6 +116,7 @@ describe('audit gateway: the tenant feed', () => {
 					{ include: [] }
 				)
 			],
+			sort: 'created:desc',
 			has_more: false
 		});
 		const page = await listTenantActivity(TENANT);
@@ -127,7 +130,7 @@ describe('audit gateway: the tenant feed', () => {
 	});
 
 	it('the last page has no next cursor, whatever Go left in the field', async () => {
-		answer({ events: [], has_more: false, next_cursor: 'stale' });
+		answer({ events: [], sort: 'created:desc', has_more: false, next_cursor: 'stale' });
 		expect((await listTenantActivity(TENANT)).next_cursor).toBeNull();
 	});
 
@@ -139,7 +142,7 @@ describe('audit gateway: the tenant feed', () => {
 
 describe('audit gateway: my own feed', () => {
 	it('asks /v1/auth/me/activity and reads the same page', async () => {
-		const fetchMock = answer({ events: [EVENT], has_more: false });
+		const fetchMock = answer({ events: [EVENT], sort: 'created:desc', has_more: false });
 		const page = await listMyActivity();
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/auth/me/activity');
 		expect(page.items.map((e) => e.event_type)).toEqual(['identity.tenant.suspend']);

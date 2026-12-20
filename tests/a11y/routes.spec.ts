@@ -20,7 +20,10 @@ import { ACME, enterAcme, giveScopeReason } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
 import { parkMfaChallenge } from '../e2e/helpers/mfa';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import {
+	documentSettingsFixture,
+	settingsFixture
+} from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	LeadWalletEntryDto,
@@ -56,6 +59,7 @@ import {
 	fakeApproval,
 	fakeEmailChangeRequest,
 	fakeBankAccount,
+	fakeDrugLicence,
 	fakeCheque,
 	fakeChequeLegal,
 	fakeConsignmentNote,
@@ -822,7 +826,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/auth/me/activity',
 					status: 200,
-					body: { events: [fakeAuditEvent({ action: 'auth.password.change' })], has_more: false }
+					body: {
+						events: [fakeAuditEvent({ action: 'auth.password.change' })],
+						has_more: false,
+						sort: 'created:desc'
+					}
 				}
 			]);
 			await page.goto('/settings/account/activity');
@@ -842,7 +850,8 @@ function defineRoutes() {
 						events: [
 							fakeAuditEvent({ action: 'identity.user.deactivate', tenant_id: TEST_TENANT_ID })
 						],
-						has_more: false
+						has_more: false,
+						sort: 'created:desc'
 					}
 				},
 				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
@@ -870,6 +879,33 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/rules');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('tenant/documents (Documents)', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/document-settings',
+					status: 200,
+					body: documentSettingsFixture()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/settings/tenant/documents');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -1383,6 +1419,18 @@ function defineRoutes() {
 					path: '/api/v1/company/commerce-settings',
 					status: 200,
 					body: settingsFixture()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/document-settings',
+					status: 200,
+					body: documentSettingsFixture()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: { items: [], has_more: false }
 				}
 			]);
 			for (const section of ['profile', 'members', 'roles', 'activity', 'settings']) {
@@ -1553,7 +1601,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/quotations',
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto('/orders/quotations');
@@ -1568,7 +1616,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto('/orders');
@@ -1606,7 +1654,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
 					status: 200,
-					body: { items: [invoice], has_more: false }
+					body: { items: [invoice], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',
@@ -1652,7 +1700,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',
@@ -1683,7 +1731,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/customer-accounts',
 					status: 200,
-					body: { items: [row], has_more: false }
+					body: { items: [row], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',
@@ -1752,7 +1800,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/deposit-slips',
 					status: 200,
-					body: { items: [slip], has_more: false }
+					body: { items: [slip], has_more: false, sort: 'created:desc' }
 				},
 				{ method: 'GET', path: `/api/v1/orders/deposit-slips/${slip.id}`, status: 200, body: slip }
 			]);
@@ -1784,6 +1832,38 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/bank-accounts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company drug licences', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['identity.tenants.view', 'identity.tenants.update']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}/drug-licences`,
+					status: 200,
+					body: {
+						items: [
+							fakeDrugLicence(
+								{ valid_from: '2026-04-01', active: true, status: 'active' },
+								{ seed: 'a11y-drug-licence', include: [] }
+							)
+						],
+						has_more: false
+					}
+				}
+			]);
+			await page.goto('/settings/tenant/licences');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -1836,7 +1916,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/cheques',
 					status: 200,
-					body: { items: [c], has_more: false }
+					body: { items: [c], has_more: false, sort: 'created:desc' }
 				},
 				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c }
 			]);
@@ -1889,7 +1969,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/cheques',
 					status: 200,
-					body: { items: [c], has_more: false }
+					body: { items: [c], has_more: false, sort: 'created:desc' }
 				},
 				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c },
 				{
@@ -1897,13 +1977,13 @@ function defineRoutes() {
 					path: '/api/v1/orders/receivables',
 					query: { customer_lead_id: lead },
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto(`/payments/bounced/${c.id}`);
@@ -1969,7 +2049,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
-					body: { items: [ORDER], has_more: false }
+					body: { items: [ORDER], has_more: false, sort: 'created:desc' }
 				},
 				{ method: 'GET', path: `/api/v1/orders/orders/${ORDER.id}`, status: 200, body: ORDER },
 				{
@@ -2075,7 +2155,7 @@ function defineRoutes() {
 						method: 'GET',
 						path: '/api/v1/orders/orders',
 						status: 200,
-						body: { items: [open], has_more: false }
+						body: { items: [open], has_more: false, sort: 'created:desc' }
 					},
 					{ method: 'GET', path: `/api/v1/orders/orders/${open.id}`, status: 200, body: open },
 					{
@@ -2115,7 +2195,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
-					body: { items: [cancelled], has_more: false }
+					body: { items: [cancelled], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',
@@ -2205,7 +2285,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/quotations',
 					status: 200,
-					body: { items: [QUOTATION], has_more: false }
+					body: { items: [QUOTATION], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',
@@ -3049,7 +3129,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/orders/approvals',
 					status: 200,
-					body: { items: [request], has_more: false }
+					body: { items: [request], has_more: false, sort: 'created:asc' }
 				},
 				{ method: 'GET', path: `/api/v1/orders/approvals/${ID}`, status: 200, body: request }
 			]);

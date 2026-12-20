@@ -80,7 +80,11 @@ const UNGUARDED: Record<string, string> = {
 	'api/auth/step-up/+server.ts':
 		'The second factor of a signed-in session: its own ordered checks (session ended, CSRF, access cookie), proven by step-up-endpoint.test.ts.',
 	'api/client-errors/+server.ts':
-		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.'
+		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.',
+	'open/[...path]/+server.ts':
+		'Streams a document PDF or a stored image for a link or an <img>: its own ordered checks (session, Sec-Fetch-Site, scope fingerprint from the ctx parameter) before goFetch; proven by open-route.test.ts.',
+	'd/[token]/+server.ts':
+		"Public shared document: no session, no cookie; streams Go's PDF for a token; proven by shared-document.test.ts."
 };
 
 /**
@@ -351,6 +355,28 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/client-errors.ts#logClientError':
 			'The one log line (log.ts scrubs the message and the stack): no Go call.',
 		'src/lib/server/http.ts#jsonError': 'JSON error answer (429 / 400).'
+	},
+	'open/[...path]/+server.ts': {
+		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Reads the access cookie: no session, sign in.',
+		'src/lib/server/cookies.ts#sessionRenewalPending':
+			'A session only waiting on its refresh is not sent to sign-in.',
+		'src/lib/server/file-stream.ts#IMAGE_TYPES': 'The types a stored file may answer with: data.',
+		'src/lib/server/file-stream.ts#PDF_TYPES': 'The type a document may answer with: data.',
+		'src/lib/server/file-stream.ts#streamFile':
+			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
+		'src/lib/server/go.ts#goFetch': 'The one GET to Go: a document or a file.',
+		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.',
+		'src/lib/server/scope-context.ts#pageShowsContext':
+			'The ctx parameter must name the context the cookies name now.',
+		'src/lib/server/scope.ts#readOperatorScope': 'The operator scope that fingerprint covers.'
+	},
+	'd/[token]/+server.ts': {
+		'src/lib/server/file-stream.ts#PDF_TYPES': 'The type a share link may answer with: data.',
+		'src/lib/server/file-stream.ts#streamFile':
+			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
+		'src/lib/server/go.ts#fetchSharedDocument':
+			'The one GET to Go, with no session: the client address and nothing else (go.ts).',
+		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.'
 	}
 };
 
@@ -400,7 +426,13 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/api/errors.ts': 'Error code and message constants: no I/O.'
 	},
 	// no local value import: everything it uses is under src/lib/server and pinned above
-	'api/client-errors/+server.ts': {}
+	'api/client-errors/+server.ts': {},
+	'open/[...path]/+server.ts': {
+		'src/lib/features/documents/types.ts': 'The list of document kinds: pure data.',
+		'src/lib/utils/uuid.ts': 'isUuid, the one record id shape: pure.'
+	},
+	// no local value import: everything it uses is under src/lib/server and pinned above
+	'd/[token]/+server.ts': {}
 };
 
 /**
@@ -698,7 +730,20 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// minute per client, an IPv6 client by its /64, and 300 in all, with one warn line for what the ceiling refused),
 	// the capped body and the one log line, as before. No cookie read or written any more, no Go call, no local import.
 	// Read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
-	'api/client-errors/+server.ts': '83185ad195fd7c44f12a1e56'
+	'api/client-errors/+server.ts': '83185ad195fd7c44f12a1e56',
+	// New (W1 documents): GET only; two path shapes, else 404 without a call; session, Sec-Fetch-Site and the ctx
+	// fingerprint checked before the one goFetch; no cookie written; no-store. Read in full after prettier.
+	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
+	// default-src none CSP, sandboxed for images); a Go 403 and a closed tab have their own answers. Same single GET, no cookie written, no new header
+	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
+	'open/[...path]/+server.ts': '2031a4ac3a100f3ba5d0be89',
+	// New (W1 documents, public share link): GET only; the token shape is checked before any call; the call to
+	// Go through go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; no-store, noindex, no-referrer.
+	// Read in full after prettier.
+	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
+	// default-src none CSP); a Go refusal and a closed tab have their own answers. Same single GET, no cookie written, no new header
+	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
+	'd/[token]/+server.ts': 'fe7edd218bce0b4ac4b866c0'
 };
 
 /**

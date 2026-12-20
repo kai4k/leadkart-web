@@ -28,6 +28,29 @@ describe('applySecurityHeaders', () => {
 		expect(res.headers.get('x-frame-options')).toBe('DENY');
 	});
 
+	it.each([
+		['same-origin', 'same-origin'],
+		['unsafe-url', 'strict-origin-when-cross-origin'],
+		['no-referrer-when-downgrade', 'strict-origin-when-cross-origin']
+	])('a route’s referrer-policy %s answers as %s', (set, answered) => {
+		const res = applySecurityHeaders(
+			new Response('x', { headers: { 'referrer-policy': set } }),
+			false
+		);
+		expect(res.headers.get('referrer-policy')).toBe(answered);
+	});
+
+	it('keeps a referrer-policy the route set itself, and only that header', () => {
+		const res = applySecurityHeaders(
+			new Response('x', {
+				headers: { 'referrer-policy': 'no-referrer', 'x-frame-options': 'ALLOWALL' }
+			}),
+			false
+		);
+		expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+		expect(res.headers.get('x-frame-options')).toBe('DENY');
+	});
+
 	it('survives immutable headers (Response.redirect) by rebuilding the response', () => {
 		const original = Response.redirect('http://x/y', 302);
 		const res = applySecurityHeaders(original, false);

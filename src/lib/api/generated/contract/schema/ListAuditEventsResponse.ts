@@ -11,6 +11,7 @@ export const ListAuditEventsResponse = /*#__PURE__*/ z
 	.object({
 		events: /*#__PURE__*/ z.array(AuditEventDto),
 		has_more: /*#__PURE__*/ z.boolean(),
-		next_cursor: /*#__PURE__*/ z.string().optional()
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ z.literal('created:desc')
 	})
 	.passthrough();

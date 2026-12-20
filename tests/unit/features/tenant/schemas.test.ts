@@ -75,8 +75,7 @@ describe('update-request schemas', () => {
 	it('updateTenantStatutorySchema accepts empty strings (clears the field server-side)', () => {
 		const result = updateTenantStatutorySchema.safeParse({
 			gst_number: '',
-			pan_number: '',
-			drug_licence_number: ''
+			pan_number: ''
 		});
 		expect(result.success).toBe(true);
 	});

@@ -302,7 +302,6 @@ export type TenantDto = z.output<typeof GoTenantDto>;
 const TENANT_OMITZERO = [
 	'gst_number',
 	'pan_number',
-	'drug_licence_number',
 	'admin_phone',
 	'locale',
 	'time_zone',

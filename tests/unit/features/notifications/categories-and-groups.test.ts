@@ -95,6 +95,17 @@ describe('the category table', () => {
 		expect(open('target_set', 'targets')).toBe('/reports/targets/month');
 	});
 
+	it('opens the job-work challan whose goods are due back', () => {
+		expect(open('purchase_job_work_return_due', 'job_work_challan', ID)).toBe(
+			`/purchase/job-work/${ID}`
+		);
+		// a target without a usable record opens the list, never a path built from it
+		expect(open('purchase_job_work_return_due', 'job_work_challan', '../../x')).toBe(
+			'/purchase/job-work'
+		);
+		expect(categoryEntry('purchase_job_work_return_due').group).toBe('stock');
+	});
+
 	it('opens Account → Security for an email-change notice (no id: the member reads their own request there)', () => {
 		expect(open('email_change', 'account')).toBe('/settings/account/security');
 	});

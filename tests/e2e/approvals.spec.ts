@@ -54,7 +54,8 @@ const discountRequest = (over: Record<string, unknown> = {}) =>
 		can_withdraw: false,
 		...over
 	});
-const listOf = <T>(...rows: T[]) => fakePage((i) => rows[i] as T, rows.length);
+const listOf = <T>(...rows: T[]) =>
+	fakePage((i) => rows[i] as T, rows.length, { sort: 'created:asc' });
 /** A rep who quotes: the Orders app opens on the orders list, the quotations beside it. */
 const QUOTE_PERMS = ['orders.orders.read', 'orders.quotations.read', 'orders.quotations.manage'];
 const sentTo = async (suffix: string) =>
@@ -322,7 +323,7 @@ test.describe('Approvals: fit', () => {
 					method: 'GET',
 					path: '/api/v1/orders/approvals',
 					status: 200,
-					body: fakePage((i) => discountRequest({ id: U(i + 1) }), 30)
+					body: fakePage((i) => discountRequest({ id: U(i + 1) }), 30, { sort: 'created:asc' })
 				},
 				{
 					method: 'GET',

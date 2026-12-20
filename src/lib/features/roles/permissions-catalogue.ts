@@ -197,6 +197,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Move, call, convert and lose leads; set reminders',
 		group: 'crm'
 	},
+	{
+		name: 'crm.leads.export',
+		description: 'Download the leads you can view as a file',
+		group: 'crm'
+	},
 
 	// --- Inventory ---
 	{ name: 'inventory.catalog.read', description: 'View the product catalogue', group: 'inventory' },
@@ -211,6 +216,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'inventory'
 	},
 	{
+		name: 'inventory.catalog.export',
+		description: 'Download the product catalogue as a file',
+		group: 'inventory'
+	},
+	{
 		name: 'inventory.stock.read',
 		description: 'View batches and stock movements',
 		group: 'inventory'
@@ -218,6 +228,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'inventory.stock.manage',
 		description: 'Add batches and record stock movements',
+		group: 'inventory'
+	},
+	{
+		name: 'inventory.stock.export',
+		description: 'Download batches and stock movements as a file',
 		group: 'inventory'
 	},
 
@@ -269,6 +284,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'purchase'
 	},
 	{
+		name: 'purchase.suppliers.export',
+		description: 'Download suppliers as a file',
+		group: 'purchase'
+	},
+	{
 		name: 'purchase.orders.read',
 		description: 'View purchase orders and goods in',
 		group: 'purchase'
@@ -276,6 +296,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'purchase.orders.manage',
 		description: 'Make and place purchase orders',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.orders.export',
+		description: 'Download purchase orders and goods in as a file',
 		group: 'purchase'
 	},
 	{
@@ -300,11 +325,21 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'purchase'
 	},
 	{
+		name: 'purchase.bills.export',
+		description: 'Download supplier bills as a file',
+		group: 'purchase'
+	},
+	{
 		name: 'purchase.payments.read',
 		description: 'View supplier payments and what is payable',
 		group: 'purchase'
 	},
 	{ name: 'purchase.payments.record', description: 'Pay a supplier', group: 'purchase' },
+	{
+		name: 'purchase.payments.export',
+		description: 'Download supplier payments and what is payable as a file',
+		group: 'purchase'
+	},
 	{ name: 'purchase.materials.read', description: 'View packing material', group: 'purchase' },
 	{
 		name: 'purchase.materials.manage',
@@ -312,13 +347,23 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'purchase'
 	},
 	{
+		name: 'purchase.materials.export',
+		description: 'Download packing material as a file',
+		group: 'purchase'
+	},
+	{
 		name: 'purchase.jobwork.read',
-		description: 'View job-work challans, balances and the ITC-04 export',
+		description: 'View job-work challans, balances and the ITC-04 return',
 		group: 'purchase'
 	},
 	{
 		name: 'purchase.jobwork.manage',
 		description: 'Send material to a job worker and receive it back',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.jobwork.export',
+		description: 'Download the ITC-04 return as a file',
 		group: 'purchase'
 	},
 
@@ -339,6 +384,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Create, revise, approve and reject quotations',
 		group: 'orders'
 	},
+	{
+		name: 'orders.quotations.export',
+		description: 'Download the quotations you can view as a file',
+		group: 'orders'
+	},
 	{ name: 'orders.orders.read', description: 'View orders', group: 'orders' },
 	{
 		name: 'orders.orders.read_team',
@@ -355,9 +405,20 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Confirm, pack, invoice, cancel and complete orders',
 		group: 'orders'
 	},
+	{
+		name: 'orders.orders.export',
+		description: 'Download the orders you can view as a file',
+		group: 'orders'
+	},
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
+	{ name: 'orders.payments.export', description: 'Download payments as a file', group: 'orders' },
 	{ name: 'orders.invoices.read', description: 'View invoices and credit notes', group: 'orders' },
+	{
+		name: 'orders.invoices.export',
+		description: 'Download invoices and credit notes as a file',
+		group: 'orders'
+	},
 	{
 		name: 'orders.targets.manage',
 		description: 'Set the monthly sales targets of the members in your team',
@@ -398,6 +459,26 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		name: 'orders.customers.import',
 		description: 'Import customer accounts and opening bills from a workbook',
 		group: 'orders'
+	},
+
+	// --- Reports ---
+	{ name: 'reports.sales.view', description: 'Read the sales reports', group: 'reports' },
+	{
+		name: 'reports.sales.export',
+		description: 'Download the sales reports as a file',
+		group: 'reports'
+	},
+	{ name: 'reports.gst.view', description: 'Read the GST reports', group: 'reports' },
+	{
+		name: 'reports.gst.export',
+		description: 'Download the GST reports as a file',
+		group: 'reports'
+	},
+	{ name: 'reports.purchase.view', description: 'Read the purchase reports', group: 'reports' },
+	{
+		name: 'reports.purchase.export',
+		description: 'Download the purchase reports as a file',
+		group: 'reports'
 	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---

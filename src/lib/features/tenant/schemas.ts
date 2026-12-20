@@ -2,9 +2,14 @@ import { z } from 'zod';
 import {
 	AdminAddressDto,
 	PasswordPolicyDto,
-	TenantDto
+	TenantDto,
+	type AddDrugLicenceRequest,
+	CreatedDrugLicenceResponse,
+	DrugLicenceDto,
+	DrugLicenceListResponse
 } from '#lib/api/generated/contract/tenants.ts';
 import { requiredText } from '#lib/api/request-schema.ts';
+import { checkDrugLicence, tidyDrugLicence } from '#lib/utils/indian-formats.ts';
 
 /**
  * Tenant feature Zod schemas — used for both API response validation
@@ -44,8 +49,7 @@ export const updateTenantProfileSchema = z.object({
 
 export const updateTenantStatutorySchema = z.object({
 	gst_number: z.string(),
-	pan_number: z.string(),
-	drug_licence_number: z.string()
+	pan_number: z.string()
 });
 
 export const updateTenantAdminContactSchema = z.object({
@@ -72,3 +76,44 @@ export type UpdateTenantSettingsInput = z.input<typeof updateTenantSettingsSchem
 export type UpdateTenantDisplayPreferencesInput = z.input<
 	typeof updateTenantDisplayPreferencesSchema
 >;
+
+/** The company's drug licences (`/tenants/{tenantId}/drug-licences`): each with its forms and validity; never deleted. */
+export const drugLicenceSchema = DrugLicenceDto;
+export type DrugLicence = z.output<typeof DrugLicenceDto>;
+export const drugLicenceListSchema = DrugLicenceListResponse;
+export const createdDrugLicenceSchema = CreatedDrugLicenceResponse;
+export type DrugLicenceBody = z.input<typeof AddDrugLicenceRequest>;
+
+/** The forms a drug licence is granted on (Go's `druglicence.Forms`). */
+export const DRUG_LICENCE_FORMS = [
+	'20B',
+	'21B',
+	'20C',
+	'21C',
+	'20D',
+	'21D',
+	'20G',
+	'21G',
+	'25',
+	'28'
+] as const;
+
+export const drugLicenceFormSchema = z
+	.object({
+		forms: z.array(z.string()).min(1, 'form.required'),
+		number: z
+			.string()
+			.transform(tidyDrugLicence)
+			.superRefine((v, ctx) => {
+				if (v === '') ctx.addIssue({ code: 'custom', message: 'form.required' });
+				else if (checkDrugLicence(v))
+					ctx.addIssue({ code: 'custom', message: 'form.errors.drugLicenceInvalid' });
+			}),
+		issuing_state_code: requiredText(10),
+		valid_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'form.required'),
+		valid_to: z.string().optional()
+	})
+	.refine((v) => !v.valid_to || v.valid_to >= v.valid_from, {
+		path: ['valid_to'],
+		message: 'form.errors.beforeValidFrom'
+	});

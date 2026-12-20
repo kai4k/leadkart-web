@@ -2,8 +2,9 @@
 	/**
 	 * Job work at a glance, in the pane beside the challans while none is open: what each worker still holds (sent less
 	 * returned less consumed, with the oldest challan date so a worker nearing the one-year limit is seen), and the ITC-04
-	 * return for a period, to read here or take as a CSV file. Filing the return stays on the GST portal.
+	 * return for a period, to read here or (with the export permission) take as a CSV file. Filing the return stays on the GST portal.
 	 */
+	import { P, session } from '#lib/features/auth/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { DateRangePicker } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
@@ -13,6 +14,8 @@
 	import type { Itc04Table } from '../schemas';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
+	// Go gates the file apart from the screen (the export route needs its own permission)
+	const mayExport = $derived(session.canAny(P.purchaseJobworkExport));
 	const balances = balancesQuery();
 	let period = $state({ start: '', end: '' });
 	let range = $state<{ from: string; to: string } | null>(null);
@@ -82,24 +85,26 @@
 			>
 				Show the return
 			</Button>
-			<Button
-				variant="secondary"
-				disabled={!ready || (file.busy !== null && file.busy !== '4')}
-				loading={file.busy === '4'}
-				focusableWhileLoading
-				onclick={() => download('4')}
-			>
-				Download table 4 (CSV)
-			</Button>
-			<Button
-				variant="secondary"
-				disabled={!ready || (file.busy !== null && file.busy !== '5A')}
-				loading={file.busy === '5A'}
-				focusableWhileLoading
-				onclick={() => download('5A')}
-			>
-				Download table 5A (CSV)
-			</Button>
+			{#if mayExport}
+				<Button
+					variant="secondary"
+					disabled={!ready || (file.busy !== null && file.busy !== '4')}
+					loading={file.busy === '4'}
+					focusableWhileLoading
+					onclick={() => download('4')}
+				>
+					Download table 4 (CSV)
+				</Button>
+				<Button
+					variant="secondary"
+					disabled={!ready || (file.busy !== null && file.busy !== '5A')}
+					loading={file.busy === '5A'}
+					focusableWhileLoading
+					onclick={() => download('5A')}
+				>
+					Download table 5A (CSV)
+				</Button>
+			{/if}
 		</div>
 		{#if range}
 			<QueryState query={itc} noun="ITC-04 return">

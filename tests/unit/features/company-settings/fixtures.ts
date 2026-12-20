@@ -4,7 +4,11 @@
  * (`internal/common/commercepolicy/registry.go`) publishes. Built on the generated types.
  */
 import type { z } from 'zod';
-import type { CompanySettingOption, CompanySettingsDto } from '#lib/api/generated/index.ts';
+import type {
+	CompanySettingOption,
+	CompanySettingsDto,
+	DocumentSettingsDto
+} from '#lib/api/generated/index.ts';
 
 type Option = z.output<typeof CompanySettingOption>;
 type Settings = z.output<typeof CompanySettingsDto>;
@@ -155,3 +159,18 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 		...over
 	};
 }
+
+/** `GET /v1/company/document-settings` after a first save. */
+export const documentSettingsFixture = (
+	over: Partial<z.output<typeof DocumentSettingsDto>> = {}
+): z.output<typeof DocumentSettingsDto> => ({
+	version: 2,
+	phone: '+919876543210',
+	email: 'billing@sunrise.example',
+	signatory_name: 'R. Mehta',
+	signatory_title: 'Authorised Signatory',
+	show_upi_qr: false,
+	invoice_terms: 'Goods once sold will not be taken back.',
+	copy_labels: { invoice: ['Original for Recipient', 'Duplicate for Transporter'] },
+	...over
+});

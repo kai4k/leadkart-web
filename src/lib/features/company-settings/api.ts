@@ -7,16 +7,20 @@
  * the write there (`tenant_scope_read_only`).
  */
 import { api, type CreatedId, type LoadTransport } from '#lib/api/client.ts';
+import { FileCreated } from '#lib/api/generated/contract/documents.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	bankAccountSchema,
 	companySettingsSchema,
+	documentSettingsSchema,
 	gstRateChangedSchema,
 	listBankAccountsSchema,
 	listGstRatesSchema,
 	type BankAccount,
 	type BankAccountBody,
 	type CompanySettings,
+	type DocumentSettings,
+	type SaveDocumentSettings,
 	type GstRateBody,
 	type GstRateChanged,
 	type GstRateList,
@@ -99,3 +103,30 @@ export const setGstRateActive = (
 		{ active, reason } satisfies GstRatePatch,
 		gstRateChangedSchema
 	);
+
+// ── Document settings (`company_settings.read` to read, `company_settings.manage` to write) ──
+
+const DOCUMENTS_PATH = '/v1/company/document-settings';
+
+export function getDocumentSettings(
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<DocumentSettings> {
+	return api.get(DOCUMENTS_PATH, documentSettingsSchema, { signal, via });
+}
+
+/** Replaces every field, against the version read (409 `document_settings_version_conflict`). */
+export function saveDocumentSettings(body: SaveDocumentSettings): Promise<DocumentSettings | null> {
+	return api.putResource(DOCUMENTS_PATH, body, documentSettingsSchema);
+}
+
+/** Stores a letterhead logo or a signature picture and answers its id; a document-settings save then names it. */
+export async function uploadImage(
+	purpose: 'letterhead_logo' | 'signature',
+	file: File
+): Promise<string> {
+	const form = new FormData();
+	form.set('purpose', purpose);
+	form.set('file', file);
+	return (await api.postForm('/v1/files', form, FileCreated)).id;
+}

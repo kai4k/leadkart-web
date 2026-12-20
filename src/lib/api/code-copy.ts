@@ -113,6 +113,11 @@ const CODES = [
 	'credit_override_denied',
 	'customer_account_not_found',
 	'version_conflict',
+	// drug licences (Settings)
+	'drug_licence_limit',
+	'drug_licence_version_conflict',
+	'document_settings_version_conflict',
+	'drug_licence_not_found',
 	// receivables: the cheque register (Go cheques_http.go, deposit_slips_http.go, helpers.go)
 	'invalid_date',
 	'cheque_allocation_fixed',
@@ -327,7 +332,12 @@ const CODES = [
 	// GST law (BFF 5k): the state of a lead from the one list; the lines of a credit note
 	'state_code_invalid',
 	'credit_note_exceeds_invoice',
-	'credit_note_invalid'
+	'credit_note_invalid',
+	// documents from Go: the PDF, its renderer, its share links
+	'document_not_ready',
+	'renderer_unavailable',
+	'already_revoked',
+	'share_link_not_found'
 ] as const;
 
 /**

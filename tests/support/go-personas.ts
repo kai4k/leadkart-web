@@ -254,6 +254,45 @@ const purchaseChecker = [P.purchaseBillsAcceptVariance];
 const accountsCredit = [P.ordersCreditManage, P.ordersCreditOverride, P.ordersChequesReconcile];
 const accountsReconcile = [P.ordersChequesReconcile];
 
+// Reports and list export (ADR 0092): taking records out of the company is its own grant, held by managers.
+const reportsSalesView = [P.reportsSalesView];
+const reportsSalesFull = [P.reportsSalesView, P.reportsSalesExport];
+const reportsGstFull = [P.reportsGstView, P.reportsGstExport];
+const reportsPurchaseFull = [P.reportsPurchaseView, P.reportsPurchaseExport];
+const exportsSalesChain = [
+	P.crmLeadsExport,
+	P.ordersQuotationsExport,
+	P.ordersOrdersExport,
+	P.ordersPaymentsExport
+];
+const exportsAccounts = [
+	P.ordersOrdersExport,
+	P.ordersInvoicesExport,
+	P.ordersPaymentsExport,
+	P.inventoryStockExport,
+	P.purchaseSuppliersExport,
+	P.purchaseBillsExport,
+	P.purchasePaymentsExport,
+	P.purchaseJobworkExport
+];
+const exportsPurchase = [
+	P.inventoryCatalogExport,
+	P.inventoryStockExport,
+	P.purchaseSuppliersExport,
+	P.purchaseOrdersExport,
+	P.purchaseBillsExport,
+	P.purchasePaymentsExport,
+	P.purchaseMaterialsExport,
+	P.purchaseJobworkExport
+];
+const exportsDispatch = [P.ordersOrdersExport, P.inventoryStockExport];
+
+const marketplaceRead = [
+	P.marketplaceLeadsBrowse,
+	P.marketplacePurchasesRead,
+	P.marketplaceWalletRead
+];
+
 export interface SeededRole {
 	level: number;
 	grants: readonly string[];
@@ -272,6 +311,9 @@ const SPECS: Record<string, SeededRole> = {
 	'Senior Manager': {
 		level: 15,
 		grants: [
+			...marketplaceRead,
+			...reportsSalesFull,
+			...exportsSalesChain,
 			...tasksTeam,
 			...directory,
 			...approver,
@@ -289,6 +331,9 @@ const SPECS: Record<string, SeededRole> = {
 	'Sales Manager': {
 		level: 20,
 		grants: [
+			...marketplaceRead,
+			...reportsSalesFull,
+			...exportsSalesChain,
 			...invRead,
 			...tasksTeam,
 			...ordersFull,
@@ -304,6 +349,10 @@ const SPECS: Record<string, SeededRole> = {
 	'Accounts Manager': {
 		level: 20,
 		grants: [
+			...reportsSalesFull,
+			...reportsGstFull,
+			...reportsPurchaseFull,
+			...exportsAccounts,
 			...tasksTeam,
 			...directory,
 			...approver,
@@ -319,6 +368,8 @@ const SPECS: Record<string, SeededRole> = {
 	'Purchase Manager': {
 		level: 20,
 		grants: [
+			...reportsPurchaseFull,
+			...exportsPurchase,
 			P.inventoryCatalogRead,
 			P.inventoryCatalogManage,
 			P.inventoryStockRead,
@@ -332,6 +383,7 @@ const SPECS: Record<string, SeededRole> = {
 	'Dispatch Manager': {
 		level: 20,
 		grants: [
+			...exportsDispatch,
 			...tasksTeam,
 			...dispatchOps,
 			...directory,
@@ -349,6 +401,7 @@ const SPECS: Record<string, SeededRole> = {
 	'Team Lead': {
 		level: 30,
 		grants: [
+			...reportsSalesView,
 			...tasksTeam,
 			...directory,
 			...approver,
@@ -361,10 +414,16 @@ const SPECS: Record<string, SeededRole> = {
 		]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },
-	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
+	'Sales Executive': {
+		level: 50,
+		grants: [...reportsSalesView, ...tasksMember, ...ordersExec, ...crmExec]
+	},
 	'Accounts Executive': {
 		level: 50,
 		grants: [
+			...reportsSalesView,
+			...reportsGstFull,
+			...reportsPurchaseFull,
 			...tasksMember,
 			...accountsRead,
 			P.ordersWriteOffsManage,

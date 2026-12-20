@@ -48,7 +48,7 @@ describe('validateFixture', () => {
 			validateFixture(
 				fx({
 					method: 'GET',
-					path: '/api/v1/purchase/job-work-returns',
+					path: '/api/v1/purchase/job-work-returns/export',
 					status: 200,
 					text: 'a',
 					headers: { 'content-type': type },
@@ -56,7 +56,9 @@ describe('validateFixture', () => {
 				})
 			);
 		expect(file({})).toBeNull();
-		expect(file({}, 'application/json')).toMatch(/non-JSON/);
+		// the JSON route itself: an export is the one place JSON is a file
+		const list = '/api/v1/purchase/job-work-returns';
+		expect(file({ path: list }, 'application/json')).toMatch(/non-JSON/);
 		expect(file({ headers: undefined })).toMatch(/non-JSON/);
 		expect(file({ body: {} })).toMatch(/cannot also have/);
 		expect(file({ path: '/api/v1/purchase/nothing' })).toMatch(/not a route/);
@@ -238,7 +240,7 @@ describe('validateFixture: a file answer is only what Go declares for that statu
 		validateFixture(
 			fx({
 				method: 'GET',
-				path: '/api/v1/purchase/job-work-returns',
+				path: '/api/v1/purchase/job-work-returns/export',
 				status: 200,
 				text: 'a',
 				headers: { 'content-type': 'text/csv; charset=utf-8' },
@@ -431,13 +433,7 @@ describe('fake builders send what Go sends', () => {
 
 	it('fakeTenantDto omits empty optionals and has no admin_email (removed from Go TenantDto)', () => {
 		const t = fakeTenantDto({ gst_number: '' }) as unknown as Record<string, unknown>;
-		for (const k of [
-			'gst_number',
-			'pan_number',
-			'drug_licence_number',
-			'admin_phone',
-			'admin_email'
-		])
+		for (const k of ['gst_number', 'pan_number', 'admin_phone', 'admin_email'])
 			expect(t, k).not.toHaveProperty(k);
 		expect(fakeTenantDto({ gst_number: '27AAAPL1234C1Z1' }).gst_number).toBe('27AAAPL1234C1Z1');
 	});
@@ -516,3 +512,23 @@ describe('guard configuration', () => {
 
 // Pinned on purpose: adding an entry here must be a reviewed change.
 const EXPECTED_UNVALIDATED: string[] = [String.raw`^\/api\/v1\/platform\/persons$`];
+
+describe('a file answer', () => {
+	const id = '00000000-0000-4000-8000-000000000001';
+	const file = (over: Partial<MockFixture>): MockFixture => ({
+		method: 'GET',
+		path: `/api/v1/documents/purchase-order/${id}`,
+		status: 200,
+		bodyBase64: 'JVBERi0=',
+		...over
+	});
+
+	it('passes as bytes on a status Go documents for the route', () => {
+		expect(validateFixture(file({}))).toBeNull();
+	});
+
+	it('is refused on another status, and a JSON route never takes bytes', () => {
+		expect(validateFixture(file({ status: 201 }))).not.toBeNull();
+		expect(validateFixture(file({ path: `/api/v1/purchase/orders/${id}` }))).not.toBeNull();
+	});
+});

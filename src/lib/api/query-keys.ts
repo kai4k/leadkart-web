@@ -39,7 +39,9 @@ export const queryRoots = {
 	/** The company's import log (each file imported, by kind). */
 	imports: ['imports'],
 	/** What the company's data misses ("Complete your data"): a write that fills a field re-reads it. */
-	completeness: ['completeness']
+	completeness: ['completeness'],
+	/** A printable record's share links. */
+	documents: ['documents']
 } as const;
 
 /**

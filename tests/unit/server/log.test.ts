@@ -86,6 +86,15 @@ describe('log', () => {
 		expect(String(line.stack)).toContain('at f (https://app.example/_app/x.js');
 	});
 
+	it('log redacts a share token in a public link or Go path', () => {
+		const token = `${'Ab1_-'.repeat(8)}xyz`;
+		log('error', `GET /d/${token} then /api/v1/shared-documents/${token} failed`);
+		const line = lines()[0]!;
+		expect(line).not.toContain(token);
+		expect(line).toContain('/d/[redacted]');
+		expect(line).toContain('/shared-documents/[redacted]');
+	});
+
 	it('log caps msg like any free text', () => {
 		log('info', 'x'.repeat(5000));
 		expect(String(only().msg).length).toBeLessThanOrEqual(1000);

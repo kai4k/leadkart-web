@@ -32,6 +32,7 @@ export const CreateProductRequest = /*#__PURE__*/ z
 			.gte(0)
 			.lte(36500)
 			.optional()
-			.default(90)
+			.default(90),
+		own_brand: /*#__PURE__*/ z.boolean().optional()
 	})
 	.passthrough();

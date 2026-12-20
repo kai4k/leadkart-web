@@ -5,6 +5,7 @@
 	import { IdChip } from '#lib/components/data/index.ts';
 	import { Eye, Icon } from '#lib/icons/index.ts';
 	import { ImpersonateModal } from '#lib/features/operator/impersonation/app.ts';
+	import { DrugLicencesPanel } from '#lib/features/tenant/app.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import ScopeSection from '../ScopeSection.svelte';
@@ -48,13 +49,16 @@
 					items={[
 						{ label: 'GSTIN', value: tenant.gst_number },
 						{ label: 'PAN', value: tenant.pan_number },
-						{ label: 'Drug licence', value: tenant.drug_licence_number },
 						{ label: 'Phone', value: tenant.admin_phone },
 						{ label: 'Slug', render: slug }
 					]}
 				/>
 			</Card.Content>
 		</Card.Root>
+
+		{#if session.can(P.identityTenantsView)}
+			<DrugLicencesPanel tenantId={tenant.id} />
+		{/if}
 	</div>
 </ScopeSection>
 

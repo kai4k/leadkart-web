@@ -25,7 +25,6 @@ const TENANT = fakeTenantDto({
 	display_name: 'Acme',
 	gst_number: '27AAAPL1234C1Z1',
 	pan_number: 'AAAPL1234C',
-	drug_licence_number: 'MH-DL-0123/24',
 	admin_phone: '+919999900000'
 });
 

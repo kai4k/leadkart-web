@@ -32,7 +32,8 @@ export const NotificationDto = /*#__PURE__*/ z
 			'members_added',
 			'member_signed_in_elsewhere',
 			'account_security',
-			'marketplace_allowance'
+			'marketplace_allowance',
+			'purchase_job_work_return_due'
 		]),
 		title: /*#__PURE__*/ z.string(),
 		body: /*#__PURE__*/ z.string().optional(),
@@ -67,7 +68,8 @@ export const NotificationDto = /*#__PURE__*/ z
 					'team_member',
 					'opening_receivable',
 					'opening_payable',
-					'marketplace'
+					'marketplace',
+					'job_work_challan'
 				]),
 				id: /*#__PURE__*/ z.string().uuid().optional()
 			})

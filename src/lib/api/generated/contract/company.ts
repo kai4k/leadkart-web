@@ -23,6 +23,10 @@ export { PatchCompanyGstRateRequest } from './schema/PatchCompanyGstRateRequest'
 export { BankAccountDto } from './schema/BankAccountDto';
 export { ListBankAccountsResponse } from './schema/ListBankAccountsResponse';
 export { BankAccountRequest } from './schema/BankAccountRequest';
+export { DocumentSettingsFields } from './schema/DocumentSettingsFields';
+export { PrintBankAccountDto } from './schema/PrintBankAccountDto';
+export { DocumentSettingsDto } from './schema/DocumentSettingsDto';
+export { SaveDocumentSettingsRequest } from './schema/SaveDocumentSettingsRequest';
 export { CompanyScheduleClassesDto } from './schema/CompanyScheduleClassesDto';
 export { CreateCompanyScheduleClassRequest } from './schema/CreateCompanyScheduleClassRequest';
 export { PatchCompanyScheduleClassRequest } from './schema/PatchCompanyScheduleClassRequest';

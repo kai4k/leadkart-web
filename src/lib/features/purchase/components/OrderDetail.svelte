@@ -18,6 +18,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import {
@@ -29,7 +30,6 @@
 	import type { PurchaseOrderDto } from '../schemas';
 	import { orderLineOpen, orderSteps, orderTaxable, orderTone } from '../view-models';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
-	import OrderPrint from './OrderPrint.svelte';
 	import ReasonAction from './ReasonAction.svelte';
 
 	let { id }: { id: string } = $props();
@@ -76,8 +76,8 @@
 	{#snippet children(o)}
 		{@const tone = orderTone(o.state)}
 		{@const steps = orderSteps(o.state)}
-		<!-- a cancelled order is not sent to anyone -->
-		{@const printable = o.state !== 'cancelled'}
+		<!-- a draft has no PDF yet, and a cancelled order is not sent to anyone -->
+		{@const printable = o.state !== 'draft' && o.state !== 'cancelled'}
 		{@const hasActions =
 			mayManage &&
 			(steps.edit || steps.cancel || steps.shortClose || (steps.receive && mayReceive))}
@@ -114,7 +114,6 @@
 
 			<LinkedRecords label="Goods received" items={linkedReceipts(o)} />
 		</DetailPane>
-		{#if printable}<OrderPrint order={o} />{/if}
 
 		{#snippet orderFooter()}
 			<span class="flex gap-2">
@@ -122,7 +121,15 @@
 					<Button variant="ghost" onclick={() => cancelling.show()}>Cancel order</Button>
 				{/if}
 				{#if printable}
-					<Button variant="ghost" onclick={() => window.print()}>Print</Button>
+					<LazyComponent
+						load={loadDocumentActions}
+						props={{
+							source: { kind: 'purchase-order', id },
+							title: 'Purchase order',
+							number: o.number,
+							canShare: true
+						}}
+					/>
 				{/if}
 			</span>
 			<span class="flex gap-2">

@@ -9,6 +9,8 @@
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { resolve } from '$app/paths';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
@@ -34,10 +36,7 @@
 	{#snippet children(s)}
 		{@const state = slipStateView(s.state)}
 		{@const inClearing = (s.cheques ?? []).some((c) => c.state === 'deposited')}
-		<DetailPane
-			testId="slip-detail"
-			footer={canReconcile && (s.state === 'draft' || inClearing) ? slipFooter : undefined}
-		>
+		<DetailPane testId="slip-detail" footer={slipFooter}>
 			{#snippet title()}<span data-testid="slip-title">{s.number_display}</span>{/snippet}
 			{#snippet meta()}<p>{s.bank_label}</p>{/snippet}
 			{#snippet badge()}<Badge variant={state.variant}>{state.label}</Badge>{/snippet}
@@ -79,12 +78,21 @@
 		</DetailPane>
 
 		{#snippet slipFooter()}
-			{#if s.state === 'draft'}
+			<LazyComponent
+				load={loadDocumentActions}
+				props={{
+					source: { kind: 'deposit-slip', id },
+					title: 'Deposit slip',
+					number: s.number_display,
+					canShare: false
+				}}
+			/>
+			{#if canReconcile && s.state === 'draft'}
 				<Button variant="ghost" onclick={() => (dialog = 'cheques')}>Change cheques</Button>
 				<Button loading={deposit.isPending} onclick={() => deposit.mutate({ id })}>
 					Deposit slip
 				</Button>
-			{:else if inClearing}
+			{:else if canReconcile && inClearing}
 				<Button onclick={() => (dialog = 'clear')}>Clear cheques</Button>
 			{/if}
 		{/snippet}

@@ -283,8 +283,8 @@ export const itc04Csv = (
 	table: Itc04Table,
 	signal?: AbortSignal
 ): Promise<DownloadedFile> =>
-	api.getFile('/v1/purchase/job-work-returns', 'text/csv', {
-		query: { format: 'csv', from, to, table },
+	api.getFile('/v1/purchase/job-work-returns/export', 'text/csv', {
+		query: { from, to, table },
 		signal
 	});
 

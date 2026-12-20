@@ -30,6 +30,8 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_pan: 'form.errors.panInvalid',
 	invalid_drug_licence: 'form.errors.drugLicenceInvalid',
 	invalid_phone: 'form.errors.phoneInvalid',
+	// a drug licence that would end before it starts
+	before_valid_from: 'form.errors.beforeValidFrom',
 	// a member's mobile another current member of the company holds (409 `errors{mobile: [mobile_taken]}`, lane OW)
 	mobile_taken: 'form.errors.mobileTaken',
 	// a reminder moved to a time that has passed (422 `due_in_past`, put on the time field by its gateway)
@@ -50,6 +52,7 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_city: 'form.errors.cityPincodeMismatch',
 	// caught on this side only: the PAN typed is not the PAN inside the GSTIN (Go answers a field-less `tenant_invalid`)
 	gstin_pan_mismatch: 'form.errors.gstinPanMismatch',
+	gstin_state_mismatch: 'form.errors.gstinStateMismatch',
 	// the whole-address fallback under `address`
 	invalid_address: 'form.errors.addressInvalid',
 	// a date after the business day (`errors.received_on`, `bill_date`, `paid_on`, a challan's date), and a GST rate

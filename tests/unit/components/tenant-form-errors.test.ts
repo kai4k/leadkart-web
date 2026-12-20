@@ -169,12 +169,7 @@ describe('a Go field code reads as a sentence on the control named by its key', 
 
 	it.each([
 		['gst_number', 'invalid_gstin', 'Enter a valid 15-character GSTIN.'],
-		['pan_number', 'invalid_pan', 'Enter a valid PAN, for example AAAAA9999A.'],
-		[
-			'drug_licence_number',
-			'invalid_drug_licence',
-			'Use 8 to 30 capital letters, digits, dashes, slashes or spaces, with at least one letter and one digit.'
-		]
+		['pan_number', 'invalid_pan', 'Enter a valid PAN, for example AAAAA9999A.']
 	])('statutory %s: %s', async (field, code, sentence) => {
 		component = mount(TenantStatutoryForm, {
 			target,

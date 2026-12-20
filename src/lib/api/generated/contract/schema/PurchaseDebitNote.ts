@@ -22,6 +22,7 @@ export const PurchaseDebitNote = /*#__PURE__*/ z
 		cgst_paise: /*#__PURE__*/ z.number().int().optional(),
 		sgst_paise: /*#__PURE__*/ z.number().int().optional(),
 		igst_paise: /*#__PURE__*/ z.number().int().optional(),
+		round_off_paise: /*#__PURE__*/ z.number().int(),
 		amount_paise: /*#__PURE__*/ z.number().int(),
 		unapplied_paise: /*#__PURE__*/ z.number().int().gte(0),
 		version: /*#__PURE__*/ z.number().int().optional(),

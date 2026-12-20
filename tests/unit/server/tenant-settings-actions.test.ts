@@ -76,7 +76,7 @@ const SECTIONS: SectionCase[] = [
 		path: '/v1/tenants/t-1/statutory',
 		permission: P.identityTenantsUpdate,
 		fields: { gst_number: '27AAAPL1234C1Z1' },
-		sent: { gst_number: '27AAAPL1234C1Z1', pan_number: '', drug_licence_number: '' }
+		sent: { gst_number: '27AAAPL1234C1Z1', pan_number: '' }
 	},
 	{
 		name: 'admin-contact',

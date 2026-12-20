@@ -24,6 +24,7 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',
 	// a reference already on another payment
 	payment_duplicate_reference: 'form.errors.paymentDuplicateReference',
+	drug_licence_duplicate: 'form.errors.drugLicenceDuplicate',
 	// apply credit: a line of the bills, the date of the money
 	exceeds_credit: 'form.errors.exceedsCredit',
 	target_not_open: 'form.errors.targetNotOpen',
@@ -34,7 +35,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	not_allowed: 'form.errors.notAllowed',
 	date_in_future: 'form.errors.dateInFuture',
 	// GOR-I1: a lead's state is a code of Go's one list (a field-less 422 from CRM)
-	state_code_invalid: 'form.errors.stateCodeInvalid'
+	state_code_invalid: 'form.errors.stateCodeInvalid',
+	gstin_invalid: 'form.errors.gstinInvalid'
 };
 
 /**

@@ -183,8 +183,7 @@ export async function ensureSellingDetails(
 				`/api/v1/tenants/${tenantId}/statutory`,
 				{
 					gst_number: `${stateCode}${pan || FALLBACK_PAN}${GSTIN_TAIL}`,
-					pan_number: pan,
-					drug_licence_number: text(tenant.drug_licence_number)
+					pan_number: pan
 				},
 				opts
 			);

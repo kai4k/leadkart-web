@@ -249,6 +249,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	const headers = { 'content-type': 'application/json', ...(fixture.headers ?? {}) };
 	res.writeHead(fixture.status, headers);
+	if (fixture.bodyBase64 !== undefined) return res.end(Buffer.from(fixture.bodyBase64, 'base64'));
 	res.end(fixture.body !== undefined ? JSON.stringify(answerOf(fixture, body)) : '');
 });
 

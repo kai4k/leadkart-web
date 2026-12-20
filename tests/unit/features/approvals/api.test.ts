@@ -37,7 +37,7 @@ const bodyOf = (f: ReturnType<typeof answer>) =>
 describe('approvals gateway', () => {
 	it('lists one box of one kind as a keyset Page', async () => {
 		const a = fakeApproval({ id: ID, kind: 'discount', state: 'pending' });
-		const f = answer({ items: [a], has_more: true, next_cursor: 'c2' });
+		const f = answer({ items: [a], sort: 'created:asc', has_more: true, next_cursor: 'c2' });
 		const page = await listApprovals({ box: 'to_decide', kind: 'discount', page_size: 20 });
 		expect(urlOf(f)).toBe('/api/v1/orders/approvals?box=to_decide&kind=discount&page_size=20');
 		expect(page).toMatchObject({ items: [{ id: ID }], has_more: true, next_cursor: 'c2' });

@@ -7,6 +7,6 @@
 import { z } from 'zod';
 import { ListSort } from './ListSort';
 
-export const sort = /*#__PURE__*/ ListSort.and(/*#__PURE__*/ z.unknown())
+export const sort = /*#__PURE__*/ ListSort.and(/*#__PURE__*/ z.literal('created:desc'))
 	.optional()
-	.default('uploaded_at:desc');
+	.default('created:desc');

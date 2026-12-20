@@ -94,6 +94,7 @@ const TENANT_PAGES = [
 	'/settings/tenant/bank-accounts',
 	'/settings/tenant/gst-rates',
 	'/settings/tenant/rules',
+	'/settings/tenant/documents',
 	'/settings/account/activity',
 	'/settings/account/sessions'
 ];

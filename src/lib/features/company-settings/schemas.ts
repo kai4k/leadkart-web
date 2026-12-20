@@ -10,6 +10,8 @@ import {
 	ListBankAccountsResponse,
 	CompanySettingsDto,
 	CompanyGstRateChangedDto,
+	DocumentSettingsDto,
+	type SaveDocumentSettingsRequest,
 	type CompanyGstRateDto,
 	type CreateCompanyGstRateRequest,
 	ListCompanyGstRatesResponse,
@@ -66,3 +68,7 @@ export type CompanySettings = z.output<typeof CompanySettingsDto>;
 export type CompanyPolicy = z.output<typeof CompanyCommercePolicy>;
 export type CompanySettingOptionDto = z.output<typeof CompanySettingOption>;
 export type PatchCompanySettings = z.output<typeof PatchCompanySettingsRequest>;
+
+export const documentSettingsSchema = DocumentSettingsDto;
+export type DocumentSettings = z.output<typeof DocumentSettingsDto>;
+export type SaveDocumentSettings = z.input<typeof SaveDocumentSettingsRequest>;

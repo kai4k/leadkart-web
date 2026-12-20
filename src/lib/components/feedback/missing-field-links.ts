@@ -31,7 +31,7 @@ export const mayOpen = (place: FillPlace, caps: Caps, inTenantContext: boolean):
 const COMPANY_SECTION: Readonly<Record<string, () => ResolvedPathname>> = {
 	gstin: () => resolve('/(app)/settings/tenant/statutory'),
 	pan: () => resolve('/(app)/settings/tenant/statutory'),
-	drug_licence: () => resolve('/(app)/settings/tenant/statutory'),
+	drug_licence: () => resolve('/(app)/settings/tenant/licences'),
 	state: () => resolve('/(app)/settings/tenant/contact'),
 	phone: () => resolve('/(app)/settings/tenant/contact'),
 	address: () => resolve('/(app)/settings/tenant/contact')

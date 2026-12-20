@@ -39,6 +39,8 @@
 		focusOnShow?: boolean;
 		class?: string;
 		onError?: (msg: string) => void;
+		/** Said instead of the type and size messages, for a field with one rule to state. */
+		rejectMessage?: string;
 	};
 
 	let {
@@ -56,7 +58,8 @@
 		id,
 		focusOnShow = false,
 		class: className = '',
-		onError
+		onError,
+		rejectMessage
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -111,12 +114,13 @@
 		const accepted: File[] = [];
 		for (const f of Array.from(fileList)) {
 			if (!matchesAccept(f)) {
-				setError($_('form.file.badType', { values: { name: f.name } }));
+				setError(rejectMessage ?? $_('form.file.badType', { values: { name: f.name } }));
 				return;
 			}
 			if (maxSize !== undefined && f.size > maxSize) {
 				setError(
-					$_('form.file.tooLarge', { values: { name: f.name, size: formatBytes(maxSize) } })
+					rejectMessage ??
+						$_('form.file.tooLarge', { values: { name: f.name, size: formatBytes(maxSize) } })
 				);
 				return;
 			}

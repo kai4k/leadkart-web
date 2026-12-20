@@ -6,8 +6,10 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { ListSort } from './schema/ListSort';
 export { CreatePermissionRequestRequest } from './schema/CreatePermissionRequestRequest';
 export { CreatePermissionRequestResponse } from './schema/CreatePermissionRequestResponse';
+export { sort__2 } from './schema/sort__2';
 export { PermissionRequestDto } from './schema/PermissionRequestDto';
 export { ListPermissionRequestsResponse } from './schema/ListPermissionRequestsResponse';
 export { ApprovePermissionRequestRequest } from './schema/ApprovePermissionRequestRequest';

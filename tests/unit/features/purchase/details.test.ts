@@ -163,21 +163,29 @@ describe('purchase order', () => {
 		world.data.order = order('cancelled');
 		hold(P.purchaseOrdersManage, P.purchaseReceiptsManage);
 		const root = mountIn(OrderDetail, { id: ID });
-		expect(button(root, 'Print')).toBeUndefined();
-		expect(document.querySelector('[data-testid="purchase-order-print"]')).toBeNull();
+		expect(root.querySelector('[data-testid="document-actions"]')).toBeNull();
 		expect(button(root, 'Cancel order')).toBeUndefined();
 	});
 
-	it('a printable order prints through the browser', () => {
+	it('a placed order prints the archived PDF, never the browser page', async () => {
 		world.data.order = order('placed');
 		hold();
-		const print = vi.fn();
-		vi.stubGlobal('print', print);
 		const root = mountIn(OrderDetail, { id: ID });
-		expect(document.querySelector('[data-testid="purchase-order-print"]')).not.toBeNull();
-		button(root, 'Print')!.click();
-		expect(print).toHaveBeenCalledOnce();
-		vi.unstubAllGlobals();
+		// the actions are a lazy chunk
+		const print = await vi.waitFor(() => {
+			const a = root.querySelector('[data-testid="document-actions"] a[target="_blank"]');
+			expect(a).not.toBeNull();
+			return a!;
+		});
+		expect(print.textContent).toContain('Print');
+		expect(print.getAttribute('href')).toContain(`documents/purchase-order/${ID}`);
+	});
+
+	it('a draft has no PDF yet', () => {
+		world.data.order = order('draft');
+		hold();
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(root.querySelector('[data-testid="document-actions"]')).toBeNull();
 	});
 
 	it('the reason and notes are shown when Go sends them, and a missing date is left out', () => {
@@ -1060,6 +1068,17 @@ describe('payables overview', () => {
 });
 
 describe('job work overview', () => {
+	beforeEach(() => hold(P.purchaseJobworkRead, P.purchaseJobworkExport));
+
+	it('offers no CSV download without the export permission; the return still shows', () => {
+		hold(P.purchaseJobworkRead);
+		world.data.balances = [];
+		const root = mountIn(JobWorkOverview);
+		expect(button(root, 'Show the return')).toBeTruthy();
+		expect(button(root, 'Download table 4 (CSV)')).toBeFalsy();
+		expect(button(root, 'Download table 5A (CSV)')).toBeFalsy();
+	});
+
 	it('says when nothing is out with a worker', () => {
 		world.data.balances = [];
 		const root = mountIn(JobWorkOverview);

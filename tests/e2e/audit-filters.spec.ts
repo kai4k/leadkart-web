@@ -53,7 +53,11 @@ test.describe('Company activity filters', () => {
 				path: `/api/v1/tenants/${ACME.id}/audit/events`,
 				query: { actor: RAVI.membership_id },
 				status: 200,
-				body: { events: [event(1, 'identity.user.deactivate')], has_more: false }
+				body: {
+					events: [event(1, 'identity.user.deactivate')],
+					has_more: false,
+					sort: 'created:desc'
+				}
 			},
 			// the chosen actor is named from the names read (a leaver still resolves)
 			{
@@ -94,7 +98,11 @@ test.describe('Company activity filters', () => {
 				path: `/api/v1/tenants/${ACME.id}/audit/events`,
 				query: { cursor: 'page-2' },
 				status: 200,
-				body: { events: [event(2, 'identity.user.reactivate')], has_more: false }
+				body: {
+					events: [event(2, 'identity.user.reactivate')],
+					has_more: false,
+					sort: 'created:desc'
+				}
 			},
 			{
 				method: 'GET',
@@ -103,6 +111,7 @@ test.describe('Company activity filters', () => {
 				body: {
 					events: [event(1, 'identity.user.deactivate')],
 					has_more: true,
+					sort: 'created:desc',
 					next_cursor: 'page-2'
 				}
 			}
