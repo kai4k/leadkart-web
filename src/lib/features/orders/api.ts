@@ -68,29 +68,25 @@ type MintCreditNoteResponse = z.output<typeof mintCreditNoteResponseSchema>;
 export async function listOrders(
 	params: ListOrdersParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<Page<OrderDto>> {
+): Promise<Page<OrderDto, { sort?: string }>> {
 	const { cursor, page_size, ...filters } = params;
-	return toPage(
-		await api.get('/v1/orders/orders', listOrdersResponseSchema, {
-			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
-			signal
-		}),
-		'items'
-	);
+	const res = await api.get('/v1/orders/orders', listOrdersResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 export async function listQuotations(
 	params: ListQuotationsParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<Page<QuotationDto>> {
+): Promise<Page<QuotationDto, { sort?: string }>> {
 	const { cursor, page_size, ...filters } = params;
-	return toPage(
-		await api.get('/v1/orders/quotations', listQuotationsResponseSchema, {
-			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
-			signal
-		}),
-		'items'
-	);
+	const res = await api.get('/v1/orders/quotations', listQuotationsResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 // ── Reads ───────────────────────────────────────────────────────────

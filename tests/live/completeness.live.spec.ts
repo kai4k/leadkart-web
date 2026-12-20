@@ -206,7 +206,7 @@ test('an Open bills row is an opening receivable: Payments → Due opens it as i
 
 	await page.goto('/payments/due');
 	await hydrated(page);
-	await page.getByRole('searchbox', { name: 'Search by customer name' }).fill(customerName);
+	await page.getByRole('searchbox', { name: 'Search by customer or number' }).fill(customerName);
 	const row = page.getByTestId('due-list').locator(`a[href^="/payments/due/opening/${openingId}"]`);
 	await row.click();
 	await page.waitForURL(new RegExp(`/payments/due/opening/${openingId}`));

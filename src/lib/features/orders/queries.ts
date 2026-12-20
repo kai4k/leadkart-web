@@ -52,8 +52,8 @@ const ordersKeys = {
 export function ordersList(
 	getParams: () => ListOrdersParams,
 	enabled: () => boolean = () => true
-): InfiniteList<OrderDto> {
-	return createInfiniteList<OrderDto>({
+): InfiniteList<OrderDto, { sort?: string }> {
+	return createInfiniteList<OrderDto, { sort?: string }>({
 		read: () => ({
 			queryKey: ordersKeys.orderList(getParams()),
 			queryFn: ({ cursor, signal }) => api.listOrders({ ...getParams(), cursor }, signal)
@@ -65,8 +65,8 @@ export function ordersList(
 export function quotationsList(
 	getParams: () => ListQuotationsParams,
 	enabled: () => boolean = () => true
-): InfiniteList<QuotationDto> {
-	return createInfiniteList<QuotationDto>({
+): InfiniteList<QuotationDto, { sort?: string }> {
+	return createInfiniteList<QuotationDto, { sort?: string }>({
 		read: () => ({
 			queryKey: ordersKeys.quotationList(getParams()),
 			queryFn: ({ cursor, signal }) => api.listQuotations({ ...getParams(), cursor }, signal)

@@ -3,7 +3,8 @@
 	 * The Orders app: an AppFrame of section nav (Orders, Quotations: each only for a person who may read it), the
 	 * newest-first list of the open kind and the record beside it. The route is `/orders/{kind}/{id?}`. An order is
 	 * made by approving a quotation, so the app's one create action is "New quotation". The lists are Go's keyset
-	 * reads (status and placed-day filters in the URL; a link from a lead narrows them to one customer).
+	 * reads: the filters and sort live in the URL, the typed search, the owners and the team are page state, and a link
+	 * from a lead narrows them to one customer. The route remounts the app per kind.
 	 */
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
@@ -11,21 +12,26 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import {
+		ListPane,
+		ListRow,
+		ListToolbar,
+		type FilterBarField
+	} from '#lib/components/data/index.ts';
+	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
+	import { untrack, type Component } from 'svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState, StatusPill } from '#lib/components/ui/index.ts';
 	import { ClipboardList, Icon, Plus, X } from '#lib/icons/index.ts';
-	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListState, createPaneSelection } from '#lib/hooks/index.ts';
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
+	import { nameMemberFilters } from '#lib/features/users/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import {
-		ORDER_FILTER_FIELDS,
-		QUOTATION_FILTER_FIELDS,
-		type RecordUrlFilters
-	} from '../filter-fields';
+	import { ORDERS_LIST, QUOTATIONS_LIST } from '../list-config';
 	import { ordersList, quotationsList } from '../queries';
 	import {
 		customerLink,
@@ -42,7 +48,16 @@
 	const STOCK_PILL = [{ value: 'short', label: 'Stock short', variant: 'warning' as const }];
 
 	type Kind = 'orders' | 'quotations';
-	let { kind, id }: { kind: Kind; id?: string } = $props();
+	let {
+		kind,
+		id,
+		memberField
+	}: {
+		kind: Kind;
+		id?: string;
+		/** the member picker, handed in by the route */
+		memberField: Component<MemberFieldProps>;
+	} = $props();
 
 	const kinds = $derived(
 		[
@@ -58,32 +73,66 @@
 	const available = $derived(kinds.some((k) => k.kind === kind));
 	const canQuote = $derived(session.canAny(...ACTION.quotationManage));
 
-	const filters = createUrlFilters<RecordUrlFilters>(
-		{
-			status: { type: 'string', label: 'Status' },
-			placed_from: { type: 'string', label: 'Placed from' },
-			placed_to: { type: 'string', label: 'Placed to' },
-			stock: { type: 'string', label: 'Stock' }
-		},
-		{ accept: filterAccept([...ORDER_FILTER_FIELDS, ...QUOTATION_FILTER_FIELDS]) }
+	// the route remounts the app per kind, so each list keeps its own config
+	const config = untrack(() => (kind === 'orders' ? ORDERS_LIST : QUOTATIONS_LIST));
+	const listState = createListState(config);
+	const { filters, search } = listState;
+
+	// an owner is picked among the members Go lets this person assign to, so the fields need that right
+	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
+	const owners = $derived(ownerOffered ? listState.page : undefined);
+	nameMemberFilters(() => owners);
+	const fields = $derived<FilterBarField[]>(
+		ownerOffered
+			? [
+					...config.fields,
+					{
+						key: 'owner',
+						label: 'Owner',
+						type: 'member',
+						member: { component: memberField, multiple: true }
+					},
+					{
+						key: 'team',
+						label: 'Team',
+						type: 'member',
+						member: { component: memberField, multiple: false }
+					}
+				]
+			: config.fields
 	);
-	// the state options differ per kind: a state of the other kind is read as absent by the list query
-	const fields = $derived(kind === 'orders' ? ORDER_FILTER_FIELDS : QUOTATION_FILTER_FIELDS);
 
 	// a link from a lead narrows the list to that customer; it is not a chip (an id is no label), it has its own row
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
 
-	// the customer's name, searched by Go (starts with, from three characters: the list query applies Go's rule); the
-	// text is the page's, not the URL's
-	const search = createListSearch();
-
 	const orders = ordersList(
-		() => orderListParams(filters.filters, customerLeadId, search.value),
+		() =>
+			orderListParams(
+				filters.filters,
+				customerLeadId,
+				search.value,
+				owners?.values,
+				listState.sort.value
+			),
 		() => available && kind === 'orders'
 	);
 	const quotations = quotationsList(
-		() => quotationListParams(filters.filters, customerLeadId, search.value),
+		() =>
+			quotationListParams(
+				filters.filters,
+				customerLeadId,
+				search.value,
+				owners?.values,
+				listState.sort.value
+			),
 		() => available && kind === 'quotations'
+	);
+	listState.readBack(() => (kind === 'orders' ? orders : quotations));
+	const narrowed = $derived(
+		filters.hasActive ||
+			(owners?.chips.length ?? 0) > 0 ||
+			Boolean(customerLeadId) ||
+			search.value !== ''
 	);
 
 	let filtersOpen = $state(false);
@@ -134,17 +183,24 @@
 	</ListRow>
 {/snippet}
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 {#snippet toolbar()}
 	<ListToolbar
+		views={savedViews}
 		search={{
 			value: search.value,
 			onSearch: (q) => (search.value = q),
-			label: 'Search by customer name',
-			placeholder: 'Search by customer name',
+			label: 'Search by customer or number',
+			placeholder: 'Search by customer or number',
 			maxlength: SEARCH_MAX
 		}}
 		{fields}
 		urlFilters={filters}
+		pageFilters={owners}
+		sort={listState.sort}
 		bind:filtersOpen
 	>
 		{#snippet actions()}
@@ -195,7 +251,7 @@
 						rowKey={(o) => o.id}
 						action={newQuote}
 						{toolbar}
-						empty={filters.hasActive || customerLeadId || search.value
+						empty={narrowed
 							? { title: 'No order matches', description: 'Try a different filter.' }
 							: {
 									title: 'No orders yet',
@@ -214,7 +270,7 @@
 						rowKey={(q) => q.id}
 						action={newQuote}
 						{toolbar}
-						empty={filters.hasActive || customerLeadId || search.value
+						empty={narrowed
 							? { title: 'No quotation matches', description: 'Try a different filter.' }
 							: { title: 'No quotations yet', description: 'Quote a lead to start an order.' }}
 					>

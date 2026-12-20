@@ -106,14 +106,25 @@ interface ListRecordsParams {
 	customer?: string;
 	placed_from?: string;
 	placed_to?: string;
+	/** A document number STARTS WITH this; the box sends it or `customer`, never both. */
+	number?: string;
+	/** paise */
+	amount_min?: number;
+	amount_max?: number;
+	owner?: string[];
+	team?: string;
+	sort?: string;
 }
 export interface ListOrdersParams extends ListRecordsParams {
-	status?: OrderState;
+	status?: OrderState[];
+	invoiced?: boolean;
+	dispatched?: boolean;
 	/** Go filters on short stock only; any other value is its 400 `invalid_filter`. */
 	stock?: 'short';
 }
 export interface ListQuotationsParams extends ListRecordsParams {
-	status?: QuotationState;
+	status?: QuotationState[];
+	needs_approval?: boolean;
 }
 
 // ── Forms: money is typed in rupees and sent in paise ───────────────
