@@ -3,7 +3,11 @@
  * `orders.orders` lists (BFF 5bs). The owners and the team are the page's own state.
  */
 import { filterAccept } from '#lib/components/data/index.ts';
-import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
+import {
+	SAVED_PAISE_MAX,
+	type ListConfig,
+	type ListSortSpec
+} from '#lib/components/data/list-config.ts';
 import type { PageFiltersSchema, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { ORDER_FILTER_FIELDS, QUOTATION_FILTER_FIELDS } from './filter-fields';
 import type { RecordPageFilters, RecordUrlFilters } from './view-models';
@@ -32,11 +36,14 @@ const PLACED: UrlFiltersSchema<
 	amount_max: { type: 'string', label: 'Amount to' }
 };
 
-const common = {
-	page: PAGE_FILTERS,
-	saved: { page: ['owner', 'team'] },
-	sort: SORT
-};
+const common = { page: PAGE_FILTERS, sort: SORT };
+
+/** What a view of either list keeps (BFF §5bv), with each list's own URL keys. */
+const saved = (url: readonly string[]) => ({
+	url: ['status', 'placed_from', 'placed_to', 'amount_min', 'amount_max', ...url],
+	page: ['owner', 'team'],
+	max: { amount_min: SAVED_PAISE_MAX, amount_max: SAVED_PAISE_MAX }
+});
 
 export const ORDERS_LIST: ListConfig<RecordUrlFilters, RecordPageFilters> = {
 	key: 'orders.orders',
@@ -48,6 +55,7 @@ export const ORDERS_LIST: ListConfig<RecordUrlFilters, RecordPageFilters> = {
 		dispatched: { type: 'string', label: 'Dispatch' }
 	},
 	accept: filterAccept(ORDER_FILTER_FIELDS),
+	saved: saved(['stock', 'invoiced', 'dispatched']),
 	...common
 };
 
@@ -56,5 +64,6 @@ export const QUOTATIONS_LIST: ListConfig<RecordUrlFilters, RecordPageFilters> = 
 	fields: QUOTATION_FILTER_FIELDS,
 	url: { ...PLACED, needs_approval: { type: 'string', label: 'Needs approval' } },
 	accept: filterAccept(QUOTATION_FILTER_FIELDS),
+	saved: saved(['needs_approval']),
 	...common
 };

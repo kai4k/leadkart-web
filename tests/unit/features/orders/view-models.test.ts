@@ -603,7 +603,7 @@ describe('every filter and sort Go offers on quotations and orders', () => {
 				'amount:desc',
 				'amount:asc'
 			]);
-			expect(list.saved).toEqual({ page: ['owner', 'team'] });
+			expect(list.saved?.page).toEqual(['owner', 'team']);
 		}
 		expect([ORDERS_LIST.key, QUOTATIONS_LIST.key]).toEqual(['orders.orders', 'orders.quotations']);
 	});

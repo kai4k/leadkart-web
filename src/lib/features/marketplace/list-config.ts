@@ -65,7 +65,8 @@ export const MARKETPLACE_LIST: ListConfig<MarketplaceUrlFilters> = {
 			'price_max',
 			'verified_within_days',
 			'slots_min'
-		]
+		],
+		max: { price_min: 999_999_999, price_max: 999_999_999 }
 	},
 	sort: MARKETPLACE_BROWSE_SORT
 };

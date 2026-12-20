@@ -34,13 +34,11 @@ const PAGE_FILTERS: PageFiltersSchema<RequestPageFilters> = {
 
 export function requestListConfig({
 	key,
-	requester,
-	saved
+	requester
 }: {
 	/** Go's list registry key (`x-list-key`) */
 	key: string;
 	requester: boolean;
-	saved?: ListConfig<RequestUrlFilters, RequestPageFilters>['saved'];
 }): ListConfig<RequestUrlFilters, RequestPageFilters> & { sort: ListSortSpec } {
 	return {
 		key,
@@ -48,7 +46,11 @@ export function requestListConfig({
 		url: REQUEST_URL_FILTERS,
 		accept: filterAccept(FIELDS),
 		page: requester ? PAGE_FILTERS : undefined,
-		saved,
+		// a view keeps the day range and, in an approver's queue, who asked (BFF §5bv)
+		saved: {
+			url: ['created_from', 'created_to'],
+			...(requester ? { page: ['requester'] } : {})
+		},
 		sort: {
 			options: [
 				{ value: OLDEST, label: 'Oldest first (waiting longest)' },

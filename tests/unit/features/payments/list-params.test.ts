@@ -38,9 +38,11 @@ describe('payments list configs', () => {
 	});
 
 	it('keep a saved view to what Go stores', () => {
-		expect(DUE_LIST.saved).toEqual({ page: ['owner', 'team'] });
-		expect(CUSTOMERS_LIST.saved).toEqual({ page: ['owner', 'team'] });
-		expect(CHEQUES_LIST.saved).toBeUndefined();
+		// the URL keys themselves are pinned in saved-views/list-configs.test.ts
+		expect(DUE_LIST.saved?.page).toEqual(['owner', 'team']);
+		expect(CUSTOMERS_LIST.saved?.page).toEqual(['owner', 'team']);
+		// the cheques' bank is a typed name: no view holds it
+		expect(CHEQUES_LIST.saved?.page).toBeUndefined();
 		expect(DUE_LIST.key).toBe('orders.receivables');
 		expect(CHEQUES_LIST.key).toBe('orders.cheques');
 		expect(SLIPS_LIST.key).toBe('orders.deposit_slips');

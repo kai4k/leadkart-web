@@ -3,8 +3,7 @@ import { requestListConfig } from '#lib/components/data/request-list-config.ts';
 
 export const APPROVALS_QUEUE_LIST = requestListConfig({
 	key: 'orders.approvals',
-	requester: true,
-	saved: { page: ['requester'] }
+	requester: true
 });
 
 export const APPROVALS_MINE_LIST = requestListConfig({

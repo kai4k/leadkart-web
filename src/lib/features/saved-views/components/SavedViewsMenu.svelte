@@ -16,7 +16,9 @@
 	const current = $derived(saved.current);
 	let naming = $state<'save' | 'rename' | null>(null);
 	let removing = $state(false);
-	const kept = $derived(keptText(list.config, list.sort.spec.options.length, layout !== undefined));
+	const kept = $derived(
+		keptText(list.config, list.sort.spec.options.length, layout !== undefined, list.filters.filters)
+	);
 </script>
 
 <Dropdown.Root>

@@ -164,3 +164,43 @@ describe('what the save dialog says is kept', () => {
 		);
 	});
 });
+
+describe('an amount larger than Go stores', () => {
+	const saved = {
+		url: ['status', 'amount_min', 'amount_max'],
+		max: { amount_min: 5_999_999_999, amount_max: 5_999_999_999 }
+	};
+	const amounts = (min: string, max: string) =>
+		target({ saved, url: { status: ['draft'], amount_min: min, amount_max: max } });
+
+	it('is left out, so the rest of the view still saves', () => {
+		expect(buildPayload(amounts('5999999999', '6000000000')).url).toEqual({
+			status: ['draft'],
+			amount_min: ['5999999999']
+		});
+		expect(buildPayload(amounts('007', '0')).url).toEqual({
+			status: ['draft'],
+			amount_max: ['0']
+		});
+	});
+
+	it('is named in the save dialog', () => {
+		const list = {
+			fields: [
+				{ key: 'status', label: 'Status' },
+				{ key: 'amount', label: 'Amount' }
+			],
+			url: { amount_min: { label: 'Amount from' }, amount_max: { label: 'Amount to' } },
+			saved
+		};
+		expect(keptText(list, 1, false, amounts('100', '6000000000').url)).toBe(
+			'Keeps the filters. Search text is never saved. Amount to is too large to save, so applying the view clears it.'
+		);
+		expect(keptText(list, 1, false, amounts('6000000000', '6000000000').url)).toBe(
+			'Keeps the filters. Search text is never saved. Amount from and Amount to are too large to save, so applying the view clears them.'
+		);
+		expect(keptText(list, 1, false, amounts('100', '200').url)).toBe(
+			'Keeps the filters. Search text is never saved.'
+		);
+	});
+});

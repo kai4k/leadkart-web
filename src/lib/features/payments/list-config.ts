@@ -5,7 +5,12 @@
  * (`?customer_lead_id=`, `?order_id=`), not as a filter of the bar.
  */
 import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
-import type { ListConfig, ListSortOption, ListSortSpec } from '#lib/components/data/list-config.ts';
+import {
+	SAVED_PAISE_MAX,
+	type ListConfig,
+	type ListSortOption,
+	type ListSortSpec
+} from '#lib/components/data/list-config.ts';
 import type { PageFiltersSchema, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import {
@@ -76,7 +81,7 @@ const OWNER_TEAM: PageFiltersSchema<OwnerTeamFilters> = {
 	owner: { type: 'string[]', label: 'Owner', member: true },
 	team: { type: 'string', label: 'Team', member: true }
 };
-const BY_OWNER = { page: OWNER_TEAM, saved: { page: ['owner', 'team'] } } as const;
+const OWNER_KEYS = ['owner', 'team'] as const;
 
 export const DUE_LIST: ListConfig<DueUrlFilters, OwnerTeamFilters> = {
 	key: 'orders.receivables',
@@ -92,7 +97,21 @@ export const DUE_LIST: ListConfig<DueUrlFilters, OwnerTeamFilters> = {
 		cheque_in_hand: { ...text, label: 'Cheque in hand' }
 	},
 	accept: filterAccept(DUE_FILTER_FIELDS),
-	...BY_OWNER,
+	page: OWNER_TEAM,
+	saved: {
+		url: [
+			'status',
+			'bucket',
+			'missing',
+			'issued_from',
+			'issued_to',
+			'outstanding_min',
+			'outstanding_max',
+			'cheque_in_hand'
+		],
+		page: OWNER_KEYS,
+		max: { outstanding_min: SAVED_PAISE_MAX, outstanding_max: SAVED_PAISE_MAX }
+	},
 	sort: {
 		options: [
 			{ value: 'due:asc', label: 'Earliest due first' },
@@ -120,6 +139,11 @@ export const CHEQUES_LIST: ListConfig<ChequeUrlFilters, { bank?: string }> = {
 	},
 	accept: filterAccept(CHEQUE_FILTER_FIELDS),
 	page: { bank: { ...text, label: 'Bank' } },
+	// the bank is a typed name: Go stores none
+	saved: {
+		url: ['cheque_from', 'cheque_to', 'amount_min', 'amount_max'],
+		max: { amount_min: SAVED_PAISE_MAX, amount_max: SAVED_PAISE_MAX }
+	},
 	sort: (view) => ({
 		options: HISTORY_VIEWS.includes(view) ? [LATEST, SOONEST, LARGEST] : [SOONEST, LATEST, LARGEST]
 	})
@@ -135,6 +159,7 @@ export const SLIPS_LIST: ListConfig<SlipUrlFilters> = {
 		date_to: { ...text, label: 'Made to' }
 	},
 	accept: { ...filterAccept(SLIP_FILTER_FIELDS), bank_account: isUuid },
+	saved: { url: ['bank_account', 'state', 'date_from', 'date_to'] },
 	sort: { options: [{ value: 'date:desc', label: 'Newest first' }] }
 };
 
@@ -147,7 +172,8 @@ export const CUSTOMERS_LIST: ListConfig<CustomerUrlFilters, OwnerTeamFilters> = 
 		has_overdue: { ...text, label: 'Has overdue' }
 	},
 	accept: filterAccept(CUSTOMER_FILTER_FIELDS),
-	...BY_OWNER,
+	page: OWNER_TEAM,
+	saved: { url: ['hold', 'over_limit', 'has_overdue'], page: OWNER_KEYS },
 	sort: { options: [{ value: 'oldest_due:asc', label: 'Oldest due first' }] }
 };
 

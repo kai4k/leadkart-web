@@ -19,9 +19,23 @@ function pick(
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
+const storable = (value: string, max: number): boolean =>
+	/^(0|[1-9]\d*)$/.test(value) && Number(value) <= max;
+
+/** The keys holding a number Go refuses to store: each would refuse the whole save. */
+const unstorable = (
+	{ max = {} }: NonNullable<ViewTarget['saved']>,
+	url: ViewTarget['url']
+): string[] =>
+	Object.entries(max)
+		.filter(([key, most]) => asList(url[key]).some((value) => !storable(value, most)))
+		.map(([key]) => key);
+
 /** Only the keys the list declares are read, so typed text and phone numbers are never stored. */
 export function buildPayload(t: ViewTarget): SavedViewPayload {
-	const url = pick(t.saved.url, t.url, t.saved.as);
+	const left = unstorable(t.saved, t.url);
+	const keys = t.saved.url?.filter((key) => !left.includes(key));
+	const url = pick(keys, t.url, t.saved.as);
 	const pages = pick(t.saved.page, t.page);
 	const sort = t.saved.sort !== false && t.sort !== t.defaultSort ? t.sort : undefined;
 	return {
@@ -70,14 +84,31 @@ interface KeptSource {
 	fields: readonly { key: string; label: string; urlKeys?: { from: string; to: string } }[];
 	/** the member filters' own schema: names one the list adds to its bar itself */
 	page?: Readonly<Record<string, { label?: string }>>;
-	saved?: { url?: readonly string[]; page?: readonly string[]; sort?: false };
+	saved?: ViewTarget['saved'];
+	/** the URL filters' own schema: words a filter left out of the save */
+	url?: Readonly<Record<string, { label: string }>>;
 }
 
 const inWords = (parts: readonly string[]): string =>
 	parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 
-/** What saving a view of this list keeps, in the words of the save dialog. */
+/** What saving a view of this list keeps, in the words of the save dialog; `values` are the URL filters set now. */
 export function keptText(
+	source: KeptSource,
+	sorts: number,
+	hasLayout: boolean,
+	values: ViewTarget['url'] = {}
+): string {
+	const labels = unstorable(source.saved ?? {}, values).map(
+		(key) => source.url?.[key]?.label ?? key
+	);
+	const kept = keptKeys(source, sorts, hasLayout);
+	if (labels.length === 0) return kept;
+	const [is, it] = labels.length > 1 ? ['are', 'them'] : ['is', 'it'];
+	return `${kept} ${inWords(labels)} ${is} too large to save, so applying the view clears ${it}.`;
+}
+
+function keptKeys(
 	{ fields, page = {}, saved = {} }: KeptSource,
 	sorts: number,
 	hasLayout: boolean

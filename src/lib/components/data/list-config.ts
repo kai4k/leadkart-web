@@ -108,6 +108,23 @@ interface PersonFiltersArePageFilters {
 /** The URL filters a list may have: no key holds a person, member, staff or company id (CLAUDE.md rule 10). */
 export type ListUrlFilters = UrlFiltersBase & { readonly [K in PersonKey]?: never };
 
+/** Go's largest amount in a saved view, in paise (BFF §5bv). */
+export const SAVED_PAISE_MAX = 5_999_999_999;
+
+/** What one list lets a saved view keep: Go refuses the whole save for any other key or value. */
+export interface SavedKeys {
+	/** URL filter keys Go stores for this list */
+	url?: readonly string[];
+	/** a URL key Go stores under another name: this list's key to Go's */
+	as?: Readonly<Record<string, string>>;
+	/** page filter keys Go stores (record ids only, never typed text) */
+	page?: readonly string[];
+	/** a URL key holding a whole number Go bounds, by its largest: a larger one is not stored */
+	max?: Readonly<Record<string, number>>;
+	/** false for a list whose sort Go does not register */
+	sort?: false;
+}
+
 /**
  * A list's config. `U` is what its URL may hold and is refused when it has a `PersonKey` (an owner, a requester, a
  * team): those filters are `page` filters, opaque keys in page state. `createListState` checks the same at run time
@@ -129,13 +146,7 @@ export interface ListConfig<
 	page?: PageFiltersSchema<P>;
 	sort: ListConfigSort;
 	/** what a saved view of this list may keep (Go's registry); absent: sort and layout only */
-	saved?: {
-		url?: readonly string[];
-		/** a url key Go stores under another name: this list's key to Go's */
-		as?: Readonly<Record<string, string>>;
-		page?: readonly string[];
-		sort?: false;
-	};
+	saved?: SavedKeys;
 	/** the register layout's columns (the accounts lists): the layout switch shows when a list has them */
 	register?: RegisterColumn<R>[];
 }

@@ -1,6 +1,7 @@
 /** Saved list views (BFF §5bv): the stored payload, one view, and what a list hands in to be saved. */
 import { z } from 'zod';
 import type { ListLayout } from '#lib/components/data/index.ts';
+import type { SavedKeys } from '#lib/components/data/list-config.ts';
 import type { PageFilterValue } from '#lib/hooks/use-page-filters.svelte.ts';
 
 const values = z.record(z.string(), z.array(z.string()));
@@ -40,15 +41,4 @@ export interface ViewTarget {
 	defaultSort: string;
 	layout: ListLayout;
 	columns: readonly string[];
-}
-
-interface SavedKeys {
-	/** URL filter keys Go stores for this list; any other refuses the whole save */
-	url?: readonly string[];
-	/** a URL key Go stores under another name: this list's key to Go's */
-	as?: Readonly<Record<string, string>>;
-	/** page filter keys Go stores (record ids only, never typed text) */
-	page?: readonly string[];
-	/** false for a list whose sort Go does not register */
-	sort?: false;
 }
