@@ -302,8 +302,32 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 		},
 		supplierFilter
 	],
-	receipts: [{ key: 'to_bill', label: 'Waiting to be billed', kind: 'flag' }, supplierFilter],
-	bills: [supplierFilter],
+	receipts: [
+		{ key: 'to_bill', label: 'Waiting to be billed', kind: 'flag' },
+		{
+			key: 'status',
+			label: 'Status',
+			kind: 'options',
+			options: [
+				{ value: 'pending', label: 'Pending' },
+				{ value: 'received', label: 'Received' },
+				{ value: 'failed', label: 'Failed' }
+			]
+		},
+		supplierFilter
+	],
+	bills: [
+		{
+			key: 'status',
+			label: 'Status',
+			kind: 'options',
+			options: [
+				{ value: 'live', label: 'Not cancelled' },
+				{ value: 'cancelled', label: 'Cancelled' }
+			]
+		},
+		supplierFilter
+	],
 	payables: [
 		{
 			key: 'bucket',
@@ -333,7 +357,16 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 	reorder: [],
 	'job-work': [
 		{ key: 'open', label: 'Still out with the worker', kind: 'flag' },
-		{ key: 'job_worker_id', label: 'Job worker', kind: 'supplier' }
+		{ key: 'job_worker_id', label: 'Job worker', kind: 'supplier' },
+		{
+			key: 'return_due',
+			label: 'Return due',
+			kind: 'options',
+			options: [
+				{ value: 'soon', label: 'Within 30 days' },
+				{ value: 'overdue', label: 'Overdue' }
+			]
+		}
 	]
 };
 

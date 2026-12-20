@@ -281,6 +281,14 @@ describe('filters', () => {
 		expect(supplierFilterKeys('job-work')).toEqual(['job_worker_id']);
 		expect(supplierFilterKeys('materials')).toEqual([]);
 	});
+	it('sends the status and return-due filters Go takes (BFF 5bo)', () => {
+		expect(filtersToQuery('receipts', { status: 'failed' })).toMatchObject({ status: 'failed' });
+		expect(filtersToQuery('bills', { status: 'cancelled' })).toMatchObject({ status: 'cancelled' });
+		expect(filtersToQuery('job-work', { return_due: 'overdue' })).toMatchObject({
+			return_due: 'overdue'
+		});
+	});
+
 	it('the query keeps only the section keys, and an empty value is not sent', () => {
 		// "Complete your data" opens the active suppliers missing a licence their kind needs
 		expect(
