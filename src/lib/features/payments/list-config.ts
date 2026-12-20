@@ -95,7 +95,7 @@ export const DUE_LIST: ListConfig<DueUrlFilters, OwnerTeamFilters> = {
 	...BY_OWNER,
 	sort: {
 		options: [
-			{ value: 'due:asc', label: 'Due soonest first' },
+			{ value: 'due:asc', label: 'Earliest due first' },
 			{ value: 'outstanding:desc', label: 'Outstanding high to low' },
 			{ value: 'outstanding:asc', label: 'Outstanding low to high' },
 			{ value: 'issued:desc', label: 'Recently issued first' }

@@ -91,6 +91,13 @@ async function open(page: Page, path: string, permissions = WRITE) {
 			path: '/api/v1/orders/credit-applications',
 			status: 200,
 			body: { items: [], has_more: false }
+		},
+		// the slips list offers its company's bank accounts as a filter
+		{
+			method: 'GET',
+			path: '/api/v1/company/bank-accounts',
+			status: 200,
+			body: { items: [], has_more: false }
 		}
 	]);
 	await page.goto(path);
