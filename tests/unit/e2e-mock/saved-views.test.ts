@@ -19,12 +19,15 @@ const list = (mock: ReturnType<typeof createBuiltIns>, key = LIST) =>
 		items: Array<{ id: string; name: string; mine: boolean; is_default: boolean }>;
 	};
 
+const idOf = (response: { body?: unknown } | null | undefined) =>
+	(response?.body as { id?: string } | undefined)?.id ?? '';
+
 describe('e2e mock: saved views', () => {
 	it('creates a view and lists it under its list only', () => {
 		const mock = createBuiltIns();
 		const made = make(mock, 'Mine');
 		expect(made?.status).toBe(201);
-		const { id } = made?.body as { id: string };
+		const id = idOf(made);
 		expect(list(mock).items).toEqual([
 			expect.objectContaining({
 				id,
@@ -46,7 +49,7 @@ describe('e2e mock: saved views', () => {
 
 	it('renames, sets the default and archives', () => {
 		const mock = createBuiltIns();
-		const { id } = make(mock, 'Mine')?.body as { id: string };
+		const id = idOf(make(mock, 'Mine'));
 		make(mock, 'Other');
 		const patch = (name: string) =>
 			mock.handle('PATCH', `/api/v1/saved-views/${id}`, q(), JSON.stringify({ name }));
