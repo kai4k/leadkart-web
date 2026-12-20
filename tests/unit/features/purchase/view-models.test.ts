@@ -34,7 +34,6 @@ import {
 	receiptLinesFromOrder,
 	receiptRow,
 	reviewTone,
-	sumLines,
 	supplierFilterKeys,
 	supplierRow,
 	taxText,
@@ -392,15 +391,6 @@ describe('order and receipt lines', () => {
 		expect(value).toMatchObject({ strong: true });
 		expect(value?.value).toContain('1,400.00');
 	});
-	it('the sum of lines is paise-exact for rupee rates', () => {
-		expect(
-			sumLines([
-				{ qty: 3, rate_rupees: 10.1 },
-				{ qty: 2, rate_rupees: 0.07 }
-			])
-		).toBe(3 * 1010 + 2 * 7);
-		expect(sumLines([])).toBe(0);
-	});
 });
 
 describe('bill lines from a receipt', () => {
@@ -429,7 +419,16 @@ describe('bill lines from a receipt', () => {
 		});
 		const lines = billLinesFromReceipt(g);
 		expect(lines).toEqual([
-			{ grn_id: U(9), grn_line_no: 1, label: 'GRN-4 · Syrup · batch B1', qty: 6, rate_rupees: 5 }
+			{
+				grn_id: U(9),
+				grn_line_no: 1,
+				label: 'GRN-4 · Syrup · batch B1',
+				qty: 6,
+				rate_rupees: 5,
+				trade_discount_pct: 0,
+				scheme_discount_rupees: 0,
+				cash_discount_pct: 0
+			}
 		]);
 	});
 	it('a line without a batch has no batch in its label', () => {

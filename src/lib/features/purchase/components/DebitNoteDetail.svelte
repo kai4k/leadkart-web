@@ -75,6 +75,8 @@
 	const facts = (n: DebitNote): DescriptionItem[] => [
 		{ label: 'Supplier', value: n.supplier_name },
 		{ label: 'Reason', value: RETURN_REASON_LABEL[n.reason] ?? n.reason },
+		// Go rounds the note to the rupee: the value is not the sum of its lines then
+		...(n.round_off_paise ? [{ label: 'Round off', value: formatMoney(n.round_off_paise) }] : []),
 		{ label: 'Value', value: formatMoney(n.amount_paise) },
 		{
 			label: "Supplier's credit note",
@@ -133,9 +135,15 @@
 				columns={[
 					{ label: 'Item' },
 					{ label: 'Qty', figure: true },
-					{ label: 'Rate', figure: true }
+					{ label: 'Rate', figure: true },
+					{ label: 'Value', figure: true }
 				]}
-				rows={n.lines.map((l) => [l.description || 'Item', l.qty, formatMoney(l.rate_paise)])}
+				rows={n.lines.map((l) => [
+					l.description || 'Item',
+					l.qty,
+					formatMoney(l.rate_paise),
+					formatMoney(l.taxable_paise)
+				])}
 			/>
 			<LinkedRecords label="Related records" items={linked(n)} />
 

@@ -252,6 +252,58 @@ describe('supplier bill', () => {
 		expect(root.querySelector('[data-testid="bill-variance"]')).toBeNull();
 	});
 
+	it('shows the discount, header charges and TCS as Go worked them', () => {
+		world.data.bill = bill({
+			discount_paise: 30000,
+			taxable_paise: 320000,
+			charges_taxable_paise: 50000,
+			charges_exempt_paise: 22500,
+			tcs_paise: 100,
+			charges: [
+				{
+					kind: 'freight',
+					label: '',
+					amount_paise: 50000,
+					gst_rate_bps: 1800,
+					cgst_paise: 4500,
+					sgst_paise: 4500,
+					igst_paise: 0
+				},
+				{
+					kind: 'other',
+					label: 'Loading',
+					amount_paise: 22500,
+					gst_rate_bps: null,
+					cgst_paise: 0,
+					sgst_paise: 0,
+					igst_paise: 0
+				}
+			]
+		});
+		const root = mountIn(BillDetail, { id: ID });
+		const text = root.textContent!;
+		for (const part of ['Discount', 'Charges with GST', 'Charges without GST', 'TCS'])
+			expect(text).toContain(part);
+		const charges = root.querySelector('[data-testid="bill-charges-table"]')!.textContent!;
+		expect(charges).toContain('Freight');
+		expect(charges).toContain('Loading');
+		expect(charges).toContain('No GST');
+	});
+
+	it('a bill without charges or discounts shows neither', () => {
+		world.data.bill = bill({
+			discount_paise: 0,
+			charges: [],
+			charges_taxable_paise: 0,
+			charges_exempt_paise: 0,
+			tcs_paise: 0
+		});
+		const root = mountIn(BillDetail, { id: ID });
+		expect(root.querySelector('[data-testid="bill-charges-table"]')).toBeNull();
+		expect(root.textContent).not.toContain('Discount');
+		expect(root.textContent).not.toContain('TCS');
+	});
+
 	it('a settled bill cannot be paid', () => {
 		world.data.bill = bill({ outstanding_paise: 0 });
 		hold(P.purchasePaymentsRecord);
@@ -646,6 +698,26 @@ describe('return to supplier', () => {
 				{ id: ID, body: { supplier_credit_ref: 'CN-77' } }
 			])
 		);
+	});
+
+	it('shows each line’s value and the round-off as Go gives them', () => {
+		world.data.debitNote = fakeDebitNote({
+			amount_paise: 270000,
+			round_off_paise: -33,
+			lines: [
+				fake(PurchaseDebitNoteLine, {
+					description: 'Syrup',
+					qty: 3,
+					rate_paise: 90011,
+					taxable_paise: 270033,
+					gst_rate_bps: 1800
+				})
+			]
+		});
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		const table = root.querySelector('[data-testid="debit-note-lines-table"]')!.textContent!;
+		expect(table).toContain('2,700.33');
+		expect(root.textContent).toContain('Round off');
 	});
 
 	it('credited: the reference is shown and no step is offered; the bill it came on is linked', () => {

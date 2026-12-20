@@ -610,6 +610,100 @@ describe('supplier bill form', () => {
 		expect(document.body.textContent).not.toContain('Enter the bill');
 	});
 
+	it('sends line discounts, header charges and TCS as typed; a charge without GST says so with null', async () => {
+		const r = receipt();
+		const { onCreated } = open(BillFormSheet, { receipt: r });
+		fill(document, 'invoice_no', 'INV-44');
+		fill(document, 'invoice_total_rupees', '40');
+		const [line] = lineRows('bill-lines');
+		typeInto(fieldByLabel(line!, 'Trade discount'), '10');
+		typeInto(fieldByLabel(line!, 'Scheme discount'), '1.50');
+		typeInto(fieldByLabel(line!, 'Cash discount'), '2');
+		button(document.body, 'Add charge')!.click();
+		button(document.body, 'Add charge')!.click();
+		flushSync();
+		const [freight, other] = lineRows('bill-charges');
+		typeInto(fieldByLabel(freight!, 'Amount'), '5');
+		for (const [row, value] of [
+			[freight, '1800'],
+			[other, 'other']
+		] as const) {
+			const select = [...row!.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
+				[...s.options].some((o) => o.value === value)
+			)!;
+			select.value = value;
+			select.dispatchEvent(new Event('change', { bubbles: true }));
+			flushSync();
+		}
+		typeInto(fieldByLabel(other!, 'Label'), 'Loading');
+		typeInto(fieldByLabel(other!, 'Amount'), '2.25');
+		fill(document, 'tcs_rupees', '0.03');
+		await submit('purchase-bill-form', () => expect(onCreated).toHaveBeenCalled());
+		const body = sentTo('postBill')[0] as Record<string, unknown>;
+		expect(body.lines).toEqual([
+			{
+				grn_id: r.id,
+				grn_line_no: 2,
+				qty: 6,
+				rate_paise: 500,
+				trade_discount_bps: 1000,
+				scheme_discount_paise: 150,
+				cash_discount_bps: 200
+			}
+		]);
+		expect(body.charges).toEqual([
+			{ kind: 'freight', amount_paise: 500, gst_rate_bps: 1800 },
+			{ kind: 'other', label: 'Loading', amount_paise: 225, gst_rate_bps: null }
+		]);
+		expect(body.tcs_paise).toBe(3);
+	});
+
+	it('works out no total of its own: a mismatch shows the parts Go computed', async () => {
+		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'invoice_total_mismatch',
+			computed: {
+				lines_taxable_paise: 270000,
+				discount_paise: 30000,
+				charges_taxable_paise: 50000,
+				charges_exempt_paise: 0,
+				tax_paise: 57600,
+				tcs_paise: 100,
+				round_off_paise: -40,
+				total_paise: 377660
+			}
+		} as never);
+		open(BillFormSheet, { receipt: receipt() });
+		expect(document.body.textContent).not.toContain('Taxable value');
+		fill(document, 'invoice_no', 'INV-45');
+		fill(document, 'invoice_total_rupees', '1');
+		await submit('purchase-bill-form', () => {
+			const parts = document.querySelector('[data-testid="bill-computed"]')!.textContent!;
+			expect(parts).toContain('Lines, after discounts');
+			expect(parts).toContain('2,700.00');
+			expect(parts).toContain('300.00');
+			expect(parts).toContain('Charges with GST');
+			expect(parts).not.toContain('Charges without GST');
+			expect(parts).toContain('3,776.60');
+		});
+	});
+
+	it("Go's TCS refusal is said on the TCS field", async () => {
+		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'validation_failed',
+			errors: { tcs_paise: ['tcs_too_high'] }
+		} as never);
+		open(BillFormSheet, { receipt: receipt() });
+		fill(document, 'invoice_no', 'INV-46');
+		fill(document, 'invoice_total_rupees', '33.60');
+		fill(document, 'tcs_rupees', '9');
+		await submit('purchase-bill-form', () => {
+			expect(document.querySelector('[name="tcs_rupees"]')!.getAttribute('aria-invalid')).toBe(
+				'true'
+			);
+		});
+		expect(document.body.textContent).toContain('1%');
+	});
+
 	it('picking an unbilled receipt of the chosen supplier adds its lines once', async () => {
 		const r = receipt();
 		g.__receipt = r;

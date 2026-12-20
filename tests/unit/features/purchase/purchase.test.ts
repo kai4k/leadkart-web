@@ -391,10 +391,52 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 			bill_date: '2026-11-30',
 			itc_eligible: true,
 			invoice_total_rupees: 1.62,
-			lines: [{ grn_id: U(3), grn_line_no: 2, label: 'x', qty: 5, rate_rupees: 0.29 }]
+			lines: [
+				{
+					grn_id: U(3),
+					grn_line_no: 2,
+					label: 'x',
+					qty: 5,
+					rate_rupees: 0.29,
+					trade_discount_pct: 0,
+					scheme_discount_rupees: 0,
+					cash_discount_pct: 0
+				}
+			],
+			charges: [],
+			tcs_rupees: 0
 		});
 		expect(body.lines[0]).toEqual({ grn_id: U(3), grn_line_no: 2, qty: 5, rate_paise: 29 });
 		expect(body.invoice_total_paise).toBe(162);
+	});
+
+	it('an "other" charge needs its label; a kind with a name of its own does not', () => {
+		const form = {
+			supplier_id: U(1),
+			invoice_no: 'INV-9',
+			bill_date: '2026-11-30',
+			itc_eligible: true,
+			invoice_total_rupees: 1,
+			lines: [
+				{
+					grn_id: U(3),
+					grn_line_no: 2,
+					label: 'x',
+					qty: 5,
+					rate_rupees: 0.29,
+					trade_discount_pct: 0,
+					scheme_discount_rupees: 0,
+					cash_discount_pct: 0
+				}
+			],
+			charges: [],
+			tcs_rupees: 0
+		};
+		const charge = { label: '', amount_rupees: 1, gst_rate_slab: '' };
+		const of = (kind: string) =>
+			billFormSchema.safeParse({ ...form, charges: [{ ...charge, kind }] }).success;
+		expect(of('freight')).toBe(true);
+		expect(of('other')).toBe(false);
 	});
 
 	it("Go's invoice_total_mismatch lands on the invoice total field, in words", () => {
@@ -417,7 +459,20 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 			invoice_no: 'INV-9',
 			bill_date: '2026-11-30',
 			itc_eligible: true,
-			lines: [{ grn_id: U(3), grn_line_no: 2, label: 'x', qty: 5, rate_rupees: 0.29 }]
+			lines: [
+				{
+					grn_id: U(3),
+					grn_line_no: 2,
+					label: 'x',
+					qty: 5,
+					rate_rupees: 0.29,
+					trade_discount_pct: 0,
+					scheme_discount_rupees: 0,
+					cash_discount_pct: 0
+				}
+			],
+			charges: [],
+			tcs_rupees: 0
 		};
 		expect(billFormSchema.safeParse(form).success).toBe(false);
 		expect(billFormSchema.safeParse({ ...form, invoice_total_rupees: 1.62 }).success).toBe(true);

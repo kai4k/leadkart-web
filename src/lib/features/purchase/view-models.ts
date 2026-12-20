@@ -19,11 +19,12 @@ import type {
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
 import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
+import type { PurchaseBillComputedParts } from '#lib/api/generated/index.ts';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
-import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import {
 	returnTakesStock,
@@ -31,6 +32,7 @@ import {
 	type PurchaseBillDto,
 	type Ageing,
 	type BillBody,
+	type BillChargeForm,
 	type BillLineForm,
 	type ChallanBody,
 	type ChallanReceiptBody,
@@ -880,11 +882,6 @@ export const orderPrintFooter = (
 	];
 };
 
-const lineAmount = (qtyValue: number, ratePaise: number): number => qtyValue * ratePaise;
-
-export const sumLines = (lines: ReadonlyArray<{ qty: number; rate_rupees: number }>): number =>
-	lines.reduce((s, l) => s + lineAmount(l.qty, rupeesToPaise(l.rate_rupees)), 0);
-
 /** Days a bill is overdue by its due date, for the detail (negative = days left). */
 export function dueNote(dueOn: string, outstanding: number, today: Date = new Date()): string {
 	if (outstanding <= 0) return 'Paid';
@@ -965,9 +962,87 @@ export function billLinesFromReceipt(g: GoodsReceipt): BillLineForm[] {
 			grn_line_no: l.line_no,
 			label: `${g.number} · ${l.description}${l.batch_number ? ` · batch ${l.batch_number}` : ''}`,
 			qty: l.received_qty - l.billed_qty,
-			rate_rupees: paiseToRupees(l.rate_paise)
+			rate_rupees: paiseToRupees(l.rate_paise),
+			trade_discount_pct: 0,
+			scheme_discount_rupees: 0,
+			cash_discount_pct: 0
 		}));
 }
+
+export const BILL_CHARGE_LABEL: Record<BillChargeForm['kind'], string> = {
+	freight: 'Freight',
+	packing: 'Packing',
+	insurance: 'Insurance',
+	other: 'Other charge'
+};
+
+/** A bill's totals as Go worked them; a charge, discount or TCS row only when there is one. */
+export function billTotals(b: PurchaseBillDto): DescriptionItem[] {
+	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
+	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
+	return [
+		...some('Discount', b.discount_paise),
+		row('Taxable value', b.taxable_paise),
+		...some('Charges with GST', b.charges_taxable_paise),
+		...(b.igst_paise > 0
+			? [row('IGST', b.igst_paise)]
+			: [row('CGST', b.cgst_paise), row('SGST', b.sgst_paise)]),
+		...some('Charges without GST', b.charges_exempt_paise),
+		...some('TCS', b.tcs_paise),
+		...some('Round off', b.round_off_paise ?? 0),
+		row('Bill total', b.total_paise),
+		row('Paid', b.paid_paise),
+		row('Returned', b.debited_paise),
+		row('Still owing', b.outstanding_paise)
+	];
+}
+
+type ComputedParts = z.infer<typeof PurchaseBillComputedParts>;
+
+const COMPUTED_KEYS = [
+	'lines_taxable_paise',
+	'discount_paise',
+	'charges_taxable_paise',
+	'charges_exempt_paise',
+	'tax_paise',
+	'tcs_paise',
+	'round_off_paise',
+	'total_paise'
+] as const;
+
+const isComputedParts = (v: unknown): v is ComputedParts =>
+	typeof v === 'object' &&
+	v !== null &&
+	COMPUTED_KEYS.every((k) => Number.isInteger((v as Record<string, unknown>)[k]));
+
+/**
+ * The parts of the total Go computed, from an `invoice_total_mismatch`, so the wrong figure can be found; empty when the
+ * refusal carries none.
+ */
+export function mismatchRows(computed: unknown): DescriptionItem[] {
+	// no operation returns this schema, so no tag module carries it: the shape is checked here, the names come from its type
+	if (!isComputedParts(computed)) return [];
+	const c = computed;
+	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
+	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
+	return [
+		row('Lines, after discounts', c.lines_taxable_paise),
+		...some('Discount taken off', c.discount_paise),
+		...some('Charges with GST', c.charges_taxable_paise),
+		row('GST', c.tax_paise),
+		...some('Charges without GST', c.charges_exempt_paise),
+		...some('TCS', c.tcs_paise),
+		...some('Round off', c.round_off_paise),
+		row('Total', c.total_paise)
+	];
+}
+
+export const newBillCharge = (): BillChargeForm => ({
+	kind: 'freight',
+	label: '',
+	amount_rupees: 0,
+	gst_rate_slab: ''
+});
 
 export const paymentFormInitial = (supplierId = ''): PaymentForm => ({
 	supplier_id: supplierId,
@@ -1035,6 +1110,10 @@ export const toReceiptBody = (f: Form<typeof receiptFormSchema>): ReceiptBody =>
 	}))
 });
 
+/** An optional figure of Go's body: left out when nothing was typed. */
+const given = <K extends string>(key: K, value: number) =>
+	(value > 0 ? { [key]: value } : {}) as Partial<Record<K, number>>;
+
 export const toBillBody = (f: Form<typeof billFormSchema>): BillBody => ({
 	supplier_id: f.supplier_id,
 	invoice_no: f.invoice_no,
@@ -1045,8 +1124,22 @@ export const toBillBody = (f: Form<typeof billFormSchema>): BillBody => ({
 		grn_id: l.grn_id,
 		grn_line_no: l.grn_line_no,
 		qty: l.qty,
-		rate_paise: rupeesToPaise(l.rate_rupees)
-	}))
+		rate_paise: rupeesToPaise(l.rate_rupees),
+		...given('trade_discount_bps', percentToBps(l.trade_discount_pct)),
+		...given('scheme_discount_paise', rupeesToPaise(l.scheme_discount_rupees)),
+		...given('cash_discount_bps', percentToBps(l.cash_discount_pct))
+	})),
+	...(f.charges.length
+		? {
+				charges: f.charges.map((c) => ({
+					kind: c.kind,
+					label: blank(c.label),
+					amount_paise: rupeesToPaise(c.amount_rupees),
+					gst_rate_bps: slabFromText(c.gst_rate_slab) ?? null
+				}))
+			}
+		: {}),
+	...given('tcs_paise', rupeesToPaise(f.tcs_rupees))
 });
 
 export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
@@ -1084,7 +1177,7 @@ export const billLineChoices = (
 ): Array<{ value: string; label: string; qty: number; ratePaise: number }> =>
 	b.lines.map((l, i) => ({
 		value: String(i + 1),
-		label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}`,
+		label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}${l.discount_paise ? ` · ${formatMoney(l.taxable_paise)} after discount` : ''}`,
 		qty: l.qty,
 		ratePaise: l.rate_paise
 	}));

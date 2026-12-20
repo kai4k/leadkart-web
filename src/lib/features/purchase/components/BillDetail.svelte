@@ -28,7 +28,14 @@
 	import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { acceptVarianceMutation, billQuery, cancelBillMutation } from '../queries';
 	import type { PurchaseBillDto } from '../schemas';
-	import { billTone, dueNote, taxText, varianceNote } from '../view-models';
+	import {
+		BILL_CHARGE_LABEL,
+		billTone,
+		billTotals,
+		dueNote,
+		taxText,
+		varianceNote
+	} from '../view-models';
 	import ReasonAction from './ReasonAction.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
@@ -70,20 +77,6 @@
 					{ label: 'Why', value: b.cancellation.reason, multiline: true, span: 2 as const }
 				]
 			: [])
-	];
-	const totals = (b: PurchaseBillDto): DescriptionItem[] => [
-		{ label: 'Taxable value', value: formatMoney(b.taxable_paise) },
-		...(b.igst_paise > 0
-			? [{ label: 'IGST', value: formatMoney(b.igst_paise) }]
-			: [
-					{ label: 'CGST', value: formatMoney(b.cgst_paise) },
-					{ label: 'SGST', value: formatMoney(b.sgst_paise) }
-				]),
-		...(b.round_off_paise ? [{ label: 'Round off', value: formatMoney(b.round_off_paise) }] : []),
-		{ label: 'Bill total', value: formatMoney(b.total_paise) },
-		{ label: 'Paid', value: formatMoney(b.paid_paise) },
-		{ label: 'Returned', value: formatMoney(b.debited_paise) },
-		{ label: 'Still owing', value: formatMoney(b.outstanding_paise) }
 	];
 	/** cancelled meanwhile: nothing to ask again; the bill is read again and shows it */
 	async function cancelBill(reason: string) {
@@ -144,6 +137,7 @@
 					{ label: 'GST' },
 					{ label: 'Qty', figure: true },
 					{ label: 'Rate', figure: true },
+					...(b.discount_paise ? [{ label: 'Discount', figure: true }] : []),
 					{ label: 'Taxable', figure: true },
 					{ label: 'Tax' }
 				]}
@@ -153,12 +147,32 @@
 					formatBps(l.gst_rate_bps),
 					l.qty,
 					formatMoney(l.rate_paise),
+					...(b.discount_paise ? [formatMoney(l.discount_paise)] : []),
 					formatMoney(l.taxable_paise),
 					taxText(l.cgst_paise, l.sgst_paise, l.igst_paise)
 				])}
 			/>
 
-			<DescriptionList items={totals(b)} />
+			{#if b.charges.length}
+				<LinesTable
+					heading="Charges"
+					testId="bill-charges-table"
+					columns={[
+						{ label: 'Charge' },
+						{ label: 'GST' },
+						{ label: 'Amount', figure: true },
+						{ label: 'Tax' }
+					]}
+					rows={b.charges.map((c) => [
+						c.label || BILL_CHARGE_LABEL[c.kind],
+						c.gst_rate_bps === null ? 'No GST' : formatBps(c.gst_rate_bps),
+						formatMoney(c.amount_paise),
+						c.gst_rate_bps === null ? '' : taxText(c.cgst_paise, c.sgst_paise, c.igst_paise)
+					])}
+				/>
+			{/if}
+
+			<DescriptionList items={billTotals(b)} />
 			<LinkedRecords label="Related records" items={linked(b)} />
 
 			{#if mayRead}
