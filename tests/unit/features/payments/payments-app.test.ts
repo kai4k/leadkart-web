@@ -8,7 +8,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 const held = vi.hoisted(() => ({ set: new Set<string>(), goto: undefined as unknown as Mock }));
 vi.mock('#lib/features/saved-views/index.ts', async () => ({
-	SavedViewsMenu: (await import('../../stubs/Empty.svelte')).default
+	SavedViewsMenu: (await import('../../stubs/SavedViewsStub.svelte')).default
 }));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../../helpers/reactive-page.svelte.ts');
@@ -434,6 +434,14 @@ describe('the deposit slips', () => {
 		expect(lastAsked('slips')!.enabled).toBe(false);
 		expect(text()).toContain('Deposit slips are for accounts');
 		expect(button('Make slip')).toBeUndefined();
+	});
+
+	it('offer the saved views of Go slips list', () => {
+		held.set = new Set([P.ordersChequesReconcile]);
+		open('slips');
+		expect(document.querySelector('[data-testid="saved-views-stub"]')?.textContent).toBe(
+			'orders.deposit_slips'
+		);
 	});
 
 	it('an empty list for accounts invites the first slip', () => {

@@ -277,12 +277,14 @@
 {/snippet}
 
 {#snippet chequeViews()}<SavedViewsMenu list={chequeList} />{/snippet}
+{#snippet slipViews()}<SavedViewsMenu list={slipList} />{/snippet}
 {#snippet dueViews()}<SavedViewsMenu list={dueList} />{/snippet}
 {#snippet customerViews()}<SavedViewsMenu list={customerList} />{/snippet}
 
 {#snippet toolbar()}
 	{#if slips}
 		<ListToolbar
+			views={slipViews}
 			search={{
 				value: slipList.search.value,
 				onSearch: (q) => (slipList.search.value = q),
