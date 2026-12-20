@@ -341,7 +341,10 @@ const CODES = [
 	'batch_committed',
 	'batch_number_taken',
 	'nothing_to_correct',
-	'field_not_set'
+	'field_not_set',
+	'bill_has_settlements',
+	'bill_cancelled',
+	'invalid_bill'
 ] as const;
 
 /**

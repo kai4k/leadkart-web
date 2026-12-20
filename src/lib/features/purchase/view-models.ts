@@ -474,6 +474,16 @@ export function owingTone(b: { outstanding_paise: number }, daysPastDue?: number
 	return { label: 'To pay', variant: 'info' };
 }
 
+/** A bill's pill: cancelled outranks a held rate, which outranks what is owing. A cancelled bill owes nothing. */
+export const billTone = (b: {
+	status: 'live' | 'cancelled';
+	review: string;
+	outstanding_paise: number;
+}): Tone => {
+	if (b.status === 'cancelled') return { label: 'Cancelled', variant: 'neutral' };
+	return b.review === 'needs_review' ? reviewTone(b.review) : owingTone(b);
+};
+
 // ── What the company owed a supplier before LeadKart (lane OA) ──────
 
 const OPENING_PAYABLE_KIND: Readonly<Record<OpeningPayable['kind'], string>> = {
@@ -710,7 +720,8 @@ export const billRow = (b: BillRow): PurchaseRowVm => ({
 	sub: join(`Invoice ${b.invoice_no}`, `due ${formatDate(b.due_on)}`),
 	meta: formatDate(b.bill_date),
 	amount: formatMoney(b.outstanding_paise),
-	badge: b.review === 'needs_review' ? reviewTone(b.review) : owingTone(b)
+	badge: billTone(b),
+	...(b.status === 'cancelled' ? { struck: true as const } : {})
 });
 
 export const payableRow = (b: PayableRow): PurchaseRowVm => ({

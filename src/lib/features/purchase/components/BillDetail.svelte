@@ -3,7 +3,8 @@
 	 * One supplier bill: its lines, the GST by head (CGST + SGST within the state, IGST between states), what is paid,
 	 * returned and still owing, and when it falls due. A bill whose rate is above the purchase order's is held: it shows
 	 * why, and someone who may manage bills accepts the difference to release it. Paying and returning goods start from
-	 * here, already filled in for this bill.
+	 * here, already filled in for this bill. A bill entered wrongly is cancelled with a reason while nothing is settled
+	 * against it; it stays, marked Cancelled.
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -14,22 +15,31 @@
 		Badge,
 		Button,
 		DescriptionList,
+		toast,
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { isApiError } from '#lib/api/errors.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
-	import { acceptVarianceMutation, billQuery } from '../queries';
+	import { acceptVarianceMutation, billQuery, cancelBillMutation } from '../queries';
 	import type { PurchaseBillDto } from '../schemas';
-	import { dueNote, owingTone, reviewTone, taxText, varianceNote } from '../view-models';
+	import { billTone, dueNote, taxText, varianceNote } from '../view-models';
+	import ReasonAction from './ReasonAction.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
 
 	const query = billQuery(() => id);
 	const accept = acceptVarianceMutation();
+	const cancel = cancelBillMutation();
+	// one id per cancel: pressed again after a lost answer it is carried out once
+	const submit = createCommandSubmit(cancel);
+	const cancelling = createDialogState();
 	const pay = createDialogState();
 	const giveBack = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
@@ -47,10 +57,19 @@
 		{ label: 'Bill date', value: formatDate(b.bill_date) },
 		{
 			label: 'Due on',
-			value: `${formatDate(b.due_on)} · ${dueNote(b.due_on, b.outstanding_paise)}`
+			value: b.cancellation
+				? formatDate(b.due_on)
+				: `${formatDate(b.due_on)} · ${dueNote(b.due_on, b.outstanding_paise)}`
 		},
 		{ label: 'Input tax credit', value: b.itc_eligible ? 'Claimed' : 'Not claimed' },
-		{ label: 'Financial year', value: b.fiscal_year }
+		{ label: 'Financial year', value: b.fiscal_year },
+		...(b.cancellation
+			? [
+					{ label: 'Cancelled', value: formatDate(b.cancellation.cancelled_at) },
+					{ label: 'Cancelled by', value: b.cancellation.cancelled_by_name },
+					{ label: 'Why', value: b.cancellation.reason, multiline: true, span: 2 as const }
+				]
+			: [])
 	];
 	const totals = (b: PurchaseBillDto): DescriptionItem[] => [
 		{ label: 'Taxable value', value: formatMoney(b.taxable_paise) },
@@ -66,6 +85,19 @@
 		{ label: 'Returned', value: formatMoney(b.debited_paise) },
 		{ label: 'Still owing', value: formatMoney(b.outstanding_paise) }
 	];
+	/** cancelled meanwhile: nothing to ask again; the bill is read again and shows it */
+	async function cancelBill(reason: string) {
+		try {
+			const req = { id, reason };
+			await submit(req);
+		} catch (e) {
+			if (isApiError(e) && e.code === 'already_cancelled') {
+				toast.info(codeCopy('already_cancelled') ?? 'This was already cancelled.');
+				return;
+			}
+			throw e;
+		}
+	}
 	const linked = (b: PurchaseBillDto) =>
 		[...new Set(b.lines.map((l) => l.grn_id))].map((grn) => ({
 			href: resolve('/(app)/purchase/receipts/[[id=uuid]]', { id: grn }),
@@ -80,21 +112,26 @@
 	notFound="This bill doesn't exist or you don't have access."
 >
 	{#snippet children(b)}
-		{@const tone = b.review === 'needs_review' ? reviewTone(b.review) : owingTone(b)}
-		{@const held = varianceNote(b.review)}
-		{@const canPay = mayPay && b.outstanding_paise > 0 && b.review === 'ok'}
-		{@const canAccept = b.review === 'needs_review' && mayAccept(b)}
+		{@const tone = billTone(b)}
+		{@const live = b.status === 'live'}
+		{@const held = live ? varianceNote(b.review) : null}
+		{@const canPay = live && mayPay && b.outstanding_paise > 0 && b.review === 'ok'}
+		{@const canAccept = live && b.review === 'needs_review' && mayAccept(b)}
 		<DetailPane
 			testId="purchase-bill-detail"
-			footer={(mayManage && b.review !== 'needs_review') || canPay || canAccept
-				? billFooter
-				: undefined}
+			footer={(live && mayManage) || canPay || canAccept ? billFooter : undefined}
 		>
 			{#snippet title()}{b.number} · {b.supplier_name}{/snippet}
 			{#snippet meta()}<p>Supplier bill · {formatDate(b.bill_date)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={tone.variant}>{tone.label}</Badge>{/snippet}
 
 			{#if held}<Alert variant="warning" data-testid="bill-variance">{held}</Alert>{/if}
+
+			{#if b.cancellation && !b.cancellation.receipts_released}
+				<Alert variant="info" data-testid="bill-releasing">
+					The goods receipts are taking these quantities back. They can be billed again in a moment.
+				</Alert>
+			{/if}
 
 			<DescriptionList items={facts(b)} />
 
@@ -139,6 +176,9 @@
 		</DetailPane>
 
 		{#snippet billFooter()}
+			{#if live && mayManage}
+				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel bill</Button>
+			{/if}
 			{#if canAccept}
 				<Button
 					variant="secondary"
@@ -147,12 +187,21 @@
 				>
 					Accept the difference
 				</Button>
-			{:else if mayManage && b.review !== 'needs_review'}
+			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
 			{/if}
 			{#if canPay}<Button onclick={() => pay.show()}>Pay this bill</Button>{/if}
 		{/snippet}
 
+		<ReasonAction
+			bind:open={cancelling.open}
+			onOpenChange={cancelling.onOpenChange}
+			title="Cancel bill {b.number}"
+			description="For a bill entered wrongly. It stays on record as cancelled, and its supplier invoice number can be entered again."
+			confirmLabel="Cancel bill"
+			conflict={codeCopy('bill_has_settlements')}
+			onConfirm={cancelBill}
+		/>
 		<LazyComponent
 			load={() => import('./PaymentFormSheet.svelte')}
 			when={pay.open}
