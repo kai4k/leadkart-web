@@ -25707,6 +25707,253 @@ export interface paths {
 		};
 		trace?: never;
 	};
+	'/api/v1/orders/invoices': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Issued tax invoices, newest first (cursor-paginated)
+		 * @description One row per issued invoice. `outstanding_paise` and `due_on` come from the invoice's receivable;
+		 *     `status` is `cancelled` (a cancellation note stands against it; owes 0), else `paid` (nothing
+		 *     outstanding), else `overdue` (due date before the company's business date), else `open`. The
+		 *     receivable opens a moment after the invoice: until it does, the invoice owes its grand total, and it
+		 *     is missing from the `status=open` and `status=overdue` lists. `customer_name` and `buyer_gstin` are
+		 *     what the invoice was issued to. Follows the caller's orders lead scope (ADR 0075); no filter can
+		 *     reach past it.
+		 *
+		 *     `sort` (ADR 0089): `issued_at:desc` (the default) or `issued_at:asc`, then id; the answer names the
+		 *     sort applied. A cursor belongs to its sort: sent with another it is 400 `invalid_cursor`. Sorting by
+		 *     number, grand total, outstanding, due date or customer name is not offered yet.
+		 *
+		 *     Filters (all optional): `number` (the whole invoice number in any case, or its serial as digits),
+		 *     `customer` (starts-with, same rules as the order list) or `customer_lead_id`, never `number` with
+		 *     `customer`; `issued_from`, `issued_to` (business days, inclusive; 400 `invalid_issued_from`,
+		 *     `invalid_issued_to`, `invalid_issued_range`); `status` (400 `invalid_filter`).
+		 *     Gate `orders.invoices.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+					sort?: components['schemas']['ListSort'] & ('issued_at:desc' | 'issued_at:asc');
+					number?: string;
+					customer?: string;
+					customer_lead_id?: string;
+					issued_from?: string;
+					issued_to?: string;
+					status?: 'open' | 'overdue' | 'paid' | 'cancelled';
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Invoices page */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListInvoicesResponse'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/invoices/{invoiceId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One invoice
+		 * @description The invoice document, as `GET /orders/orders/{orderId}/invoice` answers it. An invoice outside the
+		 *     caller's lead scope, or that does not exist, is 404 `invoice_not_found`. Gate `orders.invoices.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					invoiceId: components['parameters']['InvoiceId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The invoice */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['InvoiceDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/invoices/{invoiceId}/due-date-changes': {
 		parameters: {
 			query?: never;
@@ -56812,6 +57059,50 @@ export interface components {
 			next_cursor?: string;
 			sort: components['schemas']['ListSort'];
 		};
+		InvoiceRowDto: {
+			/** Format: uuid */
+			id: string;
+			number_display: string;
+			/** Format: date-time */
+			issued_at: string;
+			/** Format: uuid */
+			order_id: string;
+			/** Format: uuid */
+			customer_lead_id: string;
+			/** @description the buyer as the invoice was issued to them */
+			customer_name: string;
+			/** @description empty for an unregistered buyer */
+			buyer_gstin: string;
+			/** @description GST state code */
+			place_of_supply: string;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			round_off_paise: number;
+			/** Format: int64 */
+			grand_total_paise: number;
+			/**
+			 * Format: int64
+			 * @description negative when the invoice is overpaid; 0 when cancelled
+			 */
+			outstanding_paise: number;
+			/** Format: date */
+			due_on: string;
+			/** @enum {string} */
+			status: 'open' | 'overdue' | 'paid' | 'cancelled';
+		};
+		ListInvoicesResponse: {
+			items: components['schemas']['InvoiceRowDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+			sort: components['schemas']['ListSort'];
+		};
 		ConfirmOrderRequest: {
 			/** @description Confirms past a credit hold; needs `orders.credit.override`. */
 			credit_override_reason?: string;
@@ -57387,6 +57678,17 @@ export interface components {
 			id: string;
 			/** Format: uuid */
 			order_id: string;
+			/**
+			 * Format: uuid
+			 * @description the customer billed
+			 */
+			customer_lead_id: string;
+			/** @description The customer as CRM had them when the invoice was issued; a later edit of the lead does not change it. */
+			buyer: {
+				name: string;
+				/** @description empty for an unregistered buyer */
+				gstin: string;
+			};
 			number_display: string;
 			items: components['schemas']['OrderLineItemDto'][];
 			/** Format: int64 */

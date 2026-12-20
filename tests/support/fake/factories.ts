@@ -42,6 +42,7 @@ import {
 	EmailChangeRequestDto,
 	ImpersonationSessionDto,
 	InvoiceDto,
+	InvoiceRowDto,
 	MemberHitDto,
 	MovementDto,
 	NotificationDto,
@@ -78,7 +79,7 @@ import {
 	UserHandoverDto,
 	WorkItemDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
-import { FAKE_NOW, later, pastInstant } from './clock.ts';
+import { FAKE_NOW, dayOf, later, pastInstant } from './clock.ts';
 import { fake, type FakeOptions, type Overrides, type Refine, type RefineContext } from './fake.ts';
 import type { Hints } from './hints.ts';
 import { NOTES, ROLE_NAMES } from './india.ts';
@@ -345,6 +346,28 @@ export const fakeInvoice = factory(InvoiceDto, {
 	include: BILL_LINES,
 	hints: DOC('INV'),
 	refine: both(linesMrp, totals)
+});
+
+/**
+ * An invoice ROW's money, as Go's own record carries it: the grand total is the taxable value, the three heads and the
+ * round-off; a settled invoice (paid or cancelled) owes nothing, every other one owes its whole total. An overdue row
+ * was due before the clock (Go works the status out from the due date, so a fixture must agree with itself).
+ */
+const invoiceRowMoney: Refine<Rec> = (v, c) => {
+	set(
+		v,
+		c,
+		'grand_total_paise',
+		v.taxable_paise + v.cgst_paise + v.sgst_paise + v.igst_paise + v.round_off_paise
+	);
+	const settled = v.status === 'paid' || v.status === 'cancelled';
+	set(v, c, 'outstanding_paise', settled ? 0 : v.grand_total_paise);
+	if (v.status === 'overdue') set(v, c, 'due_on', dayOf(pastInstant(c.f, 7)));
+};
+/** One row of the Invoices list (`GET /orders/invoices`): what the buyer owes on one invoice, and its status. */
+export const fakeInvoiceRow = factory(InvoiceRowDto, {
+	hints: DOC('INV'),
+	refine: invoiceRowMoney
 });
 /**
  * A credit note's GST adds up as Go works it out (BFF 5k, GOR-I6): each credited line's heads are CGST and SGST, each
