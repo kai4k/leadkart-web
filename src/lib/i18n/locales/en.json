@@ -541,6 +541,7 @@
 			"inventory": "Inventory",
 			"inventoryImport": "Import",
 			"dispatch": "Dispatch",
+			"tasks": "Tasks",
 			"purchase": "Purchase",
 			"marketplace": "Marketplace",
 			"supply": "Supply",
@@ -824,6 +825,7 @@
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",
 			"member_roles_inconsistent": "This member's roles are being updated right now. Try again in a moment.",
 			"manager_not_eligible": "This person can't be set as the manager. They must be an active, more senior member, and a reporting line can be at most 64 levels deep.",
+			"assignee_inactive": "That person is not active. Pick someone else.",
 			"assignee_not_eligible": "That person can't take this work. They must be an active member within your team.",
 			"assign_not_allowed": "You can't assign leads to someone else. Leave Assign to empty.",
 			"reason_too_long": "The reason is too long. Keep it to 500 characters.",
@@ -877,6 +879,7 @@
 			"quotation_not_found": "This quotation isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"order_not_found": "This order isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"consignment_note_not_found": "This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"work_item_terminal": "This task is already finished, so it cannot change. Refresh the list.",
 			"work_item_not_found": "This task isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"role_in_use": "People still hold this role. Remove it from them first.",
 			"duplicate_phone": "Another lead already has this mobile number.",
@@ -1708,6 +1711,12 @@
 		}
 	},
 	"pages": {
+		"tasks": {
+			"title": "Tasks"
+		},
+		"task": {
+			"title": "Task"
+		},
 		"crumbs": {
 			"settings": "Settings"
 		},
@@ -1895,6 +1904,12 @@
 		}
 	},
 	"reasonConfirm": {
+		"cancelTask": {
+			"failed": "Could not cancel this task. Please try again.",
+			"forbidden": "You don't have permission to cancel tasks.",
+			"notFound": "This task is no longer available.",
+			"conflict": "This task is already finished."
+		},
 		"globalSuspend": {
 			"failed": "Could not suspend this person. Please try again.",
 			"forbidden": "You don't have permission to suspend people globally.",

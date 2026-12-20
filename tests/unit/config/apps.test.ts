@@ -46,6 +46,7 @@ describe('visibleApps', () => {
 			'stock',
 			'dispatch',
 			'purchase',
+			'tasks',
 			'reports',
 			'team',
 			'settings'
@@ -59,6 +60,7 @@ describe('visibleApps', () => {
 			'stock',
 			'dispatch',
 			'purchase',
+			'tasks',
 			'reports',
 			'team',
 			'settings'
@@ -71,6 +73,7 @@ describe('visibleApps', () => {
 			'leads',
 			'orders',
 			'payments',
+			'tasks',
 			'reports',
 			'settings'
 		]);
@@ -87,6 +90,7 @@ describe('visibleApps', () => {
 			'leads',
 			'orders',
 			'payments',
+			'tasks',
 			'reports',
 			'team',
 			'settings'
@@ -99,6 +103,7 @@ describe('visibleApps', () => {
 			// Go seeds the sales managers with marketplace browse, purchases and wallet reads
 			'marketplace',
 			'stock',
+			'tasks',
 			'reports',
 			'team',
 			'settings'

@@ -29,6 +29,7 @@ export type AppKey =
 	| 'leads'
 	| 'orders'
 	| 'stock'
+	| 'tasks'
 	| 'dispatch'
 	| 'purchase'
 	| 'payments'
@@ -456,6 +457,14 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(P.dispatchRead, P.dispatchManage)
+	},
+	// Go: GET /tasks/work-items needs tasks.work_items.read (read_team and read_all widen WHICH tasks).
+	tasks: {
+		href: '/tasks',
+		label: 'Tasks',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.tasksRead)
 	},
 	// Marketplace: buy verified leads. One route (`/marketplace/[view]/[[id]]`), so the server guard resolves the app's
 	// root entry (any of its three reads); each view's own permission decides its `SectionNav` tab, and the page's load
@@ -888,6 +897,8 @@ export const APPS: readonly App[] = [
 			}
 		]
 	},
+	// below Reports on a phone: it must not push an app a role works in all day out of the tab bar
+	{ key: 'tasks', label: 'Tasks', context: 'own', routes: ['tasks'], phonePriority: 42 },
 	{
 		key: 'reports',
 		label: 'Reports',

@@ -28,6 +28,7 @@ const AREAS = [
 	['(app)/payments/', 'payments'],
 	['(app)/inventory/', 'stock'],
 	['(app)/dispatch/', 'dispatch'],
+	['(app)/tasks/', 'tasks'],
 	['(app)/purchase/', 'purchase'],
 	['(app)/reports/', 'reports'],
 	['(app)/settings/users/', 'team'],

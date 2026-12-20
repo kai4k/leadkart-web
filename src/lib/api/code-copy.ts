@@ -129,6 +129,9 @@ const CODES = [
 	'order_not_found',
 	'consignment_note_not_found',
 	'work_item_not_found',
+	// a finished or cancelled task cannot move; a task cannot go to a person who is not active
+	'work_item_terminal',
+	'assignee_inactive',
 	'role_in_use',
 	// LB-3 / LB-4: another lead of the company holds this phone (409; `existing_lead_id` when the caller may read it)
 	'duplicate_phone',
