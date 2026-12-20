@@ -1,6 +1,6 @@
 /**
  * Routes the mock Go API answers on its own, when a spec registered no fixture for them: saved list views (every
- * list that offers them reads them on mount, and they are stateful) and bulk approve. A registered fixture wins.
+ * list that offers them reads them on mount, and they are stateful), bulk approve and the sign-in captcha's challenge. A registered fixture wins.
  * Shapes follow leadkart-go `api/openapi.yaml`.
  */
 
@@ -54,6 +54,9 @@ export function createBuiltIns() {
 	 */
 	function handle(method, pathname, search, body) {
 		const sent = () => JSON.parse(body || '{}');
+		// Go without a captcha key: a sign-in goes through without one (a spec that wants it registers a challenge)
+		if (method === 'GET' && pathname === '/api/v1/auth/login/challenges')
+			return refusal(404, 'captcha_not_configured');
 		if (method === 'GET' && pathname === VIEWS)
 			return { status: 200, body: listOf(search.get('list_key') ?? '') };
 		if (method === 'POST' && pathname === VIEWS) {

@@ -59,6 +59,7 @@
 			}
 		},
 		"signin": {
+			"checking": "Checking your browser before sign-in…",
 			"canRetryNow": "You can try again now.",
 			"lockedLater": "Too many wrong passwords for this address from this browser. Try again later, or ask your company's admin to reset your password.",
 			"title": "Sign in",

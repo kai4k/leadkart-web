@@ -226,6 +226,18 @@ describe('multipart and downloads go through the same transport', () => {
 	});
 });
 
+describe('an anonymous read', () => {
+	it('sends no cookie, so the BFF neither reads nor renews a session for it', async () => {
+		fetchMock.mockResolvedValueOnce(json(200, {})).mockResolvedValueOnce(json(200, {}));
+		await api.get('/auth/login-challenge', z.object({}), { anonymous: true });
+		await api.get('/v1/x', z.object({}));
+		expect(fetchMock.mock.calls.map((c) => (c[1] as RequestInit).credentials)).toEqual([
+			'omit',
+			'same-origin'
+		]);
+	});
+});
+
 describe('legacy alias', () => {
 	it('apiLegacy returns parsed JSON, or null on an empty body', async () => {
 		fetchMock.mockResolvedValueOnce(json(200, { a: 1 }));

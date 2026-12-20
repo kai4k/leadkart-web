@@ -23,7 +23,7 @@
 
 <script lang="ts">
 	import { onMount, tick, type Snippet } from 'svelte';
-	import { enhance, type ActionResult } from '$app/forms';
+	import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
 	import { _ } from 'svelte-i18n';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useLeaveGuard } from '#lib/hooks/use-leave-guard.svelte.ts';
@@ -67,6 +67,8 @@
 		secondary,
 		tidy,
 		validate,
+		prepare,
+		onEngage,
 		children
 	}: {
 		id: string;
@@ -114,6 +116,10 @@
 		 * focus goes to the first invalid field. The server stays the authority: its answer is rendered as ever.
 		 */
 		validate?: (values: Record<string, string>) => Record<string, string>;
+		/** Async work the send waits for, adding to what is posted (the sign-in captcha); busy meanwhile. */
+		prepare?: (formData: FormData) => Promise<void>;
+		/** The person focused the form. */
+		onEngage?: () => void;
 		children: Snippet<[ActionFormSlot]>;
 	} = $props();
 
@@ -266,7 +272,7 @@
 		return baseline !== null && snapshot() !== baseline;
 	});
 
-	const submit = withFocusOnFailure(({ cancel }) => {
+	const submit = withFocusOnFailure(({ cancel, formData }) => {
 		// A number field holding text it could not read, or a number out of range: `novalidate` switches the browser's own
 		// refusal off, and its model still holds the OLD value, which must not be sent under a visible error.
 		if (formEl?.querySelector('[data-unreadable="true"]')) {
@@ -292,7 +298,10 @@
 		}
 		submitting = true;
 		leavingBySave = false;
-		return async ({ update, result: outcome }) => {
+		const applyResult: Exclude<Awaited<ReturnType<SubmitFunction>>, void> = async ({
+			update,
+			result: outcome
+		}) => {
 			try {
 				if (outcome.type === 'redirect') leavingBySave = true;
 				await update({ reset: false });
@@ -305,6 +314,9 @@
 				submitting = false;
 			}
 		};
+		// a preparation that fails holds nothing back: the form goes as it is and the server answers
+		const send = () => applyResult;
+		return prepare ? prepare(formData).then(send, send) : applyResult;
 	});
 </script>
 
@@ -319,7 +331,10 @@
 	oninput={onInput}
 	onchange={touch}
 	onclick={touch}
-	onfocusin={touch}
+	onfocusin={() => {
+		touch();
+		onEngage?.();
+	}}
 	onfocusout={(e) => {
 		touch();
 		onBlur(e);

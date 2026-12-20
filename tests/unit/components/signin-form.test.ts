@@ -25,6 +25,7 @@ vi.mock('$app/forms', () => ({
 }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://x/signin'), data: {} } }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => `/${p}` }));
+vi.mock('#lib/features/auth/api.ts', () => ({ fetchLoginChallenge: () => Promise.reject() }));
 vi.mock('#lib/api/operator-scope.ts', () => ({ announceContextChange: vi.fn() }));
 
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';

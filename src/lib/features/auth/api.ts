@@ -17,6 +17,7 @@
  * Surface covers authenticated-user flows: logout, profile read and session list/revoke.
  * Password change and profile update are form actions (src/routes/(app)/settings/account/*).
  */
+import { CaptchaChallenge } from '#lib/api/generated/contract/auth.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { getCsrfToken } from '#lib/api/csrf.ts';
@@ -29,10 +30,18 @@ import {
 	recoveryCodesSchema,
 	type capabilitiesSchema
 } from './schemas';
-import type { UserDto, SessionDto } from './types';
+import type { CaptchaChallengeDto, UserDto, SessionDto } from './types';
 import { z } from 'zod';
 
 export type Capabilities = z.output<typeof capabilitiesSchema>;
+
+/**
+ * The sign-in captcha's challenge (ADR 0093), read before anyone is signed in. The schema passes unknown fields
+ * through: the solution posts the challenge back and Go checks its signature over all of it.
+ */
+export function fetchLoginChallenge(): Promise<CaptchaChallengeDto> {
+	return api.get('/auth/login-challenge', CaptchaChallenge, { anonymous: true, timeoutMs: 5000 });
+}
 
 // Login was migrated to a SvelteKit form action at
 // src/routes/(auth)/signin/+page.server.ts — per the "per-route shape"

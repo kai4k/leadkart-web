@@ -10,6 +10,7 @@
 	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { Clock } from '#lib/icons/index.ts';
 	import { createActionWait, type WaitExtras } from '../action-wait.svelte.ts';
+	import { createSignInCaptcha } from '../signin-captcha.svelte.ts';
 	import type { ActionData } from '../../../../routes/(auth)/signin/$types';
 	import SuspendedCard, { type Suspension } from './SuspendedCard.svelte';
 
@@ -51,6 +52,12 @@
 		ActionFormResult<WaitExtras & { attemptsLeft: number }> | null | undefined
 	>(form);
 	const wait = createActionWait(() => answer);
+	const captcha = createSignInCaptcha();
+
+	async function addCaptcha(formData: FormData) {
+		const solved = await captcha.take();
+		if (solved) formData.set('captcha', solved);
+	}
 
 	/** After the page applied the result: a lockout starts (or restarts) the countdown, any other result ends it. */
 	function onResult(result: ActionResult) {
@@ -59,6 +66,8 @@
 		dismissed = false;
 		// A sign-in changes the person the browser holds: the other tabs reload instead of collecting 409s.
 		announceSessionChange(result);
+		// the challenge went with this try: the next one needs its own
+		if (result.type !== 'redirect') captcha.renew();
 		wait.restart(result.type === 'failure' ? result.data : null);
 	}
 
@@ -124,6 +133,8 @@
 			submitDisabled={wait.blocks}
 			bannerValues={{ seconds: wait.remaining, attempts: attemptsLeft }}
 			{onResult}
+			prepare={addCaptcha}
+			onEngage={captcha.prepare}
 		>
 			{#snippet children({ fieldError, value })}
 				<TextField
@@ -144,5 +155,10 @@
 				/>
 			{/snippet}
 		</ActionForm>
+		<div role="status" class="contents">
+			{#if captcha.waiting}<p class="caption text-muted-foreground">
+					{$_('auth.signin.checking')}
+				</p>{/if}
+		</div>
 	</AuthCard>
 {/if}
