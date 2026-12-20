@@ -328,14 +328,29 @@ export const receiptFormSchema = z
 		ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.batchLine' });
 	});
 
+/** a discount in percent; off (0) until typed */
+const discountPct = z.number().min(0).max(100);
 const billLineFormSchema = z.object({
 	grn_id: z.string().min(1),
 	grn_line_no: z.number().int().min(1),
 	label: z.string(),
 	qty,
-	rate_rupees: rupees
+	rate_rupees: rupees,
+	trade_discount_pct: discountPct,
+	scheme_discount_rupees: z.number().min(0).max(100_000_000),
+	cash_discount_pct: discountPct
 });
 export type BillLineForm = z.output<typeof billLineFormSchema>;
+
+/** A charge on the bill's header (freight, packing, insurance or another, which is named). */
+const billChargeFormSchema = z.object({
+	kind: z.enum(['freight', 'packing', 'insurance', 'other']),
+	label: z.string().max(60),
+	amount_rupees: z.number().min(0.01, 'form.required').max(100_000_000),
+	/** a GST slab in basis points as text; blank is a charge without GST */
+	gst_rate_slab: z.string()
+});
+export type BillChargeForm = z.output<typeof billChargeFormSchema>;
 
 export const billFormSchema = z.object({
 	supplier_id: z.string().min(1, 'form.required'),
@@ -344,7 +359,14 @@ export const billFormSchema = z.object({
 	itc_eligible: z.boolean(),
 	/** the total printed on the supplier's invoice: Go's figure must come within a rupee of it */
 	invoice_total_rupees: rupees,
-	lines: z.array(billLineFormSchema).min(1, 'form.required')
+	lines: z.array(billLineFormSchema).min(1, 'form.required'),
+	charges: z
+		.array(billChargeFormSchema)
+		.max(10)
+		.refine((all) => all.every((c) => c.kind !== 'other' || c.label.trim() !== ''), {
+			message: 'purchase.errors.chargeLine'
+		}),
+	tcs_rupees: z.number().min(0).max(100_000_000)
 });
 
 export const paymentFormSchema = z

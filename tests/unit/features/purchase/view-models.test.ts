@@ -9,6 +9,8 @@ import {
 	activeTone,
 	ageingBands,
 	billLinesFromReceipt,
+	billTotals,
+	mismatchRows,
 	billRow,
 	billingTone,
 	challanOutstanding,
@@ -34,7 +36,6 @@ import {
 	receiptLinesFromOrder,
 	receiptRow,
 	reviewTone,
-	sumLines,
 	supplierFilterKeys,
 	supplierRow,
 	taxText,
@@ -281,6 +282,14 @@ describe('filters', () => {
 		expect(supplierFilterKeys('job-work')).toEqual(['job_worker_id']);
 		expect(supplierFilterKeys('materials')).toEqual([]);
 	});
+	it('sends the status and return-due filters Go takes (BFF 5bo)', () => {
+		expect(filtersToQuery('receipts', { status: 'failed' })).toMatchObject({ status: 'failed' });
+		expect(filtersToQuery('bills', { status: 'cancelled' })).toMatchObject({ status: 'cancelled' });
+		expect(filtersToQuery('job-work', { return_due: 'overdue' })).toMatchObject({
+			return_due: 'overdue'
+		});
+	});
+
 	it('the query keeps only the section keys, and an empty value is not sent', () => {
 		// "Complete your data" opens the active suppliers missing a licence their kind needs
 		expect(
@@ -384,14 +393,54 @@ describe('order and receipt lines', () => {
 		expect(value).toMatchObject({ strong: true });
 		expect(value?.value).toContain('1,400.00');
 	});
-	it('the sum of lines is paise-exact for rupee rates', () => {
-		expect(
-			sumLines([
-				{ qty: 3, rate_rupees: 10.1 },
-				{ qty: 2, rate_rupees: 0.07 }
-			])
-		).toBe(3 * 1010 + 2 * 7);
-		expect(sumLines([])).toBe(0);
+});
+
+describe("a bill's total rows", () => {
+	const paise = (value: unknown) =>
+		Math.round(Number(String(value).replace(/[^0-9.-]/g, '')) * 100);
+	/** every row above the total is a part of it */
+	const partsOf = (rows: ReturnType<typeof billTotals>, total: string) => {
+		const at = rows.findIndex((r) => r.label === total);
+		return {
+			sum: rows.slice(0, at).reduce((s, r) => s + paise(r.value), 0),
+			total: paise(rows[at]?.value)
+		};
+	};
+
+	it('add up to the bill total: charges and the discount are already inside the taxable value', () => {
+		const rows = billTotals({
+			discount_paise: 5000,
+			taxable_paise: 110000,
+			charges_taxable_paise: 10000,
+			charges_exempt_paise: 500,
+			cgst_paise: 9900,
+			sgst_paise: 9900,
+			igst_paise: 0,
+			tcs_paise: 100,
+			round_off_paise: -40,
+			total_paise: 130360,
+			paid_paise: 0,
+			debited_paise: 0,
+			outstanding_paise: 130360
+		} as Parameters<typeof billTotals>[0]);
+		expect(partsOf(rows, 'Bill total')).toEqual({ sum: 130360, total: 130360 });
+		expect(rows[0]?.label).toContain('after');
+		expect(rows[0]?.label).toContain('50.00');
+	});
+
+	it("add up to Go's total on a mismatch: the lines are already net of the discount", () => {
+		const rows = mismatchRows({
+			lines_taxable_paise: 100000,
+			discount_paise: 5000,
+			charges_taxable_paise: 10000,
+			charges_exempt_paise: 500,
+			tax_paise: 19800,
+			tcs_paise: 100,
+			round_off_paise: -40,
+			total_paise: 130360
+		});
+		expect(partsOf(rows, 'Total')).toEqual({ sum: 130360, total: 130360 });
+		expect(rows[0]?.label).toContain('50.00');
 	});
 });
 
@@ -421,7 +470,16 @@ describe('bill lines from a receipt', () => {
 		});
 		const lines = billLinesFromReceipt(g);
 		expect(lines).toEqual([
-			{ grn_id: U(9), grn_line_no: 1, label: 'GRN-4 · Syrup · batch B1', qty: 6, rate_rupees: 5 }
+			{
+				grn_id: U(9),
+				grn_line_no: 1,
+				label: 'GRN-4 · Syrup · batch B1',
+				qty: 6,
+				rate_rupees: 5,
+				trade_discount_pct: 0,
+				scheme_discount_rupees: 0,
+				cash_discount_pct: 0
+			}
 		]);
 	});
 	it('a line without a batch has no batch in its label', () => {

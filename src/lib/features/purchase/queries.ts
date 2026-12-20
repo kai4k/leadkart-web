@@ -17,6 +17,7 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
 	AdjustBody,
+	PurchaseBillDto,
 	ChallanReceiptBody,
 	Created,
 	CreditNoteBody,
@@ -273,7 +274,18 @@ export const supplierQuery = detail('supplier', api.getSupplier);
 export const materialQuery = detail('material', api.getMaterial);
 export const orderQuery = detail('order', api.getOrder);
 export const receiptQuery = settling('receipt', api.getReceipt);
-export const billQuery = detail('bill', api.getBill);
+/** A cancelled bill is read again until its receipts have their quantities back (`receipts_released`). */
+export const billQuery = (getId: () => string) =>
+	createSettlingQuery<PurchaseBillDto>({
+		getId,
+		queryKey: (id) => purchaseKeys.detail('bill', id),
+		read: api.getBill,
+		statusOf: (b) => (b.cancellation?.receipts_released ? 'released' : b.status),
+		isMoving: (b) => b?.cancellation?.receipts_released === false,
+		onSettle: (qc) => {
+			for (const queryKey of touches('bill')) void qc.invalidateQueries({ queryKey });
+		}
+	});
 export const paymentQuery = detail('payment', api.getPayment);
 export const debitNoteQuery = settling('debitNote', api.getDebitNote);
 export const challanQuery = detail('challan', api.getChallan);
@@ -332,7 +344,9 @@ export const unbilledReceiptsQuery = ofSupplier('of-supplier-receipts', api.list
 });
 /** A supplier's payables rows (what is owed, with how late): the overdue note of its credit reads them. */
 export const payablesOfSupplierQuery = ofSupplier('of-supplier-payables', api.listPayables);
-export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills);
+export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills, {
+	status: 'live'
+});
 
 /** The ledger of a supplier (bills, payments, returns), newest first. */
 export const supplierLedger = (
@@ -542,6 +556,14 @@ export const retryReceiptMutation = () =>
 		rereadOnError: true
 	});
 export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
+export const cancelBillMutation = () =>
+	changing(
+		'bill',
+		({ id, reason, commandId }: { id: string; reason: string; commandId: string }) =>
+			api.cancelBill(id, reason, commandId),
+		'Bill cancelled',
+		{ rereadOnError: true }
+	);
 export const acceptVarianceMutation = () =>
 	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
 /** A supplier payment and the id of its submit: a resend of the same submit carries the same one. */

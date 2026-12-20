@@ -20,6 +20,8 @@ import type {
 	AddBatchBody,
 	Batch,
 	BatchRegisterRow,
+	CorrectBatchBody,
+	CorrectProductBody,
 	CreateProductBody,
 	ListBatchRegisterParams,
 	ListMovementRegisterParams,
@@ -222,6 +224,15 @@ export const updateProductMutation = () =>
 		true
 	);
 
+/** A corrected medicine is written like an edited one; a correction is a repeatable command (`X-Command-Id`). */
+export const correctProductMutation = () =>
+	productWrite(
+		(v: { id: string; body: CorrectProductBody; commandId: string }) =>
+			api.correctProduct(v.id, v.body, v.commandId),
+		'Medicine corrected',
+		true
+	);
+
 export const deactivateProductMutation = () =>
 	productWrite((v: { id: string }) => api.deactivateProduct(v.id), 'Medicine made inactive', false);
 
@@ -284,6 +295,17 @@ export function fillBatchMutation() {
 			api.fillBatch(v.batchId, v.body),
 		invalidate: (v) => [keys.product(v.productId), keys.lists(), queryRoots.completeness],
 		successToast: 'Batch saved',
+		inlineErrors: true
+	});
+}
+
+/** A corrected batch changes its medicine's batches and ledger, and the registers that list it. */
+export function correctBatchMutation() {
+	return createResourceMutation({
+		fn: (v: { productId: string; batchId: string; body: CorrectBatchBody; commandId: string }) =>
+			api.correctBatch(v.batchId, v.body, v.commandId),
+		invalidate: (v) => [keys.product(v.productId), keys.lists()],
+		successToast: 'Batch corrected',
 		inlineErrors: true
 	});
 }

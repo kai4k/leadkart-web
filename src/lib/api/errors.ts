@@ -37,6 +37,8 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	/** 409 `duplicate_receipt`: the goods receipt that already books this delivery, `GRN-0007`. */
 	existing_number?: string;
 	/** 422 `invoice_total_mismatch`: the lines and their GST, and how far from the printed total is allowed. */
+	/** invoice_total_mismatch on a supplier bill: the parts of the total as Go computed them */
+	computed?: unknown;
 	computed_total_paise?: number;
 	tolerance_paise?: number;
 	/** 422 `export_too_large`, `report_too_large` (Go's `RowCapProblem`): the cap the file or report went over. */
@@ -185,6 +187,8 @@ export class ApiError extends Error {
 	retryAfterSeconds: number | undefined;
 	/** The words a code's copy names (`{slip}` of `cheque_on_open_slip`), read from the body; none for most codes. */
 	copyValues: Record<string, string> | undefined;
+	/** what Go computed, when a refusal carries the parts (parsed by the feature that shows them) */
+	computed?: unknown;
 	/** Tries left of a wrong second-factor code (`mfa_code_invalid`). */
 	attemptsLeft: number | undefined;
 
@@ -279,6 +283,7 @@ export class ApiError extends Error {
 		const left: unknown = body?.attempts_left;
 		if (Number.isSafeInteger(left)) err.attemptsLeft = left as number;
 		err.copyValues = copyValues;
+		err.computed = body?.computed;
 		// A 400 (tenant_scope_conflict, invalid_search_include) speaks the fixed copy too; Go's text
 		// stays in `ValidationError.detail`.
 		if (copy !== undefined) err.message = copy;

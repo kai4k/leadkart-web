@@ -2,7 +2,8 @@
 	/**
 	 * The batches of a medicine as a table. `fefo` is the order stock is sold in (the soonest last sale day first, only
 	 * batches that hold sellable stock); `all` is every live batch, with those past their last sale day on request. A
-	 * row's menu changes that batch's stock, fills what an import left out (fill-only) or opens its ledger. Quantities
+	 * row's menu changes that batch's stock, fills what an import left out (fill-only), corrects a typing mistake before
+	 * its first use, or opens its ledger. Quantities
 	 * are Go's; nothing is summed here.
 	 */
 	import { page } from '$app/state';
@@ -13,11 +14,18 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
-	import { ArrowLeftRight, ClipboardCheck, Layers, ScrollText } from '#lib/icons/index.ts';
+	import { ArrowLeftRight, ClipboardCheck, Edit, Layers, ScrollText } from '#lib/icons/index.ts';
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
-	import { batchFillable, batchName, batchStatus, movementOptions } from '../view-models';
+	import {
+		batchCorrectable,
+		batchFillable,
+		batchName,
+		batchStatus,
+		movementOptions
+	} from '../view-models';
+	import CorrectBatchSheet from './CorrectBatchSheet.svelte';
 	import FillBatchSheet from './FillBatchSheet.svelte';
 	import LedgerTable from './LedgerTable.svelte';
 	import MoveStockDialog from './MoveStockDialog.svelte';
@@ -43,6 +51,8 @@
 	let movingOpen = $state(false);
 	let filling = $state<Batch>();
 	let fillingOpen = $state(false);
+	let correcting = $state<Batch>();
+	let correctingOpen = $state(false);
 	let history = $state<Batch>();
 	let historyOpen = $state(false);
 	const ledger = batchLedger(
@@ -76,6 +86,19 @@
 							onSelect: () => {
 								filling = batch;
 								fillingOpen = true;
+							}
+						}
+					]
+				: []),
+			...(canManage && batchCorrectable(batch)
+				? [
+						{
+							id: 'correct',
+							label: 'Correct details',
+							icon: Edit,
+							onSelect: () => {
+								correcting = batch;
+								correctingOpen = true;
 							}
 						}
 					]
@@ -181,6 +204,15 @@
 		onOpenChange={(o) => (fillingOpen = o)}
 		productId={product.id}
 		batch={filling}
+	/>
+{/if}
+
+{#if correcting}
+	<CorrectBatchSheet
+		bind:open={correctingOpen}
+		onOpenChange={(o) => (correctingOpen = o)}
+		productId={product.id}
+		batch={correcting}
 	/>
 {/if}
 

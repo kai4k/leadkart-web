@@ -18,7 +18,14 @@
 		productQuery,
 		reactivateProductMutation
 	} from '../queries';
-	import { productFacts, productMeta, productStatus, stockFigures } from '../view-models';
+	import {
+		productCorrectable,
+		productFacts,
+		productMeta,
+		productStatus,
+		stockFigures
+	} from '../view-models';
+	import CorrectProductSheet from './CorrectProductSheet.svelte';
 	import AddBatchSheet from './AddBatchSheet.svelte';
 	import BatchesSection from './BatchesSection.svelte';
 	import LedgerTable from './LedgerTable.svelte';
@@ -44,6 +51,7 @@
 
 	const edit = createDialogState();
 	const addBatch = createDialogState();
+	const correct = createDialogState();
 	const deactivateDialog = createDialogState();
 	const deactivate = deactivateProductMutation();
 	const reactivate = reactivateProductMutation();
@@ -123,6 +131,9 @@
 			{/if}
 			<div class="flex items-center gap-2">
 				{#if canEdit}
+					{#if productCorrectable(product)}
+						<Button variant="ghost" onclick={() => correct.show()}>Correct details</Button>
+					{/if}
 					<Button variant="secondary" onclick={() => edit.show()}>Edit</Button>
 				{/if}
 				{#if canStock && product.is_active}
@@ -134,6 +145,7 @@
 		{/snippet}
 
 		<ProductEditSheet bind:open={edit.open} onOpenChange={edit.onOpenChange} {product} />
+		<CorrectProductSheet bind:open={correct.open} onOpenChange={correct.onOpenChange} {product} />
 		<AddBatchSheet bind:open={addBatch.open} onOpenChange={addBatch.onOpenChange} {product} />
 		<ConfirmDialog
 			bind:open={deactivateDialog.open}

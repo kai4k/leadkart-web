@@ -24,13 +24,18 @@
 	};
 	/** What the shared fields read and write: a form whose values include the update form's. */
 	export type ProductFormLike = { values: UpdateProductForm; errors: FieldErrors };
+	/** The dosage form, pack size and HSN code alone, as a correction also edits them. */
+	export type IdentityFormLike = {
+		values: Pick<UpdateProductForm, 'dosage_form' | 'pack_size' | 'hsn_code'>;
+		errors: FieldErrors;
+	};
 	/** Which of the dosage form, pack size and HSN code the form asks for. */
 	export type IdentityAsk = { dosage_form: boolean; pack_size: boolean; hsn_code: boolean };
 
 	export { identityFields, productFields };
 </script>
 
-{#snippet identityFields(form: ProductFormLike, ask: IdentityAsk, required: boolean)}
+{#snippet identityFields(form: IdentityFormLike, ask: IdentityAsk, required: boolean)}
 	{#if ask.dosage_form}
 		<TextField
 			label="Dosage form"
@@ -139,6 +144,17 @@
 		error={form.errors.storage_condition}
 		maxlength={200}
 		placeholder="Store below 25 C, away from light"
+	/>
+	<Select
+		label="Own brand"
+		name="own_brand"
+		bind:value={form.values.own_brand}
+		options={[
+			{ value: 'yes', label: 'Yes, sold under our own brand' },
+			{ value: 'no', label: 'No' }
+		]}
+		placeholder="Not said"
+		error={form.errors.own_brand}
 	/>
 	<Select
 		label="Category"

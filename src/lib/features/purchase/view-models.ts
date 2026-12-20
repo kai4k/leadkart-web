@@ -19,11 +19,12 @@ import type {
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
 import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
+import type { PurchaseBillComputedParts } from '#lib/api/generated/index.ts';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
-import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import {
 	returnTakesStock,
@@ -31,6 +32,7 @@ import {
 	type PurchaseBillDto,
 	type Ageing,
 	type BillBody,
+	type BillChargeForm,
 	type BillLineForm,
 	type ChallanBody,
 	type ChallanReceiptBody,
@@ -302,8 +304,32 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 		},
 		supplierFilter
 	],
-	receipts: [{ key: 'to_bill', label: 'Waiting to be billed', kind: 'flag' }, supplierFilter],
-	bills: [supplierFilter],
+	receipts: [
+		{ key: 'to_bill', label: 'Waiting to be billed', kind: 'flag' },
+		{
+			key: 'status',
+			label: 'Status',
+			kind: 'options',
+			options: [
+				{ value: 'pending', label: 'Pending' },
+				{ value: 'received', label: 'Received' },
+				{ value: 'failed', label: 'Failed' }
+			]
+		},
+		supplierFilter
+	],
+	bills: [
+		{
+			key: 'status',
+			label: 'Status',
+			kind: 'options',
+			options: [
+				{ value: 'live', label: 'Not cancelled' },
+				{ value: 'cancelled', label: 'Cancelled' }
+			]
+		},
+		supplierFilter
+	],
 	payables: [
 		{
 			key: 'bucket',
@@ -333,7 +359,16 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 	reorder: [],
 	'job-work': [
 		{ key: 'open', label: 'Still out with the worker', kind: 'flag' },
-		{ key: 'job_worker_id', label: 'Job worker', kind: 'supplier' }
+		{ key: 'job_worker_id', label: 'Job worker', kind: 'supplier' },
+		{
+			key: 'return_due',
+			label: 'Return due',
+			kind: 'options',
+			options: [
+				{ value: 'soon', label: 'Within 30 days' },
+				{ value: 'overdue', label: 'Overdue' }
+			]
+		}
 	]
 };
 
@@ -440,6 +475,16 @@ export function owingTone(b: { outstanding_paise: number }, daysPastDue?: number
 		};
 	return { label: 'To pay', variant: 'info' };
 }
+
+/** A bill's pill: cancelled outranks a held rate, which outranks what is owing. A cancelled bill owes nothing. */
+export const billTone = (b: {
+	status: 'live' | 'cancelled';
+	review: string;
+	outstanding_paise: number;
+}): Tone => {
+	if (b.status === 'cancelled') return { label: 'Cancelled', variant: 'neutral' };
+	return b.review === 'needs_review' ? reviewTone(b.review) : owingTone(b);
+};
 
 // ── What the company owed a supplier before LeadKart (lane OA) ──────
 
@@ -677,7 +722,8 @@ export const billRow = (b: BillRow): PurchaseRowVm => ({
 	sub: join(`Invoice ${b.invoice_no}`, `due ${formatDate(b.due_on)}`),
 	meta: formatDate(b.bill_date),
 	amount: formatMoney(b.outstanding_paise),
-	badge: b.review === 'needs_review' ? reviewTone(b.review) : owingTone(b)
+	badge: billTone(b),
+	...(b.status === 'cancelled' ? { struck: true as const } : {})
 });
 
 export const payableRow = (b: PayableRow): PurchaseRowVm => ({
@@ -836,11 +882,6 @@ export const orderPrintFooter = (
 	];
 };
 
-const lineAmount = (qtyValue: number, ratePaise: number): number => qtyValue * ratePaise;
-
-export const sumLines = (lines: ReadonlyArray<{ qty: number; rate_rupees: number }>): number =>
-	lines.reduce((s, l) => s + lineAmount(l.qty, rupeesToPaise(l.rate_rupees)), 0);
-
 /** Days a bill is overdue by its due date, for the detail (negative = days left). */
 export function dueNote(dueOn: string, outstanding: number, today: Date = new Date()): string {
 	if (outstanding <= 0) return 'Paid';
@@ -921,9 +962,91 @@ export function billLinesFromReceipt(g: GoodsReceipt): BillLineForm[] {
 			grn_line_no: l.line_no,
 			label: `${g.number} · ${l.description}${l.batch_number ? ` · batch ${l.batch_number}` : ''}`,
 			qty: l.received_qty - l.billed_qty,
-			rate_rupees: paiseToRupees(l.rate_paise)
+			rate_rupees: paiseToRupees(l.rate_paise),
+			trade_discount_pct: 0,
+			scheme_discount_rupees: 0,
+			cash_discount_pct: 0
 		}));
 }
+
+export const BILL_CHARGE_LABEL: Record<BillChargeForm['kind'], string> = {
+	freight: 'Freight',
+	packing: 'Packing',
+	insurance: 'Insurance',
+	other: 'Other charge'
+};
+
+/** The discount is already off the amount it stands beside, so it is said in that row's name, never as a row to add. */
+const afterDiscount = (label: string, paise: number) =>
+	paise ? `${label}, after ${formatMoney(paise)} discount` : label;
+
+/**
+ * A bill's totals as Go worked them: the rows above "Bill total" add up to it. Charges with GST are inside the taxable
+ * value (the charges table lists them); charges without GST, TCS and round off show only when there is one.
+ */
+export function billTotals(b: PurchaseBillDto): DescriptionItem[] {
+	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
+	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
+	return [
+		row(afterDiscount('Taxable value', b.discount_paise), b.taxable_paise),
+		...(b.igst_paise > 0
+			? [row('IGST', b.igst_paise)]
+			: [row('CGST', b.cgst_paise), row('SGST', b.sgst_paise)]),
+		...some('Charges without GST', b.charges_exempt_paise),
+		...some('TCS', b.tcs_paise),
+		...some('Round off', b.round_off_paise ?? 0),
+		row('Bill total', b.total_paise),
+		row('Paid', b.paid_paise),
+		row('Returned', b.debited_paise),
+		row('Still owing', b.outstanding_paise)
+	];
+}
+
+type ComputedParts = z.infer<typeof PurchaseBillComputedParts>;
+
+const COMPUTED_KEYS = [
+	'lines_taxable_paise',
+	'discount_paise',
+	'charges_taxable_paise',
+	'charges_exempt_paise',
+	'tax_paise',
+	'tcs_paise',
+	'round_off_paise',
+	'total_paise'
+] as const;
+
+const isComputedParts = (v: unknown): v is ComputedParts =>
+	typeof v === 'object' &&
+	v !== null &&
+	COMPUTED_KEYS.every((k) => Number.isInteger((v as Record<string, unknown>)[k]));
+
+/**
+ * The parts of the total Go computed, from an `invoice_total_mismatch`, so the wrong figure can be found; empty when the
+ * refusal carries none.
+ */
+export function mismatchRows(computed: unknown): DescriptionItem[] {
+	// no operation returns this schema, so no tag module carries it: the shape is checked here, the names come from its type
+	if (!isComputedParts(computed)) return [];
+	const c = computed;
+	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
+	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
+	return [
+		row(afterDiscount('Lines', c.discount_paise), c.lines_taxable_paise),
+		...some('Charges with GST', c.charges_taxable_paise),
+		row('GST', c.tax_paise),
+		...some('Charges without GST', c.charges_exempt_paise),
+		...some('TCS', c.tcs_paise),
+		...some('Round off', c.round_off_paise),
+		row('Total', c.total_paise)
+	];
+}
+
+export const newBillCharge = (): BillChargeForm => ({
+	kind: 'freight',
+	label: '',
+	amount_rupees: 0,
+	gst_rate_slab: ''
+});
 
 export const paymentFormInitial = (supplierId = ''): PaymentForm => ({
 	supplier_id: supplierId,
@@ -991,6 +1114,10 @@ export const toReceiptBody = (f: Form<typeof receiptFormSchema>): ReceiptBody =>
 	}))
 });
 
+/** An optional figure of Go's body: left out when nothing was typed. */
+const given = <K extends string>(key: K, value: number) =>
+	(value > 0 ? { [key]: value } : {}) as Partial<Record<K, number>>;
+
 export const toBillBody = (f: Form<typeof billFormSchema>): BillBody => ({
 	supplier_id: f.supplier_id,
 	invoice_no: f.invoice_no,
@@ -1001,8 +1128,22 @@ export const toBillBody = (f: Form<typeof billFormSchema>): BillBody => ({
 		grn_id: l.grn_id,
 		grn_line_no: l.grn_line_no,
 		qty: l.qty,
-		rate_paise: rupeesToPaise(l.rate_rupees)
-	}))
+		rate_paise: rupeesToPaise(l.rate_rupees),
+		...given('trade_discount_bps', percentToBps(l.trade_discount_pct)),
+		...given('scheme_discount_paise', rupeesToPaise(l.scheme_discount_rupees)),
+		...given('cash_discount_bps', percentToBps(l.cash_discount_pct))
+	})),
+	...(f.charges.length
+		? {
+				charges: f.charges.map((c) => ({
+					kind: c.kind,
+					label: blank(c.label),
+					amount_paise: rupeesToPaise(c.amount_rupees),
+					gst_rate_bps: slabFromText(c.gst_rate_slab) ?? null
+				}))
+			}
+		: {}),
+	...given('tcs_paise', rupeesToPaise(f.tcs_rupees))
 });
 
 export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
@@ -1040,7 +1181,7 @@ export const billLineChoices = (
 ): Array<{ value: string; label: string; qty: number; ratePaise: number }> =>
 	b.lines.map((l, i) => ({
 		value: String(i + 1),
-		label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}`,
+		label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}${l.discount_paise ? ` · ${formatMoney(l.taxable_paise)} after discount` : ''}`,
 		qty: l.qty,
 		ratePaise: l.rate_paise
 	}));
