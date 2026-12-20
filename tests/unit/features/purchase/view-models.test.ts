@@ -68,6 +68,7 @@ import {
 	fake,
 	fakeChallan,
 	fakeGoodsReceipt,
+	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchaseSupplier
@@ -408,21 +409,23 @@ describe("a bill's total rows", () => {
 	};
 
 	it('add up to the bill total: charges and the discount are already inside the taxable value', () => {
-		const rows = billTotals({
-			discount_paise: 5000,
-			taxable_paise: 110000,
-			charges_taxable_paise: 10000,
-			charges_exempt_paise: 500,
-			cgst_paise: 9900,
-			sgst_paise: 9900,
-			igst_paise: 0,
-			tcs_paise: 100,
-			round_off_paise: -40,
-			total_paise: 130360,
-			paid_paise: 0,
-			debited_paise: 0,
-			outstanding_paise: 130360
-		} as Parameters<typeof billTotals>[0]);
+		const rows = billTotals(
+			fakePurchaseBill({
+				discount_paise: 5000,
+				taxable_paise: 110000,
+				charges_taxable_paise: 10000,
+				charges_exempt_paise: 500,
+				cgst_paise: 9900,
+				sgst_paise: 9900,
+				igst_paise: 0,
+				tcs_paise: 100,
+				round_off_paise: -40,
+				total_paise: 130360,
+				paid_paise: 0,
+				debited_paise: 0,
+				outstanding_paise: 130360
+			})
+		);
 		expect(partsOf(rows, 'Bill total')).toEqual({ sum: 130360, total: 130360 });
 		expect(rows[0]?.label).toContain('after');
 		expect(rows[0]?.label).toContain('50.00');

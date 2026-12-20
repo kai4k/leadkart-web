@@ -59,6 +59,7 @@ import {
 	fakePurchaseSupplier
 } from '../../../support/fake/vitest.ts';
 import {
+	PurchaseBillCharge,
 	PurchaseCreditApplication,
 	PurchaseAgeing,
 	PurchaseBalances,
@@ -260,7 +261,7 @@ describe('supplier bill', () => {
 			charges_exempt_paise: 22500,
 			tcs_paise: 100,
 			charges: [
-				{
+				fake(PurchaseBillCharge, {
 					kind: 'freight',
 					label: '',
 					amount_paise: 50000,
@@ -268,8 +269,8 @@ describe('supplier bill', () => {
 					cgst_paise: 4500,
 					sgst_paise: 4500,
 					igst_paise: 0
-				},
-				{
+				}),
+				fake(PurchaseBillCharge, {
 					kind: 'other',
 					label: 'Loading',
 					amount_paise: 22500,
@@ -277,7 +278,7 @@ describe('supplier bill', () => {
 					cgst_paise: 0,
 					sgst_paise: 0,
 					igst_paise: 0
-				}
+				})
 			]
 		});
 		const root = mountIn(BillDetail, { id: ID });
