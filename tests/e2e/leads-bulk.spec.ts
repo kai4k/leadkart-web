@@ -141,6 +141,7 @@ test.describe('Leads: bulk changes', () => {
 		const dialog = page.getByRole('dialog', { name: 'Change stage' });
 		await dialog.getByLabel('Stage').selectOption('interested');
 		await dialog.getByRole('button', { name: 'Change stage' }).click();
+		await expect(page.getByText('2 changed')).toBeVisible();
 		const [call] = await posts('/api/v1/crm/leads/stage-changes');
 		expect(JSON.parse(call!.body)).toEqual({ lead_ids: [U(1), U(3)], stage: 'interested' });
 	});
