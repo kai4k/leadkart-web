@@ -56,6 +56,8 @@ export interface RequestOptions {
 	maxDownloadMs?: number;
 	/** `getFile` only: cap on the body's size in bytes (default `DOWNLOAD_MAX_BYTES`; Infinity = none). */
 	maxDownloadBytes?: number;
+	/** A read for a person who is not signed in: no cookie goes, so the BFF reads and renews no session for it. */
+	anonymous?: boolean;
 	/** A read made by a page's load (`first-screen.ts`), not by the committed page: reads only. */
 	via?: LoadTransport;
 }
@@ -228,7 +230,7 @@ async function send(
 			{
 				method,
 				headers,
-				credentials: 'same-origin',
+				credentials: opts.anonymous ? 'omit' : 'same-origin',
 				body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
 				signal
 			}

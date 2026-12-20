@@ -11,6 +11,7 @@ import { LoginRequest } from './contract/schema/LoginRequest';
 import { LoginResponse } from './contract/schema/LoginResponse';
 import { CompanyOptionDto } from './contract/schema/CompanyOptionDto';
 import { ErrorResponse } from './contract/schema/ErrorResponse';
+import { CaptchaChallenge } from './contract/schema/CaptchaChallenge';
 import { CompanyChoiceListRequest } from './contract/schema/CompanyChoiceListRequest';
 import { CompanyChoiceListResponse } from './contract/schema/CompanyChoiceListResponse';
 import { CompanyChoiceRequest } from './contract/schema/CompanyChoiceRequest';
@@ -503,8 +504,10 @@ import { PurchaseBillLineRequest } from './contract/schema/PurchaseBillLineReque
 import { PurchaseBillChargeRequest } from './contract/schema/PurchaseBillChargeRequest';
 import { PurchaseBillRequest } from './contract/schema/PurchaseBillRequest';
 import { PurchaseBillPage } from './contract/schema/PurchaseBillPage';
+import { PurchaseBillPreviewRequest } from './contract/schema/PurchaseBillPreviewRequest';
 import { PurchaseBillLine } from './contract/schema/PurchaseBillLine';
 import { PurchaseBillCharge } from './contract/schema/PurchaseBillCharge';
+import { PurchaseBillPreview } from './contract/schema/PurchaseBillPreview';
 import { PurchaseBill } from './contract/schema/PurchaseBill';
 import { PurchaseApplicationLine } from './contract/schema/PurchaseApplicationLine';
 import { PurchasePaymentRequest } from './contract/schema/PurchasePaymentRequest';
@@ -571,6 +574,7 @@ export {
 	LoginResponse,
 	CompanyOptionDto,
 	ErrorResponse,
+	CaptchaChallenge,
 	CompanyChoiceListRequest,
 	CompanyChoiceListResponse,
 	CompanyChoiceRequest,
@@ -1063,8 +1067,10 @@ export {
 	PurchaseBillChargeRequest,
 	PurchaseBillRequest,
 	PurchaseBillPage,
+	PurchaseBillPreviewRequest,
 	PurchaseBillLine,
 	PurchaseBillCharge,
+	PurchaseBillPreview,
 	PurchaseBill,
 	PurchaseApplicationLine,
 	PurchasePaymentRequest,
@@ -1132,6 +1138,7 @@ export const schemas = {
 	LoginResponse,
 	CompanyOptionDto,
 	ErrorResponse,
+	CaptchaChallenge,
 	CompanyChoiceListRequest,
 	CompanyChoiceListResponse,
 	CompanyChoiceRequest,
@@ -1624,8 +1631,10 @@ export const schemas = {
 	PurchaseBillChargeRequest,
 	PurchaseBillRequest,
 	PurchaseBillPage,
+	PurchaseBillPreviewRequest,
 	PurchaseBillLine,
 	PurchaseBillCharge,
+	PurchaseBillPreview,
 	PurchaseBill,
 	PurchaseApplicationLine,
 	PurchasePaymentRequest,
@@ -2024,6 +2033,16 @@ The three extensions are on &#x60;ErrorResponse&#x60; (every error answer refere
 				schema: ErrorResponse
 			},
 			{
+				status: 422,
+				description: `Only when the deployment requires the captcha (ADR 0093). &#x60;captcha_required&#x60;: no
+&#x60;captcha&#x60; was sent. &#x60;captcha_invalid&#x60;: it is wrong, expired (5 minutes) or already
+used; fetch a new challenge. Checked before the password and before the account is
+looked up, so it says nothing about any account; no attempt is counted. &#x60;errors&#x60;
+marks the field: &#x60;{&quot;captcha&quot;: [&quot;&lt;code&gt;&quot;]}&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
 				status: 423,
 				description: `Account locked after [person.MaxFailedLogins] consecutive
 failed login attempts within [person.LockoutWindow] per
@@ -2069,6 +2088,51 @@ wait that runs out, or the line that is full, answers this. Nothing was done and
 nothing was counted; retry after &#x60;Retry-After&#x60; seconds. Every login branch (real
 account, unknown email, locked account) answers this the same way.
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/auth/login/challenges',
+		alias: 'getApiv1authloginchallenges',
+		description: `Public. An ALTCHA v2 proof-of-work challenge (self-hosted, no third party), signed by the
+server, valid for 5 minutes and for one sign-in (ADR 0093). The body is exactly what the
+ALTCHA widget reads (camelCase). Solve it and send the widget&#x27;s payload as &#x60;captcha&#x60; to
+&#x60;POST /api/v1/auth/login&#x60;. Served whenever a key is configured, whether or not sign-in
+requires it. Limited per client address (120 a minute, bursts of 60). Never cached.
+`,
+		requestFormat: 'json',
+		response: CaptchaChallenge,
+		errors: [
+			{
+				status: 404,
+				description: `captcha_not_configured: this deployment has no captcha key.`,
+				schema: z.void()
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -26260,6 +26324,103 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/bill-previews',
+		alias: 'postApiv1purchasebillPreviews',
+		description: `Computes the totals and per-line amounts of a bill exactly as entering it would, and changes nothing:
+no bill, no number, no receipt update, no event (the request is in the activity trail like every
+write). Takes the body of &#x60;POST /api/v1/purchase/bills&#x60;; &#x60;invoice_no&#x60; and &#x60;bill_date&#x60; are not read.
+A line without &#x60;grn_id&#x60;, &#x60;grn_line_no&#x60; or a &#x60;qty&#x60; of at least 1 is left out, as is a charge without
+&#x60;kind&#x60; or &#x60;amount_paise&#x60; and an &#x60;other&#x60; charge without &#x60;label&#x60;; TCS counts only once a line is in.
+With no complete line every amount of the lines is zero. &#x60;lines&#x60; come back in the order the bill
+would store them (by receipt). An invoice total outside the tolerance is reported, not refused.
+Not judged here: over-billing, a duplicate supplier invoice, the rate variance review.
+Gate &#x60;purchase.bills.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: PurchaseBillPreviewRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseBillPreview,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;receipt_not_received&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `As entering the bill: &#x60;invalid_bill&#x60;, &#x60;validation_failed&#x60; (&#x60;tcs_too_high&#x60;, &#x60;errors.&lt;field&gt;: [invalid_id]&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]

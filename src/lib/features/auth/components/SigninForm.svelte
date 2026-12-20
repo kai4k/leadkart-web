@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import type { ActionResult } from '$app/forms';
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
@@ -10,6 +10,7 @@
 	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { Clock } from '#lib/icons/index.ts';
 	import { createActionWait, type WaitExtras } from '../action-wait.svelte.ts';
+	import { createSignInCaptcha } from '../signin-captcha.svelte.ts';
 	import type { ActionData } from '../../../../routes/(auth)/signin/$types';
 	import SuspendedCard, { type Suspension } from './SuspendedCard.svelte';
 
@@ -46,11 +47,19 @@
 	]);
 	let dismissed = $state(false);
 
+	const captcha = createSignInCaptcha();
+	onDestroy(() => captcha.dispose());
+
 	// the action's answer, typed with the extras it may carry (`failForm`'s third argument): no cast to read them
 	const answer = $derived<
 		ActionFormResult<WaitExtras & { attemptsLeft: number }> | null | undefined
-	>(form);
+	>(captcha.explain(form));
 	const wait = createActionWait(() => answer);
+
+	async function addCaptcha(formData: FormData) {
+		const { payload } = await captcha.take();
+		if (payload) formData.set('captcha', payload);
+	}
 
 	/** After the page applied the result: a lockout starts (or restarts) the countdown, any other result ends it. */
 	function onResult(result: ActionResult) {
@@ -59,7 +68,9 @@
 		dismissed = false;
 		// A sign-in changes the person the browser holds: the other tabs reload instead of collecting 409s.
 		announceSessionChange(result);
-		wait.restart(result.type === 'failure' ? result.data : null);
+		// the challenge went with this try: the next one needs its own
+		if (result.type !== 'redirect') captcha.renew();
+		wait.restart(result.type === 'failure' ? captcha.explain(result.data) : null);
 	}
 
 	// A wrong password carries the tries left before the lockout (Go: `attempts_left`, 9..1, never 0).
@@ -124,6 +135,8 @@
 			submitDisabled={wait.blocks}
 			bannerValues={{ seconds: wait.remaining, attempts: attemptsLeft }}
 			{onResult}
+			prepare={addCaptcha}
+			onEngage={captcha.prepare}
 		>
 			{#snippet children({ fieldError, value })}
 				<TextField
@@ -144,5 +157,10 @@
 				/>
 			{/snippet}
 		</ActionForm>
+		<div role="status" class="contents">
+			{#if captcha.waiting}<p class="caption text-muted-foreground">
+					{$_('auth.signin.checking')}
+				</p>{/if}
+		</div>
 	</AuthCard>
 {/if}

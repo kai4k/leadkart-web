@@ -165,6 +165,21 @@ export interface paths {
 					};
 				};
 				/**
+				 * @description Only when the deployment requires the captcha (ADR 0093). `captcha_required`: no
+				 *     `captcha` was sent. `captcha_invalid`: it is wrong, expired (5 minutes) or already
+				 *     used; fetch a new challenge. Checked before the password and before the account is
+				 *     looked up, so it says nothing about any account; no attempt is counted. `errors`
+				 *     marks the field: `{"captcha": ["<code>"]}`.
+				 */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
 				 * @description Account locked after [person.MaxFailedLogins] consecutive
 				 *     failed login attempts within [person.LockoutWindow] per
 				 *     NIST 800-63B §5.2.2 + ADR 0053. Retry-After header carries
@@ -212,6 +227,61 @@ export interface paths {
 				503: components['responses']['ServiceBusy'];
 			};
 		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/login/challenges': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a sign-in captcha to solve
+		 * @description Public. An ALTCHA v2 proof-of-work challenge (self-hosted, no third party), signed by the
+		 *     server, valid for 5 minutes and for one sign-in (ADR 0093). The body is exactly what the
+		 *     ALTCHA widget reads (camelCase). Solve it and send the widget's payload as `captcha` to
+		 *     `POST /api/v1/auth/login`. Served whenever a key is configured, whether or not sign-in
+		 *     requires it. Limited per client address (120 a minute, bursts of 60). Never cached.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The challenge. */
+				200: {
+					headers: {
+						'Cache-Control'?: 'no-store';
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CaptchaChallenge'];
+					};
+				};
+				/** @description captcha_not_configured: this deployment has no captcha key. */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -44283,6 +44353,158 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/bill-previews': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Total an unsaved bill
+		 * @description Computes the totals and per-line amounts of a bill exactly as entering it would, and changes nothing:
+		 *     no bill, no number, no receipt update, no event (the request is in the activity trail like every
+		 *     write). Takes the body of `POST /api/v1/purchase/bills`; `invoice_no` and `bill_date` are not read.
+		 *     A line without `grn_id`, `grn_line_no` or a `qty` of at least 1 is left out, as is a charge without
+		 *     `kind` or `amount_paise` and an `other` charge without `label`; TCS counts only once a line is in.
+		 *     With no complete line every amount of the lines is zero. `lines` come back in the order the bill
+		 *     would store them (by receipt). An invoice total outside the tolerance is reported, not refused.
+		 *     Not judged here: over-billing, a duplicate supplier invoice, the rate variance review.
+		 *     Gate `purchase.bills.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PurchaseBillPreviewRequest'];
+				};
+			};
+			responses: {
+				/** @description The amounts the bill would store */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseBillPreview'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `receipt_not_received` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description As entering the bill: `invalid_bill`, `validation_failed` (`tcs_too_high`, `errors.<field>: [invalid_id]`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/bills/{billId}': {
 		parameters: {
 			query?: never;
@@ -50633,6 +50855,25 @@ export interface components {
 			active?: boolean;
 			reason: string;
 		};
+		/** @description An ALTCHA v2 challenge; pass it to the widget unchanged. */
+		CaptchaChallenge: {
+			parameters: {
+				/** @enum {string} */
+				algorithm: 'PBKDF2/SHA-256';
+				nonce: string;
+				salt: string;
+				cost: number;
+				keyLength: number;
+				keyPrefix: string;
+				keySignature: string;
+				/**
+				 * Format: int64
+				 * @description Unix seconds.
+				 */
+				expiresAt: number;
+			};
+			signature: string;
+		};
 		LoginRequest: {
 			/** Format: email */
 			email: string;
@@ -50640,6 +50881,8 @@ export interface components {
 			password: string;
 			/** @description Optional. When empty, derived from User-Agent → RemoteAddr → "Unknown device". */
 			device_label?: string;
+			/** @description The ALTCHA widget's payload (base64 JSON) for a challenge from GET /api/v1/auth/login/challenges. Needed only when the deployment requires the captcha (ADR 0093). */
+			captcha?: string;
 		};
 		LoginResponse: {
 			access_token: string;
@@ -57960,6 +58203,98 @@ export interface components {
 			sgst_paise: number;
 			/** Format: int64 */
 			igst_paise: number;
+		};
+		/** @description PurchaseBillRequest, half filled: only `supplier_id` is needed */
+		PurchaseBillPreviewRequest: {
+			/** Format: uuid */
+			supplier_id: string;
+			/** @description Not read */
+			invoice_no?: string;
+			/** @description Not read */
+			bill_date?: string;
+			/** @default true */
+			itc_eligible: boolean;
+			/**
+			 * Format: int64
+			 * @description The supplier's printed total; with it, `round_off_paise` and `invoice_total_within_tolerance` are worked out
+			 */
+			invoice_total_paise?: number | null;
+			/** @description At most 200 complete lines; lines left out do not count */
+			lines?: {
+				grn_id?: string;
+				grn_line_no?: number;
+				/** Format: int64 */
+				qty?: number;
+				/**
+				 * Format: int64
+				 * @description Absent takes the receipt's rate
+				 */
+				rate_paise?: number | null;
+				trade_discount_bps?: number;
+				/** Format: int64 */
+				scheme_discount_paise?: number;
+				cash_discount_bps?: number;
+			}[];
+			/** @description At most 10 complete charges; charges left out do not count */
+			charges?: {
+				/** @enum {string} */
+				kind?: '' | 'freight' | 'packing' | 'insurance' | 'other';
+				label?: string;
+				/** Format: int64 */
+				amount_paise?: number;
+				gst_rate_bps?: number | null;
+			}[];
+			/**
+			 * Format: int64
+			 * @default 0
+			 */
+			tcs_paise: number;
+		};
+		/** @description The amounts as `PurchaseBill` would hold them */
+		PurchaseBillPreview: {
+			itc_eligible: boolean;
+			supplier_state: string;
+			company_state: string;
+			lines: components['schemas']['PurchaseBillLine'][];
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/**
+			 * Format: int64
+			 * @description Invoice total less computed total; 0 without an invoice total or outside the tolerance
+			 */
+			round_off_paise: number;
+			charges: components['schemas']['PurchaseBillCharge'][];
+			/** Format: int64 */
+			discount_paise: number;
+			/**
+			 * Format: int64
+			 * @description Already inside taxable_paise
+			 */
+			charges_taxable_paise: number;
+			/** Format: int64 */
+			charges_exempt_paise: number;
+			/** Format: int64 */
+			tcs_paise: number;
+			/**
+			 * Format: int64
+			 * @description The invoice total when it is within the tolerance, otherwise computed_total_paise
+			 */
+			total_paise: number;
+			/**
+			 * Format: int64
+			 * @description The total before round-off
+			 */
+			computed_total_paise: number;
+			/** Format: int64 */
+			invoice_total_tolerance_paise: number;
+			/** @description Absent without an invoice total; false is a bill that entering would refuse (422 `invoice_total_mismatch`) */
+			invoice_total_within_tolerance?: boolean;
 		};
 		PurchaseBill: {
 			/** Format: uuid */

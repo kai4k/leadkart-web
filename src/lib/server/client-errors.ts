@@ -21,6 +21,7 @@ import { readBodyCapped } from './body-limits.ts';
 import { validClientAddress } from './client-address.ts';
 import { jsonError } from './http.ts';
 import { log } from './log.ts';
+import { sameOriginSite } from './same-origin.ts';
 
 export const CLIENT_REPORTS_PER_MINUTE = 30;
 /** Every client together: a flood from many addresses still writes at most this many lines a minute. */
@@ -165,9 +166,7 @@ export function clientReportWait(event: Pick<RequestEvent, 'getClientAddress'>):
  */
 export function sameOriginReport(event: Pick<RequestEvent, 'request' | 'url'>): Response | null {
 	const { headers } = event.request;
-	const site = headers.get('sec-fetch-site');
-	const sameOrigin =
-		site !== null ? site === 'same-origin' : headers.get('origin') === event.url.origin;
+	const sameOrigin = sameOriginSite(headers) ?? headers.get('origin') === event.url.origin;
 	if (!sameOrigin) return jsonError(403, 'cross_origin', 'Error reports come from the app itself');
 	const type = headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
 	if (type !== 'application/json') {

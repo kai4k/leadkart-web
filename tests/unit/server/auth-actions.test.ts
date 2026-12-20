@@ -93,6 +93,30 @@ describe('signin action', () => {
 		expect(r.data.retryAfterSeconds).toBe(90);
 	});
 
+	it('sends the captcha solution to Go when the form carries one, and no field when it does not', async () => {
+		const go = stubFetch(() => Promise.resolve(goError(401, 'invalid_credentials')));
+		await run(signinActions.default, {
+			request: form({ email: 'u@x.co', password: 'pw', captcha: 'c29sdmVk' }),
+			cookies: jar(),
+			url: new URL('http://x/signin')
+		});
+		expect(sentBody(go)).toEqual({ email: 'u@x.co', password: 'pw', captcha: 'c29sdmVk' });
+		go.mockClear();
+		await signin();
+		expect(sentBody(go)).toEqual({ email: 'u@x.co', password: 'pw' });
+	});
+
+	it.each(['captcha_required', 'captcha_invalid'])(
+		"422 %s -> the code's own line, the email kept",
+		async (code) => {
+			stubFetch(() => Promise.resolve(goError(422, code)));
+			const r = asFail(await signin());
+			expect(r.status).toBe(422);
+			expect(r.data.formErrorKey).toBe(`errors.code.${code}`);
+			expect(r.data.values).toEqual({ email: 'u@x.co' });
+		}
+	);
+
 	it('429 -> rate limited, 401 -> one invalid-credentials copy', async () => {
 		stubFetch(() => Promise.resolve(goError(429, 'rate_limited')));
 		expect(asFail(await signin()).data.formErrorKey).toBe('auth.errors.rateLimited');

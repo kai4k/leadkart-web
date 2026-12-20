@@ -8,7 +8,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 type Submit = (input: {
 	formElement: HTMLFormElement;
-}) => (opts: { result: { type: string }; update: () => Promise<void> }) => Promise<void> | void;
+}) => Promise<(opts: { result: { type: string }; update: () => Promise<void> }) => Promise<void>>;
 const captured = vi.hoisted(() => ({ submit: undefined as unknown }));
 vi.mock('$app/forms', () => ({
 	enhance: (_node: unknown, submit: unknown) => {
@@ -21,6 +21,7 @@ vi.mock('$app/forms', () => ({
 vi.mock('$app/state', () => ({ page: { url: new URL('http://x/signin'), data: {} } }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => `/${p}` }));
 const announce = vi.hoisted(() => vi.fn());
+vi.mock('#lib/features/auth/api.ts', () => ({ fetchLoginChallenge: () => Promise.reject() }));
 vi.mock('#lib/api/operator-scope.ts', () => ({ announceContextChange: announce }));
 
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';
@@ -40,7 +41,8 @@ afterEach(() => {
 });
 
 const finish = async (type: string) => {
-	const after = (captured.submit as Submit)({ formElement: document.createElement('form') });
+	// the kit awaits what a submit function returns (the sign-in's waits for its captcha)
+	const after = await (captured.submit as Submit)({ formElement: document.createElement('form') });
 	await after({ result: { type }, update: () => Promise.resolve() });
 	await tick();
 };

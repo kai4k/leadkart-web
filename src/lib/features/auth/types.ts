@@ -1,3 +1,4 @@
+import type { CaptchaChallenge } from '#lib/api/generated/contract/auth.ts';
 import type { z } from 'zod';
 import type { userDtoSchema, sessionDtoSchema, listSessionsResponseSchema } from './schemas';
 
@@ -29,6 +30,8 @@ export interface SessionPrincipal {
 	rank?: number;
 }
 
+/** The sign-in captcha's challenge, as Go issues it and takes it back (ADR 0093). */
+export type CaptchaChallengeDto = z.output<typeof CaptchaChallenge>;
 export type UserDto = z.output<typeof userDtoSchema>;
 export type SessionDto = z.output<typeof sessionDtoSchema>;
 export type ListSessionsResponse = z.output<typeof listSessionsResponseSchema>;
