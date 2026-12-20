@@ -34,7 +34,12 @@ describe('the Customers section', () => {
 		const url = new URL(String(f.mock.calls[0]![0]), 'http://x');
 		expect(url.pathname).toBe('/api/v1/orders/customer-accounts');
 		expect(url.searchParams.get('cursor')).toBe('abc_-');
-		expect(page).toEqual({ items: [], has_more: false, next_cursor: undefined });
+		expect(page).toEqual({
+			items: [],
+			has_more: false,
+			next_cursor: undefined,
+			meta: { sort: 'created:desc' }
+		});
 	});
 });
 

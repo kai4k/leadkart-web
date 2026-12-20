@@ -43,6 +43,7 @@ import {
 	fakeQuotation
 } from '../../../support/fake/vitest.ts';
 import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
+import { ORDERS_LIST, QUOTATIONS_LIST } from '#lib/features/orders/list-config.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -421,11 +422,11 @@ describe('the list query', () => {
 	it('sends the state, the customer a link narrowed it to, and the placed days Go names', () => {
 		expect(
 			orderListParams(
-				{ status: 'confirmed', placed_from: '2026-11-01', placed_to: '2026-11-25' },
+				{ status: ['confirmed'], placed_from: '2026-11-01', placed_to: '2026-11-25' },
 				U(4)
 			)
 		).toEqual({
-			status: 'confirmed',
+			status: ['confirmed'],
 			customer_lead_id: U(4),
 			placed_from: '2026-11-01',
 			placed_to: '2026-11-25'
@@ -434,8 +435,8 @@ describe('the list query', () => {
 
 	it("sends the customer name typed as Go's `customer` (LB-10), for orders and quotations alike", () => {
 		expect(orderListParams({}, undefined, ' Gupta ')).toEqual({ customer: 'Gupta' });
-		expect(quotationListParams({ status: 'draft' }, undefined, 'Gupta')).toEqual({
-			status: 'draft',
+		expect(quotationListParams({ status: ['draft'] }, undefined, 'Gupta')).toEqual({
+			status: ['draft'],
 			customer: 'Gupta'
 		});
 	});
@@ -471,9 +472,9 @@ describe('the list query', () => {
 	});
 
 	it('reads a state that is no state, or a day that is no day, as absent', () => {
-		expect(orderListParams({ status: 'shipped', placed_from: 'yesterday' })).toEqual({});
-		expect(quotationListParams({ status: 'confirmed' })).toEqual({});
-		expect(quotationListParams({ status: 'draft' })).toEqual({ status: 'draft' });
+		expect(orderListParams({ status: ['shipped'], placed_from: 'yesterday' })).toEqual({});
+		expect(quotationListParams({ status: ['confirmed'] })).toEqual({});
+		expect(quotationListParams({ status: ['draft'] })).toEqual({ status: ['draft'] });
 	});
 });
 
@@ -551,5 +552,59 @@ describe('short stock in the orders list', () => {
 	it('orderRow: a short order carries the Stock short pill', () => {
 		expect(orderRow(order({ stock_state: 'short' })).stockShort).toBe(true);
 		expect(orderRow(order({ stock_state: 'held' })).stockShort).toBe(false);
+	});
+});
+
+describe('every filter and sort Go offers on quotations and orders', () => {
+	it('sends amounts in paise, and drops a range that ends before it starts', () => {
+		expect(orderListParams({ amount_min: '100000', amount_max: '500000' })).toEqual({
+			amount_min: 100000,
+			amount_max: 500000
+		});
+		expect(quotationListParams({ amount_min: '500', amount_max: '100' })).toEqual({});
+	});
+
+	it('sends each list only its own yes and no filters', () => {
+		const url = { needs_approval: 'true', invoiced: 'false', dispatched: 'true', stock: 'short' };
+		expect(quotationListParams(url)).toEqual({ needs_approval: true });
+		expect(orderListParams(url)).toEqual({ invoiced: false, dispatched: true, stock: 'short' });
+	});
+
+	it('repeats the states, keeping only the states of the list', () => {
+		expect(orderListParams({ status: ['confirmed', 'packed', 'draft'] })).toEqual({
+			status: ['confirmed', 'packed']
+		});
+	});
+
+	it('sends the owners, the team and the sort', () => {
+		const page = { owner: ['u1', 'u2'], team: 'u3' };
+		expect(orderListParams({}, undefined, '', page, 'amount:desc')).toEqual({
+			owner: ['u1', 'u2'],
+			team: 'u3',
+			sort: 'amount:desc'
+		});
+		expect(quotationListParams({}, undefined, '', { owner: [], team: '' })).toEqual({});
+	});
+
+	it.each(['12', 'SO-0012', 'QT/26-27/3'])('searches %s as a document number', (typed) => {
+		expect(orderListParams({}, undefined, typed)).toEqual({ number: typed });
+	});
+
+	it.each(['Gupta', 'Gupta 24', '3M Pharma'])('searches %s as a customer name', (typed) => {
+		expect(quotationListParams({}, undefined, typed)).toEqual({ customer: typed });
+	});
+
+	it('offers the four sorts, newest first by default, and saves the owner and team in a view', () => {
+		for (const list of [ORDERS_LIST, QUOTATIONS_LIST]) {
+			const sort = list.sort as unknown as { options: { value: string }[] };
+			expect(sort.options.map((o) => o.value)).toEqual([
+				'placed:desc',
+				'placed:asc',
+				'amount:desc',
+				'amount:asc'
+			]);
+			expect(list.saved?.page).toEqual(['owner', 'team']);
+		}
+		expect([ORDERS_LIST.key, QUOTATIONS_LIST.key]).toEqual(['orders.orders', 'orders.quotations']);
 	});
 });

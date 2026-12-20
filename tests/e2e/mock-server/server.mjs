@@ -13,6 +13,8 @@
  *   GET  /_mock/calls                                          inspect received
  *   GET  /_mock/unregistered                                   calls no fixture answered (404 mock_not_registered)
  *
+ * Saved list views and bulk approve are answered by `built-ins.mjs` when no fixture is registered for them.
+ *
  * Path matching: exact, then longest-prefix-with-trailing-* wildcard. A fixture may name the `token` it answers:
  * `impersonation` (the Bearer carries an `act` claim: an impersonation session's scoped token) or `own` (any other
  * token); one that names it wins over one that does not, as a `query` does.
@@ -26,6 +28,9 @@
 
 import http from 'node:http';
 import { URL } from 'node:url';
+import { createBuiltIns } from './built-ins.mjs';
+
+const builtIns = createBuiltIns();
 
 /** @type {Array<{method:string,path:string,query?:Record<string,string>,token?:'impersonation'|'own',status:number,body?:unknown,text?:string,chunks?:string[],firstChunkDelayMs?:number,chunkDelayMs?:number,abortAfterChunks?:number,headers?:Record<string,string>,times?:number,echo?:string[],used?:number}>} */
 const fixtures = [];
@@ -166,6 +171,7 @@ const server = http.createServer(async (req, res) => {
 			calls.length = 0;
 			unregistered.length = 0;
 			endedSessions.clear();
+			builtIns.reset();
 			res.writeHead(204).end();
 			return;
 		}
@@ -228,6 +234,12 @@ const server = http.createServer(async (req, res) => {
 
 	const fixture = findFixture(method, pathname, url.searchParams, tokenKind(claims));
 	if (!fixture) {
+		const own = builtIns.handle(method, pathname, url.searchParams, body);
+		if (own) {
+			res.writeHead(own.status, { 'content-type': 'application/json' });
+			res.end(own.body === undefined ? '' : JSON.stringify(own.body));
+			return;
+		}
 		unregistered.push({ method, path: pathname });
 		res.writeHead(404, { 'content-type': 'application/json' });
 		res.end(JSON.stringify({ error: 'mock_not_registered', path: pathname, method }));

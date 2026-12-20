@@ -58,6 +58,15 @@ describe('audit gateway: the tenant feed', () => {
 		});
 	});
 
+	it('narrows by module and by record, each value repeated (contract 5bt)', async () => {
+		const RECORD = '66666666-6666-4666-8666-666666666666';
+		const fetchMock = answer({ events: [], sort: 'created:desc', has_more: false });
+		await listTenantActivity(TENANT, { module: ['documents', 'tasks'], record_id: [RECORD] });
+		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
+		expect(url.searchParams.getAll('module')).toEqual(['documents', 'tasks']);
+		expect(url.searchParams.getAll('record_id')).toEqual([RECORD]);
+	});
+
 	it("maps Go's page (events, has_more, next_cursor) to the timeline's entries", async () => {
 		answer({ events: [EVENT], sort: 'created:desc', has_more: true, next_cursor: 'next' });
 		expect(await listTenantActivity(TENANT)).toEqual({

@@ -152,6 +152,7 @@ describe('LEADS_LIST sorts', () => {
 		expect(sortFor('handover')).toEqual(['created:desc']);
 		expect(sortFor('all', '?source=manual')).toEqual(['created:desc']);
 		expect(sortFor('all', '?missing=phone')).toEqual(['created:desc']);
+		expect(sortFor('all', '?source=imported')).toEqual(['created:desc']);
 		// the manual view is manual alone (Go: `source=manual&source=imported` is the ordinary list)
 		expect(sortFor('all', '?source=manual&source=imported')).toHaveLength(8);
 	});
@@ -159,6 +160,17 @@ describe('LEADS_LIST sorts', () => {
 	it('a sort the view does not offer reads as the default, so it is never sent', () => {
 		const spec = leadSort('unassigned', new URLSearchParams());
 		expect(readListSort(spec, new URLSearchParams('sort=name:asc'))).toBe('created:desc');
+	});
+
+	it('a stored view with a gap or a handover and another sort is read without that sort', () => {
+		for (const stored of [
+			'missing=phone',
+			'handover=00000000-0000-4000-8000-0000000000b1',
+			'source=imported'
+		]) {
+			const params = new URLSearchParams(`${stored}&sort=name:asc`);
+			expect(readListSort(leadSort('all', params), params)).toBe('created:desc');
+		}
 	});
 
 	it('words the sorts as the menu says them', () => {

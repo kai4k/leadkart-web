@@ -8,6 +8,7 @@
 	import TextareaField from '#lib/components/form/TextareaField.svelte';
 	import TextField from '#lib/components/form/TextField.svelte';
 	import { describeReasonError, ValidationError } from '#lib/api/errors.ts';
+	import { utf8Bytes } from '#lib/api/request-schema.ts';
 	import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 	import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 
@@ -36,6 +37,8 @@
 		askReason?: boolean;
 		reasonRequired?: boolean;
 		reasonMaxLength?: number;
+		/** The API's limit in UTF-8 bytes, where it has one: a Hindi letter is 3, so characters alone do not hold it. */
+		reasonMaxBytes?: number;
 		/** Type-to-confirm: the button stays disabled until the typed text is exactly this. */
 		confirmText?: string;
 		/** The banner lines, each a COMPLETE sentence from the catalogue (never built from fragments): 403, 404, 409, anything else. */
@@ -60,6 +63,7 @@
 		askReason = true,
 		reasonRequired = true,
 		reasonMaxLength = 500,
+		reasonMaxBytes,
 		confirmText,
 		messages,
 		onConfirm,
@@ -100,8 +104,13 @@
 			!sameText(typed, confirmText)
 	);
 
+	const tooLong = $derived(
+		reasonMaxBytes !== undefined && utf8Bytes(reason.trim()) > reasonMaxBytes
+	);
+
 	const blocked = $derived(
-		(askReason && reasonRequired && reason.trim() === '') ||
+		tooLong ||
+			(askReason && reasonRequired && reason.trim() === '') ||
 			(confirmText !== undefined && !sameText(typed, confirmText))
 	);
 
@@ -161,7 +170,7 @@
 					maxlength={reasonMaxLength}
 					required={reasonRequired}
 					bind:value={reason}
-					error={reasonError}
+					error={tooLong ? $_('form.tooLong') : reasonError}
 				/>
 			{/if}
 			{#if confirmText !== undefined}

@@ -7,6 +7,7 @@
 	 * list as a table where there is room (rows below that) and the medicine a row belongs to beside it. The route's
 	 * id under these views is a MEDICINE's (`/inventory/batches/{product id}`).
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { untrack, type Snippet } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
@@ -92,6 +93,10 @@
 	const filtered = $derived(listState.filters.hasActive || listState.search.value !== '');
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} {layout} />
+{/snippet}
+
 {#snippet detailPane()}
 	{#if id}
 		{#key id}<ProductDetail {id} />{/key}
@@ -141,6 +146,7 @@
 			>
 				{#snippet toolbar()}
 					<ListToolbar
+						views={savedViews}
 						search={searchBox && {
 							value: listState.search.value,
 							onSearch: (q) => (listState.search.value = q),

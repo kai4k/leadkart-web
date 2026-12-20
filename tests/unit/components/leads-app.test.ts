@@ -20,6 +20,9 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		principal: { membershipId: 'me' }
 	}
 }));
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../stubs/Empty.svelte')).default
+}));
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadsList: (getParams: () => Record<string, unknown>, enabled: () => boolean = () => true) => {
 		h.enabledFn = enabled;

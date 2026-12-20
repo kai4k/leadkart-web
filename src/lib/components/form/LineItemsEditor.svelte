@@ -3,7 +3,9 @@
 		key: keyof Line & string;
 		label: string;
 		/** `percent`: a figure in percent with two decimals (a quote line's discount) */
-		kind: 'integer' | 'money' | 'percent' | 'text' | 'date';
+		kind: 'integer' | 'money' | 'percent' | 'text' | 'date' | 'select';
+		/** a select's choices */
+		options?: Array<{ value: string; label: string }>;
 		min?: number;
 		/** the most the field takes; a function when it depends on the line (the units a batch holds) */
 		max?: number | ((line: Line) => number | undefined);
@@ -45,6 +47,7 @@
 	import { Icon, X } from '#lib/icons/index.ts';
 	import DatePicker from './DatePicker.svelte';
 	import NumberInput from './NumberInput.svelte';
+	import Select from './Select.svelte';
 	import TextField from './TextField.svelte';
 	import { lineKey } from '#lib/utils/line-errors.ts';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
@@ -203,6 +206,15 @@
 							required={!col.optional && !col.zeroIsBlank}
 							disabled={fixed(col, line)}
 							bind:value={() => numberOf(col, line), (v) => set(i, col, v ?? blankOf(col))}
+						/>
+					{:else if col.kind === 'select'}
+						<Select
+							label={col.label}
+							hint={col.hint}
+							error={errorOf(col, line, i)}
+							required={!col.optional}
+							options={col.options ?? []}
+							bind:value={() => (line[col.key] as string | undefined) ?? '', (v) => set(i, col, v)}
 						/>
 					{:else if col.kind === 'date'}
 						<DatePicker

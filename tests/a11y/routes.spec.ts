@@ -1798,6 +1798,15 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: {
+						items: [fakeBankAccount({ active: true }, { seed: 'a11y-slip-bank' })],
+						has_more: false
+					}
+				},
+				{
+					method: 'GET',
 					path: '/api/v1/orders/deposit-slips',
 					status: 200,
 					body: { items: [slip], has_more: false, sort: 'created:desc' }

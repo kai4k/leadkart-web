@@ -12,8 +12,18 @@ import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import type { RowContact } from '#lib/utils/contact-links.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import { balanceText } from '#lib/utils/balance-text.ts';
-import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
-import { serverSearchText } from '#lib/utils/search-text.ts';
+import type {
+	CustomerAccountRow,
+	ListCustomerAccountsParams
+} from '#lib/features/orders/schemas.ts';
+import { INDIAN_MOBILE, checkGstin, tidyIdentifier, tidyPhone } from '#lib/utils/indian-formats.ts';
+import type {
+	ChequeUrlFilters,
+	CustomerUrlFilters,
+	DueUrlFilters,
+	SlipUrlFilters
+} from './filter-fields.ts';
+import { documentNumber, serverSearchText } from '#lib/utils/search-text.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import type { ReceiptRow, ReceiptsParams } from '#lib/features/credit/schemas.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -25,6 +35,7 @@ import type {
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListChequesParams,
+	ListDepositSlipsParams,
 	ListReceivablesParams,
 	OpeningReceivable,
 	OrderOfCustomer,
@@ -58,28 +69,101 @@ const AGEING_BUCKETS = ['not_due', '1-30', '31-60', '61-90', '90+'] as const;
 
 const OPENING_GAPS = Object.keys(OPENING_WORDS) as Array<keyof typeof OPENING_WORDS>;
 
-export const receivableListParams = (
-	filters: { status?: string; bucket?: string; missing?: string },
-	customerLeadId: string | undefined,
-	search: string
-): ListReceivablesParams => ({
-	status: (['not_due', 'due_soon', 'due_today', 'overdue'] as const).find(
-		(s) => s === filters.status
-	),
-	bucket: AGEING_BUCKETS.find((b) => b === filters.bucket),
-	missing: OPENING_GAPS.find((g) => g === filters.missing),
-	customer_lead_id: customerLeadId,
-	customer: customerSearch(search)
+const paise = (value: string | undefined) => (value ? Number(value) : undefined);
+const flag = (value: string | undefined) => (value === undefined ? undefined : value === 'true');
+const owned = (page: OwnerTeam | undefined) => ({
+	owner: page?.owner?.length ? page.owner : undefined,
+	team: page?.team || undefined
 });
+type OwnerTeam = { owner?: string[]; team?: string };
+
+export const receivableListParams = (
+	filters: DueUrlFilters,
+	customerLeadId: string | undefined,
+	search: string,
+	page?: OwnerTeam,
+	sort?: string
+): ListReceivablesParams => {
+	const number = documentNumber(search);
+	return {
+		status: (['not_due', 'due_soon', 'due_today', 'overdue'] as const).find(
+			(s) => s === filters.status
+		),
+		bucket: AGEING_BUCKETS.find((b) => b === filters.bucket),
+		missing: OPENING_GAPS.find((g) => g === filters.missing),
+		customer_lead_id: customerLeadId,
+		customer: number ? undefined : customerSearch(search),
+		number,
+		issued_from: filters.issued_from,
+		issued_to: filters.issued_to,
+		outstanding_min: paise(filters.outstanding_min),
+		outstanding_max: paise(filters.outstanding_max),
+		cheque_in_hand: flag(filters.cheque_in_hand),
+		...owned(page),
+		sort: sort as ListReceivablesParams['sort']
+	};
+};
 
 export const chequeListParams = (
 	view: PaymentView,
 	customerLeadId: string | undefined,
-	search: string
-): ListChequesParams => ({
-	view: chequeListView(view),
-	customer_lead_id: customerLeadId,
-	customer: customerSearch(search)
+	search: string,
+	filters: ChequeUrlFilters = {},
+	page?: { bank?: string },
+	sort?: string
+): ListChequesParams => {
+	// a cheque's number is up to six digits; anything else is the customer's name
+	const number = /^\d{1,6}$/.test(search.trim()) ? search.trim() : undefined;
+	return {
+		view: chequeListView(view),
+		customer_lead_id: customerLeadId,
+		customer: number ? undefined : customerSearch(search),
+		number,
+		cheque_from: filters.cheque_from,
+		cheque_to: filters.cheque_to,
+		amount_min: paise(filters.amount_min),
+		amount_max: paise(filters.amount_max),
+		bank: page?.bank?.trim() || undefined,
+		sort: sort as ListChequesParams['sort']
+	};
+};
+
+export const depositSlipParams = (
+	filters: SlipUrlFilters,
+	search: string,
+	sort?: string
+): ListDepositSlipsParams => ({
+	bank_account: filters.bank_account?.length ? filters.bank_account : undefined,
+	state: filters.state?.filter(
+		(s) => s === 'draft' || s === 'deposited'
+	) as ListDepositSlipsParams['state'],
+	date_from: filters.date_from,
+	date_to: filters.date_to,
+	number: search.trim().slice(0, 20) || undefined,
+	sort: sort as ListDepositSlipsParams['sort']
+});
+
+/** The customer search takes one of a name, a mobile number or a whole GSTIN, told apart by their shapes. */
+const customerText = (search: string) => {
+	const phone = tidyPhone(search);
+	if (INDIAN_MOBILE.test(phone)) return { phone };
+	const gstin = tidyIdentifier(search);
+	if (!checkGstin(gstin)) return { gstin };
+	return { customer: customerSearch(search) };
+};
+
+export const customerAccountParams = (
+	filters: CustomerUrlFilters,
+	search: string,
+	page?: OwnerTeam,
+	sort?: string
+): ListCustomerAccountsParams => ({
+	hold: (['auto', 'on', 'off'] as const).find((h) => h === filters.hold),
+	over_limit: flag(filters.over_limit),
+	has_overdue: flag(filters.has_overdue),
+	...owned(page),
+	...customerText(search),
+	sort: sort as ListCustomerAccountsParams['sort']
 });
 
 // ── Receivables ─────────────────────────────────────────────────────

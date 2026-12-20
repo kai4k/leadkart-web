@@ -193,6 +193,20 @@ export const getBill = (id: string, signal?: AbortSignal): Promise<PurchaseBillD
 	api.get(`/v1/purchase/bills/${seg(id)}`, billSchema, { signal });
 export const postBill = (body: BillBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/bills', body, createdSchema);
+/**
+ * Cancel a bill nothing has settled (BFF 5bl): 409 `bill_has_settlements` once anything was paid, set against or
+ * returned on it, 409 `already_cancelled`. The bill is kept. 200 the bill, 204 `null`.
+ */
+export const cancelBill = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<PurchaseBillDto | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/purchase/bills/${seg(id)}/cancellations`, { reason }, billSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 export const acceptVariance = (id: string): Promise<PurchaseBillDto | null> =>
 	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, {}, billSchema);
 

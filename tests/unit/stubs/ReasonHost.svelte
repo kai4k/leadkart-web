@@ -5,12 +5,14 @@
 		open = $bindable(true),
 		confirmText,
 		askReason = true,
+		reasonMaxBytes,
 		onConfirm,
 		onOpenChange
 	}: {
 		open?: boolean;
 		confirmText?: string;
 		askReason?: boolean;
+		reasonMaxBytes?: number;
 		onConfirm: (reason: string) => Promise<void>;
 		onOpenChange: (open: boolean) => void;
 	} = $props();
@@ -23,6 +25,7 @@
 	confirmLabel="Suspend"
 	{confirmText}
 	{askReason}
+	{reasonMaxBytes}
 	messages={{
 		failed: 'Could not suspend this tenant. Please try again.',
 		forbidden: "You don't have permission to suspend this tenant.",

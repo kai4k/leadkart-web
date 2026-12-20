@@ -30,10 +30,11 @@ const LEAD_SORT: ListSortSpec = {
 	]
 };
 const NEWEST_ONLY: ListSortSpec = { options: [LEAD_SORT.options[0]] };
+const OWN_STATEMENT_SOURCES = ['manual', 'imported'];
 
 /**
  * A view served by a statement of its own offers only "Newest first" (Go's `x-view-sorts`): the pool, the handover
- * queue and a handover's book, `source=manual` alone, and the customers with a gap (`missing`).
+ * queue and a handover's book, `source=manual` or `source=imported` alone, and the customers with a gap (`missing`).
  */
 export const leadSort = (
 	view: string,
@@ -44,7 +45,7 @@ export const leadSort = (
 		view === 'handover' ||
 		validHandoverId(url.get('handover') ?? undefined) !== undefined ||
 		Object.hasOwn(CUSTOMER_WORDS, url.get('missing') ?? '') ||
-		(url.getAll('source').length === 1 && url.get('source') === 'manual');
+		(url.getAll('source').length === 1 && OWN_STATEMENT_SOURCES.includes(url.get('source') ?? ''));
 	return dedicated ? NEWEST_ONLY : LEAD_SORT;
 };
 
@@ -54,5 +55,30 @@ export const LEADS_LIST: ListConfig<LeadUrlFilters, LeadMemberFilters> = {
 	url: LEAD_URL_FILTERS,
 	accept: LEAD_URL_ACCEPT,
 	page: LEAD_PAGE_FILTERS,
+	saved: {
+		url: [
+			'stage',
+			'temperature',
+			'source',
+			'business_type',
+			'medicine_system',
+			'follow_up',
+			'state',
+			'pincode',
+			'created_from',
+			'created_to',
+			'converted_from',
+			'converted_to',
+			'last_contacted_from',
+			'last_contacted_to',
+			'not_contacted_since',
+			'has_phone',
+			'has_gst',
+			'has_drug_licence',
+			'missing',
+			'handover'
+		],
+		page: ['owner', 'team']
+	},
 	sort: leadSort
 };

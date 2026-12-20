@@ -6,6 +6,7 @@
 	 * packed, so the app has no create action. The filters and sort are Go's and live in the URL; the typed search, the
 	 * owners and the team are page state. Pending notes can be ticked and marked dispatched together.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
@@ -138,6 +139,10 @@
 	const selection = createPaneSelection('consignment-note', { id: () => id, path: openPath });
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <svelte:head><title>{$_('pages.dispatch.title')} · LeadKart</title></svelte:head>
 <PageHeader title={$_('pages.dispatch.title')} />
 
@@ -161,6 +166,7 @@
 			>
 				{#snippet toolbar()}
 					<ListToolbar
+						views={savedViews}
 						search={{
 							value: listState.search.value,
 							onSearch: (q) => (listState.search.value = q),

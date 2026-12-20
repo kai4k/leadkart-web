@@ -7,6 +7,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 import { flushSync } from 'svelte';
 
 const h = vi.hoisted(() => ({ goto: undefined as unknown as Mock }));
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../../stubs/Empty.svelte')).default
+}));
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
 	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
 );

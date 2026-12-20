@@ -28,7 +28,12 @@ describe('permission-requests gateway', () => {
 		expect(fetchMock.mock.calls[0]![0]).toBe(
 			'/api/v1/permission-requests?role=approver&page_size=20'
 		);
-		expect(page).toEqual({ items: [], has_more: true, next_cursor: 'c2' });
+		expect(page).toEqual({
+			items: [],
+			has_more: true,
+			next_cursor: 'c2',
+			meta: { sort: 'created:asc' }
+		});
 	});
 });
 
@@ -138,5 +143,27 @@ describe('findInApproverQueue (the detail page learns can_approve from the queue
 			vi.fn().mockResolvedValue(pageBody([item('00000000-0000-4000-8000-0000000000a1', true)]))
 		);
 		expect(await findInApproverQueue('zzz')).toBeNull();
+	});
+});
+
+describe('the approver queue (§5bs)', () => {
+	it('sends the sort, each requester and the days', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(JSON.stringify({ requests: [], sort: 'created:desc', has_more: false }), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		await listPermissionRequests({
+			role: 'approver',
+			sort: 'created:desc',
+			requester: ['m1', 'm2'],
+			created_from: '2026-12-01',
+			created_to: '2026-12-19'
+		});
+		expect(fetchMock.mock.calls[0]![0]).toBe(
+			'/api/v1/permission-requests?role=approver&sort=created%3Adesc&requester=m1&requester=m2&created_from=2026-12-01&created_to=2026-12-19'
+		);
 	});
 });

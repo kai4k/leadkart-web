@@ -11,7 +11,7 @@ import { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatCount, formatDate, formatMoney } from '#lib/utils/format.ts';
-import { rupeesToPaise } from '#lib/utils/money.ts';
+import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { attributedTo } from '#lib/utils/attribution.ts';
@@ -19,6 +19,10 @@ import type {
 	AddBatchBody,
 	AddBatchForm,
 	Batch,
+	CorrectBatchBody,
+	CorrectBatchForm,
+	CorrectProductBody,
+	CorrectProductForm,
 	CreateProductBody,
 	CreateProductForm,
 	FillBatchBody,
@@ -231,6 +235,7 @@ export function productFacts(p: Product): ProductFact[] {
 		{ label: 'Category', value: p.product_category },
 		{ label: 'Drug schedule', value: p.drug_schedule_label ?? null },
 		{ label: 'Manufacturer', value: p.manufacturer ?? null },
+		{ label: 'Own brand', value: p.own_brand === null ? null : p.own_brand ? 'Yes' : 'No' },
 		{ label: 'Generic name', value: p.generic_name ?? null },
 		{ label: 'Composition', value: p.composition ?? null, span: 2, multiline: true },
 		{ label: 'Storage', value: p.storage_condition ?? null, span: 2 },
@@ -398,6 +403,9 @@ export function movementLine(
 
 // ── Forms to Go requests ────────────────────────────────────────────
 
+const ownBrand = (said: CreateProductForm['own_brand']) =>
+	said ? { own_brand: said === 'yes' } : {};
+
 /** A new product. A blank optional text is absent; the rate typed in rupees is sent in paise. */
 export function createProductBody(v: CreateProductForm): CreateProductBody {
 	return {
@@ -416,6 +424,7 @@ export function createProductBody(v: CreateProductForm): CreateProductBody {
 		}),
 		...(v.drug_schedule && { drug_schedule: v.drug_schedule }),
 		...(v.product_category && { product_category: v.product_category }),
+		...ownBrand(v.own_brand),
 		reorder_level: v.reorder_level,
 		expiry_alert_threshold_days: v.expiry_alert_threshold_days,
 		// fill-only: what an import left missing is sent once filled; a blank one is not sent (Go never clears it)
@@ -442,6 +451,7 @@ export function updateProductBody(v: UpdateProductForm): UpdateProductBody {
 		}),
 		drug_schedule: v.drug_schedule,
 		product_category: v.product_category,
+		...ownBrand(v.own_brand),
 		reorder_level: v.reorder_level,
 		expiry_alert_threshold_days: v.expiry_alert_threshold_days,
 		// fill-only: what an import left missing is sent once filled; a blank one is not sent (Go never clears it)
@@ -507,6 +517,78 @@ export function fillBatchBody(v: FillBatchForm): FillBatchBody {
 		...(v.purchase_rupees !== undefined && {
 			purchase_price_paise: rupeesToPaise(v.purchase_rupees)
 		})
+	};
+}
+
+// ── Corrections ─────────────────────────────────────────────────────
+
+/** What a correction sends: the reason, and each member the person changed (a blanked one never gets here). */
+const changed = <F extends object>(initial: F, values: F, key: keyof F): boolean =>
+	values[key] !== initial[key] && values[key] !== '' && values[key] !== undefined;
+
+/** A batch is corrected only before its first use (`committed`, BFF 5bs); Go decides again on the write. */
+export const batchCorrectable = (b: Pick<Batch, 'committed'>): boolean => !b.committed;
+
+/** The form as the batch is printed; a member the batch has no value for stays blank and is not asked. */
+export function batchCorrectionInitial(b: Batch): CorrectBatchForm {
+	const [year, month] = b.expiry_month?.split('-') ?? [];
+	return {
+		reason: '',
+		batch_number: b.batch_number ?? '',
+		expiry_month: year ? `${month}/${year}` : '',
+		manufacture_date: b.manufacture_date ? businessDay(new Date(b.manufacture_date)) : '',
+		manufacturer_name: b.manufacturer_name ?? '',
+		manufacturing_licence_number: b.manufacturing_licence_number ?? '',
+		mrp_rupees: b.mrp_paise === null ? undefined : paiseToRupees(b.mrp_paise)
+	};
+}
+
+export function batchCorrectionBody(
+	initial: CorrectBatchForm,
+	v: CorrectBatchForm
+): CorrectBatchBody {
+	const has = (key: keyof CorrectBatchForm) => changed(initial, v, key);
+	const expiry = has('expiry_month') ? parseExpiryMonth(v.expiry_month) : undefined;
+	return {
+		reason: v.reason,
+		...(has('batch_number') && { batch_number: v.batch_number }),
+		...(expiry && { expiry }),
+		...(has('manufacture_date') && {
+			manufacture_date: businessInstant(v.manufacture_date, '00:00')
+		}),
+		...(has('manufacturer_name') && { manufacturer_name: v.manufacturer_name }),
+		...(has('manufacturing_licence_number') && {
+			manufacturing_licence_number: v.manufacturing_licence_number
+		}),
+		...(has('mrp_rupees') &&
+			v.mrp_rupees !== undefined && { mrp_paise: rupeesToPaise(v.mrp_rupees) })
+	};
+}
+
+/** A medicine has something to correct once it holds an HSN code, a pack size or a dosage form. */
+export const productCorrectable = (
+	p: Pick<Product, 'hsn_code' | 'pack_size' | 'dosage_form'>
+): boolean => Boolean(p.hsn_code || p.pack_size || p.dosage_form);
+
+export function productCorrectionInitial(p: Product): CorrectProductForm {
+	return {
+		reason: '',
+		hsn_code: p.hsn_code ?? '',
+		pack_size: p.pack_size ?? '',
+		dosage_form: p.dosage_form ?? ''
+	};
+}
+
+export function productCorrectionBody(
+	initial: CorrectProductForm,
+	v: CorrectProductForm
+): CorrectProductBody {
+	const has = (key: keyof CorrectProductForm) => changed(initial, v, key);
+	return {
+		reason: v.reason,
+		...(has('hsn_code') && { hsn_code: v.hsn_code }),
+		...(has('pack_size') && { pack_size: v.pack_size }),
+		...(has('dosage_form') && { dosage_form: v.dosage_form })
 	};
 }
 

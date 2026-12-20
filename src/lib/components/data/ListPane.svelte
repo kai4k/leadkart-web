@@ -128,12 +128,13 @@
 	{/if}
 	<PaneHeader {app} {title} {action} bind:heading>
 		<!-- while rows are selected the bulk bar takes the toolbar's place in the same footprint (one row, no added height);
-			 on a phone the bar is the tab bar's (it stays mounted here to claim that place) and the toolbar stays -->
+			 on a phone the bar is the tab bar's (it stays mounted here to claim that place) and the toolbar stays. The toolbar
+			 is hidden, never unmounted: what it holds (the applied saved view) must outlast a selection -->
 		{#if selection && selection.count > 0}
 			<BulkActionBar {selection} actions={bulkActions} class="static" announce={false} />
 		{/if}
-		{#if !barInline && toolbar}
-			{@render toolbar()}
+		{#if toolbar}
+			<div class={barInline ? 'hidden' : 'contents'}>{@render toolbar()}</div>
 		{/if}
 	</PaneHeader>
 

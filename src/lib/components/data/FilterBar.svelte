@@ -122,18 +122,16 @@
 	import { _ } from 'svelte-i18n';
 	import { LIST_FILTER_MAX_VALUES, type UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import type { PageFilters, PageFiltersBase } from '#lib/hooks/use-page-filters.svelte.ts';
+	import MultiSelect from '#lib/components/form/MultiSelect.svelte';
 	import Select from '#lib/components/form/Select.svelte';
 	import NumberInput from '#lib/components/form/NumberInput.svelte';
 	import TagInput from '#lib/components/form/TagInput.svelte';
 	import DatePicker from '#lib/components/form/DatePicker.svelte';
 	import TextField from '#lib/components/form/TextField.svelte';
 	import DateRangePicker from '#lib/components/form/DateRangePicker.svelte';
-	import { fieldControlClass } from '#lib/components/form/field-control.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import { Checkbox, checkboxBox } from '#lib/components/ui/checkbox/index.ts';
-	import * as Command from '#lib/components/ui/command/index.ts';
-	import * as Popover from '#lib/components/ui/popover/index.ts';
-	import { Check, ChevronDown, ChevronUp, Icon } from '#lib/icons/index.ts';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+	import { ChevronDown, ChevronUp, Icon } from '#lib/icons/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
@@ -206,14 +204,6 @@
 		setScalar(field.key, value);
 	}
 
-	function toggleMulti(field: FilterBarField, value: string) {
-		const current = multiValueOf(field);
-		const chosen = current.includes(value);
-		if (!chosen && current.length >= LIST_FILTER_MAX_VALUES) return;
-		const next = chosen ? current.filter((v) => v !== value) : [...current, value];
-		urlFilters?.setFilter(field.key as Key, next as unknown as Value);
-	}
-
 	function setRange(field: FilterBarField, range: { start: string; end: string }) {
 		const { from, to } = rangeKeys(field);
 		urlFilters?.setMany({ [from]: range.start, [to]: range.end } as Partial<TFilters>);
@@ -262,64 +252,6 @@
 	}
 </script>
 
-{#snippet multiSelect(field: FilterBarField)}
-	{@const chosen = multiValueOf(field)}
-	{@const full = chosen.length >= LIST_FILTER_MAX_VALUES}
-	<div class="stack stack-tight">
-		<span class="label text-foreground" id="filterbar-{field.key}-label">{field.label}</span>
-		<Popover.Root>
-			<Popover.Trigger
-				id="filterbar-{field.key}"
-				aria-labelledby="filterbar-{field.key}-label filterbar-{field.key}"
-				class={cn(fieldControlClass, 'justify-between gap-2 text-start')}
-			>
-				<span class="truncate">
-					{chosen.length > 0
-						? $_('dataList.filterCount', { values: { count: chosen.length } })
-						: $_('common.filter.any')}
-				</span>
-				<Icon icon={ChevronDown} size="sm" class="text-muted-foreground shrink-0" />
-			</Popover.Trigger>
-			<Popover.Content align="start" class="w-(--bits-popover-anchor-width) min-w-56 gap-0 p-0">
-				<Command.Root class="p-1">
-					<Command.Input
-						aria-label={$_('form.combobox.filter')}
-						placeholder={$_('form.combobox.search')}
-					/>
-					<Command.List aria-label={field.label} aria-multiselectable="true">
-						<Command.Empty>{$_('form.combobox.empty')}</Command.Empty>
-						{#each field.options ?? [] as opt (opt.value)}
-							{@const on = chosen.includes(opt.value)}
-							<Command.Item
-								value={opt.value}
-								disabled={full && !on}
-								keywords={[opt.label]}
-								onSelect={() => toggleMulti(field, opt.value)}
-							>
-								<!-- bits-ui writes aria-selected for the HIGHLIGHTED item; in a checklist it must say CHOSEN. -->
-								<!-- The box is the checkbox's own recipe (`checkboxBox`, shared with ui/checkbox). -->
-								{#snippet child({ props })}
-									<div {...props} aria-selected={on}>
-										<span class={checkboxBox} data-checked={on ? '' : undefined} aria-hidden="true">
-											{#if on}<Icon icon={Check} size="xs" />{/if}
-										</span>
-										<span>{opt.label}</span>
-									</div>
-								{/snippet}
-							</Command.Item>
-						{/each}
-					</Command.List>
-					{#if full}
-						<p class="caption text-muted-foreground px-2 py-1.5">
-							{$_('dataList.filterLimit', { values: { max: LIST_FILTER_MAX_VALUES } })}
-						</p>
-					{/if}
-				</Command.Root>
-			</Popover.Content>
-		</Popover.Root>
-	</div>
-{/snippet}
-
 {#if open}
 	<div class={cn('border-border bg-card stack stack-tight rounded-md border p-4', className)}>
 		<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-4">
@@ -332,7 +264,13 @@
 						onchange={(e) => setScalar(field.key, (e.currentTarget as HTMLSelectElement).value)}
 					/>
 				{:else if field.type === 'multi-select' && field.options && !field.freeEntry}
-					{@render multiSelect(field)}
+					<MultiSelect
+						id="filterbar-{field.key}"
+						label={field.label}
+						options={field.options}
+						value={multiValueOf(field)}
+						onValueChange={(v) => urlFilters?.setFilter(field.key as Key, v as unknown as Value)}
+					/>
 				{:else if field.type === 'text'}
 					<TextField
 						label={field.label}

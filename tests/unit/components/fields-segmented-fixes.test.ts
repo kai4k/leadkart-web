@@ -69,8 +69,10 @@ describe('I-F2 one field look', () => {
 		expect(s).toContain('fieldFrame');
 		expect(s).not.toMatch(/border-input|has-focus:|focus-within:/);
 	});
-	it('the FilterBar trigger is a fieldControlClass and its faux checkbox is a trough', () => {
-		const s = src('components/data/FilterBar.svelte');
+	it('the filter checklist trigger is a fieldControlClass and its faux checkbox is a trough', () => {
+		// FilterBar's checklist lives in MultiSelect
+		expect(src('components/data/FilterBar.svelte')).toContain('<MultiSelect');
+		const s = src('components/form/MultiSelect.svelte');
 		expect(s).toContain('fieldControlClass');
 		expect(s).toContain('checkboxBox');
 		expect(s).not.toMatch(/border-input/);
@@ -129,7 +131,7 @@ describe('N-M4 one checkbox box recipe, used by the checkbox and the FilterBar c
 		expect(tokens).toContain('rounded-xs');
 		expect(tokens.filter((t) => /\[\d+px\]/.test(t))).toEqual([]);
 	});
-	it.each(['components/ui/checkbox/checkbox.svelte', 'components/data/FilterBar.svelte'])(
+	it.each(['components/ui/checkbox/checkbox.svelte', 'components/form/MultiSelect.svelte'])(
 		'%s uses it and does not retype the fill',
 		(file) => {
 			expect(src(file)).toContain('checkboxBox');

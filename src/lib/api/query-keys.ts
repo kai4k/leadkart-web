@@ -41,7 +41,9 @@ export const queryRoots = {
 	/** What the company's data misses ("Complete your data"): a write that fills a field re-reads it. */
 	completeness: ['completeness'],
 	/** A printable record's share links. */
-	documents: ['documents']
+	documents: ['documents'],
+	/** Saved list views, by list key. */
+	savedViews: ['saved-views']
 } as const;
 
 /**

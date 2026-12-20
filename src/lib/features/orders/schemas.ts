@@ -78,6 +78,17 @@ export type CustomerAccountDto = z.output<typeof customerAccountSchema>;
 /** The Payments > Customers list: who owes or has an account set, longest overdue first (keyset). */
 export const listCustomerAccountsSchema = ListCustomerAccountsResponse;
 export type CustomerAccountRow = z.output<typeof listCustomerAccountsSchema>['items'][number];
+export interface ListCustomerAccountsParams {
+	hold?: 'auto' | 'on' | 'off';
+	over_limit?: boolean;
+	has_overdue?: boolean;
+	owner?: string[];
+	team?: string;
+	customer?: string;
+	phone?: string;
+	gstin?: string;
+	sort?: 'oldest_due:asc';
+}
 export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
@@ -106,14 +117,25 @@ interface ListRecordsParams {
 	customer?: string;
 	placed_from?: string;
 	placed_to?: string;
+	/** A document number STARTS WITH this; the box sends it or `customer`, never both. */
+	number?: string;
+	/** paise */
+	amount_min?: number;
+	amount_max?: number;
+	owner?: string[];
+	team?: string;
+	sort?: string;
 }
 export interface ListOrdersParams extends ListRecordsParams {
-	status?: OrderState;
+	status?: OrderState[];
+	invoiced?: boolean;
+	dispatched?: boolean;
 	/** Go filters on short stock only; any other value is its 400 `invalid_filter`. */
 	stock?: 'short';
 }
 export interface ListQuotationsParams extends ListRecordsParams {
-	status?: QuotationState;
+	status?: QuotationState[];
+	needs_approval?: boolean;
 }
 
 // ── Forms: money is typed in rupees and sent in paise ───────────────

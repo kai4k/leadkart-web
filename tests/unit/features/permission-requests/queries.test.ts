@@ -115,3 +115,26 @@ describe('permissionRequestsList (m10: every page is reachable)', () => {
 		);
 	});
 });
+
+describe('permissionRequestsList filters', () => {
+	it('a changed filter is a new key, so no cursor of the old one is reused', async () => {
+		let requester = undefined as string[] | undefined;
+		permissionRequestsList(
+			() => 'approver',
+			() => true,
+			() => ({ sort: 'created:desc', requester })
+		);
+		const before = JSON.stringify(listRead().queryKey);
+		requester = ['m1'];
+		expect(JSON.stringify(listRead().queryKey)).not.toBe(before);
+
+		gw.listPermissionRequests.mockResolvedValue({ items: [], has_more: false });
+		const signal = new AbortController().signal;
+		await listRead().queryFn({ cursor: undefined, signal });
+		expect(gw.listPermissionRequests).toHaveBeenCalledWith(
+			{ role: 'approver', sort: 'created:desc', requester: ['m1'], cursor: undefined },
+			signal,
+			undefined
+		);
+	});
+});

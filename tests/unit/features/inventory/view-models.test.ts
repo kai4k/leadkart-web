@@ -422,6 +422,7 @@ describe('forms to Go requests', () => {
 			storage_condition: '',
 			drug_schedule: '',
 			product_category: '',
+			own_brand: '',
 			reorder_level: 0,
 			expiry_alert_threshold_days: 90,
 			dosage_form: '',
@@ -461,6 +462,7 @@ describe('forms to Go requests', () => {
 				default_sale_rupees: 45.5,
 				drug_schedule: '',
 				product_category: 'Analgesic',
+				own_brand: '',
 				reorder_level: 2000,
 				expiry_alert_threshold_days: 90
 			})
@@ -491,6 +493,7 @@ describe('forms to Go requests', () => {
 				default_sale_rupees: undefined,
 				drug_schedule: U(8),
 				product_category: '',
+				own_brand: '',
 				reorder_level: 0,
 				expiry_alert_threshold_days: 60,
 				dosage_form: '',
@@ -522,6 +525,7 @@ describe('forms to Go requests', () => {
 			default_sale_rupees: undefined,
 			drug_schedule: '',
 			product_category: '',
+			own_brand: '',
 			reorder_level: 0,
 			expiry_alert_threshold_days: 60,
 			dosage_form: 'Injection',

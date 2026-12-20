@@ -33,6 +33,7 @@ export {
 	ArrowUp,
 	Ban,
 	Bell,
+	Bookmark,
 	Boxes,
 	Building2,
 	Calendar,

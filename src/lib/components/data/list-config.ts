@@ -27,6 +27,7 @@
  * `sort` may be a function of the view and the URL: a view or a URL filter served by its own Go statement offers fewer
  * sorts (Go's `x-view-sorts`), and the menu narrows with it. The sort types live with `createListSort`.
  */
+import type { Component } from 'svelte';
 import type { PageFiltersBase, PageFiltersSchema } from '#lib/hooks/use-page-filters.svelte.ts';
 import type { ListSortSpec } from '#lib/hooks/use-list-sort.svelte.ts';
 import type {
@@ -34,7 +35,7 @@ import type {
 	UrlFiltersBase,
 	UrlFiltersSchema
 } from '#lib/hooks/use-url-filters.svelte.ts';
-import type { FilterBarField } from './FilterBar.svelte';
+import type { FilterBarField, MemberFieldProps } from './FilterBar.svelte';
 import type { RegisterColumn } from './register.ts';
 
 export type {
@@ -48,6 +49,12 @@ export type {
 export type ListConfigSort =
 	| ListSortSpec
 	| ((view: string, url: Pick<URLSearchParams, 'get' | 'getAll' | 'has'>) => ListSortSpec);
+
+/** The owner and team filters of a list's page, over the member field the route hands in. */
+export const ownerTeamFields = (component: Component<MemberFieldProps>): FilterBarField[] => [
+	{ key: 'owner', label: 'Owner', type: 'member', member: { component, multiple: true } },
+	{ key: 'team', label: 'Team', type: 'member', member: { component, multiple: false } }
+];
 
 /** The words of a key whose value is a person, member, staff or company id (CLAUDE.md rule 10). */
 const PERSON_WORDS = [
@@ -101,6 +108,23 @@ interface PersonFiltersArePageFilters {
 /** The URL filters a list may have: no key holds a person, member, staff or company id (CLAUDE.md rule 10). */
 export type ListUrlFilters = UrlFiltersBase & { readonly [K in PersonKey]?: never };
 
+/** Go's largest amount in a saved view, in paise (BFF §5bv). */
+export const SAVED_PAISE_MAX = 5_999_999_999;
+
+/** What one list lets a saved view keep: Go refuses the whole save for any other key or value. */
+export interface SavedKeys {
+	/** URL filter keys Go stores for this list */
+	url?: readonly string[];
+	/** a URL key Go stores under another name: this list's key to Go's */
+	as?: Readonly<Record<string, string>>;
+	/** page filter keys Go stores (record ids only, never typed text) */
+	page?: readonly string[];
+	/** a URL key holding a whole number Go bounds, by its largest: a larger one is not stored */
+	max?: Readonly<Record<string, number>>;
+	/** false for a list whose sort Go does not register */
+	sort?: false;
+}
+
 /**
  * A list's config. `U` is what its URL may hold and is refused when it has a `PersonKey` (an owner, a requester, a
  * team): those filters are `page` filters, opaque keys in page state. `createListState` checks the same at run time
@@ -121,6 +145,8 @@ export interface ListConfig<
 	/** page-state filters: member keys (opaque, never in the URL) and typed text or phone */
 	page?: PageFiltersSchema<P>;
 	sort: ListConfigSort;
+	/** what a saved view of this list may keep (Go's registry); absent: sort and layout only */
+	saved?: SavedKeys;
 	/** the register layout's columns (the accounts lists): the layout switch shows when a list has them */
 	register?: RegisterColumn<R>[];
 }

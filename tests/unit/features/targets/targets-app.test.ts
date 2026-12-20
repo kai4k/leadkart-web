@@ -19,6 +19,9 @@ const h = vi.hoisted(() => ({
 	goto: undefined as unknown as ReturnType<typeof vi.fn>
 }));
 
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../../stubs/Empty.svelte')).default
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../../helpers/reactive-page.svelte.ts');
 	return { page: createReactiveUrlPage(new URL('http://localhost/reports/targets/month')) };

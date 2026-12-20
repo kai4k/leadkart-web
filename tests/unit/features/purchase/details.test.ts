@@ -32,6 +32,7 @@ vi.mock('$app/navigation', async (importOriginal) => ({
 
 import { P } from '#lib/features/auth/index.ts';
 import BillDetail from '#lib/features/purchase/components/BillDetail.svelte';
+import { billRow } from '#lib/features/purchase/view-models.ts';
 import ChallanDetail from '#lib/features/purchase/components/ChallanDetail.svelte';
 import DebitNoteDetail from '#lib/features/purchase/components/DebitNoteDetail.svelte';
 import JobWorkOverview from '#lib/features/purchase/components/JobWorkOverview.svelte';
@@ -58,6 +59,7 @@ import {
 	fakePurchaseSupplier
 } from '../../../support/fake/vitest.ts';
 import {
+	PurchaseBillCharge,
 	PurchaseCreditApplication,
 	PurchaseAgeing,
 	PurchaseBalances,
@@ -233,6 +235,8 @@ describe('supplier bill', () => {
 			number: 'PB-4',
 			supplier_name: 'Alpha Labs',
 			review: 'ok',
+			status: 'live',
+			cancellation: undefined,
 			outstanding_paise: 50000,
 			created_by_membership_id: OTHER,
 			lines: [],
@@ -247,6 +251,57 @@ describe('supplier bill', () => {
 		expect(button(root, 'Pay this bill')).toBeDefined();
 		expect(button(root, 'Return goods')).toBeDefined();
 		expect(root.querySelector('[data-testid="bill-variance"]')).toBeNull();
+	});
+
+	it('shows the discount, header charges and TCS as Go worked them', () => {
+		world.data.bill = bill({
+			discount_paise: 30000,
+			taxable_paise: 320000,
+			charges_taxable_paise: 50000,
+			charges_exempt_paise: 22500,
+			tcs_paise: 100,
+			charges: [
+				fake(PurchaseBillCharge, {
+					kind: 'freight',
+					label: '',
+					amount_paise: 50000,
+					gst_rate_bps: 1800,
+					cgst_paise: 4500,
+					sgst_paise: 4500,
+					igst_paise: 0
+				}),
+				fake(PurchaseBillCharge, {
+					kind: 'other',
+					label: 'Loading',
+					amount_paise: 22500,
+					gst_rate_bps: null,
+					cgst_paise: 0,
+					sgst_paise: 0,
+					igst_paise: 0
+				})
+			]
+		});
+		const root = mountIn(BillDetail, { id: ID });
+		const text = root.textContent!;
+		for (const part of ['discount', 'Charges without GST', 'TCS']) expect(text).toContain(part);
+		const charges = root.querySelector('[data-testid="bill-charges-table"]')!.textContent!;
+		expect(charges).toContain('Freight');
+		expect(charges).toContain('Loading');
+		expect(charges).toContain('No GST');
+	});
+
+	it('a bill without charges or discounts shows neither', () => {
+		world.data.bill = bill({
+			discount_paise: 0,
+			charges: [],
+			charges_taxable_paise: 0,
+			charges_exempt_paise: 0,
+			tcs_paise: 0
+		});
+		const root = mountIn(BillDetail, { id: ID });
+		expect(root.querySelector('[data-testid="bill-charges-table"]')).toBeNull();
+		expect(root.textContent).not.toContain('Discount');
+		expect(root.textContent).not.toContain('TCS');
 	});
 
 	it('a settled bill cannot be paid', () => {
@@ -274,6 +329,75 @@ describe('supplier bill', () => {
 		hold(P.purchaseBillsAcceptVariance);
 		const root = mountIn(BillDetail, { id: ID });
 		expect(button(root, 'Accept the difference')).toBeUndefined();
+	});
+
+	const cancelled = (released: boolean) =>
+		bill({
+			status: 'cancelled',
+			outstanding_paise: 0,
+			cancellation: {
+				reason: 'entered twice',
+				cancelled_at: '2026-12-11T10:00:00Z',
+				cancelled_by_name: 'Meera Nair',
+				receipts_released: released
+			}
+		});
+
+	it('offers Cancel bill on a live bill to who manages bills, never to others', () => {
+		world.data.bill = bill({ status: 'live' });
+		hold(P.purchaseBillsManage);
+		let root = mountIn(BillDetail, { id: ID });
+		expect(button(root, 'Cancel bill')).toBeDefined();
+		cleanup();
+		hold(P.purchasePaymentsRecord);
+		root = mountIn(BillDetail, { id: ID });
+		expect(button(root, 'Cancel bill')).toBeUndefined();
+	});
+
+	it('cancels with a reason, under one command id', async () => {
+		world.data.bill = bill();
+		hold(P.purchaseBillsManage);
+		const root = mountIn(BillDetail, { id: ID });
+		button(root, 'Cancel bill')!.click();
+		const dialog = await openDialog('Cancel bill PB-4');
+		const reason = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+		reason.value = 'entered twice';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		await until(() => expect(button(dialog, 'Cancel bill')!.disabled).toBe(false));
+		button(dialog, 'Cancel bill')!.click();
+		await until(() => expect(sentTo('cancelBill')).toHaveLength(1));
+		expect(sentTo('cancelBill')[0]).toEqual({
+			id: ID,
+			reason: 'entered twice',
+			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+		});
+	});
+
+	it('a cancelled bill says so, who and why, and offers no step', () => {
+		world.data.bill = cancelled(true);
+		hold(P.purchaseBillsManage, P.purchasePaymentsRecord, P.purchaseBillsAcceptVariance);
+		const root = mountIn(BillDetail, { id: ID });
+		const text = root.textContent ?? '';
+		expect(text).toContain('Cancelled');
+		expect(text).toContain('entered twice');
+		expect(text).toContain('Meera Nair');
+		expect(text).not.toContain('Paid · ');
+		for (const name of ['Cancel bill', 'Return goods', 'Pay this bill', 'Accept the difference'])
+			expect(button(root, name)).toBeUndefined();
+		expect(root.querySelector('[data-testid="bill-releasing"]')).toBeNull();
+	});
+
+	it('says while the receipts are still taking the quantities back', () => {
+		world.data.bill = cancelled(false);
+		const root = mountIn(BillDetail, { id: ID });
+		expect(root.querySelector('[data-testid="bill-releasing"]')).not.toBeNull();
+	});
+
+	it('is listed struck through with a Cancelled pill, never as Paid', () => {
+		const row = billRow(cancelled(true) as never);
+		expect(row.struck).toBe(true);
+		expect(row.badge).toEqual({ label: 'Cancelled', variant: 'neutral' });
+		expect(billRow(bill({ status: 'live' }) as never).struck).toBeUndefined();
 	});
 
 	it('shows IGST between states and CGST with SGST within', () => {
@@ -574,6 +698,26 @@ describe('return to supplier', () => {
 				{ id: ID, body: { supplier_credit_ref: 'CN-77' } }
 			])
 		);
+	});
+
+	it('shows each line’s value and the round-off as Go gives them', () => {
+		world.data.debitNote = fakeDebitNote({
+			amount_paise: 270000,
+			round_off_paise: -33,
+			lines: [
+				fake(PurchaseDebitNoteLine, {
+					description: 'Syrup',
+					qty: 3,
+					rate_paise: 90011,
+					taxable_paise: 270033,
+					gst_rate_bps: 1800
+				})
+			]
+		});
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		const table = root.querySelector('[data-testid="debit-note-lines-table"]')!.textContent!;
+		expect(table).toContain('2,700.33');
+		expect(root.textContent).toContain('Round off');
 	});
 
 	it('credited: the reference is shown and no step is offered; the bill it came on is linked', () => {

@@ -19,8 +19,8 @@ import {
 
 /**
  * One cursor page of the OPEN tasks held by `assigneeId` (Go's `assignee` filter, in the caller's scope; outside it
- * is 403). Go filters the finished ones (`open=true`: pending, in progress, overdue) before it pages, so a page is
- * never emptied by filtering here and `has_more` tells the truth: a terminal task cannot be handed over.
+ * is 403). Go filters the finished ones (`open=true`: pending, in progress, overdue) itself: a terminal task cannot
+ * be handed over. A page may be short or empty with `has_more` true (§5bu): the list loads on.
  */
 export async function listOpenTasksOf(
 	assigneeId: string,

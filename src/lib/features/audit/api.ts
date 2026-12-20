@@ -60,7 +60,14 @@ export async function listTenantActivity(
 		`/v1/tenants/${seg(tenantId)}/audit/events`,
 		auditEventsResponseSchema,
 		{
-			query: { ...windowQuery(params), actor: params?.actor, from: params?.from, to: params?.to },
+			query: {
+				...windowQuery(params),
+				actor: params?.actor,
+				module: params?.module,
+				record_id: params?.record_id,
+				from: params?.from,
+				to: params?.to
+			},
 			signal,
 			via
 		}

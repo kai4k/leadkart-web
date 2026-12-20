@@ -11,6 +11,7 @@
 	 * The tree has the shared list toolbar (`TARGETS_LIST`): name search, achievement band (URL), team (a member, page
 	 * state, for a caller with a team) and sort, all over the rows already loaded.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
@@ -126,6 +127,10 @@
 	);
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu {list} />
+{/snippet}
+
 <svelte:head><title>{$_('targets.pageTitle')}</title></svelte:head>
 <PageHeader title={$_('targets.app')} />
 
@@ -142,6 +147,7 @@
 				{/if}
 			{/snippet}
 			<ListToolbar
+				views={savedViews}
 				search={{
 					value: list.search.value,
 					onSearch: (q) => (list.search.value = q),

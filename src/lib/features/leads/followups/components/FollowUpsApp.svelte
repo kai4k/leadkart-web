@@ -7,6 +7,7 @@
 	 * the members, the team and the typed phone or name (page state, brought back with Back by the page's snapshot).
 	 * Go's pages may be short or empty and still have more: the list goes on loading (`followUpsList`).
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -162,6 +163,10 @@
 	});
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <svelte:head><title>Follow-ups · Leads · LeadKart</title></svelte:head>
 <PageHeader title="Follow-ups" />
 
@@ -193,6 +198,7 @@
 			>
 				{#snippet toolbar()}
 					<ListToolbar
+						views={savedViews}
 						search={{
 							value: search.value,
 							onSearch: (q) => (search.value = q),
