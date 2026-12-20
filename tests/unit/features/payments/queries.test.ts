@@ -125,7 +125,7 @@ describe('the lists page through the gateway with their current filters', () => 
 
 		q.depositSlipsList();
 		list = h.list as List;
-		expect(list.read().queryKey).toEqual(['payments', 'slip-list']);
+		expect(list.read().queryKey).toEqual(['payments', 'slip-list', {}]);
 		await list.read().queryFn({ cursor: 'c4', signal });
 		expect(gw.listDepositSlips).toHaveBeenCalledWith({ cursor: 'c4' }, signal);
 	});

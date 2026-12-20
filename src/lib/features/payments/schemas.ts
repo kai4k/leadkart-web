@@ -131,6 +131,16 @@ export interface ListReceivablesParams {
 	customer?: string;
 	/** Only the opening bills that miss this field (lane OA: an imported bill without its number). */
 	missing?: keyof typeof OPENING_WORDS;
+	/** The invoice number. */
+	number?: string;
+	issued_from?: string;
+	issued_to?: string;
+	outstanding_min?: number;
+	outstanding_max?: number;
+	cheque_in_hand?: boolean;
+	owner?: string[];
+	team?: string;
+	sort?: 'due:asc' | 'outstanding:desc' | 'outstanding:asc' | 'issued:desc';
 }
 
 /** The cheque lists are Go's `view`; the path's hyphenated name maps to it. */
@@ -147,6 +157,22 @@ export interface ListChequesParams {
 	view?: ChequeListView;
 	customer_lead_id?: string;
 	customer?: string;
+	number?: string;
+	cheque_from?: string;
+	cheque_to?: string;
+	amount_min?: number;
+	amount_max?: number;
+	bank?: string;
+	sort?: 'cheque_date:asc' | 'cheque_date:desc' | 'amount:desc';
+}
+
+export interface ListDepositSlipsParams {
+	bank_account?: string[];
+	state?: ('draft' | 'deposited')[];
+	date_from?: string;
+	date_to?: string;
+	number?: string;
+	sort?: 'date:desc';
 }
 
 // ── Forms: money is typed in rupees and sent in paise ───────────────

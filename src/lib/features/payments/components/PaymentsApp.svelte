@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Component } from 'svelte';
 	/**
 	 * The Payments app: an AppFrame of section nav (Due, then the cheque lists), the list of the open section and the
 	 * record beside it. The route is `/payments/{view}/{id?}`; what a customer owed before LeadKart (an opening
@@ -17,10 +18,11 @@
 	import { readChequeHandoff, withoutChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import {
 		ContactActions,
-		filterAccept,
 		ListPane,
 		ListRow,
-		ListToolbar
+		ListToolbar,
+		ownerTeamFields,
+		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
@@ -28,33 +30,39 @@
 		receiptState,
 		receiptsList
 	} from '#lib/features/credit/index.ts';
+	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Coins, Icon, Plus } from '#lib/icons/index.ts';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
-	import {
-		createListSearch,
-		createListState,
-		createPaneSelection,
-		createUrlFilters
-	} from '#lib/hooks/index.ts';
+	import { createListState, createPaneSelection } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { DUE_FILTER_FIELDS, type DueUrlFilters } from '../filter-fields';
+	import { bankAccountField } from '../filter-fields';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
-	import { P, session } from '#lib/features/auth/index.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { bankAccountsQuery } from '#lib/features/company-settings/index.ts';
+	import { nameMemberFilters } from '#lib/features/users/index.ts';
 	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
-	import { RECEIPTS_LIST } from '../list-config';
+	import {
+		CHEQUES_LIST,
+		CUSTOMERS_LIST,
+		DUE_LIST,
+		RECEIPTS_LIST,
+		SLIPS_LIST
+	} from '../list-config';
 	import { PAYMENT_VIEWS, PAYMENTS_NAV_LABEL, paymentViews } from '../views';
 	import type { PaymentView } from '../schemas';
 	import {
 		chequeListParams,
 		chequeRow,
+		customerAccountParams,
 		customerLink,
 		customerRow,
+		depositSlipParams,
 		dueRow,
 		isChequeView,
 		receiptListParams,
@@ -75,8 +83,14 @@
 	let {
 		view,
 		id,
-		opening = false
-	}: { view: PaymentView; id?: string; opening?: boolean } = $props();
+		opening = false,
+		memberField
+	}: {
+		view: PaymentView;
+		id?: string;
+		opening?: boolean;
+		memberField: Component<MemberFieldProps>;
+	} = $props();
 
 	const cheques = $derived(isChequeView(view));
 	const slips = $derived(view === 'slips');
@@ -108,27 +122,47 @@
 	}
 	const title = $derived(PAYMENT_VIEWS.find((v) => v.view === view)?.label ?? 'Payments');
 
-	const filters = createUrlFilters<DueUrlFilters>(
-		{
-			status: { type: 'string', label: 'Status' },
-			bucket: { type: 'string', label: 'Days late' },
-			missing: { type: 'string', label: 'Missing' }
-		},
-		{ accept: filterAccept(DUE_FILTER_FIELDS) }
-	);
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
-	const search = createListSearch();
+	// one state per list, each from its config: filters, sort and search
+	const dueList = createListState(DUE_LIST);
+	const chequeList = createListState(CHEQUES_LIST, () => view);
+	const slipList = createListState(SLIPS_LIST);
+	const customerList = createListState(CUSTOMERS_LIST);
 	// the Receipts list: its filters, sort and search, from its config (the order Go applied is read back below)
 	const receiptList = createListState(RECEIPTS_LIST);
 	const orderId = $derived(customerLink(page.url.searchParams.get('order_id')));
 
 	const dues = receivablesList(
-		() => receivableListParams(filters.filters, customerLeadId, search.value),
+		() =>
+			receivableListParams(
+				dueList.filters.filters,
+				customerLeadId,
+				dueList.search.value,
+				dueList.page?.values,
+				dueList.sort.value
+			),
 		() => !cheques && !slips && !customers && !receipts
 	);
-	const customerRows = customerAccountsList(() => customers);
+	const customerRows = customerAccountsList(
+		() =>
+			customerAccountParams(
+				customerList.filters.filters,
+				customerList.search.value,
+				customerList.page?.values,
+				customerList.sort.value
+			),
+		() => customers
+	);
 	const chequeRows = chequesList(
-		() => chequeListParams(view, customerLeadId, search.value),
+		() =>
+			chequeListParams(
+				view,
+				customerLeadId,
+				chequeList.search.value,
+				chequeList.filters.filters,
+				chequeList.page?.values,
+				chequeList.sort.value
+			),
 		() => cheques
 	);
 	const receiptRows = receiptsList(
@@ -146,7 +180,38 @@
 	const receiptsNarrowed = $derived(
 		receiptList.filters.hasActive || receiptList.search.value !== ''
 	);
-	const slipRows = depositSlipsList(() => slips && canReconcile);
+	const slipRows = depositSlipsList(
+		() => depositSlipParams(slipList.filters.filters, slipList.search.value, slipList.sort.value),
+		() => slips && canReconcile
+	);
+	dueList.readBack(() => (cheques || slips || customers || receipts ? undefined : dues));
+	chequeList.readBack(() => (cheques ? chequeRows : undefined));
+	slipList.readBack(() => (slips ? slipRows : undefined));
+	customerList.readBack(() => (customers ? customerRows : undefined));
+
+	const narrowed = (l: {
+		filters: { hasActive: boolean };
+		page?: { hasActive: boolean };
+		search: { value: string };
+	}) => l.filters.hasActive || (l.page?.hasActive ?? false) || l.search.value !== '';
+
+	// an owner is picked among the members Go lets this person assign to, so the fields need that right
+	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
+	nameMemberFilters(() => (ownerOffered ? dueList.page : undefined));
+	nameMemberFilters(() => (ownerOffered ? customerList.page : undefined));
+	const withOwners = (fields: FilterBarField[]) =>
+		ownerOffered ? [...fields, ...ownerTeamFields(memberField)] : fields;
+
+	const bankAccounts = bankAccountsQuery(() => slips && canReconcile);
+	const slipFields = $derived([
+		bankAccountField(
+			(bankAccounts.data ?? []).map((a) => ({
+				value: a.id,
+				label: `${a.name} (${a.account_number_masked})`
+			}))
+		),
+		...SLIPS_LIST.fields
+	]);
 
 	let filtersOpen = $state(false);
 
@@ -211,19 +276,74 @@
 	</ListRow>
 {/snippet}
 
+{#snippet chequeViews()}<SavedViewsMenu list={chequeList} />{/snippet}
+{#snippet dueViews()}<SavedViewsMenu list={dueList} />{/snippet}
+{#snippet customerViews()}<SavedViewsMenu list={customerList} />{/snippet}
+
 {#snippet toolbar()}
-	<ListToolbar
-		search={{
-			value: search.value,
-			onSearch: (q) => (search.value = q),
-			label: 'Search by customer name',
-			placeholder: 'Search by customer name',
-			maxlength: SEARCH_MAX
-		}}
-		fields={cheques ? [] : DUE_FILTER_FIELDS}
-		urlFilters={filters}
-		bind:filtersOpen
-	/>
+	{#if slips}
+		<ListToolbar
+			search={{
+				value: slipList.search.value,
+				onSearch: (q) => (slipList.search.value = q),
+				label: 'Search by slip number',
+				placeholder: 'Search by slip number',
+				maxlength: 20
+			}}
+			fields={slipFields}
+			urlFilters={slipList.filters}
+			sort={slipList.sort}
+			bind:filtersOpen
+		/>
+	{:else if customers}
+		<ListToolbar
+			views={customerViews}
+			search={{
+				value: customerList.search.value,
+				onSearch: (q) => (customerList.search.value = q),
+				label: 'Search by name, mobile or GSTIN',
+				placeholder: 'Search by name, mobile or GSTIN',
+				maxlength: SEARCH_MAX
+			}}
+			fields={withOwners(CUSTOMERS_LIST.fields)}
+			urlFilters={customerList.filters}
+			pageFilters={customerList.page}
+			sort={customerList.sort}
+			bind:filtersOpen
+		/>
+	{:else if cheques}
+		<ListToolbar
+			views={chequeViews}
+			search={{
+				value: chequeList.search.value,
+				onSearch: (q) => (chequeList.search.value = q),
+				label: 'Search by customer or cheque number',
+				placeholder: 'Search by customer or cheque number',
+				maxlength: SEARCH_MAX
+			}}
+			fields={CHEQUES_LIST.fields}
+			urlFilters={chequeList.filters}
+			pageFilters={chequeList.page}
+			sort={chequeList.sort}
+			bind:filtersOpen
+		/>
+	{:else}
+		<ListToolbar
+			views={dueViews}
+			search={{
+				value: dueList.search.value,
+				onSearch: (q) => (dueList.search.value = q),
+				label: 'Search by customer or invoice number',
+				placeholder: 'Search by customer or invoice number',
+				maxlength: SEARCH_MAX
+			}}
+			fields={withOwners(DUE_LIST.fields)}
+			urlFilters={dueList.filters}
+			pageFilters={dueList.page}
+			sort={dueList.sort}
+			bind:filtersOpen
+		/>
+	{/if}
 {/snippet}
 
 <div data-app-fit>
@@ -255,15 +375,22 @@
 					noun="deposit slips"
 					testId="slips-list"
 					rowKey={(s) => s.id}
-					empty={canReconcile
+					toolbar={canReconcile ? toolbar : undefined}
+					empty={canReconcile && narrowed(slipList)
 						? {
-								title: 'No deposit slip yet',
-								description: 'Make one for the cheques you take to the bank.'
+								title: 'No slip matches',
+								description: 'Try a different filter.',
+								clear: slipList.clear
 							}
-						: {
-								title: 'Deposit slips are for accounts',
-								description: 'You need the cheque reconcile permission.'
-							}}
+						: canReconcile
+							? {
+									title: 'No deposit slip yet',
+									description: 'Make one for the cheques you take to the bank.'
+								}
+							: {
+									title: 'Deposit slips are for accounts',
+									description: 'You need the cheque reconcile permission.'
+								}}
 				>
 					{#snippet action()}
 						{#if canReconcile}
@@ -282,10 +409,17 @@
 					noun="customers"
 					testId="customers-list"
 					rowKey={(c) => c.customer_lead_id}
-					empty={{
-						title: 'No customer owes anything',
-						description: 'Customers with an open invoice, or an account you set, show here.'
-					}}
+					{toolbar}
+					empty={narrowed(customerList)
+						? {
+								title: 'No customer matches',
+								description: 'Try a different filter.',
+								clear: customerList.clear
+							}
+						: {
+								title: 'No customer owes anything',
+								description: 'Customers with an open invoice, or an account you set, show here.'
+							}}
 				>
 					{#snippet action()}
 						{#if canRecordCheque}
@@ -343,7 +477,7 @@
 					testId="cheques-list"
 					rowKey={(c) => c.id}
 					{toolbar}
-					empty={search.value || customerLeadId
+					empty={narrowed(chequeList) || customerLeadId
 						? { title: 'No cheque matches', description: 'Try a different search.' }
 						: {
 								title: 'No cheques here',
@@ -368,7 +502,7 @@
 					testId="due-list"
 					rowKey={(r) => r.document_id}
 					{toolbar}
-					empty={filters.hasActive || search.value || customerLeadId
+					empty={narrowed(dueList) || customerLeadId
 						? { title: 'No invoice matches', description: 'Try a different filter.' }
 						: { title: 'Nothing is owed', description: 'Invoices still unpaid show here.' }}
 				>

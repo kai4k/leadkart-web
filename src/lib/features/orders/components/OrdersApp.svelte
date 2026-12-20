@@ -16,6 +16,7 @@
 		ListPane,
 		ListRow,
 		ListToolbar,
+		ownerTeamFields,
 		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
@@ -83,23 +84,7 @@
 	const owners = $derived(ownerOffered ? listState.page : undefined);
 	nameMemberFilters(() => owners);
 	const fields = $derived<FilterBarField[]>(
-		ownerOffered
-			? [
-					...config.fields,
-					{
-						key: 'owner',
-						label: 'Owner',
-						type: 'member',
-						member: { component: memberField, multiple: true }
-					},
-					{
-						key: 'team',
-						label: 'Team',
-						type: 'member',
-						member: { component: memberField, multiple: false }
-					}
-				]
-			: config.fields
+		ownerOffered ? [...config.fields, ...ownerTeamFields(memberField)] : config.fields
 	);
 
 	// a link from a lead narrows the list to that customer; it is not a chip (an id is no label), it has its own row

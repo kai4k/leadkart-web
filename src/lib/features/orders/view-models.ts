@@ -12,7 +12,7 @@ import { businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
-import { serverSearchText } from '#lib/utils/search-text.ts';
+import { documentNumber, serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { ORDER_STATE_LABEL as SHARED_ORDER_STATE_LABEL } from '#lib/utils/wire-labels.ts';
 import {
@@ -553,14 +553,9 @@ const day = (v: string | undefined) => (v && DAY.test(v) ? v : undefined);
 export const customerLink = (raw: string | null | undefined): string | undefined =>
 	raw && isUuid(raw) ? raw : undefined;
 
-/** A document number as typed: one word holding a digit (Go caps a number at 16 characters). */
-const DOCUMENT_NUMBER = /^(?=.*\d)[A-Za-z0-9/-]{1,16}$/;
-
 const searchParams = (typed: string) => {
-	const text = typed.trim();
-	return DOCUMENT_NUMBER.test(text)
-		? { number: text }
-		: { customer: serverSearchText(typed, CUSTOMER_SEARCH_MIN) };
+	const number = documentNumber(typed);
+	return number ? { number } : { customer: serverSearchText(typed, CUSTOMER_SEARCH_MIN) };
 };
 
 const paise = (v?: string): number | undefined => (v && /^\d+$/.test(v) ? Number(v) : undefined);

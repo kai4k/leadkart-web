@@ -21,6 +21,7 @@ export { default as FilterBar, filterAccept } from './FilterBar.svelte';
 export type { FilterBarField, FilterBarFieldType, FilterBarOption } from './FilterBar.svelte';
 export { default as FilterChips, type PageFilterChip } from './FilterChips.svelte';
 export { default as ListToolbar, type ListLayout } from './ListToolbar.svelte';
+export { ownerTeamFields } from './list-config.ts';
 export type {
 	ListConfig,
 	ListConfigSort,

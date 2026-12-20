@@ -19,6 +19,7 @@ import type {
 	DepositSlipDto,
 	FillOpeningBillNumberBody,
 	ListChequesParams,
+	ListDepositSlipsParams,
 	ListReceivablesParams,
 	LogReminderBody,
 	ReceivableDto,
@@ -43,6 +44,7 @@ const paymentsKeys = {
 	cheque: (id: string) => [...root, 'cheque', id] as const,
 	tokenOrders: (leadId: string) => [...root, 'token-orders', leadId] as const,
 	slipLists: () => [...root, 'slip-list'] as const,
+	slipList: (p: ListDepositSlipsParams) => [...paymentsKeys.slipLists(), p] as const,
 	slip: (id: string) => [...root, 'slip', id] as const
 };
 
@@ -50,10 +52,10 @@ const paymentsKeys = {
 
 /** `enabled` holds the request back while the other half of the app is the open one. */
 export function receivablesList(
-	getParams: () => ListReceivablesParams,
+	getParams: () => ListReceivablesParams = () => ({}),
 	enabled: () => boolean = () => true
-): InfiniteList<ReceivableDto> {
-	return createInfiniteList<ReceivableDto>({
+): InfiniteList<ReceivableDto, { sort?: string }> {
+	return createInfiniteList<ReceivableDto, { sort?: string }>({
 		read: () => ({
 			queryKey: paymentsKeys.receivableList(getParams()),
 			queryFn: ({ cursor, signal }) => api.listReceivables({ ...getParams(), cursor }, signal)
@@ -63,10 +65,10 @@ export function receivablesList(
 }
 
 export function chequesList(
-	getParams: () => ListChequesParams,
+	getParams: () => ListChequesParams = () => ({}),
 	enabled: () => boolean = () => true
-): InfiniteList<ChequeDto> {
-	return createInfiniteList<ChequeDto>({
+): InfiniteList<ChequeDto, { sort?: string }> {
+	return createInfiniteList<ChequeDto, { sort?: string }>({
 		read: () => ({
 			queryKey: paymentsKeys.chequeList(getParams()),
 			queryFn: ({ cursor, signal }) => api.listCheques({ ...getParams(), cursor }, signal)
@@ -169,12 +171,13 @@ export function chequesToDepositQuery(enabled: () => boolean) {
 }
 
 export function depositSlipsList(
+	getParams: () => ListDepositSlipsParams = () => ({}),
 	enabled: () => boolean = () => true
-): InfiniteList<DepositSlipDto> {
-	return createInfiniteList<DepositSlipDto>({
+): InfiniteList<DepositSlipDto, { sort?: string }> {
+	return createInfiniteList<DepositSlipDto, { sort?: string }>({
 		read: () => ({
-			queryKey: paymentsKeys.slipLists(),
-			queryFn: ({ cursor, signal }) => api.listDepositSlips({ cursor }, signal)
+			queryKey: paymentsKeys.slipList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listDepositSlips({ ...getParams(), cursor }, signal)
 		}),
 		enabled
 	});

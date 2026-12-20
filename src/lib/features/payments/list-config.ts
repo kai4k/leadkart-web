@@ -5,8 +5,19 @@
  * (`?customer_lead_id=`, `?order_id=`), not as a filter of the bar.
  */
 import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
-import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
-import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
+import type { ListConfig, ListSortOption, ListSortSpec } from '#lib/components/data/list-config.ts';
+import type { PageFiltersSchema, UrlFiltersSchema } from '#lib/hooks/index.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
+import {
+	CHEQUE_FILTER_FIELDS,
+	CUSTOMER_FILTER_FIELDS,
+	DUE_FILTER_FIELDS,
+	SLIP_FILTER_FIELDS,
+	type ChequeUrlFilters,
+	type CustomerUrlFilters,
+	type DueUrlFilters,
+	type SlipUrlFilters
+} from './filter-fields.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
@@ -55,6 +66,89 @@ const RECEIPT_URL_FILTERS: UrlFiltersSchema<ReceiptUrlFilters> = {
 	method: { type: 'string[]', label: 'Method' },
 	received_from: { type: 'string', label: 'Received from' },
 	received_to: { type: 'string', label: 'Received to' }
+};
+
+const text = { type: 'string' } as const;
+
+/** The owners and the team: page state, never in the URL. */
+export type OwnerTeamFilters = { owner?: string[]; team?: string };
+const OWNER_TEAM: PageFiltersSchema<OwnerTeamFilters> = {
+	owner: { type: 'string[]', label: 'Owner', member: true },
+	team: { type: 'string', label: 'Team', member: true }
+};
+const BY_OWNER = { page: OWNER_TEAM, saved: { page: ['owner', 'team'] } } as const;
+
+export const DUE_LIST: ListConfig<DueUrlFilters, OwnerTeamFilters> = {
+	key: 'orders.receivables',
+	fields: DUE_FILTER_FIELDS,
+	url: {
+		status: { ...text, label: 'Status' },
+		bucket: { ...text, label: 'Days late' },
+		missing: { ...text, label: 'Missing' },
+		issued_from: { ...text, label: 'Issued from' },
+		issued_to: { ...text, label: 'Issued to' },
+		outstanding_min: { ...text, label: 'Outstanding from' },
+		outstanding_max: { ...text, label: 'Outstanding up to' },
+		cheque_in_hand: { ...text, label: 'Cheque in hand' }
+	},
+	accept: filterAccept(DUE_FILTER_FIELDS),
+	...BY_OWNER,
+	sort: {
+		options: [
+			{ value: 'due:asc', label: 'Due soonest first' },
+			{ value: 'outstanding:desc', label: 'Outstanding high to low' },
+			{ value: 'outstanding:asc', label: 'Outstanding low to high' },
+			{ value: 'issued:desc', label: 'Recently issued first' }
+		]
+	}
+};
+
+const SOONEST: ListSortOption = { value: 'cheque_date:asc', label: 'Cheque date (soonest first)' };
+const LATEST: ListSortOption = { value: 'cheque_date:desc', label: 'Cheque date (latest first)' };
+const LARGEST: ListSortOption = { value: 'amount:desc', label: 'Largest first' };
+/** The views of cheques already dealt with read latest first (Go's `x-view-sorts` defaults). */
+const HISTORY_VIEWS = ['bounced', 'cleared', 'returned', 'settled'];
+
+export const CHEQUES_LIST: ListConfig<ChequeUrlFilters, { bank?: string }> = {
+	key: 'orders.cheques',
+	fields: CHEQUE_FILTER_FIELDS,
+	url: {
+		cheque_from: { ...text, label: 'Cheque date from' },
+		cheque_to: { ...text, label: 'Cheque date to' },
+		amount_min: { ...text, label: 'Amount from' },
+		amount_max: { ...text, label: 'Amount up to' }
+	},
+	accept: filterAccept(CHEQUE_FILTER_FIELDS),
+	page: { bank: { ...text, label: 'Bank' } },
+	sort: (view) => ({
+		options: HISTORY_VIEWS.includes(view) ? [LATEST, SOONEST, LARGEST] : [SOONEST, LATEST, LARGEST]
+	})
+};
+
+export const SLIPS_LIST: ListConfig<SlipUrlFilters> = {
+	key: 'orders.deposit_slips',
+	fields: SLIP_FILTER_FIELDS,
+	url: {
+		bank_account: { type: 'string[]', label: 'Bank account' },
+		state: { type: 'string[]', label: 'Status' },
+		date_from: { ...text, label: 'Made from' },
+		date_to: { ...text, label: 'Made to' }
+	},
+	accept: { ...filterAccept(SLIP_FILTER_FIELDS), bank_account: isUuid },
+	sort: { options: [{ value: 'date:desc', label: 'Newest first' }] }
+};
+
+export const CUSTOMERS_LIST: ListConfig<CustomerUrlFilters, OwnerTeamFilters> = {
+	key: 'orders.customer_accounts',
+	fields: CUSTOMER_FILTER_FIELDS,
+	url: {
+		hold: { ...text, label: 'Credit hold' },
+		over_limit: { ...text, label: 'Over limit' },
+		has_overdue: { ...text, label: 'Has overdue' }
+	},
+	accept: filterAccept(CUSTOMER_FILTER_FIELDS),
+	...BY_OWNER,
+	sort: { options: [{ value: 'oldest_due:asc', label: 'Oldest due first' }] }
 };
 
 export const RECEIPTS_LIST: ListConfig<ReceiptUrlFilters> = {

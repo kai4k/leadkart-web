@@ -15,6 +15,7 @@ import * as api from './api';
 import { orderMoving, orderStatus } from './order-money';
 import type {
 	CustomerAccountRow,
+	ListCustomerAccountsParams,
 	ListOrdersParams,
 	ListQuotationsParams,
 	CancelOrderBody,
@@ -42,7 +43,9 @@ const ordersKeys = {
 	pricingRules: () => [...root, 'pricing-rules'] as const,
 	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
 	// the Payments > Customers list: under the orders root, so every money move re-reads it
-	customerAccountList: () => [...root, 'customer-account-list'] as const,
+	customerAccountLists: () => [...root, 'customer-account-list'] as const,
+	customerAccountList: (p: ListCustomerAccountsParams) =>
+		[...ordersKeys.customerAccountLists(), p] as const,
 	customerAccounts: () => [...root, 'customer-account'] as const
 };
 
@@ -77,12 +80,13 @@ export function quotationsList(
 
 /** The customers who owe or have an account set, longest overdue first; `enabled` holds it back while another view is open. */
 export function customerAccountsList(
+	getParams: () => ListCustomerAccountsParams = () => ({}),
 	enabled: () => boolean = () => true
-): InfiniteList<CustomerAccountRow> {
-	return createInfiniteList<CustomerAccountRow>({
+): InfiniteList<CustomerAccountRow, { sort?: string }> {
+	return createInfiniteList<CustomerAccountRow, { sort?: string }>({
 		read: () => ({
-			queryKey: ordersKeys.customerAccountList(),
-			queryFn: ({ cursor, signal }) => api.listCustomerAccounts({ cursor }, signal)
+			queryKey: ordersKeys.customerAccountList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listCustomerAccounts({ ...getParams(), cursor }, signal)
 		}),
 		enabled
 	});
@@ -107,7 +111,7 @@ export const setCustomerAccountMutation = () =>
 			api.setCustomerAccount(v.leadId, v.req),
 		writes: (v, account) => [[ordersKeys.customerAccount(v.leadId), account]],
 		// the customers list shows each account's terms, limit and hold
-		invalidate: () => [ordersKeys.customerAccountList()],
+		invalidate: () => [ordersKeys.customerAccountLists()],
 		successToast: 'Credit account saved',
 		inlineErrors: true
 	});

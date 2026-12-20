@@ -55,6 +55,10 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 vi.mock('#lib/features/company-settings/index.ts', () => ({
 	bankAccountsQuery: () => ({ data: [], isSuccess: true })
 }));
+vi.mock('#lib/features/users/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	nameMemberFilters: () => {}
+}));
 vi.mock('#lib/features/leads/index.ts', () => ({
 	createLeadPicker: () => ({
 		options: [],
@@ -71,6 +75,7 @@ vi.mock('#lib/components/form/index.ts', async (importOriginal) => ({
 }));
 
 import { page } from '$app/state';
+
 import { P } from '#lib/features/auth/permissions.ts';
 import PaymentsApp from '#lib/features/payments/components/PaymentsApp.svelte';
 import type { PaymentView } from '#lib/features/payments/schemas.ts';
@@ -114,7 +119,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 const open = (view: PaymentView, id?: string, opening?: boolean) => {
-	component = mount(PaymentsApp, { target, props: { view, id, opening } });
+	component = mount(PaymentsApp, { target, props: { view, id, opening, memberField } });
 	flushSync();
 };
 const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -125,6 +130,8 @@ const button = (label: string) =>
 		(b) => b.textContent?.replace(/\s+/g, ' ').trim() === label
 	);
 const lastAsked = (list: string) => state.asked.filter((a) => a.list === list).at(-1);
+
+const { default: memberField } = await import('../../stubs/MemberFieldStub.svelte');
 
 describe('the section nav', () => {
 	it('offers Due, Customers, Receipts, every cheque list and the deposit slips, each as a link of its own', () => {

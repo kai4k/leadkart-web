@@ -45,6 +45,7 @@ import {
 	type CustomerAccountRow,
 	type Invoice,
 	type ListOrdersParams,
+	type ListCustomerAccountsParams,
 	type ListQuotationsParams,
 	type MintCreditNoteBody,
 	type CancelOrderBody,
@@ -126,16 +127,15 @@ export async function listCreditNotes(
  * (a keyset page). The credit state and the unbilled exposure are on the single read below.
  */
 export async function listCustomerAccounts(
-	params: CursorParams = {},
+	params: ListCustomerAccountsParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<Page<CustomerAccountRow>> {
-	return toPage(
-		await api.get('/v1/orders/customer-accounts', listCustomerAccountsSchema, {
-			query: cursorQuery(params),
-			signal
-		}),
-		'items'
-	);
+): Promise<Page<CustomerAccountRow, { sort?: string }>> {
+	const { cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/orders/customer-accounts', listCustomerAccountsSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 /** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
