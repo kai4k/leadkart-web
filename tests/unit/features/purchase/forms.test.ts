@@ -104,6 +104,8 @@ import {
 	fakePayable,
 	fakeProduct,
 	fakePurchaseBill,
+	fakePurchaseBillLine,
+	fakePurchaseBillPreview,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchaseSupplier
@@ -695,26 +697,20 @@ describe('supplier bill form', () => {
 		const r = receipt();
 		world.data.billPreview = {
 			asked: 'earlier figures',
-			preview: {
-				lines: r.lines.map((l) => ({
-					grn_id: r.id,
-					grn_line_no: l.line_no,
-					taxable_paise: 123400,
-					discount_paise: 0,
-					cgst_paise: 0,
-					sgst_paise: 0,
-					igst_paise: 22212
-				})),
-				taxable_paise: 123400,
-				discount_paise: 0,
-				cgst_paise: 0,
-				sgst_paise: 0,
-				igst_paise: 22212,
-				charges_exempt_paise: 0,
-				tcs_paise: 0,
-				round_off_paise: -12,
+			preview: fakePurchaseBillPreview({
+				lines: r.lines.map((l) =>
+					fakePurchaseBillLine({
+						grn_id: r.id,
+						grn_line_no: l.line_no,
+						taxable_paise: 123400,
+						discount_paise: 0,
+						cgst_paise: 0,
+						sgst_paise: 0,
+						igst_paise: 22212
+					})
+				),
 				total_paise: 145600
-			}
+			})
 		};
 		vi.useFakeTimers();
 		try {

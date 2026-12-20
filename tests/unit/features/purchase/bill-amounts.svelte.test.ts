@@ -24,36 +24,38 @@ vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) => {
 });
 
 import BillAmounts from '#lib/features/purchase/components/BillAmounts.svelte';
+import { fakePurchaseBillLine, fakePurchaseBillPreview } from '../../../support/fake/vitest.ts';
 import { button, fieldByLabel, lineRows } from './support.ts';
 
 const GRN = '00000000-0000-4000-8000-0000000000a1';
 const LINE_TEXT = 'Taxable value ₹1,234.00 · IGST ₹222.12';
 
-const answer = (over: object = {}) => ({
-	lines: [
-		{
-			grn_id: GRN,
-			grn_line_no: 1,
-			taxable_paise: 123400,
-			discount_paise: 0,
-			cgst_paise: 0,
-			sgst_paise: 0,
-			igst_paise: 22212
-		}
-	],
-	taxable_paise: 123400,
-	discount_paise: 0,
-	cgst_paise: 0,
-	sgst_paise: 0,
-	igst_paise: 22212,
-	charges_exempt_paise: 0,
-	tcs_paise: 0,
-	round_off_paise: -12,
-	total_paise: 145600,
-	computed_total_paise: 145612,
-	invoice_total_tolerance_paise: 100,
-	...over
-});
+const answer = (over: object = {}) =>
+	fakePurchaseBillPreview({
+		lines: [
+			fakePurchaseBillLine({
+				grn_id: GRN,
+				grn_line_no: 1,
+				taxable_paise: 123400,
+				discount_paise: 0,
+				cgst_paise: 0,
+				sgst_paise: 0,
+				igst_paise: 22212
+			})
+		],
+		taxable_paise: 123400,
+		discount_paise: 0,
+		cgst_paise: 0,
+		sgst_paise: 0,
+		igst_paise: 22212,
+		charges_exempt_paise: 0,
+		tcs_paise: 0,
+		round_off_paise: -12,
+		total_paise: 145600,
+		computed_total_paise: 145612,
+		invoice_total_tolerance_paise: 100,
+		...over
+	});
 
 const line = (qty: number) => ({
 	grn_id: GRN,

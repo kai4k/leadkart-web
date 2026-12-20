@@ -6,7 +6,7 @@ import {
 	toBillPreviewBody
 } from '#lib/features/purchase/view-models.ts';
 import { PurchaseBillLine } from '#lib/api/generated/index.ts';
-import { fake } from '../../../support/fake/vitest.ts';
+import { fake, fakePurchaseBillPreview } from '../../../support/fake/vitest.ts';
 
 const line = {
 	grn_id: '00000000-0000-4000-8000-0000000000a1',
@@ -85,17 +85,19 @@ describe("Go's amounts on the sheet", () => {
 	});
 
 	it('lists the totals as Go gave them', () => {
-		const rows = billAmountRows({
-			taxable_paise: 2700,
-			discount_paise: 0,
-			cgst_paise: 0,
-			sgst_paise: 0,
-			igst_paise: 486,
-			charges_exempt_paise: 0,
-			tcs_paise: 3,
-			round_off_paise: 11,
-			total_paise: 3200
-		});
+		const rows = billAmountRows(
+			fakePurchaseBillPreview({
+				taxable_paise: 2700,
+				discount_paise: 0,
+				cgst_paise: 0,
+				sgst_paise: 0,
+				igst_paise: 486,
+				charges_exempt_paise: 0,
+				tcs_paise: 3,
+				round_off_paise: 11,
+				total_paise: 3200
+			})
+		);
 		expect(rows.map((r) => r.label)).toEqual([
 			'Taxable value',
 			'IGST',
