@@ -48,6 +48,7 @@
 		default_sale_rupees: undefined,
 		drug_schedule: '',
 		product_category: '',
+		own_brand: '',
 		reorder_level: 0,
 		expiry_alert_threshold_days: 90
 	})}

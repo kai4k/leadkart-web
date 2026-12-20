@@ -24,6 +24,7 @@ const CODE_KEYS: Record<string, string> = {
 	too_small: 'form.tooSmall',
 	too_large: 'form.tooLarge',
 	invalid_email: 'form.errors.emailInvalid',
+	field_not_set: 'form.errors.fieldNotSet',
 	invalid_slug: 'form.errors.slugLength',
 	// value-object refusals (identity/ports/errcodes.go FieldCode*): one code each, the copy states the format
 	invalid_gstin: 'form.errors.gstinInvalid',

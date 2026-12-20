@@ -57,6 +57,7 @@ const mutation = vi.hoisted(() => () => ({
 }));
 const h = vi.hoisted(() => ({ product: undefined as unknown }));
 vi.mock('#lib/features/inventory/queries.ts', () => ({
+	correctProductMutation: () => ({ reset: () => {}, mutateAsync: () => Promise.resolve(null) }),
 	productQuery: () => q(h.product),
 	fefoBatchesQuery: (_id: () => string, enabled: () => boolean) => {
 		reads.fefo.push(enabled());

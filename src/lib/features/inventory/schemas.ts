@@ -8,7 +8,7 @@
  */
 import type { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import { z } from 'zod';
-import { requiredText } from '#lib/api/request-schema.ts';
+import { reasonField, requiredText } from '#lib/api/request-schema.ts';
 import type { CursorParams } from '#lib/api/pagination.ts';
 import {
 	BatchDto,
@@ -24,6 +24,8 @@ import {
 	type AddBatchRequest,
 	type CreateProductRequest,
 	type FillBatchRequest,
+	type CorrectBatchRequest,
+	type CorrectProductRequest,
 	type LogMovementRequest,
 	type UpdateProductRequest,
 	BulkProductsResponse,
@@ -164,6 +166,8 @@ const productFormFields = {
 	storage_condition: optionalText(200),
 	default_sale_rupees: rupees,
 	drug_schedule: z.string(),
+	/** `''` is not said; Go keeps the value it has. */
+	own_brand: z.enum(['', 'yes', 'no']).default(''),
 	product_category: optionalText(64),
 	reorder_level: wholeCount(MAX_COUNT),
 	expiry_alert_threshold_days: wholeCount(MAX_ALERT_DAYS)
@@ -207,6 +211,19 @@ export function withScheduleMode<S extends z.ZodType<{ drug_schedule: string }>>
 		: schema;
 }
 
+/**
+ * Correct what a medicine was made with (Go's `CorrectProductRequest`): the value the person changed, with the reason.
+ * A medicine an import left without one is filled from Edit, never corrected.
+ */
+export const correctProductFormSchema = z.object({
+	reason: reasonField,
+	hsn_code: z.union([z.literal(''), hsnField]).default(''),
+	pack_size: optionalText(100).default(''),
+	dosage_form: optionalText(50).default('')
+});
+export type CorrectProductForm = z.output<typeof correctProductFormSchema>;
+export type CorrectProductBody = z.input<typeof CorrectProductRequest>;
+
 export type CreateProductBody = z.input<typeof CreateProductRequest>;
 export type UpdateProductBody = z.input<typeof UpdateProductRequest>;
 
@@ -247,6 +264,19 @@ export const fillBatchFormSchema = z.object({
 });
 export type FillBatchForm = z.output<typeof fillBatchFormSchema>;
 export type FillBatchBody = z.input<typeof FillBatchRequest>;
+
+/** Correct what is printed on a batch before its first use (Go's `CorrectBatchRequest`). */
+export const correctBatchFormSchema = z.object({
+	reason: reasonField,
+	batch_number: optionalText(100).default(''),
+	expiry_month: fillBatchFormSchema.shape.expiry_month,
+	manufacture_date: z.string().default(''),
+	manufacturer_name: optionalText(200).default(''),
+	manufacturing_licence_number: optionalText(100).default(''),
+	mrp_rupees: fillBatchFormSchema.shape.mrp_rupees
+});
+export type CorrectBatchForm = z.output<typeof correctBatchFormSchema>;
+export type CorrectBatchBody = z.input<typeof CorrectBatchRequest>;
 
 /** The movements a person may log by hand: the order saga's `reservation` and `release` are not offered. */
 const LOGGABLE_MOVEMENTS = [

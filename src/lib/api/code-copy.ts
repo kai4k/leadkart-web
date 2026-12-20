@@ -337,7 +337,11 @@ const CODES = [
 	'document_not_ready',
 	'renderer_unavailable',
 	'already_revoked',
-	'share_link_not_found'
+	'share_link_not_found',
+	'batch_committed',
+	'batch_number_taken',
+	'nothing_to_correct',
+	'field_not_set'
 ] as const;
 
 /**

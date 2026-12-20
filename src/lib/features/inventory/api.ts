@@ -8,7 +8,9 @@
  */
 import { api } from '#lib/api/client.ts';
 import { conflictCodeOnField } from '#lib/api/errors.ts';
+import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	AddBatchResponse,
@@ -35,6 +37,8 @@ import {
 	type ListMovementRegisterParams,
 	type MovementRegisterRow,
 	type BulkProductsResult,
+	type CorrectBatchBody,
+	type CorrectProductBody,
 	type CreateProductBody,
 	type FillBatchBody,
 	type ListProductsParams,
@@ -184,6 +188,33 @@ export async function fillBatch(batchId: string, body: FillBatchBody): Promise<B
 		throw conflictCodeOnField(err, 'batch_number', 'already_exists', 'batch_number_taken');
 	}
 }
+
+/**
+ * Correct a batch's printed details before its first use (BFF 5bs): 409 `batch_committed` once it has been used, 409
+ * `batch_number_taken`. 200 the batch, 204 `null`.
+ */
+export const correctBatch = (
+	batchId: string,
+	body: CorrectBatchBody,
+	commandId: string
+): Promise<Batch | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/inventory/batches/${seg(batchId)}/corrections`, body, batchSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
+
+/** Correct a medicine's HSN code, pack size or dosage form (BFF 5bt). 200 the medicine, 204 `null`. */
+export const correctProduct = (
+	id: string,
+	body: CorrectProductBody,
+	commandId: string
+): Promise<Product | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/inventory/products/${seg(id)}/corrections`, body, productSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 /** Log one movement on a batch; Go answers the new balances (201), not the batch. */
 export function logMovement(batchId: string, body: LogMovementBody) {
