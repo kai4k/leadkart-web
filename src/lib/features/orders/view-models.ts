@@ -36,7 +36,6 @@ import {
 	type QuotationLineForm,
 	type QuotationState
 } from './schemas';
-import type { RecordPageFilters, RecordUrlFilters } from './filter-fields';
 
 // ── Money ───────────────────────────────────────────────────────────
 
@@ -552,6 +551,25 @@ const day = (v: string | undefined) => (v && DAY.test(v) ? v : undefined);
 /** The customer a link narrowed the list to: a lead id, or nothing (a hand-edited link is not sent to Go). */
 export const customerLink = (raw: string | null | undefined): string | undefined =>
 	raw && isUuid(raw) ? raw : undefined;
+
+/** What the URL holds for either list; a range is its two ends (amounts in paise). */
+export type RecordUrlFilters = {
+	status?: string[];
+	placed_from?: string;
+	placed_to?: string;
+	amount_min?: string;
+	amount_max?: string;
+	stock?: string;
+	invoiced?: string;
+	dispatched?: string;
+	needs_approval?: string;
+};
+
+/** The owners and the team: page state, never in the URL. */
+export type RecordPageFilters = {
+	owner?: string[];
+	team?: string;
+};
 
 const searchParams = (typed: string) => {
 	const number = documentNumber(typed);

@@ -4,25 +4,6 @@ import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import { orderStateSchema, quotationStateSchema } from './schemas';
 import { ORDER_STATE_LABEL, QUOTATION_STATE_LABEL } from './view-models';
 
-/** What the URL holds for either list; a range is its two ends (amounts in paise). */
-export type RecordUrlFilters = {
-	status?: string[];
-	placed_from?: string;
-	placed_to?: string;
-	amount_min?: string;
-	amount_max?: string;
-	stock?: string;
-	invoiced?: string;
-	dispatched?: string;
-	needs_approval?: string;
-};
-
-/** The owners and the team: page state, never in the URL. */
-export type RecordPageFilters = {
-	owner?: string[];
-	team?: string;
-};
-
 const placed: FilterBarField = {
 	key: 'placed',
 	label: 'Placed',

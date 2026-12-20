@@ -10,7 +10,8 @@
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import { bulkApproveMutation } from '../queries';
 	import type { Approval, BulkApproveResult } from '../schemas';
-	import { approvalRow, bulkApproveSummary } from '../view-models';
+	import { bulkApproveSummary } from '../bulk-actions';
+	import { approvalRow } from '../view-models';
 
 	type Props = {
 		/** the requests being approved, as ticked when the confirm opened; empty while it is shut */

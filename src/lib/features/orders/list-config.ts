@@ -5,12 +5,8 @@
 import { filterAccept } from '#lib/components/data/index.ts';
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
 import type { PageFiltersSchema, UrlFiltersSchema } from '#lib/hooks/index.ts';
-import {
-	ORDER_FILTER_FIELDS,
-	QUOTATION_FILTER_FIELDS,
-	type RecordPageFilters,
-	type RecordUrlFilters
-} from './filter-fields';
+import { ORDER_FILTER_FIELDS, QUOTATION_FILTER_FIELDS } from './filter-fields';
+import type { RecordPageFilters, RecordUrlFilters } from './view-models';
 
 const SORT: ListSortSpec = {
 	options: [

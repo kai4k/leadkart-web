@@ -42,7 +42,7 @@ export interface ViewTarget {
 	columns: readonly string[];
 }
 
-export interface SavedKeys {
+interface SavedKeys {
 	/** URL filter keys Go stores for this list; any other refuses the whole save */
 	url?: readonly string[];
 	/** page filter keys Go stores (record ids only, never typed text) */

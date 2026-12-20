@@ -7,9 +7,12 @@ import { locale, waitLocale } from 'svelte-i18n';
 import '#lib/i18n/index.ts';
 import { requestListParams } from '#lib/components/data/request-list-config.ts';
 import { bulkApprove, listApprovals } from '#lib/features/approvals/api.ts';
-import { bulkApproveActions, BULK_APPROVE_LIMIT } from '#lib/features/approvals/bulk-actions.ts';
+import {
+	bulkApproveActions,
+	bulkApproveSummary,
+	BULK_APPROVE_LIMIT
+} from '#lib/features/approvals/bulk-actions.ts';
 import { APPROVALS_MINE_LIST, APPROVALS_QUEUE_LIST } from '#lib/features/approvals/list-config.ts';
-import { bulkApproveSummary } from '#lib/features/approvals/view-models.ts';
 import { listPermissionRequests } from '#lib/features/permission-requests/api.ts';
 import { PERMISSION_QUEUE_LIST } from '#lib/features/permission-requests/list-config.ts';
 
