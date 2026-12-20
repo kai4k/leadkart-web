@@ -80,7 +80,7 @@ const UNGUARDED: Record<string, string> = {
 	'api/auth/step-up/+server.ts':
 		'The second factor of a signed-in session: its own ordered checks (session ended, CSRF, access cookie), proven by step-up-endpoint.test.ts.',
 	'api/auth/login-challenge/+server.ts':
-		"The sign-in captcha challenge: before a session exists; no cookie read or written; Go's answer passed through, proven by login-challenge-endpoint.test.ts.",
+		"The sign-in captcha challenge: before a session exists, same origin only; the handler reads and writes no cookie; Go's answer passed through, proven by login-challenge-endpoint.test.ts.",
 	'api/client-errors/+server.ts':
 		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.',
 	'open/[...path]/+server.ts':
@@ -349,7 +349,10 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	},
 	'api/auth/login-challenge/+server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch': 'The one Go call: the public challenge.',
-		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.'
+		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/http.ts#jsonError':
+			'JSON error answer (403 cross origin, 502 from a failing upstream).',
+		'src/lib/server/same-origin.ts#sameOriginSite': 'Reads Sec-Fetch-Site only: no I/O.'
 	},
 	'api/client-errors/+server.ts': {
 		'src/lib/server/client-errors.ts#clientReportWait':
@@ -372,6 +375,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
 		'src/lib/server/go.ts#goFetch': 'The one GET to Go: a document or a file.',
 		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.',
+		'src/lib/server/same-origin.ts#sameOriginSite': 'Reads Sec-Fetch-Site only: no I/O.',
 		'src/lib/server/scope-context.ts#pageShowsContext':
 			'The ctx parameter must name the context the cookies name now.',
 		'src/lib/server/scope.ts#readOperatorScope': 'The operator scope that fingerprint covers.'
@@ -452,7 +456,10 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 const UNGUARDED_REVIEWED: Record<string, string> = {
 	// New (2026-12-20): one public GET to Go through goAuthFetch, no body, no cookie; status and body passed
 	// through, no-store. Read in full.
-	'api/auth/login-challenge/+server.ts': 'f384925bc075d67206a4f965',
+	// Captcha review fixes (2026-12-20), read in full: 403 first for a cross-site request (sameOriginSite, request
+	// headers only); the same one public GET; a 5xx or non-JSON answer is our own 502; a 429 keeps Retry-After. No
+	// cookie read or written, no new header forwarded. Hash by scratch sha256 script (CRLF normalised).
+	'api/auth/login-challenge/+server.ts': 'c3870b438f72e9092d0eadd2',
 	'+layout.server.ts': 'a3aa6cf586cade7fa9c7c830',
 	// /home review (2026-11-26, pinned batch): the signed-in target is /home (the route /dashboard
 	// became); one cookie read (the access cookie), assertRefreshReachable, no Go call, no cookie set.
@@ -747,7 +754,9 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
 	// default-src none CSP, sandboxed for images); a Go 403 and a closed tab have their own answers. Same single GET, no cookie written, no new header
 	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
-	'open/[...path]/+server.ts': '2031a4ac3a100f3ba5d0be89',
+	// Captcha review F1 (2026-12-20): the Sec-Fetch-Site test moved to same-origin.ts sameOriginSite, same rule
+	// (absent passes; same-origin or none pass). Same single GET, no cookie change. Read in full; scratch sha256.
+	'open/[...path]/+server.ts': '3286ba0bb6381aef9135fa2d',
 	// New (W1 documents, public share link): GET only; the token shape is checked before any call; the call to
 	// Go through go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; no-store, noindex, no-referrer.
 	// Read in full after prettier.

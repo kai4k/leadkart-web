@@ -16,6 +16,10 @@ vi.mock('$app/server', () => ({
 import { GET } from '../../../src/routes/api/auth/login-challenge/+server.ts';
 
 const go = vi.fn<typeof fetch>();
+const ask = (headers: Record<string, string> = {}) =>
+	GET({
+		request: new Request('http://x/api/auth/login-challenge', { headers })
+	} as Parameters<typeof GET>[0]);
 beforeEach(() => {
 	vi.clearAllMocks();
 	vi.stubGlobal('fetch', go);
@@ -27,7 +31,7 @@ describe('GET /api/auth/login-challenge', () => {
 		const body =
 			'{"parameters":{"algorithm":"PBKDF2/SHA-256","keySignature":"ab","later":1},"signature":"cd"}';
 		go.mockResolvedValue(new Response(body, { headers: { 'content-type': 'application/json' } }));
-		const res = await GET();
+		const res = await ask();
 		expect(res.status).toBe(200);
 		expect(await res.text()).toBe(body);
 		expect(res.headers.get('cache-control')).toBe('no-store');
@@ -36,7 +40,7 @@ describe('GET /api/auth/login-challenge', () => {
 
 	it('asks Go with a GET and the address of the person', async () => {
 		go.mockResolvedValue(Response.json({}));
-		await GET();
+		await ask();
 		const [url, init] = go.mock.calls[0]!;
 		expect(String(url)).toMatch(/\/api\/v1\/auth\/login\/challenges$/);
 		expect(init?.method).toBe('GET');
@@ -46,14 +50,49 @@ describe('GET /api/auth/login-challenge', () => {
 
 	it.each([404, 429])("answers Go's %i as it is", async (status) => {
 		go.mockResolvedValue(Response.json({ error: 'x' }, { status }));
-		const res = await GET();
+		const res = await ask();
 		expect(res.status).toBe(status);
 		expect(await res.json()).toEqual({ error: 'x' });
 	});
 
+	it.each(['cross-site', 'same-site'])('refuses a %s page without asking Go', async (site) => {
+		const res = await ask({ 'sec-fetch-site': site });
+		expect(res.status).toBe(403);
+		expect(await res.json()).toMatchObject({ error: 'cross_origin' });
+		expect(go).not.toHaveBeenCalled();
+	});
+
+	it.each(['same-origin', 'none'])('answers a %s request', async (site) => {
+		go.mockResolvedValue(Response.json({}));
+		expect((await ask({ 'sec-fetch-site': site })).status).toBe(200);
+	});
+
+	it("keeps Go's Retry-After on a 429", async () => {
+		go.mockResolvedValue(
+			Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '7' } })
+		);
+		const res = await ask();
+		expect(res.status).toBe(429);
+		expect(res.headers.get('retry-after')).toBe('7');
+	});
+
+	it.each([
+		['a 500', new Response('boom', { status: 500 })],
+		['a 503', Response.json({ error: 'x' }, { status: 503 })],
+		[
+			'a page that is not JSON',
+			new Response('<html>', { headers: { 'content-type': 'text/html' } })
+		]
+	])('answers 502 for %s from upstream', async (_name, upstream) => {
+		go.mockResolvedValue(upstream);
+		const res = await ask();
+		expect(res.status).toBe(502);
+		expect(await res.json()).toMatchObject({ error: 'upstream_unavailable' });
+	});
+
 	it('answers 502 when Go is unreachable', async () => {
 		go.mockRejectedValue(new TypeError('fetch failed'));
-		const res = await GET();
+		const res = await ask();
 		expect(res.status).toBe(502);
 		expect(await res.json()).toMatchObject({ error: 'upstream_unavailable' });
 	});

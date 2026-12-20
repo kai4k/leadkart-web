@@ -12,6 +12,7 @@ import { ACCESS_COOKIE, sessionRenewalPending } from '#lib/server/cookies.ts';
 import { IMAGE_TYPES, PDF_TYPES, streamFile } from '#lib/server/file-stream.ts';
 import { goFetch } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
+import { sameOriginSite } from '#lib/server/same-origin.ts';
 import { pageShowsContext } from '#lib/server/scope-context.ts';
 import { readOperatorScope } from '#lib/server/scope.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -41,8 +42,7 @@ export const GET: RequestHandler = async ({ params, url, request, cookies }) => 
 	if (wanted === null) return plainPage(404, 'This document is not available.');
 	if (!cookies.get(ACCESS_COOKIE()) && !sessionRenewalPending(cookies))
 		throw redirect(303, '/signin');
-	const site = request.headers.get('sec-fetch-site');
-	if (site !== null && site !== 'same-origin' && site !== 'none')
+	if (sameOriginSite(request.headers, { typed: true }) === false)
 		return plainPage(403, 'Open this document from LeadKart.');
 	const claimed = url.searchParams.get('ctx');
 	if (claimed === null || !pageShowsContext(claimed, readOperatorScope(cookies), cookies))
