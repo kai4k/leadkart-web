@@ -80,7 +80,7 @@ const fakeApplication = (over: Record<string, unknown> = {}) =>
 		created_by_membership_id: undefined,
 		...over
 	} as never);
-const listOf = (...items: unknown[]) => ({ items, has_more: false });
+const listOf = (...items: unknown[]) => ({ items, has_more: false, sort: 'created:desc' });
 /** The Supplier payments list: Go says the sort it applied (paid last first by default). */
 const paymentsOf = (...items: unknown[]) => ({ ...listOf(...items), sort: 'date:desc' });
 const applicationsOf = (query: Record<string, string>, ...items: unknown[]) => ({

@@ -58,7 +58,7 @@ test.describe('Permission requests — discovery', () => {
 			method: 'GET',
 			path: '/api/v1/permission-requests',
 			status: 200,
-			body: { requests: [], has_more: false }
+			body: { requests: [], has_more: false, sort: 'created:asc' }
 		});
 
 		// the dock lists apps, not pages: the palette is the way to a page the dock does not name
@@ -89,7 +89,7 @@ test.describe('Permission requests — requester flow', () => {
 			method: 'GET',
 			path: '/api/v1/permission-requests',
 			status: 200,
-			body: { requests: [], has_more: false }
+			body: { requests: [], has_more: false, sort: 'created:asc' }
 		});
 		await page.goto('/approvals');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
@@ -111,7 +111,7 @@ test.describe('Permission requests — requester flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [r], has_more: false }
+				body: { requests: [r], has_more: false, sort: 'created:asc' }
 			},
 			{
 				method: 'GET',
@@ -137,7 +137,7 @@ test.describe('Permission requests — requester flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [], has_more: false }
+				body: { requests: [], has_more: false, sort: 'created:asc' }
 			},
 			{
 				method: 'POST',
@@ -183,7 +183,7 @@ test.describe('Permission requests — requester flow', () => {
 			method: 'GET',
 			path: '/api/v1/permission-requests',
 			status: 200,
-			body: { requests: [], has_more: false }
+			body: { requests: [], has_more: false, sort: 'created:asc' }
 		});
 		await page.goto('/approvals');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
@@ -227,7 +227,7 @@ test.describe('Permission requests — approver flow', () => {
 			method: 'GET',
 			path: '/api/v1/permission-requests',
 			status: 200,
-			body: { requests: [otherUserReq], has_more: false }
+			body: { requests: [otherUserReq], has_more: false, sort: 'created:asc' }
 		});
 		await page.goto('/approvals/queue/permissions');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
@@ -249,7 +249,7 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [{ ...req, can_approve: true }], has_more: false }
+				body: { requests: [{ ...req, can_approve: true }], has_more: false, sort: 'created:asc' }
 			}
 		]);
 		await page.goto(`/approvals/${req.id}`);
@@ -277,7 +277,11 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [{ ...otherUserReq, can_approve: true }], has_more: false }
+				body: {
+					requests: [{ ...otherUserReq, can_approve: true }],
+					has_more: false,
+					sort: 'created:asc'
+				}
 			},
 			{
 				method: 'POST',
@@ -320,7 +324,7 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [{ ...req, can_approve: false }], has_more: false }
+				body: { requests: [{ ...req, can_approve: false }], has_more: false, sort: 'created:asc' }
 			}
 		]);
 		await page.goto(`/approvals/queue/permissions/${req.id}`);
@@ -341,7 +345,7 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [], has_more: false }
+				body: { requests: [], has_more: false, sort: 'created:asc' }
 			}
 		]);
 		await page.goto(`/approvals/queue/permissions/${req.id}`);
@@ -362,7 +366,7 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [myReq], has_more: false }
+				body: { requests: [myReq], has_more: false, sort: 'created:asc' }
 			},
 			{
 				method: 'GET',
@@ -406,7 +410,7 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [], has_more: false }
+				body: { requests: [], has_more: false, sort: 'created:asc' }
 			},
 			{
 				method: 'POST',
@@ -450,7 +454,7 @@ test.describe('Permission requests — accessibility and fit', () => {
 				method: 'GET',
 				path: '/api/v1/permission-requests',
 				status: 200,
-				body: { requests: [r], has_more: false }
+				body: { requests: [r], has_more: false, sort: 'created:asc' }
 			},
 			{ method: 'GET', path: `/api/v1/permission-requests/${r.id}`, status: 200, body: r }
 		]);
@@ -478,7 +482,7 @@ test.describe('Permission requests — accessibility and fit', () => {
 					method: 'GET',
 					path: '/api/v1/permission-requests',
 					status: 200,
-					body: { requests, has_more: false }
+					body: { requests, has_more: false, sort: 'created:asc' }
 				},
 				{
 					method: 'GET',

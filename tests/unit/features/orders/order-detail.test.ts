@@ -54,7 +54,7 @@ const retries = vi.hoisted(() => {
 		mutateAsync: vi.fn(async () => {}),
 		reset: () => {}
 	});
-	return { token: step(), stock: step(), cancel: step(), step };
+	return { token: step(), stock: step(), reserve: step(), cancel: step(), confirm: step(), step };
 });
 const mutation = vi.hoisted(() => () => ({
 	isPending: false,
@@ -73,11 +73,12 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	creditNotesQuery: () => q.creditNotes,
 	writeOffsQuery: () => q.writeOffs,
 	postWriteOffMutation: mutation,
-	confirmOrderMutation: mutation,
+	confirmOrderMutation: () => retries.confirm,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
 	retryStockReleaseMutation: () => retries.stock,
+	retryStockReservationMutation: () => retries.reserve,
 	retryOrderCancellationMutation: () => retries.cancel,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
@@ -88,6 +89,7 @@ const receipts = vi.hoisted(() => ({ items: [] as unknown[], more: false }));
 vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	recordReceiptMutation: mutation,
+	loadRecordReceiptSheet: () => import('../../stubs/PropsJson.svelte'),
 	retryReceiptMutation: () => retries.token,
 	receiptsList: () => ({
 		get items() {
@@ -105,13 +107,18 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
-import { CreditNoteLineDto, OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
+import {
+	CreditNoteLineDto,
+	OrderReceivableDto,
+	StockShortfallDto
+} from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeCreditNote,
 	fakeInvoice,
 	fakeOrder,
 	fakeOrderLine,
+	fakeOrderToken,
 	fakePayment,
 	fakeReceiptRow,
 	fakeWriteOff
@@ -145,7 +152,8 @@ beforeEach(() => {
 	q.paymentsEnabled = [];
 	q.invoiceError = null;
 	receipts.items = [];
-	for (const r of [retries.token, retries.stock, retries.cancel]) r.mutateAsync.mockClear();
+	for (const r of [retries.token, retries.stock, retries.reserve, retries.cancel, retries.confirm])
+		r.mutateAsync.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -351,6 +359,13 @@ describe('what the order waits for by event', () => {
 	const withToken = (over: Record<string, unknown>) =>
 		fakeOrder({
 			...order('quotation_approved'),
+			advance: {
+				mode: 'percent',
+				required_paise: 50_000,
+				paid_paise: 0,
+				met: false,
+				waived: false
+			},
 			token: {
 				kind: 'receipt',
 				receipt_id: U(40),
@@ -367,7 +382,7 @@ describe('what the order waits for by event', () => {
 	it('says it is taking the token, and says no amount is final', () => {
 		q.order = ready(withToken({}));
 		render();
-		expect(section('progress')?.textContent ?? target.textContent).toContain('Taking the token…');
+		expect(section('progress')?.textContent ?? target.textContent).toContain('Taking the advance…');
 		expect(section('paid-waiting')).not.toBeNull();
 		expect(section('paid')).toBeNull();
 		expect(target.querySelector('[data-testid="order-progress"]')).not.toBeNull();
@@ -380,9 +395,9 @@ describe('what the order waits for by event', () => {
 		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
 		q.order = ready(withToken({}));
 		render();
-		expect(buttonNamed(/Record token/)).toBeUndefined();
+		expect(buttonNamed(/Record advance/)).toBeUndefined();
 		expect(target.querySelector('[data-testid="token-waiting"]')?.textContent).toContain(
-			'Taking the token…'
+			'Taking the advance…'
 		);
 	});
 
@@ -487,7 +502,7 @@ describe('what the order waits for by event', () => {
 		];
 		render();
 		expect(section('payments')?.textContent).toContain('RCT-0007');
-		expect(section('payments')?.textContent).toContain('Token of its order');
+		expect(section('payments')?.textContent).toContain('Advance of its order');
 	});
 
 	it("loads the order's receipts past the first page", () => {
@@ -596,5 +611,190 @@ describe('what the order waits for by event', () => {
 			'RCT-0007 was cancelled on 10 Dec 2026, but this order did not follow.'
 		);
 		expect(note?.querySelector('a')?.getAttribute('href')).toContain('/payments/');
+	});
+});
+
+describe('the advance and the dispatch gate', () => {
+	const short = (over: Record<string, unknown> = {}) =>
+		fakeOrder({
+			...order('quotation_approved'),
+			advance: {
+				mode: 'percent',
+				required_paise: 50_000,
+				paid_paise: 10_000,
+				met: false,
+				waived: false
+			},
+			...over
+		});
+	const named = (name: string) =>
+		[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+	const allow = (...more: string[]) => (held.set = new Set([...held.set, ...more]));
+	const tray = () => target.querySelector('[data-testid="advance-tray"]');
+
+	it('says what is received of the advance, and opens the sheet prefilled with the shortfall', async () => {
+		allow(P.ordersPaymentsRecord);
+		q.order = ready(short());
+		render();
+		expect(tray()?.textContent).toContain('100');
+		named('Record advance')!.click();
+		flushSync();
+		const sheet = () =>
+			document.body.querySelector('[data-probe-json]')?.getAttribute('data-probe-json') ?? '';
+		await vi.waitFor(() => expect(sheet()).toContain(`"earmarkOrderId":"${U(10)}"`));
+		expect(sheet()).toContain('"amountPaise":40000');
+	});
+
+	it('confirms without the advance with the reason, for a caller who may override', async () => {
+		allow(P.ordersOrdersManage, P.ordersCreditOverride);
+		q.order = ready(short());
+		render();
+		named('Confirm without advance')!.click();
+		flushSync();
+		const reason = document.body.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+			'[name="reason"]'
+		)!;
+		reason.value = 'Trusted buyer';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		named('Confirm order')!.click();
+		await vi.waitFor(() =>
+			expect(retries.confirm.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				override_reason: 'Trusted buyer'
+			})
+		);
+	});
+
+	it('offers no confirm without advance while the advance is being taken', () => {
+		allow(P.ordersOrdersManage, P.ordersCreditOverride);
+		q.order = ready(
+			short({
+				token: fakeOrderToken({
+					kind: 'receipt',
+					receipt_id: U(40),
+					number: 'RCT-0007',
+					amount_paise: 50_000,
+					earmark: 'pending',
+					stalled: false
+				})
+			})
+		);
+		render();
+		expect(named('Confirm without advance')).toBeUndefined();
+	});
+
+	it("caps the override reason at Go's 300 characters", () => {
+		allow(P.ordersOrdersManage, P.ordersCreditOverride);
+		q.order = ready(short());
+		render();
+		named('Confirm without advance')!.click();
+		flushSync();
+		expect(document.body.querySelector('[name="reason"]')?.getAttribute('maxlength')).toBe('300');
+	});
+
+	it('offers no confirm without advance to a caller who may not override', () => {
+		allow(P.ordersOrdersManage);
+		q.order = ready(short());
+		render();
+		expect(named('Confirm without advance')).toBeUndefined();
+	});
+
+	it('at token_paid and short, links the receipt to cancel first', () => {
+		allow(P.ordersOrdersManage, P.ordersPaymentsRecord);
+		q.order = ready(
+			short({
+				state: 'token_paid',
+				token: fakeOrderToken({
+					kind: 'receipt',
+					receipt_id: U(40),
+					number: 'RCT-0007',
+					amount_paise: 10_000,
+					earmark: 'held',
+					stalled: false
+				})
+			})
+		);
+		render();
+		expect(tray()?.querySelector('a')?.getAttribute('href')).toContain('/payments/');
+		expect(named('Record advance')).toBeUndefined();
+	});
+
+	it('says what dispatch waits for on an invoiced order', () => {
+		q.order = ready(
+			fakeOrder({
+				...order('invoiced'),
+				dispatch_gate: {
+					rule: 'full_payment',
+					met: false,
+					needed_paise: 140_000,
+					counted_paise: 50_000,
+					cheques_in_hand_paise: 0
+				} as never
+			})
+		);
+		render();
+		expect(target.querySelector('[data-testid="dispatch-gate-tray"]')).not.toBeNull();
+	});
+});
+
+describe('the stock of an order', () => {
+	const withStock = (over: Record<string, unknown>) =>
+		fakeOrder({
+			...order('confirmed'),
+			stock_state: 'short',
+			stock: { state: 'short', stalled: false, shortfalls: [], ...over } as never
+		});
+	const tray = () => target.querySelector('[data-testid="stock-tray"]');
+	const again = () =>
+		[...(tray()?.querySelectorAll('button') ?? [])].find(
+			(b) => b.textContent?.trim() === 'Try again'
+		);
+
+	it('says what is short and tries again', async () => {
+		held.set.add(P.ordersOrdersManage);
+		q.order = ready(
+			withStock({
+				shortfalls: [
+					fake(StockShortfallDto, {
+						sku: 'PCM-650',
+						description: 'Paracetamol 650',
+						requested_quantity: 20,
+						available_quantity: 5
+					})
+				]
+			})
+		);
+		render();
+		expect(tray()?.textContent).toContain('Stock is short');
+		expect(tray()?.textContent).toContain('5 of 20 in stock');
+		again()!.click();
+		await vi.waitFor(() =>
+			expect(retries.reserve.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				commandId: expect.any(String)
+			})
+		);
+	});
+
+	it('offers no try again to a reader', () => {
+		q.order = ready(withStock({}));
+		render();
+		expect(tray()).not.toBeNull();
+		expect(again()).toBeUndefined();
+	});
+
+	it('says it is reserving, and offers try again only once it stalled', () => {
+		held.set.add(P.ordersOrdersManage);
+		q.order = ready(withStock({ state: 'awaiting' }));
+		render();
+		expect(tray()?.textContent).toContain('Reserving stock…');
+		expect(again()).toBeUndefined();
+	});
+
+	it('shows no stock tray for a held order', () => {
+		q.order = ready(withStock({ state: 'held' }));
+		render();
+		expect(tray()).toBeNull();
 	});
 });

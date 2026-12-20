@@ -332,13 +332,13 @@ describe('log a cheque', () => {
 		h.tokens = [fakeOrder({ id: U(401), number_display: 'SO-0412', grand_total_paise: 50_000 })];
 		open();
 		const label = document.querySelector('[data-testid="allocations"]')!.textContent;
-		expect(label).toContain('Token for SO-0412');
+		expect(label).toContain('Advance for SO-0412');
 	});
 
 	it('says nothing is owed when there is nothing to pay, and the cheque is kept unallocated', () => {
 		h.dues = [];
 		open();
-		expect(text()).toContain('Nothing is owed and no order waits for its token.');
+		expect(text()).toContain('Nothing is owed and no order waits for its advance.');
 	});
 });
 

@@ -32,6 +32,7 @@ describe('open bills', () => {
 						outstanding_paise: 900
 					})
 				],
+				sort: 'date:desc',
 				has_more: true,
 				next_cursor: 'page2'
 			},
@@ -49,6 +50,7 @@ describe('open bills', () => {
 						outstanding_paise: 0
 					})
 				],
+				sort: 'date:desc',
 				has_more: false
 			}
 		);
@@ -81,6 +83,7 @@ describe('open bills', () => {
 					outstanding_paise: 0
 				})
 			],
+			sort: 'date:desc',
 			has_more: false
 		});
 		const bills = await listOpenBills('customer', '00000000-0000-4000-8000-0000000000bb');
@@ -110,6 +113,7 @@ describe('open bills', () => {
 					settling: false
 				})
 			],
+			sort: 'date:desc',
 			has_more: false
 		});
 		const bills = await listOpenBills('customer', '00000000-0000-4000-8000-0000000000bb');
@@ -117,7 +121,7 @@ describe('open bills', () => {
 	});
 
 	it('a read that cannot reach the end is a failure, never a shorter list', async () => {
-		const same = { items: [], has_more: true, next_cursor: 'same' };
+		const same = { items: [], sort: 'date:desc', has_more: true, next_cursor: 'same' };
 		pages(same, same, same);
 		await expect(
 			listOpenBills('supplier', '00000000-0000-4000-8000-0000000000aa')

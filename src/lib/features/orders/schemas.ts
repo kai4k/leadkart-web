@@ -109,6 +109,8 @@ interface ListRecordsParams {
 }
 export interface ListOrdersParams extends ListRecordsParams {
 	status?: OrderState;
+	/** Go filters on short stock only; any other value is its 400 `invalid_filter`. */
+	stock?: 'short';
 }
 export interface ListQuotationsParams extends ListRecordsParams {
 	status?: QuotationState;

@@ -9,6 +9,8 @@ import {
 	parseIntList,
 	reasonRequired,
 	settingGroups,
+	advanceFieldOf,
+	noMoneyCheck,
 	settingValue,
 	toWire,
 	validateDraft
@@ -141,7 +143,14 @@ describe('the purchase tolerances (PUR-M4)', () => {
 describe('settingGroups', () => {
 	const groups = settingGroups(OPTIONS);
 	it('keeps Go order and titles each group', () => {
-		expect(groups.map((g) => g.id)).toEqual(['expiry', 'pricing', 'doc', 'credit', 'purchase']);
+		expect(groups.map((g) => g.id)).toEqual([
+			'expiry',
+			'pricing',
+			'doc',
+			'payment',
+			'credit',
+			'purchase'
+		]);
 		expect(groups.find((g) => g.id === 'doc')?.title).toBe('Documents');
 		expect(groups.find((g) => g.id === 'credit')?.title).toBe('Credit');
 	});
@@ -150,55 +159,25 @@ describe('settingGroups', () => {
 			'tax.annual_return_filed'
 		);
 	});
-	it('hides a setting nothing reads yet, and never puts it in a draft (RCV-M15)', () => {
-		const stored = {
-			key: 'payment.cheque_in_hand_meets_gate',
-			kind: 'bool',
-			group: 'payment',
-			permission: 'manage',
-			default: false
-		} as (typeof OPTIONS)[number];
-		const withIt = [...OPTIONS, stored];
-		expect(settingGroups(withIt).flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
-			'payment.cheque_in_hand_meets_gate'
-		);
-		expect(draftOf(withIt, policy)['payment.cheque_in_hand_meets_gate']).toBeUndefined();
-	});
-	it('hides the 15 settings no Go code reads yet, and never puts them in a draft', () => {
-		const unread = [
-			'payment.advance_mode',
-			'payment.advance_value',
-			'payment.dispatch_gate',
-			'payment.part_payments',
-			'payment.overpayment',
-			'payment.completion_rule',
-			'eway.enforcement',
-			'einvoice.mode',
-			'pricing.scheme_enabled',
-			'pricing.scheme_valuation',
-			'fulfilment.shortage_allowed',
-			'fulfilment.shortage_default',
-			'fulfilment.hold_keeps_available',
-			'fulfilment.invoice_timing',
-			'tax.credit_note_split'
+	it('shows only settings Go reads (in_use), drops an emptied group and holds no draft', () => {
+		const option = (key: string, in_use: boolean) =>
+			({
+				key,
+				kind: 'bool',
+				group: key.split('.')[0],
+				permission: 'manage',
+				in_use,
+				default: false
+			}) as (typeof OPTIONS)[number];
+		const withMixed = [
+			option('pricing.rate_override', true),
+			option('pricing.scheme_enabled', false),
+			option('eway.enforcement', false)
 		];
-		const stored = unread.map(
-			(key) =>
-				({
-					key,
-					kind: 'bool',
-					group: key.split('.')[0],
-					permission: 'manage',
-					default: false
-				}) as (typeof OPTIONS)[number]
-		);
-		const withThem = [...OPTIONS, ...stored];
-		const shown = settingGroups(withThem).flatMap((g) => g.fields.map((f) => f.option.key));
-		const draft = draftOf(withThem, policy);
-		for (const key of unread) {
-			expect(shown).not.toContain(key);
-			expect(draft[key]).toBeUndefined();
-		}
+		expect(settingGroups(withMixed).map((g) => [g.id, g.fields.map((f) => f.option.key)])).toEqual([
+			['pricing', ['pricing.rate_override']]
+		]);
+		expect(draftOf(withMixed, policy)).toEqual({ 'pricing.rate_override': false });
 	});
 	it('shows both document prefixes: Go prints them on every invoice and credit note', () => {
 		const keys = groups.flatMap((g) => g.fields.map((f) => f.option.key));
@@ -216,6 +195,7 @@ describe('settingGroups', () => {
 		const option = {
 			key: 'expiry.handling',
 			group: 'expiry',
+			in_use: true,
 			kind: 'enum',
 			options: ['partial_backorder'],
 			default: 'partial_backorder',
@@ -230,6 +210,7 @@ describe('settingGroups', () => {
 			({
 				key,
 				group: 'approvals',
+				in_use: true,
 				kind: 'int',
 				min: 0,
 				max,
@@ -321,5 +302,53 @@ describe('validateDraft', () => {
 			expect(reason(INVOICE, 'CN')).toBe('duplicate');
 			expect(reason(CREDIT, 'CN')).toBe('duplicate');
 		});
+	});
+});
+
+describe('noMoneyCheck', () => {
+	it('is true only with no advance and no credit', () => {
+		const at = (mode: string, credit: boolean) =>
+			noMoneyCheck({ 'payment.advance_mode': mode, 'credit.enabled': credit });
+		expect(at('none', false)).toBe(true);
+		expect(at('none', true)).toBe(false);
+		expect(at('percent', false)).toBe(false);
+	});
+});
+
+describe('the advance value follows the advance mode', () => {
+	const field = settingGroups(OPTIONS)
+		.flatMap((g) => g.fields)
+		.find((f) => f.option.key === 'payment.advance_value')!;
+
+	it('is not asked when no advance or any amount', () => {
+		expect(advanceFieldOf(field, 'none')).toBeNull();
+		expect(advanceFieldOf(field, 'any_amount')).toBeNull();
+		expect(advanceFieldOf(field, undefined)).toBeNull();
+	});
+
+	it('is a percent in basis points, or rupees in paise', () => {
+		expect(advanceFieldOf(field, 'percent')).toMatchObject({
+			unit: 'bps',
+			suffix: '%',
+			option: { min: 1, max: 10000 }
+		});
+		expect(advanceFieldOf(field, 'fixed')).toMatchObject({
+			unit: 'paise',
+			prefix: '₹',
+			option: { min: 1 }
+		});
+	});
+
+	it('refuses a percent above 100 or a zero amount', () => {
+		const draft = (mode: string, value: number) => ({
+			...draftOf(OPTIONS, policy),
+			'payment.advance_mode': mode,
+			'payment.advance_value': value
+		});
+		expect(validateDraft(OPTIONS, draft('percent', 10001))['payment.advance_value']).toBe(
+			'out_of_range'
+		);
+		expect(validateDraft(OPTIONS, draft('fixed', 0))['payment.advance_value']).toBe('out_of_range');
+		expect(validateDraft(OPTIONS, draft('none', 0))['payment.advance_value']).toBeUndefined();
 	});
 });

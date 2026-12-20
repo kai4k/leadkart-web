@@ -25,7 +25,8 @@ export const UpdateProductRequest = /*#__PURE__*/ z
 			.string()
 			.min(4)
 			.max(8)
-			.regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/)
+			.regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/),
+		own_brand: /*#__PURE__*/ z.boolean()
 	})
 	.partial()
 	.passthrough();

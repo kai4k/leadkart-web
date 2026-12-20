@@ -241,7 +241,10 @@ describe('the code table', () => {
 			'order_stock_expired',
 			"Some of the stock held for this order is past its expiry date, so it can't be sold or dispatched."
 		],
-		['order_stock_not_held', 'No stock is held for this order, so there is nothing to dispatch.'],
+		[
+			'order_stock_not_held',
+			"This order's stock is not held yet, so it can't be packed, invoiced or dispatched."
+		],
 		[
 			'order_stock_mismatch',
 			"The stock held for this order doesn't match the quantities ordered, so it can't be dispatched."

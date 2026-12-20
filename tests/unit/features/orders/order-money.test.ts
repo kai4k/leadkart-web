@@ -5,12 +5,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	orderStatus,
+	orderMoving,
 	orderWait,
 	orderWaitStalled,
 	orderWaitText,
 	type OrderWait
 } from '#lib/features/orders/order-money.ts';
-import { fakeCancellation, fakeOrder, fakeOrderToken } from '../../../support/fake/vitest.ts';
+import { OrderStockDto } from '#lib/api/generated/openapi-zod.ts';
+import { fake, fakeCancellation, fakeOrder, fakeOrderToken } from '../../../support/fake/vitest.ts';
 
 type Order = ReturnType<typeof fakeOrder>;
 const settled = (over: Partial<Order> = {}): Order =>
@@ -104,10 +106,26 @@ describe('orderWait', () => {
 	});
 });
 
+describe('orderMoving', () => {
+	const stock = (state: 'awaiting' | 'held' | 'short') =>
+		fake(OrderStockDto, { state, stalled: false, shortfalls: [] });
+
+	it('keeps reading while the stock is still being reserved', () => {
+		const awaiting = settled({ stock: stock('awaiting') });
+		expect(orderMoving(awaiting, false)).toBe(true);
+		expect(orderStatus(awaiting)).not.toBe(orderStatus(settled({ stock: stock('held') })));
+	});
+
+	it('stops once the stock is held or short', () => {
+		expect(orderMoving(settled({ stock: stock('held') }), false)).toBe(false);
+		expect(orderMoving(settled({ stock: stock('short') }), false)).toBe(false);
+	});
+});
+
 describe('the words and the stall', () => {
 	it('says what each wait is for, as a thing still happening', () => {
-		expect(orderWaitText('token')).toBe('Taking the token…');
-		expect(orderWaitText('applying')).toBe('Setting the token against the invoice…');
+		expect(orderWaitText('token')).toBe('Taking the advance…');
+		expect(orderWaitText('applying')).toBe('Setting the advance against the invoice…');
 		expect(orderWaitText('stock')).toBe('Releasing stock…');
 		expect(orderWaitText('settlement')).toBe("Settling the customer's money…");
 		expect(orderWaitText('receivable')).toBe("Opening the invoice's balance…");

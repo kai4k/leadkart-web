@@ -9,7 +9,9 @@
 	 */
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { onField } from '#lib/api/on-field.ts';
+	import { _ } from 'svelte-i18n';
+	import { ValidationError } from '#lib/api/errors.ts';
+	import { onField, onFieldNames } from '#lib/api/on-field.ts';
 	import {
 		Combobox,
 		DatePicker,
@@ -59,6 +61,8 @@
 		});
 	});
 	// the bills are read while the sheet is open, for the customer chosen, and never for a token
+	// Go's 422 `below_advance` names the sum, which a field code cannot carry
+	let belowAdvance = $state<string>();
 	const owing = openBillsQuery('customer', () => (open && !token ? leadId : ''));
 
 	// the order a cheque is for, when the sheet was opened from one
@@ -112,9 +116,9 @@
 	bind:open
 	{onOpenChange}
 	size="lg"
-	title={token ? 'Record token' : 'Record receipt'}
+	title={token ? 'Record advance' : 'Record receipt'}
 	description={token
-		? 'The money the customer paid to hold this order.'
+		? "The money the customer paid as this order's advance."
 		: 'Money received from a customer, and the bills it settles.'}
 	submitLabel="Record receipt"
 	schema={receiptFormSchema}
@@ -122,6 +126,7 @@
 		const t = prefill?.target;
 		const start = prefill?.amountPaise ?? 0;
 		auto = t ? paiseToRupees(start) : 0;
+		belowAdvance = undefined;
 		return {
 			customer_lead_id: customer?.lead_id ?? '',
 			amount_rupees: start ? paiseToRupees(start) : 0,
@@ -133,6 +138,7 @@
 		};
 	}}
 	onSubmit={async (v) => {
+		belowAdvance = undefined;
 		const paise = rupeesToPaise(v.amount_rupees);
 		const req: RecordReceiptBody = {
 			customer_lead_id: v.customer_lead_id,
@@ -150,7 +156,12 @@
 			if (made) onRecorded?.(made);
 		} catch (e) {
 			// Go names a refused line by its place in what was sent: said on the line of the form it came from
-			throw onField(settlementRefusal(e, v.applications, 'applications'), {
+			if (e instanceof ValidationError && e.fields.amount_paise === 'below_advance')
+				belowAdvance = $_('form.errors.belowAdvance', {
+					values: { amount: e.copyValues?.required ?? '' }
+				});
+			const named = onFieldNames(e, { amount_paise: 'amount_rupees' });
+			throw onField(settlementRefusal(named, v.applications, 'applications'), {
 				payment_duplicate_reference: 'reference',
 				date_in_future: 'received_on',
 				cheque_payment_use_register: 'method'
@@ -200,10 +211,11 @@
 					() => form.values.amount_rupees || null,
 					(v) => {
 						form.values.amount_rupees = v ?? 0;
+						belowAdvance = undefined;
 						form.values.applications = follow(form.values.applications, v ?? 0);
 					}
 				}
-				error={form.errors.amount_rupees}
+				error={belowAdvance ?? form.errors.amount_rupees}
 			/>
 			<DatePicker
 				label="Received on"
@@ -232,7 +244,7 @@
 			/>
 		</div>
 		{#if token}
-			<p class="text-muted-foreground text-sm">The order takes this as its token in a moment.</p>
+			<p class="text-muted-foreground text-sm">The order takes this as its advance in a moment.</p>
 		{:else if form.values.customer_lead_id}
 			<OpenBillsSettlement
 				{owing}

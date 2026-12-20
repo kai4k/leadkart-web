@@ -99,6 +99,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			SALES_MANAGER,
 			[
 				'/home',
+				'/marketplace',
 				'/settings/users',
 				'/settings/roles',
 				'/leads',

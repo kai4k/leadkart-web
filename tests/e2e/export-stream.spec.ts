@@ -14,7 +14,10 @@ const FIRST_CHUNK_MS = DEFAULT_UPSTREAM_TIMEOUT_MS + 2000;
 const CHUNKS = ['table,challan_no\n', '4,JW-1\n', '4,JW-2\n'];
 
 async function askForTable4(page: Page) {
-	await signInAsTier(page, { tier: 'tenant-admin', permissions: ['purchase.jobwork.read'] });
+	await signInAsTier(page, {
+		tier: 'tenant-admin',
+		permissions: ['purchase.jobwork.read', 'purchase.jobwork.export']
+	});
 	await registerMock({
 		method: 'GET',
 		path: '/api/v1/purchase/job-work-balances',

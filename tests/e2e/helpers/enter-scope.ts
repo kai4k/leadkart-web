@@ -84,7 +84,7 @@ export async function enterAcme(
 			method: 'GET',
 			path: `/api/v1/tenants/${ACME.id}/audit/events`,
 			status: 200,
-			body: { events: [], has_more: false }
+			body: { events: [], has_more: false, sort: 'created:desc' }
 		}
 	]);
 	await page.goto('/operator/tenants');

@@ -9,6 +9,7 @@ export type RecordUrlFilters = {
 	status?: string;
 	placed_from?: string;
 	placed_to?: string;
+	stock?: string;
 };
 
 const placed: FilterBarField = {
@@ -28,7 +29,13 @@ export const ORDER_FILTER_FIELDS: FilterBarField[] = [
 			.filter((s) => s !== 'quotation_draft')
 			.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))
 	},
-	placed
+	placed,
+	{
+		key: 'stock',
+		label: 'Stock',
+		type: 'select',
+		options: [{ value: 'short', label: 'Stock short' }]
+	}
 ];
 
 export const QUOTATION_FILTER_FIELDS: FilterBarField[] = [

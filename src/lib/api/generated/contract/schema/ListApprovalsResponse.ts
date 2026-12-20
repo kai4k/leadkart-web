@@ -6,11 +6,13 @@
  */
 import { z } from 'zod';
 import { ApprovalDto } from './ApprovalDto';
+import { ListSort } from './ListSort';
 
 export const ListApprovalsResponse = /*#__PURE__*/ z
 	.object({
 		items: /*#__PURE__*/ z.array(ApprovalDto),
 		has_more: /*#__PURE__*/ z.boolean(),
-		next_cursor: /*#__PURE__*/ z.string().optional()
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ ListSort.regex(/^[a-z][a-z0-9_]*(:(asc|desc))?$/)
 	})
 	.passthrough();

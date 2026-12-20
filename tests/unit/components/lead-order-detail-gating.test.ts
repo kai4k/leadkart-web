@@ -1,7 +1,8 @@
 /**
  * The lead and the order show the actions the caller's permissions allow (Go's route gates) and the ones the
  * record's state allows: a person who may only read sees none; a converted lead has no "Log call" but can still
- * change hands (Go allows /assign in every stage); an order offers ONE next step per state.
+ * change hands (Go allows /assign in every stage); an order offers ONE next step per state (the advance before the
+ * confirm only while one is due, ADR 0074 / Go `advance_not_met`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -235,14 +236,21 @@ describe('the lead', () => {
 });
 
 describe('the order', () => {
-	const order = (st: ReturnType<typeof fakeOrder>['state']) =>
+	const order = (st: ReturnType<typeof fakeOrder>['state'], advanceDue = false) =>
 		fakeOrder({
 			id: U(10),
 			state: st,
+			advance: {
+				mode: advanceDue ? 'fixed' : 'none',
+				required_paise: advanceDue ? 50_000 : 0,
+				paid_paise: 0,
+				met: !advanceDue,
+				waived: false
+			},
 			items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 })]
 		});
-	const render = (st: Parameters<typeof order>[0]) => {
-		state.order = order(st);
+	const render = (st: Parameters<typeof order>[0], advanceDue?: boolean) => {
+		state.order = order(st, advanceDue);
 		component = mount(OrderDetail as never, { target, props: { id: U(10) } });
 		flushSync();
 	};
@@ -255,24 +263,25 @@ describe('the order', () => {
 
 	it('offers one next step per state, for the right permission', () => {
 		held.set = new Set([P.ordersOrdersManage, P.ordersPaymentsRecord]);
-		for (const [st, label] of [
-			['quotation_approved', /Record token/],
-			['token_paid', /Confirm order/],
-			['confirmed', /Pack order/],
-			['packed', /Generate invoice/],
-			['delivered', /Complete order/]
+		for (const [st, label, advanceDue] of [
+			['quotation_approved', /Record advance/, true],
+			['quotation_approved', /Confirm order/, false],
+			['token_paid', /Confirm order/, false],
+			['confirmed', /Pack order/, false],
+			['packed', /Generate invoice/, false],
+			['delivered', /Complete order/, false]
 		] as const) {
-			render(st);
+			render(st, advanceDue);
 			expect(has(label), st).toBe(true);
 			unmount(component!);
 			component = undefined;
 		}
 	});
 
-	it('the token needs payments.record; the rest needs orders.manage', () => {
+	it('the advance needs payments.record; the rest needs orders.manage', () => {
 		held.set = new Set([P.ordersOrdersManage]);
-		render('quotation_approved');
-		expect(has(/Record token/)).toBe(false);
+		render('quotation_approved', true);
+		expect(has(/Record advance/)).toBe(false);
 		unmount(component!);
 		held.set = new Set([P.ordersPaymentsRecord]);
 		render('confirmed');
@@ -282,7 +291,7 @@ describe('the order', () => {
 	it('an invoiced order leaves dispatch to the Dispatch app, and a finished one cannot be cancelled', () => {
 		held.set = new Set([P.ordersOrdersManage, P.ordersPaymentsRecord]);
 		render('invoiced');
-		expect(has(/Pack|Confirm|Complete|Generate|Record token/)).toBe(false);
+		expect(has(/Pack|Confirm|Complete|Generate|Record advance/)).toBe(false);
 		expect(has(/Cancel order/)).toBe(true);
 		unmount(component!);
 		render('complete');

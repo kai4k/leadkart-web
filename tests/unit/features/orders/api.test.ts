@@ -5,8 +5,11 @@
  * payment.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import {
 	approveQuotation,
+	confirmOrder,
 	createQuotation,
 	generateInvoice,
 	getPricingRules,
@@ -14,8 +17,10 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
-	requestDiscountApproval
+	requestDiscountApproval,
+	retryStockReservation
 } from '#lib/features/orders/api.ts';
+import type { ApiError } from '#lib/api/errors.ts';
 import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
 import {
 	CreatedIdResponse,
@@ -153,5 +158,32 @@ describe('discount approvals and write-offs', () => {
 		expect(String(f.mock.calls[1]![0])).toBe(
 			`/api/v1/orders/orders/${U(1)}/write-offs?cursor=c2&page_size=200`
 		);
+	});
+});
+
+describe('a confirm refused for a short advance', () => {
+	it('carries the amounts for its copy', async () => {
+		answer({ error: 'advance_not_met', required_paise: 50_000, paid_paise: 10_000 }, 409);
+		const e = await confirmOrder(U(1)).catch((x: unknown) => x);
+		expect((e as ApiError).copyValues).toMatchObject({ required: '₹500.00', paid: '₹100.00' });
+	});
+});
+
+describe("an any_amount advance refused (Go's one-paisa sentinel)", () => {
+	it('names no sum', async () => {
+		answer({ error: 'advance_not_met', required_paise: 1, paid_paise: 0 }, 409);
+		const e = (await confirmOrder(U(1)).catch((x: unknown) => x)) as ApiError;
+		expect(e.message).toBe('No advance has been received.');
+		expect(
+			get(_)('form.errors.belowAdvance', { values: { amount: e.copyValues!.required! } })
+		).toBe('An advance amount is needed.');
+	});
+});
+
+describe('a stock reservation tried again', () => {
+	it('posts to the order with the command id', async () => {
+		const f = answer(null, 204);
+		await retryStockReservation(U(1), 'c0');
+		expect(urlOf(f)).toContain(`/v1/orders/orders/${U(1)}/stock-reservations`);
 	});
 });

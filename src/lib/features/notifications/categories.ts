@@ -160,6 +160,8 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 				? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id })
 				: resolve('/(app)/purchase/payables/[[id=uuid]]', {});
 		},
+		// goods sent for job work that are due back: the challan
+		job_work_challan: (t) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: recordId(t) }),
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),
@@ -229,6 +231,11 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	),
 	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due', 'money'),
 	email_change: entry(Mail, 'notifications.category.email_change', 'account'),
+	purchase_job_work_return_due: entry(
+		AlarmClock,
+		'notifications.category.purchase_job_work_return_due',
+		'stock'
+	),
 	members_added: entry(Users, 'notifications.category.members_added', 'account'),
 	marketplace_allowance: entry(Wallet, 'notifications.category.marketplace_allowance', 'sales'),
 	member_signed_in_elsewhere: entry(

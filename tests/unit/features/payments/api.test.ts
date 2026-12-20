@@ -42,6 +42,7 @@ describe('receivables', () => {
 	it('lists with the filters and the cursor as the query, and answers a keyset Page', async () => {
 		const f = answer({
 			items: [fakeReceivable({ invoice_id: ID })],
+			sort: 'date:desc',
 			has_more: true,
 			next_cursor: 'c2'
 		});
@@ -67,7 +68,7 @@ describe('receivables', () => {
 	});
 
 	it('an empty list is an empty last page', async () => {
-		answer({ items: [], has_more: false });
+		answer({ items: [], sort: 'date:desc', has_more: false });
 		await expect(gw.listReceivables()).resolves.toMatchObject({ items: [], has_more: false });
 	});
 
@@ -131,7 +132,7 @@ describe('receivables', () => {
 
 describe('cheques', () => {
 	it('lists by view and customer with the cursor', async () => {
-		const f = answer({ items: [fakeCheque({ id: ID })], has_more: false });
+		const f = answer({ items: [fakeCheque({ id: ID })], sort: 'date:desc', has_more: false });
 		const page = await gw.listCheques({ view: 'to_deposit', customer_lead_id: LEAD, cursor: 'c9' });
 		const q = new URL(urlOf(f), 'http://x').searchParams;
 		expect(new URL(urlOf(f), 'http://x').pathname).toBe('/api/v1/orders/cheques');
@@ -249,7 +250,7 @@ describe('cheques', () => {
 	});
 
 	it('the orders waiting for a token are the customer approved quotations, one page of fifty', async () => {
-		const f = answer({ items: [fakeOrder({ id: ID })], has_more: false });
+		const f = answer({ items: [fakeOrder({ id: ID })], sort: 'date:desc', has_more: false });
 		await expect(gw.listTokenOrders(LEAD)).resolves.toMatchObject([{ id: ID }]);
 		const u = new URL(urlOf(f), 'http://x');
 		expect(u.pathname).toBe('/api/v1/orders/orders');
@@ -263,7 +264,12 @@ describe('cheques', () => {
 
 describe('deposit slips', () => {
 	it('lists page by page and reads one with its cheques', async () => {
-		const f = answer({ items: [fakeDepositSlip({ id: ID })], has_more: true, next_cursor: 'c2' });
+		const f = answer({
+			items: [fakeDepositSlip({ id: ID })],
+			sort: 'date:desc',
+			has_more: true,
+			next_cursor: 'c2'
+		});
 		await expect(gw.listDepositSlips({ cursor: 'c1' })).resolves.toMatchObject({
 			has_more: true,
 			next_cursor: 'c2'

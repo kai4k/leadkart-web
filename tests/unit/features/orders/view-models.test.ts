@@ -16,12 +16,10 @@ import {
 	maxDiscountBps,
 	lineDiscountBps,
 	saleRatePaise,
-	nextOrderAction,
 	orderActions,
 	orderListParams,
 	orderRow,
 	quotationListParams,
-	orderStones,
 	packBody,
 	orderPaid,
 	paidTotal,
@@ -31,7 +29,12 @@ import {
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
-import { OrderReceivableDto, OrderTokenDto } from '#lib/api/generated/openapi-zod.ts';
+import { orderStones } from '#lib/features/orders/advance.ts';
+import {
+	OrderAdvanceDto,
+	OrderReceivableDto,
+	OrderTokenDto
+} from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeOrder,
@@ -243,9 +246,16 @@ describe('the discount against the caller’s limit', () => {
 });
 
 describe('the order journey', () => {
+	const advance = fake(
+		OrderAdvanceDto,
+		{ mode: 'fixed', required_paise: 1_000, paid_paise: 0, met: false, waived: false },
+		{ seed: 'journey' }
+	);
+	const stonesAt = (state: Parameters<typeof orderStones>[0]['state']) =>
+		orderStones({ state, advance });
+
 	it('marks what is behind an order done, what it is at current, and the rest pending', () => {
-		const s = orderStones('confirmed');
-		expect(s.map((x) => x.state)).toEqual([
+		expect(stonesAt('confirmed').map((x) => x.state)).toEqual([
 			'complete',
 			'complete',
 			'current',
@@ -258,8 +268,8 @@ describe('the order journey', () => {
 	});
 
 	it('shows an order being dispatched on the Dispatched stone, named Dispatching', () => {
-		const s = orderStones('dispatching');
-		expect(s.map((x) => x.key)).toEqual(orderStones('dispatched').map((x) => x.key));
+		const s = stonesAt('dispatching');
+		expect(s.map((x) => x.key)).toEqual(stonesAt('dispatched').map((x) => x.key));
 		expect(s.find((x) => x.key === 'dispatched')).toMatchObject({
 			label: 'Dispatching',
 			state: 'current'
@@ -268,25 +278,11 @@ describe('the order journey', () => {
 	});
 
 	it('shows a cancelled order with a Cancelled stone in error after the journey', () => {
-		expect(orderStones('cancelled').at(-1)).toMatchObject({ key: 'cancelled', state: 'error' });
+		expect(stonesAt('cancelled').at(-1)).toMatchObject({ key: 'cancelled', state: 'error' });
 	});
 });
 
 describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () => {
-	it('offers exactly one primary action per state, the one Go will accept', () => {
-		expect(nextOrderAction('quotation_approved')?.key).toBe('token');
-		expect(nextOrderAction('token_paid')?.key).toBe('confirm');
-		expect(nextOrderAction('confirmed')?.key).toBe('pack');
-		expect(nextOrderAction('packed')?.key).toBe('invoice');
-		expect(nextOrderAction('delivered')?.key).toBe('complete');
-	});
-
-	it('leaves dispatch to the Dispatch app: an invoiced or dispatched order has no action here', () => {
-		expect(nextOrderAction('invoiced')).toBeNull();
-		expect(nextOrderAction('dispatching')).toBeNull();
-		expect(nextOrderAction('dispatched')).toBeNull();
-	});
-
 	it('lets any order that is not finished be cancelled, and a finished one nothing', () => {
 		expect(orderActions('confirmed').cancel).toBe(true);
 		expect(orderActions('complete').cancel).toBe(false);
@@ -543,5 +539,17 @@ describe('a cancelled order owes and has been paid nothing the screen can state'
 		expect(amountDue(cancelled, false, [])).toBeUndefined();
 		expect(orderPaid(cancelled, false, [])).toBeUndefined();
 		expect(amountDue({ ...cancelled, state: 'confirmed' }, false, [])).toBe(100_000);
+	});
+});
+
+describe('short stock in the orders list', () => {
+	it('orderListParams passes stock=short, and drops any other value', () => {
+		expect(orderListParams({ stock: 'short' })).toEqual({ stock: 'short' });
+		expect(orderListParams({ stock: 'held' })).toEqual({});
+	});
+
+	it('orderRow: a short order carries the Stock short pill', () => {
+		expect(orderRow(order({ stock_state: 'short' })).stockShort).toBe(true);
+		expect(orderRow(order({ stock_state: 'held' })).stockShort).toBe(false);
 	});
 });

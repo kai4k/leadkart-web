@@ -425,9 +425,9 @@ test.describe('cancel a receipt', () => {
 			.getByRole('button', { name: 'Cancel receipt' })
 			.click();
 		const dialog = page.getByRole('dialog', { name: 'Cancel RCT-0007' });
-		await expect(dialog.getByRole('radio', { name: 'Keep the order without a token' })).toHaveCount(
-			0
-		);
+		await expect(
+			dialog.getByRole('radio', { name: 'Keep the order without an advance' })
+		).toHaveCount(0);
 		await dialog.getByLabel(/Why is it cancelled/).fill('Wrong customer');
 		await dialog.getByRole('button', { name: 'Cancel receipt' }).click();
 		await expect(dialog.getByText('Choose what happens to the order.')).toBeVisible();

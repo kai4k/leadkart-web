@@ -38,7 +38,7 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 			method: 'GET',
 			path: '/api/v1/permission-requests',
 			status: 200,
-			body: { requests: [], has_more: false }
+			body: { requests: [], has_more: false, sort: 'created:asc' }
 		});
 		await page.goto('/home');
 		await page.locator('button[aria-label="Search ⌘K"]').click();

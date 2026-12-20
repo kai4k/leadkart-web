@@ -121,7 +121,8 @@ test.describe('G4e: a leaver’s tasks', () => {
 				body: {
 					// what Go answers to `open=true`: the finished tasks never reach the page
 					items: [task(1, { lead_id: U(70) })],
-					has_more: false
+					has_more: false,
+					sort: 'due:asc'
 				}
 			},
 			{
@@ -186,7 +187,7 @@ test.describe('G4e: a leaver’s tasks', () => {
 				method: 'GET',
 				path: '/api/v1/tasks/work-items',
 				status: 200,
-				body: { items: [task(1)], has_more: false }
+				body: { items: [task(1)], has_more: false, sort: 'due:asc' }
 			},
 			{
 				method: 'GET',
@@ -488,14 +489,15 @@ test.describe('G4e: Home and the company feed', () => {
 							tenant_id: TEST_TENANT_ID
 						})
 					],
-					has_more: false
+					has_more: false,
+					sort: 'created:desc'
 				}
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/tenants/${TEST_TENANT_ID}/audit/events`,
 				status: 200,
-				body: { events: [], has_more: false }
+				body: { events: [], has_more: false, sort: 'created:desc' }
 			},
 			// the chosen actor is named from the names read (a leaver still resolves)
 			{

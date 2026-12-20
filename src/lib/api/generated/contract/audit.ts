@@ -8,3 +8,5 @@ export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { AuditEventDto } from './schema/AuditEventDto';
 export { ListAuditEventsResponse } from './schema/ListAuditEventsResponse';
+export { ListSort } from './schema/ListSort';
+export { sort } from './schema/sort';

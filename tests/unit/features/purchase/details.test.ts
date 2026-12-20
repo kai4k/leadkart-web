@@ -1068,6 +1068,17 @@ describe('payables overview', () => {
 });
 
 describe('job work overview', () => {
+	beforeEach(() => hold(P.purchaseJobworkRead, P.purchaseJobworkExport));
+
+	it('offers no CSV download without the export permission; the return still shows', () => {
+		hold(P.purchaseJobworkRead);
+		world.data.balances = [];
+		const root = mountIn(JobWorkOverview);
+		expect(button(root, 'Show the return')).toBeTruthy();
+		expect(button(root, 'Download table 4 (CSV)')).toBeFalsy();
+		expect(button(root, 'Download table 5A (CSV)')).toBeFalsy();
+	});
+
 	it('says when nothing is out with a worker', () => {
 		world.data.balances = [];
 		const root = mountIn(JobWorkOverview);

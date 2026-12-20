@@ -25,7 +25,7 @@ describe('the Customers section', () => {
 
 	it('reads Go’s keyset page (cursor, no filters)', async () => {
 		const f = vi.fn().mockResolvedValue(
-			new Response(JSON.stringify({ items: [], has_more: false }), {
+			new Response(JSON.stringify({ items: [], sort: 'created:desc', has_more: false }), {
 				headers: { 'content-type': 'application/json' }
 			})
 		);

@@ -84,7 +84,9 @@ test.beforeEach(async ({ page }) => {
 	await openCompany(page, 'Acme Pharma');
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
-	await page.waitForLoadState('networkidle');
+	// The landing was a client-side navigation, so `networkidle` returns at once: wait for the profile's own
+	// licence read to render, or it is counted against the next load.
+	await expect(page.getByText('No drug licence yet')).toBeVisible();
 });
 
 test.describe('a page load asks Go for each thing once', () => {

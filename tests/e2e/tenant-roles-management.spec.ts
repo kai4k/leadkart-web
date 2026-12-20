@@ -126,7 +126,7 @@ async function enterAcmeRoles(
 			method: 'GET',
 			path: `/api/v1/tenants/${T.id}/audit/events`,
 			status: 200,
-			body: { events: [], has_more: false }
+			body: { events: [], has_more: false, sort: 'created:desc' }
 		}
 	]);
 	await page.goto('/operator/tenants');

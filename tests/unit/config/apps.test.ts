@@ -96,6 +96,8 @@ describe('visibleApps', () => {
 			'leads',
 			'orders',
 			'payments',
+			// Go seeds the sales managers with marketplace browse, purchases and wallet reads
+			'marketplace',
 			'stock',
 			'reports',
 			'team',

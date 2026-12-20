@@ -38,6 +38,7 @@ describe('reads', () => {
 		const f = vi.fn().mockResolvedValue(
 			json({
 				items: [task(10), task(12, 'overdue', { lead_id: U(5) })],
+				sort: 'due:asc',
 				has_more: true,
 				next_cursor: 'c2'
 			})
@@ -101,6 +102,7 @@ describe('reads', () => {
 						assigned_by_membership_id: U(2)
 					})
 				],
+				sort: 'due:asc',
 				has_more: false
 			})
 		);

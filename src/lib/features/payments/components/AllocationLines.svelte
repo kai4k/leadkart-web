@@ -25,7 +25,7 @@
 		allocation,
 		total_paise,
 		reading = false,
-		nothing = 'Nothing is owed and no order waits for its token. The cheque is kept unallocated.',
+		nothing = 'Nothing is owed and no order waits for its advance. The cheque is kept unallocated.',
 		errors
 	}: Props = $props();
 </script>

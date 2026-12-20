@@ -15,10 +15,13 @@ afterEach(() => vi.unstubAllGlobals());
 describe('permission-requests gateway', () => {
 	it('sends page_size (not limit) and returns a Page', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(
-			new Response(JSON.stringify({ requests: [], has_more: true, next_cursor: 'c2' }), {
-				status: 200,
-				headers: { 'content-type': 'application/json' }
-			})
+			new Response(
+				JSON.stringify({ requests: [], sort: 'created:asc', has_more: true, next_cursor: 'c2' }),
+				{
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				}
+			)
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const page = await listPermissionRequests({ role: 'approver', page_size: 20 });
@@ -86,10 +89,18 @@ describe('findInApproverQueue (the detail page learns can_approve from the queue
 	const item = (id: string, can_approve: boolean) =>
 		fakePermissionRequest({ id, state: 'pending', can_approve });
 	const pageBody = (requests: unknown[], next?: string) =>
-		new Response(JSON.stringify({ requests, has_more: next !== undefined, next_cursor: next }), {
-			status: 200,
-			headers: { 'content-type': 'application/json' }
-		});
+		new Response(
+			JSON.stringify({
+				requests,
+				sort: 'created:asc',
+				has_more: next !== undefined,
+				next_cursor: next
+			}),
+			{
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			}
+		);
 
 	it('pages through the queue until the request is found', async () => {
 		const fetchMock = vi

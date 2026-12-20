@@ -24,6 +24,7 @@ export const PurchaseDebitNoteLine = /*#__PURE__*/ z
 		]),
 		qty: /*#__PURE__*/ z.number().int().gte(1),
 		rate_paise: /*#__PURE__*/ z.number().int().gte(1),
+		taxable_paise: /*#__PURE__*/ z.number().int(),
 		cgst_paise: /*#__PURE__*/ z.number().int(),
 		sgst_paise: /*#__PURE__*/ z.number().int(),
 		igst_paise: /*#__PURE__*/ z.number().int()

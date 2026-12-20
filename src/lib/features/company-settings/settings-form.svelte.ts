@@ -8,6 +8,7 @@ import { ConflictError, describeError, ValidationError } from '#lib/api/errors.t
 import { createBaseVersion } from '#lib/hooks/use-base-version.svelte.ts';
 import type { CompanySettings, PatchCompanySettings } from './schemas';
 import {
+	advanceValueFor,
 	changesOf,
 	draftOf,
 	REASON_MAX,
@@ -84,6 +85,8 @@ export function createSettingsForm(o: SettingsFormOptions) {
 		value: (key: string): DraftValue | undefined => draft[key],
 		set(key: string, value: DraftValue): void {
 			edit(key, value);
+			if (key === 'payment.advance_mode')
+				edit('payment.advance_value', advanceValueFor(value, saved));
 		},
 		get reason(): string {
 			return reason;

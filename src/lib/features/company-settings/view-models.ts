@@ -141,6 +141,17 @@ const SETTING_COPY: Record<string, Copy> = {
 		choices: { off: 'Off', manual_irn: 'Enter the IRN by hand' }
 	},
 	'eway.enforcement': { label: 'Dispatch without an e-way bill', choices: WARN_BLOCK },
+	'payment.advance_mode': {
+		label: 'Advance before an order is confirmed',
+		choices: {
+			none: 'No advance',
+			any_amount: 'Any amount',
+			percent: 'A percent of the order',
+			fixed: 'A fixed amount'
+		}
+	},
+	'payment.advance_value': { label: 'Advance' },
+	'payment.cheque_in_hand_meets_gate': { label: 'A cheque in hand counts for dispatch' },
 	'payment.part_payments': { label: 'Allow part payments' },
 	'payment.overpayment': {
 		label: 'When a customer pays too much',
@@ -225,30 +236,9 @@ const humanise = (raw: string): string => {
 /** Dates, one per financial year: shown, never edited from this form (Go: a date map). */
 const READ_ONLY_KINDS: ReadonlySet<CompanySettingOptionDto['kind']> = new Set(['date_map']);
 
-/**
- * Settings Go stores that nothing reads yet: a switch that does nothing is not shown (it comes back with the dispatch
- * gate that reads it). Go still lists them, so they are never sent either: the form holds no draft for them.
- */
-const NOT_READ_YET: ReadonlySet<string> = new Set([
-	'payment.cheque_in_hand_meets_gate',
-	'payment.advance_mode',
-	'payment.advance_value',
-	'payment.dispatch_gate',
-	'payment.part_payments',
-	'payment.overpayment',
-	'payment.completion_rule',
-	'eway.enforcement',
-	'einvoice.mode',
-	'pricing.scheme_enabled',
-	'pricing.scheme_valuation',
-	'fulfilment.shortage_allowed',
-	'fulfilment.shortage_default',
-	'fulfilment.hold_keeps_available',
-	'fulfilment.invoice_timing',
-	'tax.credit_note_split'
-]);
+/** Go says which settings it reads (`in_use`): a switch that does nothing is not shown, held or sent. */
 const isEditable = (option: CompanySettingOptionDto): boolean =>
-	!READ_ONLY_KINDS.has(option.kind) && !NOT_READ_YET.has(option.key);
+	option.in_use && !READ_ONLY_KINDS.has(option.kind);
 
 const fieldOf = (option: CompanySettingOptionDto): SettingField => {
 	const copy = SETTING_COPY[option.key] ?? LIMIT_COPY[option.key] ?? PURCHASE_COPY[option.key];
@@ -282,6 +272,48 @@ export function settingGroups(options: readonly CompanySettingOptionDto[]): Sett
 	}
 	return [...groups.values()];
 }
+
+const ADVANCE_MODE = 'payment.advance_mode';
+const ADVANCE_VALUE = 'payment.advance_value';
+/** Go's bounds: a percent is 0.01% to 100% in basis points, a fixed advance at least one paisa. */
+const PERCENT_MAX_BPS = 10000;
+
+/** What the advance value means under each mode that takes one (Go: basis points, or paise). */
+const ADVANCE_UNITS = {
+	percent: { label: 'Advance percent', unit: 'bps', suffix: '%', max: PERCENT_MAX_BPS },
+	fixed: { label: 'Advance amount', unit: 'paise', prefix: '₹', max: undefined }
+} as const;
+const advanceUnitOf = (mode: unknown) =>
+	mode === 'percent' || mode === 'fixed' ? ADVANCE_UNITS[mode] : null;
+
+/** The advance value's field under the chosen mode; null where the mode takes no value. */
+export function advanceFieldOf(field: SettingField, mode: unknown): SettingField | null {
+	const unit = advanceUnitOf(mode);
+	if (!unit) return null;
+	const { max, ...shown } = unit;
+	return {
+		...field,
+		...shown,
+		option: { ...field.option, min: 1, max: max ?? field.option.max }
+	};
+}
+
+/** The field as the form draws it now: the advance value follows the advance mode. */
+export const shownField = (field: SettingField, draft: Draft): SettingField | null =>
+	field.option.key === ADVANCE_VALUE ? advanceFieldOf(field, draft[ADVANCE_MODE]) : field;
+
+/**
+ * The advance value a newly chosen mode starts with: the saved one for the saved mode, none yet for a mode that
+ * takes one (the same number means percent or rupees, so it is never carried over), else zero as Go asks.
+ */
+export function advanceValueFor(mode: unknown, saved: Draft): DraftValue {
+	if (mode === saved[ADVANCE_MODE]) return saved[ADVANCE_VALUE] ?? null;
+	return advanceUnitOf(mode) ? null : 0;
+}
+
+/** Nothing asks for money before an order confirms: no advance and no credit check. */
+export const noMoneyCheck = (draft: Draft): boolean =>
+	draft[ADVANCE_MODE] === 'none' && draft['credit.enabled'] === false;
 
 /** One setting by its dotted key (`expiry.stop_months_before`) out of the policy's groups. */
 export function settingValue(policy: CompanyPolicy, key: string): unknown {
@@ -326,10 +358,15 @@ export function changesOf(
 	draft: Draft
 ): Changes {
 	const out: Changes = { changes: {}, keys: [] };
+	// Go asks the value again with a new percent or fixed mode, even where the number did not move
+	const newAdvanceUnit =
+		advanceUnitOf(draft[ADVANCE_MODE]) !== null &&
+		draft[ADVANCE_MODE] !== settingValue(policy, ADVANCE_MODE);
 	for (const option of options) {
 		const next = draft[option.key];
 		if (next === undefined || next === null) continue;
-		if (sameSetting(next, settingValue(policy, option.key))) continue;
+		const resent = newAdvanceUnit && option.key === ADVANCE_VALUE;
+		if (!resent && sameSetting(next, settingValue(policy, option.key))) continue;
 		const [group = '', ...rest] = option.key.split('.');
 		(out.changes[group] ??= {})[rest.join('.')] = next;
 		out.keys.push(option.key);
@@ -440,6 +477,11 @@ export function validateDraft(
 			else if (typeof value === 'string' && value.length > MAX_PREFIX_LENGTH)
 				errors[option.key] = 'too_long';
 		}
+	}
+	const unit = advanceUnitOf(draft[ADVANCE_MODE]);
+	const advance = draft[ADVANCE_VALUE];
+	if (unit && typeof advance === 'number' && (advance < 1 || advance > (unit.max ?? advance))) {
+		errors[ADVANCE_VALUE] = 'out_of_range';
 	}
 	// Go: the two series count apart, and CN is the cancellation notes'. (A prefix the other kind used this year, and a
 	// series too long for this year's serial, Go alone knows: it answers them on the key.)

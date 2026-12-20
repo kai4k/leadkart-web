@@ -37,6 +37,12 @@ import { PreferencesRequest } from './contract/schema/PreferencesRequest';
 import { PreferencesDto } from './contract/schema/PreferencesDto';
 import { AuditEventDto } from './contract/schema/AuditEventDto';
 import { ListAuditEventsResponse } from './contract/schema/ListAuditEventsResponse';
+import { SavedViewDto } from './contract/schema/SavedViewDto';
+import { SavedViewListDto } from './contract/schema/SavedViewListDto';
+import { CreateSavedViewRequest } from './contract/schema/CreateSavedViewRequest';
+import { SavedViewCreatedDto } from './contract/schema/SavedViewCreatedDto';
+import { UpdateSavedViewRequest } from './contract/schema/UpdateSavedViewRequest';
+import { SetDefaultSavedViewRequest } from './contract/schema/SetDefaultSavedViewRequest';
 import { SessionDto } from './contract/schema/SessionDto';
 import { ListSessionsResponse } from './contract/schema/ListSessionsResponse';
 import { RevokeAllSessionsRequest } from './contract/schema/RevokeAllSessionsRequest';
@@ -60,6 +66,8 @@ import { UpdateTenantAdminContactRequest } from './contract/schema/UpdateTenantA
 import { UpdateTenantSettingsRequest } from './contract/schema/UpdateTenantSettingsRequest';
 import { UpdateTenantDisplayPreferencesRequest } from './contract/schema/UpdateTenantDisplayPreferencesRequest';
 import { SuspendTenantRequest } from './contract/schema/SuspendTenantRequest';
+import { ListSort } from './contract/schema/ListSort';
+import { sort } from './contract/schema/sort';
 import { GrantedOverrideDto } from './contract/schema/GrantedOverrideDto';
 import { UserPermissionOverridesDto } from './contract/schema/UserPermissionOverridesDto';
 import { UserHandoverDto } from './contract/schema/UserHandoverDto';
@@ -125,6 +133,7 @@ import { SearchTenantHit } from './contract/schema/SearchTenantHit';
 import { SearchResponse } from './contract/schema/SearchResponse';
 import { CreatePermissionRequestRequest } from './contract/schema/CreatePermissionRequestRequest';
 import { CreatePermissionRequestResponse } from './contract/schema/CreatePermissionRequestResponse';
+import { sort__2 } from './contract/schema/sort__2';
 import { PermissionRequestDto } from './contract/schema/PermissionRequestDto';
 import { ListPermissionRequestsResponse } from './contract/schema/ListPermissionRequestsResponse';
 import { ApprovePermissionRequestRequest } from './contract/schema/ApprovePermissionRequestRequest';
@@ -132,8 +141,7 @@ import { DenyPermissionRequestRequest } from './contract/schema/DenyPermissionRe
 import { CreateEmailChangeRequestRequest } from './contract/schema/CreateEmailChangeRequestRequest';
 import { ContactImportRow } from './contract/schema/ContactImportRow';
 import { BulkImportContactsRequest } from './contract/schema/BulkImportContactsRequest';
-import { ListSort } from './contract/schema/ListSort';
-import { sort } from './contract/schema/sort';
+import { sort__3 } from './contract/schema/sort__3';
 import { ContactUploadStateCountsDto } from './contract/schema/ContactUploadStateCountsDto';
 import { ContactUploadApprovalDto } from './contract/schema/ContactUploadApprovalDto';
 import { ContactUploadDto } from './contract/schema/ContactUploadDto';
@@ -146,35 +154,35 @@ import { ContactHolderDto } from './contract/schema/ContactHolderDto';
 import { ContactDetailDto } from './contract/schema/ContactDetailDto';
 import { CreateUnverifiedContactWarnings } from './contract/schema/CreateUnverifiedContactWarnings';
 import { CreateUnverifiedContactResponse } from './contract/schema/CreateUnverifiedContactResponse';
-import { sort__2 } from './contract/schema/sort__2';
+import { sort__4 } from './contract/schema/sort__4';
 import { ListUnverifiedContactsResponse } from './contract/schema/ListUnverifiedContactsResponse';
 import { DoNotContactRequest } from './contract/schema/DoNotContactRequest';
 import { LogVerificationCallRequest } from './contract/schema/LogVerificationCallRequest';
 import { LogVerificationCallResponse } from './contract/schema/LogVerificationCallResponse';
-import { sort__3 } from './contract/schema/sort__3';
+import { sort__5 } from './contract/schema/sort__5';
 import { CallbackWindowDto } from './contract/schema/CallbackWindowDto';
 import { VerificationCallDto } from './contract/schema/VerificationCallDto';
 import { ListContactCallsResponse } from './contract/schema/ListContactCallsResponse';
 import { VerifyUnverifiedContactRequest } from './contract/schema/VerifyUnverifiedContactRequest';
 import { RejectUnverifiedContactRequest } from './contract/schema/RejectUnverifiedContactRequest';
-import { sort__4 } from './contract/schema/sort__4';
+import { sort__6 } from './contract/schema/sort__6';
 import { QuoteDto } from './contract/schema/QuoteDto';
 import { MarketplaceLeadDto } from './contract/schema/MarketplaceLeadDto';
 import { BrowseMarketplaceResponse } from './contract/schema/BrowseMarketplaceResponse';
 import { PurchaseLeadDto } from './contract/schema/PurchaseLeadDto';
 import { PurchaseDto } from './contract/schema/PurchaseDto';
 import { MarketplaceLeadDetailDto } from './contract/schema/MarketplaceLeadDetailDto';
-import { sort__5 } from './contract/schema/sort__5';
+import { sort__7 } from './contract/schema/sort__7';
 import { ListPurchasesResponse } from './contract/schema/ListPurchasesResponse';
 import { RequestPurchaseBody } from './contract/schema/RequestPurchaseBody';
 import { CheckoutBody } from './contract/schema/CheckoutBody';
 import { CheckoutLineDto } from './contract/schema/CheckoutLineDto';
 import { CheckoutResponse } from './contract/schema/CheckoutResponse';
 import { LeadWalletResponse } from './contract/schema/LeadWalletResponse';
-import { sort__6 } from './contract/schema/sort__6';
+import { sort__8 } from './contract/schema/sort__8';
 import { LeadWalletEntryDto } from './contract/schema/LeadWalletEntryDto';
 import { ListWalletEntriesResponse } from './contract/schema/ListWalletEntriesResponse';
-import { sort__7 } from './contract/schema/sort__7';
+import { sort__9 } from './contract/schema/sort__9';
 import { EntitlementDto } from './contract/schema/EntitlementDto';
 import { ListEntitlementsResponse } from './contract/schema/ListEntitlementsResponse';
 import { SetEntitlementRequest } from './contract/schema/SetEntitlementRequest';
@@ -189,7 +197,7 @@ import { TierDto } from './contract/schema/TierDto';
 import { SetTierRequest } from './contract/schema/SetTierRequest';
 import { CreateProductRequest } from './contract/schema/CreateProductRequest';
 import { CreateProductResponse } from './contract/schema/CreateProductResponse';
-import { sort__8 } from './contract/schema/sort__8';
+import { sort__10 } from './contract/schema/sort__10';
 import { ProductDto } from './contract/schema/ProductDto';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
 import { BulkAssumeTaken } from './contract/schema/BulkAssumeTaken';
@@ -199,11 +207,11 @@ import { BulkLandingReason } from './contract/schema/BulkLandingReason';
 import { ImportNote } from './contract/schema/ImportNote';
 import { BulkLandedRow } from './contract/schema/BulkLandedRow';
 import { BulkLandingAnswer } from './contract/schema/BulkLandingAnswer';
-import { sort__9 } from './contract/schema/sort__9';
+import { sort__11 } from './contract/schema/sort__11';
 import { BatchDto } from './contract/schema/BatchDto';
 import { BatchRegisterRowDto } from './contract/schema/BatchRegisterRowDto';
 import { ListBatchRegisterResponse } from './contract/schema/ListBatchRegisterResponse';
-import { sort__10 } from './contract/schema/sort__10';
+import { sort__12 } from './contract/schema/sort__12';
 import { MovementDto } from './contract/schema/MovementDto';
 import { ProductMovementDto } from './contract/schema/ProductMovementDto';
 import { MovementRegisterRowDto } from './contract/schema/MovementRegisterRowDto';
@@ -213,6 +221,7 @@ import { BulkLandingBatchesRequest } from './contract/schema/BulkLandingBatchesR
 import { RetryHeldRowRequest } from './contract/schema/RetryHeldRowRequest';
 import { RetryHeldRowAnswer } from './contract/schema/RetryHeldRowAnswer';
 import { UpdateProductRequest } from './contract/schema/UpdateProductRequest';
+import { CorrectProductRequest } from './contract/schema/CorrectProductRequest';
 import { BulkProductsRequest } from './contract/schema/BulkProductsRequest';
 import { BulkProductsResponse } from './contract/schema/BulkProductsResponse';
 import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
@@ -223,6 +232,7 @@ import { AddBatchResponse } from './contract/schema/AddBatchResponse';
 import { ListBatchesResponse } from './contract/schema/ListBatchesResponse';
 import { FefoBatchesResponse } from './contract/schema/FefoBatchesResponse';
 import { FillBatchRequest } from './contract/schema/FillBatchRequest';
+import { CorrectBatchRequest } from './contract/schema/CorrectBatchRequest';
 import { LogMovementRequest } from './contract/schema/LogMovementRequest';
 import { LogMovementResponse } from './contract/schema/LogMovementResponse';
 import { ListMovementsResponse } from './contract/schema/ListMovementsResponse';
@@ -259,6 +269,7 @@ import { AddLeadNoteRequest } from './contract/schema/AddLeadNoteRequest';
 import { AddLeadNoteResponse } from './contract/schema/AddLeadNoteResponse';
 import { CreateWorkItemRequest } from './contract/schema/CreateWorkItemRequest';
 import { CreateWorkItemResponse } from './contract/schema/CreateWorkItemResponse';
+import { sort__13 } from './contract/schema/sort__13';
 import { WorkItemDto } from './contract/schema/WorkItemDto';
 import { ListWorkItemsResponse } from './contract/schema/ListWorkItemsResponse';
 import { DashboardResponse } from './contract/schema/DashboardResponse';
@@ -280,6 +291,7 @@ import { MarkFailedRequest } from './contract/schema/MarkFailedRequest';
 import { QuotationLineRequest } from './contract/schema/QuotationLineRequest';
 import { CreateQuotationRequest } from './contract/schema/CreateQuotationRequest';
 import { CreateQuotationResponse } from './contract/schema/CreateQuotationResponse';
+import { sort__14 } from './contract/schema/sort__14';
 import { OrderLineItemDto } from './contract/schema/OrderLineItemDto';
 import { QuotationDiscount } from './contract/schema/QuotationDiscount';
 import { QuotationDto } from './contract/schema/QuotationDto';
@@ -291,6 +303,8 @@ import { RequestDiscountApprovalRequest } from './contract/schema/RequestDiscoun
 import { CreatedIdResponse } from './contract/schema/CreatedIdResponse';
 import { ApprovalDto } from './contract/schema/ApprovalDto';
 import { ListApprovalsResponse } from './contract/schema/ListApprovalsResponse';
+import { BulkApproveRequest } from './contract/schema/BulkApproveRequest';
+import { BulkApproveResponse } from './contract/schema/BulkApproveResponse';
 import { RejectApprovalRequest } from './contract/schema/RejectApprovalRequest';
 import { RejectQuotationRequest } from './contract/schema/RejectQuotationRequest';
 import { HomePeekRow } from './contract/schema/HomePeekRow';
@@ -308,12 +322,14 @@ import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
 import { FillOpeningBillNumberRequest } from './contract/schema/FillOpeningBillNumberRequest';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
+import { sort__15 } from './contract/schema/sort__15';
 import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
 import { DepositSlipDto } from './contract/schema/DepositSlipDto';
 import { ListDepositSlipsResponse } from './contract/schema/ListDepositSlipsResponse';
 import { CreateDepositSlipRequest } from './contract/schema/CreateDepositSlipRequest';
 import { SetDepositSlipChequesRequest } from './contract/schema/SetDepositSlipChequesRequest';
 import { DepositSlipDayRequest } from './contract/schema/DepositSlipDayRequest';
+import { sort__16 } from './contract/schema/sort__16';
 import { CustomerAccountRowDto } from './contract/schema/CustomerAccountRowDto';
 import { ListCustomerAccountsResponse } from './contract/schema/ListCustomerAccountsResponse';
 import { CustomerAccountDto } from './contract/schema/CustomerAccountDto';
@@ -328,7 +344,6 @@ import { ApplicationLineDto } from './contract/schema/ApplicationLineDto';
 import { RecordReceiptRequest } from './contract/schema/RecordReceiptRequest';
 import { CreatedNumberResponse } from './contract/schema/CreatedNumberResponse';
 import { BelowAdvanceProblem } from './contract/schema/BelowAdvanceProblem';
-import { sort__11 } from './contract/schema/sort__11';
 import { ReceiptRowDto } from './contract/schema/ReceiptRowDto';
 import { ListReceiptsResponse } from './contract/schema/ListReceiptsResponse';
 import { EffectDismissalDto } from './contract/schema/EffectDismissalDto';
@@ -351,6 +366,7 @@ import { CustomerCreditsDto } from './contract/schema/CustomerCreditsDto';
 import { ImportCreditPreviewDto } from './contract/schema/ImportCreditPreviewDto';
 import { ApplyImportCreditsRequest } from './contract/schema/ApplyImportCreditsRequest';
 import { ApplyImportCreditsResponse } from './contract/schema/ApplyImportCreditsResponse';
+import { sort__17 } from './contract/schema/sort__17';
 import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
 import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
 import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
@@ -417,7 +433,6 @@ import { LeadImportRow } from './contract/schema/LeadImportRow';
 import { BulkImportLeadsRequest } from './contract/schema/BulkImportLeadsRequest';
 import { FollowUpImportRow } from './contract/schema/FollowUpImportRow';
 import { BulkImportFollowUpsRequest } from './contract/schema/BulkImportFollowUpsRequest';
-import { sort__12 } from './contract/schema/sort__12';
 import { CancelReminderRequest } from './contract/schema/CancelReminderRequest';
 import { RescheduleReminderRequest } from './contract/schema/RescheduleReminderRequest';
 import { DistributionRuleDto } from './contract/schema/DistributionRuleDto';
@@ -485,9 +500,11 @@ import { PurchaseGoodsReceiptPage } from './contract/schema/PurchaseGoodsReceipt
 import { PurchaseReceiptLine } from './contract/schema/PurchaseReceiptLine';
 import { PurchaseGoodsReceipt } from './contract/schema/PurchaseGoodsReceipt';
 import { PurchaseBillLineRequest } from './contract/schema/PurchaseBillLineRequest';
+import { PurchaseBillChargeRequest } from './contract/schema/PurchaseBillChargeRequest';
 import { PurchaseBillRequest } from './contract/schema/PurchaseBillRequest';
 import { PurchaseBillPage } from './contract/schema/PurchaseBillPage';
 import { PurchaseBillLine } from './contract/schema/PurchaseBillLine';
+import { PurchaseBillCharge } from './contract/schema/PurchaseBillCharge';
 import { PurchaseBill } from './contract/schema/PurchaseBill';
 import { PurchaseApplicationLine } from './contract/schema/PurchaseApplicationLine';
 import { PurchasePaymentRequest } from './contract/schema/PurchasePaymentRequest';
@@ -547,6 +564,7 @@ import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceReq
 import { MfaChallengeProblem } from './contract/schema/MfaChallengeProblem';
 import { ImportChunkRefusedProblem } from './contract/schema/ImportChunkRefusedProblem';
 import { OpeningPayableImportRow } from './contract/schema/OpeningPayableImportRow';
+import { PurchaseBillComputedParts } from './contract/schema/PurchaseBillComputedParts';
 
 export {
 	LoginRequest,
@@ -579,6 +597,12 @@ export {
 	PreferencesDto,
 	AuditEventDto,
 	ListAuditEventsResponse,
+	SavedViewDto,
+	SavedViewListDto,
+	CreateSavedViewRequest,
+	SavedViewCreatedDto,
+	UpdateSavedViewRequest,
+	SetDefaultSavedViewRequest,
 	SessionDto,
 	ListSessionsResponse,
 	RevokeAllSessionsRequest,
@@ -602,6 +626,8 @@ export {
 	UpdateTenantSettingsRequest,
 	UpdateTenantDisplayPreferencesRequest,
 	SuspendTenantRequest,
+	ListSort,
+	sort,
 	GrantedOverrideDto,
 	UserPermissionOverridesDto,
 	UserHandoverDto,
@@ -667,6 +693,7 @@ export {
 	SearchResponse,
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse,
+	sort__2,
 	PermissionRequestDto,
 	ListPermissionRequestsResponse,
 	ApprovePermissionRequestRequest,
@@ -674,8 +701,7 @@ export {
 	CreateEmailChangeRequestRequest,
 	ContactImportRow,
 	BulkImportContactsRequest,
-	ListSort,
-	sort,
+	sort__3,
 	ContactUploadStateCountsDto,
 	ContactUploadApprovalDto,
 	ContactUploadDto,
@@ -688,35 +714,35 @@ export {
 	ContactDetailDto,
 	CreateUnverifiedContactWarnings,
 	CreateUnverifiedContactResponse,
-	sort__2,
+	sort__4,
 	ListUnverifiedContactsResponse,
 	DoNotContactRequest,
 	LogVerificationCallRequest,
 	LogVerificationCallResponse,
-	sort__3,
+	sort__5,
 	CallbackWindowDto,
 	VerificationCallDto,
 	ListContactCallsResponse,
 	VerifyUnverifiedContactRequest,
 	RejectUnverifiedContactRequest,
-	sort__4,
+	sort__6,
 	QuoteDto,
 	MarketplaceLeadDto,
 	BrowseMarketplaceResponse,
 	PurchaseLeadDto,
 	PurchaseDto,
 	MarketplaceLeadDetailDto,
-	sort__5,
+	sort__7,
 	ListPurchasesResponse,
 	RequestPurchaseBody,
 	CheckoutBody,
 	CheckoutLineDto,
 	CheckoutResponse,
 	LeadWalletResponse,
-	sort__6,
+	sort__8,
 	LeadWalletEntryDto,
 	ListWalletEntriesResponse,
-	sort__7,
+	sort__9,
 	EntitlementDto,
 	ListEntitlementsResponse,
 	SetEntitlementRequest,
@@ -731,7 +757,7 @@ export {
 	SetTierRequest,
 	CreateProductRequest,
 	CreateProductResponse,
-	sort__8,
+	sort__10,
 	ProductDto,
 	ListProductsResponse,
 	BulkAssumeTaken,
@@ -741,11 +767,11 @@ export {
 	ImportNote,
 	BulkLandedRow,
 	BulkLandingAnswer,
-	sort__9,
+	sort__11,
 	BatchDto,
 	BatchRegisterRowDto,
 	ListBatchRegisterResponse,
-	sort__10,
+	sort__12,
 	MovementDto,
 	ProductMovementDto,
 	MovementRegisterRowDto,
@@ -755,6 +781,7 @@ export {
 	RetryHeldRowRequest,
 	RetryHeldRowAnswer,
 	UpdateProductRequest,
+	CorrectProductRequest,
 	BulkProductsRequest,
 	BulkProductsResponse,
 	ProductCategoryDto,
@@ -765,6 +792,7 @@ export {
 	ListBatchesResponse,
 	FefoBatchesResponse,
 	FillBatchRequest,
+	CorrectBatchRequest,
 	LogMovementRequest,
 	LogMovementResponse,
 	ListMovementsResponse,
@@ -801,6 +829,7 @@ export {
 	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
+	sort__13,
 	WorkItemDto,
 	ListWorkItemsResponse,
 	DashboardResponse,
@@ -822,6 +851,7 @@ export {
 	QuotationLineRequest,
 	CreateQuotationRequest,
 	CreateQuotationResponse,
+	sort__14,
 	OrderLineItemDto,
 	QuotationDiscount,
 	QuotationDto,
@@ -833,6 +863,8 @@ export {
 	CreatedIdResponse,
 	ApprovalDto,
 	ListApprovalsResponse,
+	BulkApproveRequest,
+	BulkApproveResponse,
 	RejectApprovalRequest,
 	RejectQuotationRequest,
 	HomePeekRow,
@@ -850,12 +882,14 @@ export {
 	FillOpeningBillNumberRequest,
 	ChangeDueDateRequest,
 	LogReminderRequest,
+	sort__15,
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListDepositSlipsResponse,
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
+	sort__16,
 	CustomerAccountRowDto,
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
@@ -870,7 +904,6 @@ export {
 	RecordReceiptRequest,
 	CreatedNumberResponse,
 	BelowAdvanceProblem,
-	sort__11,
 	ReceiptRowDto,
 	ListReceiptsResponse,
 	EffectDismissalDto,
@@ -893,6 +926,7 @@ export {
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
+	sort__17,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -959,7 +993,6 @@ export {
 	BulkImportLeadsRequest,
 	FollowUpImportRow,
 	BulkImportFollowUpsRequest,
-	sort__12,
 	CancelReminderRequest,
 	RescheduleReminderRequest,
 	DistributionRuleDto,
@@ -1027,9 +1060,11 @@ export {
 	PurchaseReceiptLine,
 	PurchaseGoodsReceipt,
 	PurchaseBillLineRequest,
+	PurchaseBillChargeRequest,
 	PurchaseBillRequest,
 	PurchaseBillPage,
 	PurchaseBillLine,
+	PurchaseBillCharge,
 	PurchaseBill,
 	PurchaseApplicationLine,
 	PurchasePaymentRequest,
@@ -1088,7 +1123,8 @@ export {
 	CompanyChoiceRequiredProblem,
 	MfaChallengeProblem,
 	ImportChunkRefusedProblem,
-	OpeningPayableImportRow
+	OpeningPayableImportRow,
+	PurchaseBillComputedParts
 };
 
 export const schemas = {
@@ -1122,6 +1158,12 @@ export const schemas = {
 	PreferencesDto,
 	AuditEventDto,
 	ListAuditEventsResponse,
+	SavedViewDto,
+	SavedViewListDto,
+	CreateSavedViewRequest,
+	SavedViewCreatedDto,
+	UpdateSavedViewRequest,
+	SetDefaultSavedViewRequest,
 	SessionDto,
 	ListSessionsResponse,
 	RevokeAllSessionsRequest,
@@ -1145,6 +1187,8 @@ export const schemas = {
 	UpdateTenantSettingsRequest,
 	UpdateTenantDisplayPreferencesRequest,
 	SuspendTenantRequest,
+	ListSort,
+	sort,
 	GrantedOverrideDto,
 	UserPermissionOverridesDto,
 	UserHandoverDto,
@@ -1210,6 +1254,7 @@ export const schemas = {
 	SearchResponse,
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse,
+	sort__2,
 	PermissionRequestDto,
 	ListPermissionRequestsResponse,
 	ApprovePermissionRequestRequest,
@@ -1217,8 +1262,7 @@ export const schemas = {
 	CreateEmailChangeRequestRequest,
 	ContactImportRow,
 	BulkImportContactsRequest,
-	ListSort,
-	sort,
+	sort__3,
 	ContactUploadStateCountsDto,
 	ContactUploadApprovalDto,
 	ContactUploadDto,
@@ -1231,35 +1275,35 @@ export const schemas = {
 	ContactDetailDto,
 	CreateUnverifiedContactWarnings,
 	CreateUnverifiedContactResponse,
-	sort__2,
+	sort__4,
 	ListUnverifiedContactsResponse,
 	DoNotContactRequest,
 	LogVerificationCallRequest,
 	LogVerificationCallResponse,
-	sort__3,
+	sort__5,
 	CallbackWindowDto,
 	VerificationCallDto,
 	ListContactCallsResponse,
 	VerifyUnverifiedContactRequest,
 	RejectUnverifiedContactRequest,
-	sort__4,
+	sort__6,
 	QuoteDto,
 	MarketplaceLeadDto,
 	BrowseMarketplaceResponse,
 	PurchaseLeadDto,
 	PurchaseDto,
 	MarketplaceLeadDetailDto,
-	sort__5,
+	sort__7,
 	ListPurchasesResponse,
 	RequestPurchaseBody,
 	CheckoutBody,
 	CheckoutLineDto,
 	CheckoutResponse,
 	LeadWalletResponse,
-	sort__6,
+	sort__8,
 	LeadWalletEntryDto,
 	ListWalletEntriesResponse,
-	sort__7,
+	sort__9,
 	EntitlementDto,
 	ListEntitlementsResponse,
 	SetEntitlementRequest,
@@ -1274,7 +1318,7 @@ export const schemas = {
 	SetTierRequest,
 	CreateProductRequest,
 	CreateProductResponse,
-	sort__8,
+	sort__10,
 	ProductDto,
 	ListProductsResponse,
 	BulkAssumeTaken,
@@ -1284,11 +1328,11 @@ export const schemas = {
 	ImportNote,
 	BulkLandedRow,
 	BulkLandingAnswer,
-	sort__9,
+	sort__11,
 	BatchDto,
 	BatchRegisterRowDto,
 	ListBatchRegisterResponse,
-	sort__10,
+	sort__12,
 	MovementDto,
 	ProductMovementDto,
 	MovementRegisterRowDto,
@@ -1298,6 +1342,7 @@ export const schemas = {
 	RetryHeldRowRequest,
 	RetryHeldRowAnswer,
 	UpdateProductRequest,
+	CorrectProductRequest,
 	BulkProductsRequest,
 	BulkProductsResponse,
 	ProductCategoryDto,
@@ -1308,6 +1353,7 @@ export const schemas = {
 	ListBatchesResponse,
 	FefoBatchesResponse,
 	FillBatchRequest,
+	CorrectBatchRequest,
 	LogMovementRequest,
 	LogMovementResponse,
 	ListMovementsResponse,
@@ -1344,6 +1390,7 @@ export const schemas = {
 	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
+	sort__13,
 	WorkItemDto,
 	ListWorkItemsResponse,
 	DashboardResponse,
@@ -1365,6 +1412,7 @@ export const schemas = {
 	QuotationLineRequest,
 	CreateQuotationRequest,
 	CreateQuotationResponse,
+	sort__14,
 	OrderLineItemDto,
 	QuotationDiscount,
 	QuotationDto,
@@ -1376,6 +1424,8 @@ export const schemas = {
 	CreatedIdResponse,
 	ApprovalDto,
 	ListApprovalsResponse,
+	BulkApproveRequest,
+	BulkApproveResponse,
 	RejectApprovalRequest,
 	RejectQuotationRequest,
 	HomePeekRow,
@@ -1393,12 +1443,14 @@ export const schemas = {
 	FillOpeningBillNumberRequest,
 	ChangeDueDateRequest,
 	LogReminderRequest,
+	sort__15,
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListDepositSlipsResponse,
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
+	sort__16,
 	CustomerAccountRowDto,
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
@@ -1413,7 +1465,6 @@ export const schemas = {
 	RecordReceiptRequest,
 	CreatedNumberResponse,
 	BelowAdvanceProblem,
-	sort__11,
 	ReceiptRowDto,
 	ListReceiptsResponse,
 	EffectDismissalDto,
@@ -1436,6 +1487,7 @@ export const schemas = {
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
+	sort__17,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -1502,7 +1554,6 @@ export const schemas = {
 	BulkImportLeadsRequest,
 	FollowUpImportRow,
 	BulkImportFollowUpsRequest,
-	sort__12,
 	CancelReminderRequest,
 	RescheduleReminderRequest,
 	DistributionRuleDto,
@@ -1570,9 +1621,11 @@ export const schemas = {
 	PurchaseReceiptLine,
 	PurchaseGoodsReceipt,
 	PurchaseBillLineRequest,
+	PurchaseBillChargeRequest,
 	PurchaseBillRequest,
 	PurchaseBillPage,
 	PurchaseBillLine,
+	PurchaseBillCharge,
 	PurchaseBill,
 	PurchaseApplicationLine,
 	PurchasePaymentRequest,
@@ -1631,7 +1684,8 @@ export const schemas = {
 	CompanyChoiceRequiredProblem,
 	MfaChallengeProblem,
 	ImportChunkRefusedProblem,
-	OpeningPayableImportRow
+	OpeningPayableImportRow,
+	PurchaseBillComputedParts
 };
 
 /** One operation in api/openapi.yaml. `path` uses `:param` segments; `response` is the main 2xx schema (z.void() for 204). */
@@ -5320,7 +5374,7 @@ There is no &#x60;search_too_broad&#x60; on this list.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__8
+				schema: sort__10
 			},
 			{
 				name: 'stage',
@@ -7591,7 +7645,7 @@ honours &#x60;X-Tenant-Id&#x60; (reads only), so it can also answer the scope er
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__12
+				schema: sort__13
 			},
 			{
 				name: 'due',
@@ -8253,7 +8307,7 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__8
+				schema: sort__10
 			},
 			{
 				name: 'order_id',
@@ -10694,7 +10748,7 @@ true. Gate &#x60;inventory.stock.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__9
+				schema: sort__11
 			},
 			{
 				name: 'product_id',
@@ -10956,6 +11010,98 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `&#x60;field_already_set&#x60; (&#x60;errors{&lt;member&gt;: [field_already_set]}&#x60;) or &#x60;validation_failed&#x60; (rules on &#x60;FillBatchRequest&#x60;).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/batches/:batchId/corrections',
+		alias: 'postApiv1inventorybatchesBatchIdcorrections',
+		description: `Requires &#x60;inventory.stock.manage&#x60;. Changes printed details typed wrong, with a reason, while the
+batch has not been committed: its first reservation, sale or return to the maker commits it
+(&#x60;committed&#x60; true) and it is then not corrected. Only the members sent change.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: CorrectBatchRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'batchId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BatchDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;X-Tenant-Id&#x60; is malformed or supplied more than once (&#x60;invalid_tenant_scope&#x60;), or
+differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every platform-tenant
+member (is_platform with the platform slug anchor, not an impersonation token) can
+see it, whether or not they hold scope authority; every other caller has the header
+ignored. The same 400 also covers an invalid list filter or cursor on routes that
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;batch_committed&#x60;: the batch has been reserved, sold or returned to its maker. &#x60;batch_number_taken&#x60; (&#x60;errors{batch_number: [batch_number_taken]}&#x60;): another batch of the product has that batch number. &#x60;concurrency_conflict&#x60;: the batch changed at the same moment; retry.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;field_not_set&#x60; (&#x60;errors{&lt;member&gt;: [field_not_set]}&#x60;): the batch has no value there yet; fill it with &#x60;PATCH /inventory/batches/{batchId}&#x60;. &#x60;nothing_to_correct&#x60; (no member differs from the batch) or &#x60;validation_failed&#x60; (rules on &#x60;CorrectBatchRequest&#x60;).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11364,7 +11510,7 @@ while &#x60;has_more&#x60; is true. Gate &#x60;inventory.stock.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__10
+				schema: sort__12
 			},
 			{
 				name: 'type',
@@ -11679,7 +11825,7 @@ inactive or all); &#x60;invalid_missing_filter&#x60; (a &#x60;missing&#x60; valu
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__8
+				schema: sort__10
 			},
 			{
 				name: 'cursor',
@@ -12189,6 +12335,97 @@ be used to probe which tenants exist.
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/products/:productId/corrections',
+		alias: 'postApiv1inventoryproductsProductIdcorrections',
+		description: `Requires &#x60;inventory.catalog.manage&#x60;. Changes an identity field typed wrong, with a reason. Only the
+members sent change; &#x60;PATCH&#x60; only fills these fields.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: CorrectProductRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'productId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ProductDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;X-Tenant-Id&#x60; is malformed or supplied more than once (&#x60;invalid_tenant_scope&#x60;), or
+differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every platform-tenant
+member (is_platform with the platform slug anchor, not an impersonation token) can
+see it, whether or not they hold scope authority; every other caller has the header
+ignored. The same 400 also covers an invalid list filter or cursor on routes that
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;concurrency_conflict&#x60;: the product changed at the same moment; retry.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;field_not_set&#x60; (&#x60;errors{&lt;member&gt;: [field_not_set]}&#x60;): the product has no value there yet; fill it with &#x60;PATCH&#x60;. &#x60;nothing_to_correct&#x60; (no member differs from the product) or &#x60;validation_failed&#x60; (rules on &#x60;CorrectProductRequest&#x60;).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12970,7 +13207,7 @@ An operator&#x27;s &#x60;X-Tenant-Id&#x60; reads the scoped company&#x27;s.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__6
+				schema: sort__8
 			},
 			{
 				name: 'kind',
@@ -13161,7 +13398,7 @@ company&#x27;s view.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__4
+				schema: sort__6
 			},
 			{
 				name: 'state',
@@ -13423,7 +13660,7 @@ has no lead). An operator&#x27;s &#x60;X-Tenant-Id&#x60; reads the scoped compan
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__5
+				schema: sort__7
 			},
 			{
 				name: 'state',
@@ -13811,7 +14048,8 @@ INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed
 						'members_added',
 						'member_signed_in_elsewhere',
 						'account_security',
-						'marketplace_allowance'
+						'marketplace_allowance',
+						'purchase_job_work_return_due'
 					])
 					.optional()
 			}
@@ -14237,6 +14475,12 @@ requests, any state (&#x60;kind&#x60; optional). The two reads and the withdraw 
 permission still sees and withdraws their own; approve and reject need one of the first four.
 403 &#x60;permission_required&#x60; otherwise; the caller&#x27;s own company (no operator scope). 400
 &#x60;invalid_box&#x60;, &#x60;invalid_kind&#x60;, &#x60;invalid_cursor&#x60;.
+
+&#x60;sort&#x60; (ADR 0089): &#x60;created:asc&#x60; (default, the longest waiting first) or &#x60;created:desc&#x60;; the answer names
+it and a cursor belongs to it. Filters (all optional): &#x60;requester&#x60; (repeatable membership ids; within what
+the box already shows, so one outside it gives an empty page), &#x60;created_from&#x60; and &#x60;created_to&#x60; (calendar
+days of the company&#x27;s business day on which it was asked, &#x60;YYYY-MM-DD&#x60;, inclusive; 400
+&#x60;invalid_created_from&#x60;, &#x60;invalid_created_to&#x60;, &#x60;invalid_created_range&#x60;).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14259,13 +14503,43 @@ permission still sees and withdraws their own; approve and reject need one of th
 				name: 'page_size',
 				type: 'Query',
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__2
+			},
+			{
+				name: 'requester',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'created_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'created_to',
+				type: 'Query',
+				schema: z.string().optional()
 			}
 		],
 		response: ListApprovalsResponse,
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -14628,6 +14902,81 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/approvals/bulk-approve',
+		alias: 'postApiv1ordersapprovalsbulkApprove',
+		description: `Up to 50 &#x60;approval_ids&#x60; (a repeated id counts once), one optional &#x60;note&#x60;, kept as each approved request&#x27;s
+&#x60;decision_reason&#x60;. Each request goes through the single approve route&#x27;s rules in its own transaction. A
+refused one is skipped with a code: &#x60;not_pending&#x60; (already decided or withdrawn), &#x60;approval_not_found&#x60;
+(outside the caller&#x27;s chain), &#x60;not_decider&#x60; (self decision, not senior, over the caller&#x27;s limit, no decide
+permission for that kind, or an impersonation session), otherwise the code that route answers
+(&#x60;write_off_outlived&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;receivable_opening&#x60;, ...). A fault answers 500; what was
+approved before it stays approved, and a retry skips it as &#x60;not_pending&#x60;.
+The answer is its own envelope, not a request; &#x60;approved&#x60; is a count.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkApproveRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: BulkApproveResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_body&#x60;, &#x60;invalid_selection&#x60; (no ids), &#x60;invalid_approval_id&#x60;, &#x60;too_many_approvals&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;permission_required&#x60;, &#x60;tenant_scope_not_supported&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `A &#x60;note&#x60; over 1000 bytes or holding U+0000; nothing is approved`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/cheque-series',
 		alias: 'postApiv1orderschequeSeries',
 		description: `A distributor hands over a series of PDCs (one a month, say): one entry logs them all, in ONE
@@ -14738,10 +15087,18 @@ or &#x60;bounced&#x60; (or &#x60;returned&#x60; to the drawer). The payment rows
 arrived and it is not stale), &#x60;post_dated&#x60; (in hand, its date is ahead), &#x60;stale&#x60; (in hand, more
 than three months past its date: it can only be handed back), &#x60;in_clearing&#x60; (deposited),
 &#x60;bounced&#x60; (open bounces only), &#x60;cleared&#x60;, &#x60;returned&#x60;, &#x60;settled&#x60; (bounced, then paid); anything
-else is 400 &#x60;invalid_cheque_view&#x60;. The work lists (&#x60;to_deposit&#x60;, &#x60;post_dated&#x60;, &#x60;stale&#x60;,
-&#x60;in_clearing&#x60;, no view) are oldest cheque date first; the history lists (&#x60;bounced&#x60;, &#x60;cleared&#x60;,
-&#x60;returned&#x60;, &#x60;settled&#x60;) are newest first, so the latest are on the first page. Follows the
-caller&#x27;s orders lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60;.
+else is 400 &#x60;invalid_cheque_view&#x60;. Follows the caller&#x27;s orders lead scope (ADR 0075). Gate
+&#x60;orders.payments.read&#x60;.
+
+&#x60;sort&#x60; (ADR 0089): by &#x60;cheque_date&#x60; (oldest first by default; the history lists &#x60;bounced&#x60;,
+&#x60;cleared&#x60;, &#x60;returned&#x60; and &#x60;settled&#x60; default to newest first) or by &#x60;amount_paise&#x60;, then id; the
+answer names the sort applied. A cursor belongs to its sort: sent with another it is 400
+&#x60;invalid_cursor&#x60;. Filters (all optional): &#x60;cheque_from&#x60; and &#x60;cheque_to&#x60; (calendar days,
+&#x60;YYYY-MM-DD&#x60;, inclusive; 400 &#x60;invalid_cheque_from&#x60;, &#x60;invalid_cheque_to&#x60;, &#x60;invalid_cheque_range&#x60;;
+inside a view they narrow it), &#x60;amount_min&#x60; and &#x60;amount_max&#x60; (paise, inclusive; 400
+&#x60;invalid_amount_min&#x60;, &#x60;invalid_amount_max&#x60;, &#x60;invalid_amount_range&#x60;), &#x60;bank&#x60; (the start of the
+drawee bank&#x27;s name, any case), &#x60;number&#x60; (the start of the cheque number, 1 to 6 digits; anything
+else is 400 &#x60;invalid_filter&#x60; or &#x60;search_query_too_long&#x60;).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14777,6 +15134,44 @@ caller&#x27;s orders lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60
 					.optional()
 			},
 			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__17
+			},
+			{
+				name: 'cheque_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'cheque_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'amount_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'amount_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'bank',
+				type: 'Query',
+				schema: z.string().min(1).max(100).optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^[0-9]{1,6}$/)
+					.optional()
+			},
+			{
 				name: 'customer_lead_id',
 				type: 'Query',
 				schema: z.string().uuid().optional()
@@ -14791,7 +15186,17 @@ caller&#x27;s orders lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -16268,6 +16673,15 @@ scope that sees no lead is an empty page) who owes something on an open invoice 
 set (terms, limit or hold), or who holds credit to apply (a receipt on account, an opening credit, an
 overpaid invoice). Ordered longest overdue first: by the oldest open due date, then the
 customers who owe nothing, then by lead id (keyset; pass &#x60;next_cursor&#x60; back as &#x60;cursor&#x60;).
+That is the one &#x60;sort&#x60; (ADR 0089), &#x60;oldest_due:asc&#x60;, and the answer names it.
+
+Filters (all optional): &#x60;owner&#x60; (member ids, repeatable) and &#x60;team&#x60; narrow to those members&#x27;
+customers inside the caller&#x27;s scope; &#x60;hold&#x60; is the stored hold (&#x60;auto&#x60;, &#x60;on&#x60; or &#x60;off&#x60;);
+&#x60;over_limit&#x3D;true&#x60; keeps the customers whose net &#x60;outstanding_paise&#x60; is over the limit that applies
+to them (their own, else the company default; 0 is no limit); &#x60;has_overdue&#x3D;true&#x60; those with
+&#x60;overdue_paise&#x60; above 0. At most one of &#x60;customer&#x60; (starts-with on the name), &#x60;phone&#x60; (4 to 10
+digits from the start, +91 allowed) or &#x60;gstin&#x60; (the whole 15 characters, any case) may be sent; each
+finds the customer through its lead (400 &#x60;customer_query_too_broad&#x60; when too many match).
 &#x60;outstanding_paise&#x60; is the net balance: the open receivables less the credit to apply (negative when the
 customer is in credit); &#x60;overdue_paise&#x60; is the part of the open receivables due before today less the
 company&#x27;s &#x60;credit.overdue_grace_days&#x60;, bill by bill (an unapplied credit clears no bill). The unbilled exposure and the credit &#x60;state&#x60; are on the single
@@ -16289,13 +16703,68 @@ read (&#x60;GET /orders/customer-accounts/{leadId}&#x60;). Gate &#x60;orders.pay
 				name: 'X-Tenant-Id',
 				type: 'Header',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__16
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'hold',
+				type: 'Query',
+				schema: z.enum(['auto', 'on', 'off']).optional()
+			},
+			{
+				name: 'over_limit',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'has_overdue',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'phone',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'gstin',
+				type: 'Query',
+				schema: z.string().min(15).max(15).optional()
 			}
 		],
 		response: ListCustomerAccountsResponse,
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -16804,6 +17273,13 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `Bank deposit slips, newest first, with their cheque count and total (keyset). Slips are accounts&#x27;
 own documents (they list cheques of every customer), so every slip route is gated by
 &#x60;orders.cheques.reconcile&#x60; and none is narrowed by a lead scope.
+
+&#x60;sort&#x60; (ADR 0089): &#x60;date:desc&#x60; only, the instant the slip was made; the answer names it. A cursor
+belongs to its sort. Filters (all optional): &#x60;bank_account&#x60; (repeatable, any of), &#x60;state&#x60;
+(repeatable: &#x60;draft&#x60;, &#x60;deposited&#x60;), &#x60;date_from&#x60; and &#x60;date_to&#x60; (calendar days of the company&#x27;s
+business day on which the slip was made, &#x60;YYYY-MM-DD&#x60;, inclusive; 400 &#x60;invalid_date_from&#x60;,
+&#x60;invalid_date_to&#x60;, &#x60;invalid_date_range&#x60;), &#x60;number&#x60; (the slip&#x27;s number, &#x60;DS-0007&#x60;; anything else
+is 400 &#x60;invalid_filter&#x60;).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -16821,13 +17297,53 @@ own documents (they list cheques of every customer), so every slip route is gate
 				name: 'X-Tenant-Id',
 				type: 'Header',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__15
+			},
+			{
+				name: 'bank_account',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'state',
+				type: 'Query',
+				schema: z.array(z.enum(['draft', 'deposited'])).optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().max(20).optional()
 			}
 		],
 		response: ListDepositSlipsResponse,
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -18146,8 +18662,15 @@ assigned to the caller), &#x60;orders.orders.read_team&#x60; (plus everyone unde
 &#x60;orders.orders.read_all&#x60; (the whole company); the same scope narrows the single read, which
 answers 404 outside it, and the &#x60;customer_lead_id&#x60; filter cannot reach past it.
 
-Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
-&#x60;status&#x60; (an order state; anything else is 400 &#x60;invalid_status_filter&#x60;), &#x60;customer_lead_id&#x60;
+&#x60;sort&#x60; (ADR 0089): by the placed instant (&#x60;created_at&#x60;, newest first by default) or by
+&#x60;grand_total_paise&#x60;, then id; the answer names the sort applied. A cursor belongs to its sort:
+sent with another it is 400 &#x60;invalid_cursor&#x60;. Filters (all optional): &#x60;status&#x60; (repeated order
+states; anything else is 400 &#x60;invalid_status_filter&#x60;), &#x60;owner&#x60; (repeated member ids) and &#x60;team&#x60;
+(one member id), which narrow the caller&#x27;s lead scope and never widen it (outside it: an empty
+page; &#x60;owner&#x3D;none&#x60; is 400 &#x60;invalid_filter&#x60;), &#x60;amount_min&#x60; and &#x60;amount_max&#x60; (paise on the grand
+total, inclusive; 400 &#x60;invalid_amount_min&#x60;, &#x60;invalid_amount_max&#x60;, &#x60;invalid_amount_range&#x60;),
+&#x60;invoiced&#x3D;true&#x60; (has an invoice), &#x60;dispatched&#x3D;true&#x60; (has been dispatched), &#x60;number&#x60; (the sequence
+digits or the printed number; anything else is 400 &#x60;invalid_filter&#x60;), &#x60;customer_lead_id&#x60;
 (a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60; (calendar days,
 &#x60;YYYY-MM-DD&#x60;, of the company&#x27;s business day: its UTC offset in the commerce policy,
 &#x60;expiry.business_day_utc_offset_minutes&#x60;, +05:30 by default; each inclusive of its day; 400
@@ -18173,23 +18696,66 @@ A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x
 				schema: z.string().uuid().optional()
 			},
 			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__14
+			},
+			{
 				name: 'status',
 				type: 'Query',
 				schema: z
-					.enum([
-						'quotation_draft',
-						'quotation_approved',
-						'token_paid',
-						'confirmed',
-						'packed',
-						'invoiced',
-						'dispatching',
-						'dispatched',
-						'delivered',
-						'complete',
-						'cancelled'
-					])
+					.array(
+						z.enum([
+							'quotation_draft',
+							'quotation_approved',
+							'token_paid',
+							'confirmed',
+							'packed',
+							'invoiced',
+							'dispatching',
+							'dispatched',
+							'delivered',
+							'complete',
+							'cancelled'
+						])
+					)
+					.max(25)
 					.optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'amount_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'amount_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'invoiced',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'dispatched',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().optional()
 			},
 			{
 				name: 'customer_lead_id',
@@ -18221,7 +18787,17 @@ A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -19908,8 +20484,15 @@ caller&#x27;s lead scope exactly as the order list is (&#x60;orders.quotations.r
 &#x60;read_all&#x60;, ADR 0075; the single read answers 404 outside it). Lists only the
 caller&#x27;s company; an operator acting in a company through &#x60;X-Tenant-Id&#x60; lists that company.
 
-Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
-&#x60;status&#x60; (&#x60;draft&#x60;, &#x60;approved&#x60;, &#x60;rejected&#x60;; anything else is 400 &#x60;invalid_status_filter&#x60;),
+&#x60;sort&#x60; (ADR 0089): by the placed instant (&#x60;created_at&#x60;) or by &#x60;grand_total_paise&#x60;, then id; the
+answer names the sort applied. A cursor belongs to its sort: sent with another it is 400
+&#x60;invalid_cursor&#x60;. Filters (all optional): &#x60;status&#x60; (repeated: &#x60;draft&#x60;, &#x60;approved&#x60;, &#x60;rejected&#x60;;
+anything else is 400 &#x60;invalid_status_filter&#x60;), &#x60;owner&#x60; (repeated member ids) and &#x60;team&#x60; (one
+member id), which narrow the caller&#x27;s lead scope and never widen it (outside it: an empty page;
+&#x60;owner&#x3D;none&#x60; is 400 &#x60;invalid_filter&#x60;), &#x60;amount_min&#x60; and &#x60;amount_max&#x60; (paise on the grand total,
+inclusive; 400 &#x60;invalid_amount_min&#x60;, &#x60;invalid_amount_max&#x60;, &#x60;invalid_amount_range&#x60;),
+&#x60;needs_approval&#x3D;true&#x60; (a discount approval is waiting), &#x60;number&#x60; (the sequence digits or the
+printed number; anything else is 400 &#x60;invalid_filter&#x60;),
 &#x60;customer_lead_id&#x60; (a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60;
 (calendar days, &#x60;YYYY-MM-DD&#x60;, of the company&#x27;s business day: its UTC offset in the commerce
 policy, &#x60;expiry.business_day_utc_offset_minutes&#x60;, +05:30 by default; each inclusive of its
@@ -19935,9 +20518,47 @@ integer 400 &#x60;invalid_page_size&#x60;. Each item is the same shape as &#x60;
 				schema: z.string().uuid().optional()
 			},
 			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__14
+			},
+			{
 				name: 'status',
 				type: 'Query',
-				schema: z.enum(['draft', 'approved', 'rejected']).optional()
+				schema: z
+					.array(z.enum(['draft', 'approved', 'rejected']))
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'amount_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'amount_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'needs_approval',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().optional()
 			},
 			{
 				name: 'customer_lead_id',
@@ -19964,7 +20585,17 @@ integer 400 &#x60;invalid_page_size&#x60;. Each item is the same shape as &#x60;
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -20716,7 +21347,7 @@ Gate &#x60;orders.payments.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__11
+				schema: sort__15
 			},
 			{
 				name: 'status',
@@ -21416,8 +22047,18 @@ customer owed at the cut-over to LeadKart, &#x60;document_kind: opening&#x60;), 
 due status derived on the company&#x27;s business date (&#x60;expiry.business_day_utc_offset_minutes&#x60;):
 &#x60;not_due&#x60;, &#x60;due_soon&#x60; (within &#x60;credit.due_soon_days&#x60;), &#x60;due_today&#x60;, &#x60;overdue&#x60;. Only &#x60;overdue&#x60;
 is red. &#x60;bucket&#x60; is the ageing bucket in days PAST due: &#x60;not_due&#x60;, &#x60;1-30&#x60;, &#x60;31-60&#x60;, &#x60;61-90&#x60;,
-&#x60;90+&#x60;. Ordered by &#x60;(due_on, document_id)&#x60;; keyset. Follows the caller&#x27;s orders lead scope
-(ADR 0075); the &#x60;customer_lead_id&#x60; filter cannot reach past it. Filters (all optional):
+&#x60;90+&#x60;. Follows the caller&#x27;s orders lead scope
+(ADR 0075); no filter can reach past it.
+
+&#x60;sort&#x60; (ADR 0089): &#x60;due:asc&#x60; (the default, oldest due date first), &#x60;outstanding:desc&#x60;,
+&#x60;outstanding:asc&#x60; or &#x60;issued:desc&#x60;, then document id; the answer names the sort applied. A cursor
+belongs to its sort: sent with another it is 400 &#x60;invalid_cursor&#x60;. &#x60;owner&#x60; (member ids, repeatable)
+and &#x60;team&#x60; narrow to those members&#x27; customers inside the caller&#x27;s scope. &#x60;issued_from&#x60; and
+&#x60;issued_to&#x60; (business days, inclusive; 400 &#x60;invalid_issued_from&#x60;, &#x60;invalid_issued_to&#x60;,
+&#x60;invalid_issued_range&#x60;), &#x60;outstanding_min&#x60; and &#x60;outstanding_max&#x60; (paise, inclusive; 400
+&#x60;invalid_outstanding_min&#x60;, &#x60;invalid_outstanding_max&#x60;, &#x60;invalid_outstanding_range&#x60;),
+&#x60;cheque_in_hand&#x3D;true&#x60; (a cheque in hand or at the bank stands against the document) and &#x60;number&#x60;
+(the start of the invoice number, any case). Other filters (all optional):
 &#x60;status&#x60; (400 &#x60;invalid_status_filter&#x60;), &#x60;bucket&#x60; (400 &#x60;invalid_bucket_filter&#x60;),
 &#x60;customer_lead_id&#x60; (400 &#x60;invalid_customer_lead_id&#x60;), &#x60;customer&#x60; (starts-with, same rules as the
 order list). A credit (an advance received, an opening credit, an overpaid invoice) is never listed, and it covers
@@ -21442,6 +22083,51 @@ is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;orders.payments.read&#x60;
 				name: 'X-Tenant-Id',
 				type: 'Header',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__13
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'issued_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'issued_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'outstanding_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'outstanding_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'cheque_in_hand',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().min(1).max(20).optional()
 			},
 			{
 				name: 'status',
@@ -21473,7 +22159,17 @@ is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;orders.payments.read&#x60;
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -21692,7 +22388,11 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 for authority reasons. One call examines a bounded window of the tenant&#x27;s pending requests
 (at most &#x60;page_size&#x60;, capped at 100); a page may therefore hold fewer items than &#x60;page_size&#x60;
 while &#x60;has_more&#x60; is true, and &#x60;next_cursor&#x60; continues after the last request examined.
-Keyset-paginated per ADR 0038.
+The approver queue is oldest first by default, takes &#x60;sort&#x60;, &#x60;requester&#x60; and &#x60;created_from&#x60;/&#x60;created_to&#x60;, and
+answers &#x60;sort&#x60;; the requester&#x27;s own history is newest first and takes none of them. Keyset-paginated per
+ADR 0038; a cursor belongs to its sort.
+Refusals: &#x60;400 invalid_sort&#x60;, &#x60;invalid_filter&#x60;, &#x60;invalid_created_from&#x60;, &#x60;invalid_created_to&#x60;,
+&#x60;invalid_created_range&#x60;, &#x60;invalid_cursor&#x60;.
 Every item of the approver queue carries &#x60;can_approve&#x60;: whether APPROVING it as asked would
 pass for the caller (the stored permission is requestable and within their authority, decided on
 the same stored facts approve uses). Deny is allowed for every listed item. A caller who can decide
@@ -21705,6 +22405,26 @@ below the Admin tier sees only the requests of members who report to them.
 				name: 'role',
 				type: 'Query',
 				schema: z.enum(['requester', 'approver']).optional().default('requester')
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__2
+			},
+			{
+				name: 'requester',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'created_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'created_to',
+				type: 'Query',
+				schema: z.string().optional()
 			},
 			{
 				name: 'cursor',
@@ -21726,7 +22446,17 @@ below the Admin tier sees only the requests of members who report to them.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -22199,7 +22929,7 @@ lead&#x27;s place and products, 2 to 100 characters).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__4
+				schema: sort__6
 			},
 			{
 				name: 'listing_state',
@@ -22857,7 +23587,7 @@ state. LIST SCAN BUDGET: one request reads one page by keyset; the cursor is opa
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort
+				schema: sort__3
 			},
 			{
 				name: 'cursor',
@@ -23547,7 +24277,7 @@ name, 2 to 100 characters). Companies with no end date sort last under &#x60;end
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__7
+				schema: sort__9
 			},
 			{
 				name: 'mode',
@@ -24697,7 +25427,7 @@ belongs to the sort that issued it (400 &#x60;invalid_cursor&#x60; otherwise).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__2
+				schema: sort__4
 			},
 			{
 				name: 'state',
@@ -25047,7 +25777,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__3
+				schema: sort__5
 			},
 			{
 				name: 'cursor',
@@ -25598,7 +26328,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, the bill takes its tax heads from it, set it first); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;lines[i].grn_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
+				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60;, &#x60;computed&#x60; (PurchaseBillComputedParts) and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;validation_failed&#x60; &#x60;errors.tcs_paise: [tcs_too_high]&#x60;, &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, the bill takes its tax heads from it, set it first); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;lines[i].grn_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -25632,13 +26362,18 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/bills',
 		alias: 'getApiv1purchasebills',
-		description: `Newest first (keyset). Gate &#x60;purchase.bills.read&#x60;. &#x60;q&#x60; is a bill number (&#x60;PB-0012&#x60;) or the start of the supplier&#x27;s name.`,
+		description: `Newest first (keyset). &#x60;status&#x60; narrows to &#x60;live&#x60; or &#x60;cancelled&#x60; bills (400 &#x60;invalid_filter&#x60; otherwise). Gate &#x60;purchase.bills.read&#x60;. &#x60;q&#x60; is a bill number (&#x60;PB-0012&#x60;) or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'q',
 				type: 'Query',
 				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['live', 'cancelled']).optional()
 			},
 			{
 				name: 'supplier_id',
@@ -25786,6 +26521,103 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/purchase/bills/:billId/cancellations',
+		alias: 'postApiv1purchasebillsBillIdcancellations',
+		description: `Cancels a bill nothing has settled (no payment, credit application or debit note), gate
+&#x60;purchase.bills.manage&#x60;. The bill is kept: &#x60;status&#x60; turns &#x60;cancelled&#x60;, &#x60;outstanding_paise&#x60; 0, and the
+supplier&#x27;s invoice number may be entered again. Its receipts take the billed quantities back by event;
+&#x60;cancellation.receipts_released&#x60; turns true once all have.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ reason: z.string().max(500) }).passthrough()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'billId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseBill,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;bill_has_settlements&#x60;, &#x60;already_cancelled&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_bill&#x60;: the reason is missing or over 500 characters`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/purchase/bills/:billId/variance-acceptances',
 		alias: 'postApiv1purchasebillsBillIdvarianceAcceptances',
 		description: `Releases a bill held as &#x60;needs_review&#x60;; a held bill takes no payment. Maker-checker: gate
@@ -25840,7 +26672,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;no_variance_to_accept&#x60;`,
+				description: `&#x60;no_variance_to_accept&#x60;, &#x60;bill_cancelled&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -26724,13 +27556,18 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/goods-receipts',
 		alias: 'getApiv1purchasegoodsReceipts',
-		description: `Newest first (keyset). &#x60;to_bill&#x3D;true&#x60; lists the receipts a bill has not fully taken. Gate &#x60;purchase.orders.read&#x60;. &#x60;q&#x60; is a receipt number (&#x60;GRN-0012&#x60;) or the start of the supplier&#x27;s name.`,
+		description: `Newest first (keyset). &#x60;to_bill&#x3D;true&#x60; lists the receipts a bill has not fully taken. &#x60;status&#x60; narrows to one status (400 &#x60;invalid_filter&#x60; otherwise); with &#x60;to_bill&#x3D;true&#x60; any status but &#x60;received&#x60; is an empty page. Gate &#x60;purchase.orders.read&#x60;. &#x60;q&#x60; is a receipt number (&#x60;GRN-0012&#x60;) or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'q',
 				type: 'Query',
 				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['pending', 'received', 'failed', 'cancelling', 'cancelled']).optional()
 			},
 			{
 				name: 'to_bill',
@@ -27335,13 +28172,18 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/job-work-challans',
 		alias: 'getApiv1purchasejobWorkChallans',
-		description: `Newest first (keyset). &#x60;open&#x3D;true&#x60; lists the challans that still have material with the job worker. Gate &#x60;purchase.jobwork.read&#x60;. &#x60;q&#x60; is a challan number (&#x60;JW-0012&#x60;) or the start of the job worker&#x27;s name.`,
+		description: `Newest first (keyset). &#x60;open&#x3D;true&#x60; lists the challans that still have material with the job worker. &#x60;return_due&#x60; narrows to the open challans whose inputs are due back within 30 days (&#x60;soon&#x60;) or are due today or past it (&#x60;overdue&#x60;); 400 &#x60;invalid_filter&#x60; otherwise. Gate &#x60;purchase.jobwork.read&#x60;. &#x60;q&#x60; is a challan number (&#x60;JW-0012&#x60;) or the start of the job worker&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'q',
 				type: 'Query',
 				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'return_due',
+				type: 'Query',
+				schema: z.enum(['soon', 'overdue']).optional()
 			},
 			{
 				name: 'open',
@@ -29795,7 +30637,7 @@ account, &#x60;unapplied&#x60; &#x3D; all of it on account, &#x60;partly_applied
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__11
+				schema: sort__15
 			},
 			{
 				name: 'status',
@@ -32554,6 +33396,367 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'put',
+		path: '/api/v1/saved-view-defaults',
+		alias: 'putApiv1savedViewDefaults',
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetDefaultSavedViewRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: SavedViewListDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no membership), &#x60;impersonation_not_allowed&#x60; or &#x60;tenant_scope_read_only&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;view_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;unknown_list&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/saved-views',
+		alias: 'getApiv1savedViews',
+		description: `The caller&#x27;s own live views of the list and the &#x60;team&#x60; views of the managers above them,
+by name. Needs only a signed-in session and ignores &#x60;X-Tenant-Id&#x60; (the views are the
+caller&#x27;s own); an impersonation session is refused writes.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'list_key',
+				type: 'Query',
+				schema: z.string()
+			}
+		],
+		response: SavedViewListDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;error: impersonation_not_allowed&#x60; (the token is an impersonation token, and this
+account route is never reachable with one) or &#x60;error: password_change_required&#x60;
+(the token carries &#x60;must_change_password&#x60;). Neither carries &#x60;WWW-Authenticate&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;unknown_list&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/saved-views',
+		alias: 'postApiv1savedViews',
+		description: `At most 50 live views per person per list. &#x60;payload&#x60; is the view document:
+&#x60;{v: 1, layout: list|register, sort?: &quot;key:asc|desc&quot;, url?: {name: string|string[]},
+page?: {name: id|id[]}, columns?: string[]}&#x60;, at most 8 KB. &#x60;sort&#x60; must be one the list offers.
+&#x60;url&#x60; takes only the filters the list declares storable, each value of its declared kind (one of
+a closed set, a date, a number, a flag or a record id): never typed text, a free facet, a
+member or &#x60;record_id&#x60; key (docs/BFF_API_CHANGES.md lists the keys); &#x60;page&#x60; takes only the list&#x27;s
+declared member keys, as lower-case UUIDs. &#x60;columns&#x60; are at most 64 unique column ids
+(&#x60;^[A-Za-z][A-Za-z0-9_.-]{0,59}$&#x60;). Anything else is &#x60;invalid_payload&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: CreateSavedViewRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no membership), &#x60;impersonation_not_allowed&#x60; or &#x60;tenant_scope_read_only&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;view_name_taken&#x60; (a live view of yours on this list has the name, whatever the case)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;unknown_list&#x60;, &#x60;invalid_name&#x60;, &#x60;invalid_visibility&#x60;, &#x60;invalid_payload&#x60;, &#x60;payload_too_large&#x60; or &#x60;too_many_views&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'patch',
+		path: '/api/v1/saved-views/:viewId',
+		alias: 'patchApiv1savedViewsViewId',
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: UpdateSavedViewRequest
+			},
+			{
+				name: 'viewId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: z.void(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no membership), &#x60;impersonation_not_allowed&#x60; or &#x60;tenant_scope_read_only&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;view_not_found&#x60; (also someone else&#x27;s view)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;view_name_taken&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_name&#x60;, &#x60;invalid_visibility&#x60;, &#x60;invalid_payload&#x60; or &#x60;payload_too_large&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/saved-views/:viewId/archivals',
+		alias: 'postApiv1savedViewsViewIdarchivals',
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'viewId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: z.void(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no membership), &#x60;impersonation_not_allowed&#x60; or &#x60;tenant_scope_read_only&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;view_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/search',
 		alias: 'getApiv1search',
@@ -32764,16 +33967,22 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 scope permission): the tasks assigned to the caller plus the ones the caller assigned
 to someone else. &#x60;tasks.work_items.read_team&#x60; adds the caller&#x27;s whole reporting subtree
 at any depth, leavers included. &#x60;tasks.work_items.read_all&#x60; (or &#x60;tenant.admin&#x60;,
-operator reach) sees the company. A &#x60;?assignee&#x3D;&#x60; outside the caller&#x27;s scope is 403.
+operator reach) sees the company. &#x60;?assignee&#x3D;&#x60; and &#x60;?team&#x3D;&#x60; only narrow: one outside the
+caller&#x27;s scope is not refused, it keeps just what the caller already sees (the tasks they
+assigned), so it may return rows or an empty page.
 A scope that cannot be resolved is 500, never an empty list.
 
 &#x60;lead_id&#x60; keeps the tasks raised for one CRM lead and &#x60;open&#x3D;true&#x60; keeps only the tasks that are
 not finished (pending, in progress or overdue). Both only narrow: they never widen what the
 caller&#x27;s scope shows (a task on the lead assigned outside the scope stays hidden), and both
-are served by an index with the keyset order (&#x60;due_at&#x60;, &#x60;id&#x60;, newest first) unchanged, so a
-handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that is not a UUID or an
+keep the list&#x27;s sort. A &#x60;lead_id&#x60; that is not a UUID or an
 &#x60;open&#x60; that is not &#x60;true&#x60; or &#x60;false&#x60; is 400. A &#x60;page_size&#x60; that is not a positive integer is
 400 &#x60;invalid_page_size&#x60;.
+
+&#x60;sort&#x60; is &#x60;due:asc&#x60; (default, soonest due first), &#x60;created:desc&#x60; or &#x60;priority:desc&#x60; (urgent first; within a
+priority the latest due first). The page answers it, and &#x60;cursor&#x60; belongs to it (another sort&#x27;s cursor is 400
+&#x60;invalid_cursor&#x60;). A read that stops at its scan budget answers a short, even empty, page with &#x60;has_more&#x60;:
+keep loading.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -32788,6 +33997,11 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
 			},
 			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__13
+			},
+			{
 				name: 'lead_id',
 				type: 'Query',
 				schema: z.string().uuid().optional()
@@ -32800,20 +34014,27 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 			{
 				name: 'state',
 				type: 'Query',
-				schema: z.enum(['pending', 'in_progress', 'completed', 'overdue', 'cancelled']).optional()
+				schema: z
+					.array(z.enum(['pending', 'in_progress', 'completed', 'overdue', 'cancelled']))
+					.optional()
 			},
 			{
 				name: 'type',
 				type: 'Query',
-				schema: z.enum(['manual', 'follow_up', 'custom']).optional()
+				schema: z.array(z.enum(['manual', 'follow_up', 'custom'])).optional()
 			},
 			{
 				name: 'priority',
 				type: 'Query',
-				schema: z.enum(['low', 'medium', 'high', 'urgent']).optional()
+				schema: z.array(z.enum(['low', 'medium', 'high', 'urgent'])).optional()
 			},
 			{
 				name: 'assignee',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
 				type: 'Query',
 				schema: z.string().uuid().optional()
 			},
@@ -32833,6 +34054,16 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 				schema: z.string().datetime({ offset: true }).optional()
 			},
 			{
+				name: 'due_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'due_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
 				name: 'X-Tenant-Id',
 				type: 'Header',
 				schema: z.string().uuid().optional()
@@ -32842,7 +34073,17 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -34157,13 +35398,55 @@ Optional filters (ADR 0076 A3), combined with AND: &#x60;actor&#x60; is a member
 				name: 'to',
 				type: 'Query',
 				schema: z.string().datetime({ offset: true }).optional()
+			},
+			{
+				name: 'module',
+				type: 'Query',
+				schema: z
+					.array(
+						z.enum([
+							'companysettings',
+							'crm',
+							'dispatch',
+							'documents',
+							'identity',
+							'imports',
+							'inventory',
+							'notifications',
+							'orders',
+							'platform',
+							'purchase',
+							'tasks'
+						])
+					)
+					.optional()
+			},
+			{
+				name: 'record_id',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(20).optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort
 			}
 		],
 		response: ListAuditEventsResponse,
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_filter&#x60; — &#x60;actor&#x60; is not a UUID or &#x60;from&#x60; / &#x60;to&#x60; is not an RFC 3339 time; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer; &#x60;invalid_tenant_id&#x60;`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
