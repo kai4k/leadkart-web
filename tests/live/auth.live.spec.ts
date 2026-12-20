@@ -118,6 +118,25 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 });
 
 // the test above signs in with a TOTP; this is the other way past the second step
+// Go ADR 0093. A stack without a captcha key issues no challenge (404) and the test skips. With a key and the
+// captcha not `required`, Go ignores the field: this then proves the solving and the sending, not Go's check.
+test('signs in with a real challenge of Go solved in the page', async ({ page, request, diag }) => {
+	const offered = (await request.get('/api/auth/login-challenge')).status();
+	expect([200, 404]).toContain(offered);
+	test.skip(offered === 404, 'this stack issues no captcha challenge');
+	const { email, password } = fileCredentials(import.meta.filename);
+	const posted = page.waitForRequest(
+		(r) => r.method() === 'POST' && new URL(r.url()).pathname === '/signin'
+	);
+	await signIn(page, email, password);
+	const field = new URLSearchParams((await posted).postData() ?? '').get('captcha');
+	expect(JSON.parse(Buffer.from(field ?? '', 'base64').toString())).toMatchObject({
+		challenge: { parameters: expect.anything(), signature: expect.any(String) },
+		solution: { counter: expect.any(Number), derivedKey: expect.any(String) }
+	});
+	expectClean(diag);
+});
+
 test('a recovery code passes the second step of a sign-in', async ({ page, diag }) => {
 	const { email, password } = fileCredentials(import.meta.filename);
 	test.skip(!hasSecondFactor(email), 'Go asks this person for no second factor');
