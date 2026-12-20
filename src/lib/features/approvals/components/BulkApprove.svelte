@@ -50,6 +50,7 @@
 	reasonLabel="Note (optional)"
 	reasonRequired={false}
 	reasonMaxLength={500}
+	reasonMaxBytes={1000}
 	messages={{
 		failed: 'The requests could not be approved. Try again.',
 		forbidden: 'You may not approve these requests.',
