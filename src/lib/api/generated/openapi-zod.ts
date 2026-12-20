@@ -321,16 +321,21 @@ import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
 import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
 import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
 import { FillOpeningBillNumberRequest } from './contract/schema/FillOpeningBillNumberRequest';
+import { sort__15 } from './contract/schema/sort__15';
+import { InvoiceRowDto } from './contract/schema/InvoiceRowDto';
+import { ListInvoicesResponse } from './contract/schema/ListInvoicesResponse';
+import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
+import { InvoiceDto } from './contract/schema/InvoiceDto';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
-import { sort__15 } from './contract/schema/sort__15';
+import { sort__16 } from './contract/schema/sort__16';
 import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
 import { DepositSlipDto } from './contract/schema/DepositSlipDto';
 import { ListDepositSlipsResponse } from './contract/schema/ListDepositSlipsResponse';
 import { CreateDepositSlipRequest } from './contract/schema/CreateDepositSlipRequest';
 import { SetDepositSlipChequesRequest } from './contract/schema/SetDepositSlipChequesRequest';
 import { DepositSlipDayRequest } from './contract/schema/DepositSlipDayRequest';
-import { sort__16 } from './contract/schema/sort__16';
+import { sort__17 } from './contract/schema/sort__17';
 import { CustomerAccountRowDto } from './contract/schema/CustomerAccountRowDto';
 import { ListCustomerAccountsResponse } from './contract/schema/ListCustomerAccountsResponse';
 import { CustomerAccountDto } from './contract/schema/CustomerAccountDto';
@@ -367,7 +372,7 @@ import { CustomerCreditsDto } from './contract/schema/CustomerCreditsDto';
 import { ImportCreditPreviewDto } from './contract/schema/ImportCreditPreviewDto';
 import { ApplyImportCreditsRequest } from './contract/schema/ApplyImportCreditsRequest';
 import { ApplyImportCreditsResponse } from './contract/schema/ApplyImportCreditsResponse';
-import { sort__17 } from './contract/schema/sort__17';
+import { sort__18 } from './contract/schema/sort__18';
 import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
 import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
 import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
@@ -398,8 +403,6 @@ import { ListOrdersResponse } from './contract/schema/ListOrdersResponse';
 import { ConfirmOrderRequest } from './contract/schema/ConfirmOrderRequest';
 import { CreditHoldProblem } from './contract/schema/CreditHoldProblem';
 import { PackOrderRequest } from './contract/schema/PackOrderRequest';
-import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
-import { InvoiceDto } from './contract/schema/InvoiceDto';
 import { InvoiceOrderResponse } from './contract/schema/InvoiceOrderResponse';
 import { CancelOrderRequest } from './contract/schema/CancelOrderRequest';
 import { PaymentDto } from './contract/schema/PaymentDto';
@@ -884,16 +887,21 @@ export {
 	ReceivableDetailDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
+	sort__15,
+	InvoiceRowDto,
+	ListInvoicesResponse,
+	InvoiceTaxLineDto,
+	InvoiceDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
-	sort__15,
+	sort__16,
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListDepositSlipsResponse,
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
-	sort__16,
+	sort__17,
 	CustomerAccountRowDto,
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
@@ -930,7 +938,7 @@ export {
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
-	sort__17,
+	sort__18,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -961,8 +969,6 @@ export {
 	ConfirmOrderRequest,
 	CreditHoldProblem,
 	PackOrderRequest,
-	InvoiceTaxLineDto,
-	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
 	PaymentDto,
@@ -1448,16 +1454,21 @@ export const schemas = {
 	ReceivableDetailDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
+	sort__15,
+	InvoiceRowDto,
+	ListInvoicesResponse,
+	InvoiceTaxLineDto,
+	InvoiceDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
-	sort__15,
+	sort__16,
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListDepositSlipsResponse,
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
-	sort__16,
+	sort__17,
 	CustomerAccountRowDto,
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
@@ -1494,7 +1505,7 @@ export const schemas = {
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
-	sort__17,
+	sort__18,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -1525,8 +1536,6 @@ export const schemas = {
 	ConfirmOrderRequest,
 	CreditHoldProblem,
 	PackOrderRequest,
-	InvoiceTaxLineDto,
-	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
 	PaymentDto,
@@ -15200,7 +15209,7 @@ else is 400 &#x60;invalid_filter&#x60; or &#x60;search_query_too_long&#x60;).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__17
+				schema: sort__18
 			},
 			{
 				name: 'cheque_from',
@@ -16771,7 +16780,7 @@ read (&#x60;GET /orders/customer-accounts/{leadId}&#x60;). Gate &#x60;orders.pay
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__16
+				schema: sort__17
 			},
 			{
 				name: 'owner',
@@ -17365,7 +17374,7 @@ is 400 &#x60;invalid_filter&#x60;).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__15
+				schema: sort__16
 			},
 			{
 				name: 'bank_account',
@@ -18073,6 +18082,224 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `&#x60;validation_failed&#x60; with &#x60;errors.fingerprint &#x3D; [required | invalid]&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/invoices',
+		alias: 'getApiv1ordersinvoices',
+		description: `One row per issued invoice. &#x60;outstanding_paise&#x60; and &#x60;due_on&#x60; come from the invoice&#x27;s receivable;
+&#x60;status&#x60; is &#x60;cancelled&#x60; (a cancellation note stands against it; owes 0), else &#x60;paid&#x60; (nothing
+outstanding), else &#x60;overdue&#x60; (due date before the company&#x27;s business date), else &#x60;open&#x60;. The
+receivable opens a moment after the invoice: until it does, the invoice owes its grand total, and it
+is missing from the &#x60;status&#x3D;open&#x60; and &#x60;status&#x3D;overdue&#x60; lists. &#x60;customer_name&#x60; and &#x60;buyer_gstin&#x60; are
+what the invoice was issued to. Follows the caller&#x27;s orders lead scope (ADR 0075); no filter can
+reach past it.
+
+&#x60;sort&#x60; (ADR 0089): &#x60;issued_at:desc&#x60; (the default) or &#x60;issued_at:asc&#x60;, then id; the answer names the
+sort applied. A cursor belongs to its sort: sent with another it is 400 &#x60;invalid_cursor&#x60;. Sorting by
+number, grand total, outstanding, due date or customer name is not offered yet.
+
+Filters (all optional): &#x60;number&#x60; (the whole invoice number in any case, or its serial as digits),
+&#x60;customer&#x60; (starts-with, same rules as the order list) or &#x60;customer_lead_id&#x60;, never &#x60;number&#x60; with
+&#x60;customer&#x60;; &#x60;issued_from&#x60;, &#x60;issued_to&#x60; (business days, inclusive; 400 &#x60;invalid_issued_from&#x60;,
+&#x60;invalid_issued_to&#x60;, &#x60;invalid_issued_range&#x60;); &#x60;status&#x60; (400 &#x60;invalid_filter&#x60;).
+Gate &#x60;orders.invoices.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__15
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().min(1).max(20).optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'issued_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'issued_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['open', 'overdue', 'paid', 'cancelled']).optional()
+			}
+		],
+		response: ListInvoicesResponse,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/invoices/:invoiceId',
+		alias: 'getApiv1ordersinvoicesInvoiceId',
+		description: `The invoice document, as &#x60;GET /orders/orders/{orderId}/invoice&#x60; answers it. An invoice outside the
+caller&#x27;s lead scope, or that does not exist, is 404 &#x60;invoice_not_found&#x60;. Gate &#x60;orders.invoices.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'invoiceId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: InvoiceDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -21411,7 +21638,7 @@ Gate &#x60;orders.payments.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__15
+				schema: sort__16
 			},
 			{
 				name: 'status',
@@ -30798,7 +31025,7 @@ account, &#x60;unapplied&#x60; &#x3D; all of it on account, &#x60;partly_applied
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__15
+				schema: sort__16
 			},
 			{
 				name: 'status',

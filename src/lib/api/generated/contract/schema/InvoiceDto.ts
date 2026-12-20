@@ -12,6 +12,10 @@ export const InvoiceDto = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
 		order_id: /*#__PURE__*/ z.string().uuid(),
+		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
+		buyer: /*#__PURE__*/ z
+			.object({ name: /*#__PURE__*/ z.string(), gstin: /*#__PURE__*/ z.string() })
+			.passthrough(),
 		number_display: /*#__PURE__*/ z.string(),
 		items: /*#__PURE__*/ z.array(OrderLineItemDto),
 		subtotal_paise: /*#__PURE__*/ z.number().int(),
