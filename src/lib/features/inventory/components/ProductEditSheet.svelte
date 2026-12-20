@@ -42,7 +42,12 @@
 				: undefined,
 		drug_schedule: product.drug_schedule ?? '',
 		product_category: product.product_category,
-		own_brand: product.own_brand === null ? '' : product.own_brand ? 'yes' : 'no',
+		own_brand:
+			product.own_brand === null
+				? ('' as const)
+				: product.own_brand
+					? ('yes' as const)
+					: ('no' as const),
 		reorder_level: product.reorder_level,
 		expiry_alert_threshold_days: product.expiry_alert_threshold_days,
 		dosage_form: '',

@@ -14,7 +14,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
-	import { ArrowLeftRight, ClipboardCheck, Layers, Pencil, ScrollText } from '#lib/icons/index.ts';
+	import { ArrowLeftRight, ClipboardCheck, Edit, Layers, ScrollText } from '#lib/icons/index.ts';
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
@@ -95,7 +95,7 @@
 						{
 							id: 'correct',
 							label: 'Correct details',
-							icon: Pencil,
+							icon: Edit,
 							onSelect: () => {
 								correcting = batch;
 								correctingOpen = true;

@@ -167,7 +167,7 @@ const productFormFields = {
 	default_sale_rupees: rupees,
 	drug_schedule: z.string(),
 	/** `''` is not said; Go keeps the value it has. */
-	own_brand: z.enum(['', 'yes', 'no']).default(''),
+	own_brand: z.enum(['', 'yes', 'no']),
 	product_category: optionalText(64),
 	reorder_level: wholeCount(MAX_COUNT),
 	expiry_alert_threshold_days: wholeCount(MAX_ALERT_DAYS)
@@ -217,9 +217,9 @@ export function withScheduleMode<S extends z.ZodType<{ drug_schedule: string }>>
  */
 export const correctProductFormSchema = z.object({
 	reason: reasonField,
-	hsn_code: z.union([z.literal(''), hsnField]).default(''),
-	pack_size: optionalText(100).default(''),
-	dosage_form: optionalText(50).default('')
+	hsn_code: z.union([z.literal(''), hsnField]),
+	pack_size: optionalText(100),
+	dosage_form: optionalText(50)
 });
 export type CorrectProductForm = z.output<typeof correctProductFormSchema>;
 export type CorrectProductBody = z.input<typeof CorrectProductRequest>;
@@ -268,11 +268,11 @@ export type FillBatchBody = z.input<typeof FillBatchRequest>;
 /** Correct what is printed on a batch before its first use (Go's `CorrectBatchRequest`). */
 export const correctBatchFormSchema = z.object({
 	reason: reasonField,
-	batch_number: optionalText(100).default(''),
+	batch_number: optionalText(100),
 	expiry_month: fillBatchFormSchema.shape.expiry_month,
-	manufacture_date: z.string().default(''),
-	manufacturer_name: optionalText(200).default(''),
-	manufacturing_licence_number: optionalText(100).default(''),
+	manufacture_date: z.string(),
+	manufacturer_name: optionalText(200),
+	manufacturing_licence_number: optionalText(100),
 	mrp_rupees: fillBatchFormSchema.shape.mrp_rupees
 });
 export type CorrectBatchForm = z.output<typeof correctBatchFormSchema>;
