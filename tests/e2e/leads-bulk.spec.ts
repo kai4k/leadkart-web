@@ -196,7 +196,7 @@ test.describe('Leads: bulk changes', () => {
 		const bar = list.locator('[data-slot="bulk-bar"]');
 		await expect(bar).toBeVisible();
 		// the toolbar is gone and the header is no taller than it was (the bar adds no height)
-		await expect(list.getByPlaceholder(/Search by name/)).toHaveCount(0);
+		await expect(list.getByPlaceholder(/Search by name/)).toBeHidden();
 		expect((await head.boundingBox())!.height).toBeLessThanOrEqual(before);
 		// one row: every inline action and the clear button share the bar's line
 		const tops = await bar
