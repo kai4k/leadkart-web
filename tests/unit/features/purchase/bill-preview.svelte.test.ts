@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
-import { ValidationError } from '#lib/api/errors.ts';
+import { NetworkError, ValidationError } from '#lib/api/errors.ts';
 
 const gw = vi.hoisted(() => ({ previewBill: vi.fn() }));
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({
@@ -21,7 +21,12 @@ import { createBillPreview } from '#lib/features/purchase/bill-preview.svelte.ts
 import type { BillPreviewBody } from '#lib/features/purchase/schemas.ts';
 
 /** Every ask so far, each answered (or refused) when the test says so. */
-let asks: Array<{ body: BillPreviewBody; answer(total: number): void; refuse(): void }> = [];
+let asks: Array<{
+	body: BillPreviewBody;
+	answer(total: number): void;
+	refuse(): void;
+	fail(): void;
+}> = [];
 let stop: (() => void) | undefined;
 
 beforeEach(() => {
@@ -33,6 +38,7 @@ beforeEach(() => {
 				asks.push({
 					body,
 					answer: (total) => resolve({ total_paise: total }),
+					fail: () => reject(new NetworkError(new Error('offline'))),
 					refuse: () =>
 						reject(
 							ValidationError.fromResponse(new Response(null, { status: 422 }), {
@@ -108,13 +114,30 @@ describe('createBillPreview', () => {
 		await p.type(body(2), 10);
 		expect(p.preview.amounts).toMatchObject({ total_paise: 100 });
 		expect(p.preview.stale).toBe(true);
-		expect(p.preview.refused).toBe(false);
+		expect(p.preview.failure).toBeUndefined();
 		await p.type(body(3));
 		asks[1]!.refuse();
 		await settle();
 		expect(p.preview.amounts).toMatchObject({ total_paise: 100 });
 		expect(p.preview.stale).toBe(true);
-		expect(p.preview.refused).toBe(true);
+		expect(p.preview.failure).toBeInstanceOf(ValidationError);
+	});
+
+	it('says the failure of what is on the form, and asks again on retry', async () => {
+		const p = start();
+		await p.type(body(1));
+		// the form reads it from the start; svelte-query only announces what somebody reads
+		expect(p.preview.failure).toBeUndefined();
+		asks[0]!.fail();
+		await settle();
+		expect(p.preview.failure).toBeInstanceOf(NetworkError);
+		p.preview.retry();
+		await settle();
+		expect(asks).toHaveLength(2);
+		asks[1]!.answer(100);
+		await settle();
+		expect(p.preview.failure).toBeUndefined();
+		expect(p.preview.amounts).toMatchObject({ total_paise: 100 });
 	});
 
 	it('drops the totals when the lines are gone', async () => {

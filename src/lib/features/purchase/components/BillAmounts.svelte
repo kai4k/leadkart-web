@@ -3,10 +3,14 @@
 	 * The figures of a bill being entered: its lines, charges and TCS, and what Go works them out to while they are typed.
 	 * No money is worked out here: every amount shown is Go's answer.
 	 */
+	import { tick } from 'svelte';
 	import type { z } from 'zod';
+	import { ApiError, MissingFieldError, ValidationError, describeError } from '#lib/api/errors.ts';
+	import { describeMissing } from '#lib/components/feedback/missing-field-copy.ts';
 	import { Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { NumberInput, type LineColumn } from '#lib/components/form/index.ts';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { GST_SLAB_OPTIONS } from '#lib/utils/gst-slabs.ts';
 	import { createBillPreview } from '../bill-preview.svelte';
@@ -14,6 +18,7 @@
 	import {
 		BILL_CHARGE_LABEL,
 		billAmountRows,
+		billLeftOutText,
 		newBillCharge,
 		previewLineText,
 		toBillPreviewBody
@@ -28,8 +33,60 @@
 
 	const preview = createBillPreview(() => toBillPreviewBody(values));
 	const amounts = $derived(preview.amounts);
+	const failure = $derived(preview.failure);
+	/** Go refused the figures themselves: only another entry changes that */
+	const refused = $derived(failure instanceof ApiError && failure.status === 422);
+	const fieldCodes = $derived(failure instanceof ValidationError ? failure.fields : {});
+
+	/** a number field commits when left: while one is typed in, or holds no number, the answer is not for what is shown */
+	let typing = $state(false);
+	let unreadable = $state(false);
+	const outdated = $derived(preview.stale || Boolean(failure) || typing || unreadable);
 	/** the printed total is further from Go's figure than it allows: said before the save refuses it */
-	const apart = $derived(!preview.stale && amounts?.invoice_total_within_tolerance === false);
+	const apart = $derived(!outdated && amounts?.invoice_total_within_tolerance === false);
+	const leftOut = $derived(billLeftOutText(values));
+
+	const reason = $derived.by(() => {
+		if (!failure) return '';
+		if (failure instanceof MissingFieldError) return `${describeMissing(failure.missing)}.`;
+		const fields = Object.values(fieldCodes);
+		return fields.length
+			? [...new Set(fields.map(fieldErrorCopy))].join(' ')
+			: describeError(failure);
+	});
+
+	/** watches the number fields of the whole sheet (the invoice total is outside this component) */
+	function watchTyping(node: HTMLElement) {
+		const form = node.closest('form');
+		if (!form) return;
+		let field: Element | null = null;
+		const check = async () => {
+			// after the field has committed and said whether it could read the text
+			await tick();
+			if (field && !field.isConnected) field = null;
+			typing = field !== null;
+			unreadable = form.querySelector('[data-unreadable]') !== null;
+		};
+		const on = (e: Event) => {
+			const target = e.target as Element;
+			const number = target.matches('input[role="spinbutton"]');
+			if (e.type === 'input' && number) field = target;
+			else if (e.type === 'blur' && target === field) field = null;
+			else if (e.type === 'keydown' && (e as KeyboardEvent).key === 'Enter') field = null;
+			else if (e.type !== 'click') return;
+			void check();
+		};
+		const types = ['input', 'blur', 'keydown', 'click'];
+		for (const type of types) form.addEventListener(type, on, true);
+		return () => {
+			for (const type of types) form.removeEventListener(type, on, true);
+		};
+	}
+
+	function lineFigures(line: BillLineForm): string | undefined {
+		const text = previewLineText(amounts?.lines ?? [], line);
+		return text && outdated ? `Out of date: ${text}` : text;
+	}
 
 	const COLUMNS: LineColumn<BillLineForm>[] = [
 		{ key: 'qty', label: 'Quantity billed', kind: 'integer', min: 1 },
@@ -75,7 +132,7 @@
 	columns={COLUMNS}
 	label="Bill lines"
 	title={(l) => l.label}
-	sub={(l) => previewLineText(amounts?.lines ?? [], l)}
+	sub={lineFigures}
 	name="lines"
 	{errors}
 	fieldsPerRow={3}
@@ -109,15 +166,29 @@
 	precision={2}
 	hint="Tax collected at source, as printed on the invoice"
 	bind:value={() => values.tcs_rupees || null, (v) => (values.tcs_rupees = v ?? 0)}
-	error={errors.tcs_rupees}
+	error={errors.tcs_rupees ??
+		(fieldCodes.tcs_paise ? fieldErrorCopy(fieldCodes.tcs_paise) : undefined)}
 />
-{#if amounts || preview.refused}
+<span hidden {@attach watchTyping}></span>
+{#if amounts || failure || preview.pending}
 	<div class="stack" data-testid="bill-preview">
 		<p class="text-muted-foreground text-sm" role="status">
-			{#if !amounts}
-				These figures cannot be totalled yet.
-			{:else if preview.refused}
-				Out of date: what is entered now cannot be totalled. These are the last totals worked out.
+			{#if refused}
+				{amounts
+					? 'Out of date: what is entered now cannot be totalled.'
+					: 'These figures cannot be totalled yet.'}
+				{reason}
+				{#if amounts}These are the last totals worked out.{/if}
+			{:else if failure}
+				{amounts
+					? 'Out of date: the new totals could not be fetched.'
+					: 'The totals could not be fetched.'}
+				{reason}
+				{#if amounts}These are the last totals worked out.{/if}
+			{:else if !amounts}
+				Working out the totals…
+			{:else if typing || unreadable}
+				Out of date: the totals do not include what is being typed.
 			{:else if preview.stale}
 				Out of date: the totals are being worked out again.
 			{:else if apart}
@@ -125,7 +196,13 @@
 				the invoice must be within {formatMoney(amounts.invoice_total_tolerance_paise)} of that.
 			{/if}
 		</p>
+		{#if failure && !refused}
+			<Button variant="secondary" size="sm" class="self-start" onclick={preview.retry}>
+				Try again
+			</Button>
+		{/if}
 		{#if amounts}
+			{#if leftOut}<p class="text-muted-foreground text-sm">{leftOut}</p>{/if}
 			<DescriptionList items={billAmountRows(amounts)} />
 		{/if}
 	</div>

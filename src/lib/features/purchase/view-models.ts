@@ -19,7 +19,6 @@ import type {
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
 import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
-import type { PurchaseBillComputedParts } from '#lib/api/generated/index.ts';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
@@ -1038,45 +1037,6 @@ export function previewLineText(
 	return `${value} ${formatMoney(l.taxable_paise)} · ${tax}`;
 }
 
-type ComputedParts = z.infer<typeof PurchaseBillComputedParts>;
-
-const COMPUTED_KEYS = [
-	'lines_taxable_paise',
-	'discount_paise',
-	'charges_taxable_paise',
-	'charges_exempt_paise',
-	'tax_paise',
-	'tcs_paise',
-	'round_off_paise',
-	'total_paise'
-] as const;
-
-const isComputedParts = (v: unknown): v is ComputedParts =>
-	typeof v === 'object' &&
-	v !== null &&
-	COMPUTED_KEYS.every((k) => Number.isInteger((v as Record<string, unknown>)[k]));
-
-/**
- * The parts of the total Go computed, from an `invoice_total_mismatch`, so the wrong figure can be found; empty when the
- * refusal carries none.
- */
-export function mismatchRows(computed: unknown): DescriptionItem[] {
-	// no operation returns this schema, so no tag module carries it: the shape is checked here, the names come from its type
-	if (!isComputedParts(computed)) return [];
-	const c = computed;
-	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
-	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
-	return [
-		row(afterDiscount('Lines', c.discount_paise), c.lines_taxable_paise),
-		...some('Charges with GST', c.charges_taxable_paise),
-		row('GST', c.tax_paise),
-		...some('Charges without GST', c.charges_exempt_paise),
-		...some('TCS', c.tcs_paise),
-		...some('Round off', c.round_off_paise),
-		row('Total', c.total_paise)
-	];
-}
-
 export const newBillCharge = (): BillChargeForm => ({
 	kind: 'freight',
 	label: '',
@@ -1337,3 +1297,17 @@ export function ageingBands(a: Ageing): Array<{
 /** The label a lines table shows for a bill line's tax. */
 export const taxText = (cgst: number, sgst: number, igst: number): string =>
 	igst > 0 ? `IGST ${formatMoney(igst)}` : `CGST ${formatMoney(cgst)} · SGST ${formatMoney(sgst)}`;
+
+/** The rows Go leaves out of a preview because they are still being filled in; undefined when it counts them all. */
+export function billLeftOutText(f: z.output<typeof billFormSchema>): string | undefined {
+	const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+	const lines = f.lines.filter((l) => !(l.qty > 0)).length;
+	const charges = f.charges.filter(
+		(c) => !(c.amount_rupees > 0) || (c.kind === 'other' && !c.label.trim())
+	).length;
+	const parts = [
+		lines && `${count(lines, 'line')} with no quantity`,
+		charges && `${count(charges, 'charge')} with no amount or, for Other, no label`
+	].filter(Boolean);
+	return parts.length ? `Not in these totals: ${parts.join(', ')}.` : undefined;
+}

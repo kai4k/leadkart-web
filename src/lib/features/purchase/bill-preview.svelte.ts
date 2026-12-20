@@ -37,9 +37,15 @@ export function createBillPreview(
 		get stale() {
 			return good !== undefined && good.asked !== current;
 		},
-		/** Go would not total what is on the form now */
-		get refused() {
-			return query.isError && JSON.stringify(settled) === current;
+		/** why there is no answer for what is on the form now: Go's refusal, or a fetch that failed */
+		get failure() {
+			return query.isError && JSON.stringify(settled) === current ? query.error : undefined;
+		},
+		get pending() {
+			return query.isFetching;
+		},
+		retry() {
+			void query.refetch();
 		}
 	};
 }
