@@ -185,8 +185,13 @@
 		formEl
 			? JSON.stringify([...new FormData(formEl)].filter(([, v]) => typeof v === 'string'))
 			: null;
+	// gone from the page: a send still being prepared then posts nothing
+	let gone = false;
 	onMount(() => {
 		baseline = snapshot();
+		return () => {
+			gone = true;
+		};
 	});
 	// The baseline is read while the fieldset is disabled when the form starts read-only, and `FormData` omits disabled
 	// controls: re-take it when `allowed` changes, so a form that becomes editable is not dirty before anyone typed.
@@ -315,7 +320,10 @@
 			}
 		};
 		// a preparation that fails holds nothing back: the form goes as it is and the server answers
-		const send = () => applyResult;
+		const send = () => {
+			if (!gone) return applyResult;
+			cancel();
+		};
 		return prepare ? prepare(formData).then(send, send) : applyResult;
 	});
 </script>

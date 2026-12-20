@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import type { ActionResult } from '$app/forms';
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
@@ -47,16 +47,18 @@
 	]);
 	let dismissed = $state(false);
 
+	const captcha = createSignInCaptcha();
+	onDestroy(() => captcha.dispose());
+
 	// the action's answer, typed with the extras it may carry (`failForm`'s third argument): no cast to read them
 	const answer = $derived<
 		ActionFormResult<WaitExtras & { attemptsLeft: number }> | null | undefined
-	>(form);
+	>(captcha.explain(form));
 	const wait = createActionWait(() => answer);
-	const captcha = createSignInCaptcha();
 
 	async function addCaptcha(formData: FormData) {
-		const solved = await captcha.take();
-		if (solved) formData.set('captcha', solved);
+		const { payload } = await captcha.take();
+		if (payload) formData.set('captcha', payload);
 	}
 
 	/** After the page applied the result: a lockout starts (or restarts) the countdown, any other result ends it. */
@@ -68,7 +70,7 @@
 		announceSessionChange(result);
 		// the challenge went with this try: the next one needs its own
 		if (result.type !== 'redirect') captcha.renew();
-		wait.restart(result.type === 'failure' ? result.data : null);
+		wait.restart(result.type === 'failure' ? captcha.explain(result.data) : null);
 	}
 
 	// A wrong password carries the tries left before the lockout (Go: `attempts_left`, 9..1, never 0).

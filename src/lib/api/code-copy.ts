@@ -16,7 +16,6 @@ const CODES = [
 	'csrf_mismatch',
 	'captcha_required',
 	'captcha_invalid',
-	'captcha_not_configured',
 	'scope_changed',
 	// the BFF 413 for an upload above the cap of its path (body-limits.ts; FileTooLargeError)
 	'file_too_large',

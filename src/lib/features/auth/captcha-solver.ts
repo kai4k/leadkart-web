@@ -13,9 +13,14 @@ export function encodeCaptcha(challenge: CaptchaChallengeDto, solution: Solution
 	return btoa(JSON.stringify({ challenge, solution }));
 }
 
-export function solveInWorkers(challenge: CaptchaChallengeDto): Promise<Solution | null> {
+/** Aborting `controller` stops the workers; the answer is then null. */
+export function solveInWorkers(
+	challenge: CaptchaChallengeDto,
+	controller: AbortController
+): Promise<Solution | null> {
 	return solveChallengeWorkers({
 		challenge: challenge as Challenge,
+		controller,
 		concurrency: Math.min(navigator.hardwareConcurrency || 2, MAX_WORKERS),
 		createWorker: () =>
 			new Worker(new URL('./captcha.worker.ts', import.meta.url), { type: 'module' }),

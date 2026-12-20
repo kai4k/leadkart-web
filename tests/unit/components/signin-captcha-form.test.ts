@@ -14,7 +14,7 @@ type Submit = (i: {
 	formElement: HTMLFormElement;
 	formData: FormData;
 	cancel: () => void;
-}) => Promise<After>;
+}) => Promise<After | undefined>;
 const h = vi.hoisted(() => ({
 	submit: undefined as unknown,
 	fetchChallenge: vi.fn(),
@@ -37,6 +37,7 @@ vi.mock('#lib/features/auth/captcha-solver.ts', async (original) => ({
 	solveInWorkers: h.solve
 }));
 
+import { ApiError, RateLimitError } from '#lib/api/errors.ts';
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';
 
 let target: HTMLElement;
@@ -58,10 +59,10 @@ afterEach(() => {
 const form = () => target.querySelector('form')!;
 const focus = () =>
 	target.querySelector('input')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-const submit = (formData = new FormData()) =>
-	(h.submit as Submit)({ formElement: form(), formData, cancel: vi.fn() });
-const finish = async (after: After, type: string) => {
-	await after({ result: { type, data: {} }, update: () => Promise.resolve() });
+const submit = (formData = new FormData(), cancel = vi.fn()) =>
+	(h.submit as Submit)({ formElement: form(), formData, cancel });
+const finish = async (after: After | undefined, type: string) => {
+	await after!({ result: { type, data: {} }, update: () => Promise.resolve() });
 	await tick();
 };
 const WAITING = 'Checking your browser before sign-in';
@@ -119,5 +120,63 @@ describe('SigninForm and the captcha', () => {
 		await pending;
 		flushSync();
 		expect(target.textContent).not.toContain(WAITING);
+	});
+
+	/** The card again, showing Go's refusal for want of a solution. */
+	const refused = () => {
+		unmount(component!);
+		target.replaceChildren();
+		component = mount(SigninForm, {
+			target,
+			props: { form: { formErrorKey: 'errors.code.captcha_required' } as never }
+		});
+		flushSync();
+	};
+
+	/** A submit that Go answers the same way, so the card shows what the action returned. */
+	const answerRefused = async () => {
+		const after = await submit();
+		const data = { formErrorKey: 'errors.code.captcha_required' };
+		await after!({ result: { type: 'failure', data }, update: () => Promise.resolve() });
+		flushSync();
+	};
+
+	it.each([
+		['a challenge that could not be loaded', new ApiError(502), 'could not be loaded'],
+		['too many requests', new RateLimitError(30), 'Try again in 30 seconds'],
+		[
+			'no captcha on offer',
+			Object.assign(new ApiError(404), { code: 'captcha_not_configured' }),
+			'Make sure JavaScript is on'
+		]
+	])('says the right line for %s', async (_name, error, said) => {
+		h.fetchChallenge.mockRejectedValue(error);
+		refused();
+		await answerRefused();
+		expect(target.querySelector('[role="alert"]')?.textContent).toContain(said);
+	});
+
+	it('says the browser could not finish when the solver fails', async () => {
+		h.solve.mockRejectedValue(new Error('no crypto.subtle'));
+		refused();
+		await answerRefused();
+		expect(target.querySelector('[role="alert"]')?.textContent).toContain('could not finish');
+	});
+
+	it('stops the workers and posts nothing when the person leaves during the wait', async () => {
+		let solved!: (s: unknown) => void;
+		h.solve.mockReturnValue(new Promise((resolve) => (solved = resolve)));
+		focus();
+		const cancel = vi.fn();
+		const pending = submit(new FormData(), cancel);
+		await vi.waitFor(() => expect(h.solve).toHaveBeenCalled());
+		const controller = h.solve.mock.calls[0]![1] as AbortController;
+		unmount(component!);
+		component = undefined;
+		expect(controller.signal.aborted).toBe(true);
+		solved(null);
+		await pending;
+		// Kit posts nothing once the submit callback has called cancel
+		expect(cancel).toHaveBeenCalled();
 	});
 });

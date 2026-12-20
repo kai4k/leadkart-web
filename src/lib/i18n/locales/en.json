@@ -60,6 +60,8 @@
 		},
 		"signin": {
 			"checking": "Checking your browser before sign-in…",
+			"captchaUnavailable": "The browser check could not be loaded. Check your connection, then sign in again.",
+			"captchaUnsolved": "This browser could not finish its check. Use an up-to-date browser over https, then sign in again.",
 			"canRetryNow": "You can try again now.",
 			"lockedLater": "Too many wrong passwords for this address from this browser. Try again later, or ask your company's admin to reset your password.",
 			"title": "Sign in",
@@ -610,7 +612,6 @@
 			"unknown_list": "Views can't be saved on this list.",
 			"captcha_required": "We could not check your browser. Make sure JavaScript is on, then sign in again.",
 			"captcha_invalid": "The browser check expired or did not pass. Sign in again.",
-			"captcha_not_configured": "The browser check is not set up. Try signing in again.",
 			"invalid_name": "Give the view a name of 60 characters or fewer.",
 			"invalid_visibility": "A view is either yours or shared with the team.",
 			"invalid_payload": "These filters can't be saved as a view. Change them and try again.",
