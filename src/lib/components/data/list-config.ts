@@ -131,6 +131,8 @@ export interface ListConfig<
 	/** what a saved view of this list may keep (Go's registry); absent: sort and layout only */
 	saved?: {
 		url?: readonly string[];
+		/** a url key Go stores under another name: this list's key to Go's */
+		as?: Readonly<Record<string, string>>;
 		page?: readonly string[];
 		sort?: false;
 	};

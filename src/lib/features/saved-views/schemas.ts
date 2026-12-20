@@ -45,6 +45,8 @@ export interface ViewTarget {
 interface SavedKeys {
 	/** URL filter keys Go stores for this list; any other refuses the whole save */
 	url?: readonly string[];
+	/** a URL key Go stores under another name: this list's key to Go's */
+	as?: Readonly<Record<string, string>>;
 	/** page filter keys Go stores (record ids only, never typed text) */
 	page?: readonly string[];
 	/** false for a list whose sort Go does not register */

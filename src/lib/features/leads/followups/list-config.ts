@@ -62,6 +62,11 @@ export const FOLLOW_UPS_LIST: ListConfig<
 	url: FOLLOW_UP_URL_FILTERS,
 	accept: filterAccept(FOLLOW_UP_FILTER_FIELDS),
 	page: PAGE_FILTERS,
-	saved: { url: ['type', 'due'], page: ['owner', 'team'] },
+	saved: {
+		url: ['type', 'due', 'due_range_from', 'due_range_to'],
+		// Go stores the range under its own query's names
+		as: { due_range_from: 'due_from', due_range_to: 'due_to' },
+		page: ['owner', 'team']
+	},
 	sort: FOLLOW_UP_SORT
 };

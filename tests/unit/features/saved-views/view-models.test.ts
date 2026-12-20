@@ -6,6 +6,7 @@ import {
 	isBareUrl
 } from '../../../../src/lib/features/saved-views/view-models.ts';
 import type { SavedView, ViewTarget } from '../../../../src/lib/features/saved-views/schemas.ts';
+import { FOLLOW_UPS_LIST } from '#lib/features/leads/followups/list-config.ts';
 
 const ID = '0190b3f4-1111-7222-8333-944455556666';
 
@@ -82,5 +83,26 @@ describe('saved view payload', () => {
 			{ label: 'My views', views: [view('a', true)] },
 			{ label: 'Team views', views: [view('b', false)] }
 		]);
+	});
+});
+
+describe('the follow-ups due range', () => {
+	const saved = FOLLOW_UPS_LIST.saved ?? {};
+	const followUps = (url: ViewTarget['url']) => target({ saved, url, page: {} });
+
+	it('is stored under the names Go takes', () => {
+		const payload = buildPayload(
+			followUps({ due_range_from: '2026-12-01', due_range_to: '2026-12-31' })
+		);
+		expect(payload.url).toEqual({ due_from: ['2026-12-01'], due_to: ['2026-12-31'] });
+	});
+
+	it('comes back under the names the list uses, replacing the range in the address', () => {
+		const plan = applyPlan(
+			{ v: 1, layout: 'list', url: { due_from: ['2026-12-01'] } },
+			followUps({}),
+			new URLSearchParams('due_range_from=2026-01-01&due_range_to=2026-01-31')
+		);
+		expect(plan.search.toString()).toBe('due_range_from=2026-12-01');
 	});
 });

@@ -8,19 +8,20 @@ const asList = (value: unknown): string[] => {
 
 function pick(
 	keys: readonly string[] | undefined,
-	from: Readonly<Record<string, unknown>>
+	from: Readonly<Record<string, unknown>>,
+	as: Readonly<Record<string, string>> = {}
 ): Record<string, string[]> | undefined {
 	const out: Record<string, string[]> = {};
 	for (const key of keys ?? []) {
 		const list = asList(from[key]);
-		if (list.length > 0) out[key] = list;
+		if (list.length > 0) out[as[key] ?? key] = list;
 	}
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** Only the keys the list declares are read, so typed text and phone numbers are never stored. */
 export function buildPayload(t: ViewTarget): SavedViewPayload {
-	const url = pick(t.saved.url, t.url);
+	const url = pick(t.saved.url, t.url, t.saved.as);
 	const pages = pick(t.saved.page, t.page);
 	const sort = t.saved.sort !== false && t.sort !== t.defaultSort ? t.sort : undefined;
 	return {
@@ -50,9 +51,8 @@ export function applyPlan(
 	const search = new URLSearchParams(current.toString());
 	search.delete('sort');
 	for (const key of t.saved.url ?? []) search.delete(key);
-	for (const [key, list] of Object.entries(payload.url ?? {})) {
-		if (!t.saved.url?.includes(key)) continue;
-		for (const value of list) search.append(key, value);
+	for (const key of t.saved.url ?? []) {
+		for (const value of payload.url?.[t.saved.as?.[key] ?? key] ?? []) search.append(key, value);
 	}
 	if (payload.sort) search.set('sort', payload.sort);
 
