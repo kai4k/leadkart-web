@@ -430,9 +430,9 @@ export const downloadItc04 = (
 
 // ── Writes ──────────────────────────────────────────────────────────
 
-/** A create: the answer is `{ id, number, warnings }`, so the lists and what carries its figures are re-read. */
 const billPreviewRoot = [...queryRoots.purchase, 'bill-preview'] as const;
 
+/** A create: the answer is `{ id, number, warnings }`, so the lists and what carries its figures are re-read. */
 function creating<V>(
 	kind: DocKind,
 	fn: (vars: V) => Promise<Created | null>,
