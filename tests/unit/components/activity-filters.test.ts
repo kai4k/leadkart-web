@@ -34,6 +34,10 @@ function render(over: Partial<ComponentProps<typeof ActivityFilters>> = {}) {
 			picker,
 			actor: '',
 			range: { start: '', end: '' },
+			modules: [],
+			recordIds: [],
+			onModulesChange: vi.fn(),
+			onRecordIdsChange: vi.fn(),
 			onActorChange,
 			onRangeChange,
 			...over
@@ -54,6 +58,28 @@ describe('ActivityFilters', () => {
 	it('names the chosen actor, whether or not the last search still lists them', () => {
 		render({ actor: 'm9', actorLabel: 'Bina Boss (left)' });
 		expect(target.querySelector('[role="combobox"]')?.textContent).toContain('Bina Boss (left)');
+	});
+
+	it('narrows by module, said how many are chosen', () => {
+		render({ modules: ['documents', 'tasks'] });
+		expect(target.querySelector('#activity-module')?.textContent).toContain('2 selected');
+	});
+
+	it('takes record ids, and refuses what is not one', () => {
+		const onRecordIdsChange = vi.fn();
+		render({ onRecordIdsChange });
+		const input = target.querySelector<HTMLInputElement>('[data-testid="activity-record"] input')!;
+		const type = (text: string) => {
+			input.value = text;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			flushSync();
+		};
+		type('PO-12');
+		expect(onRecordIdsChange).not.toHaveBeenCalled();
+		expect(target.textContent).toContain('not a record ID');
+		type('01932d4e-7b1a-7c3f-9a2e-1f2d3c4b5a69');
+		expect(onRecordIdsChange).toHaveBeenCalledWith(['01932d4e-7b1a-7c3f-9a2e-1f2d3c4b5a69']);
 	});
 
 	it('has a date range to narrow by when', () => {
