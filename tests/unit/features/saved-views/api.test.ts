@@ -6,13 +6,15 @@ import {
 	listSavedViews,
 	updateSavedView
 } from '../../../../src/lib/features/saved-views/api.ts';
+import { SavedViewDto } from '#lib/api/generated/contract/saved-views.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const ID = '0190b3f4-1111-7222-8333-944455556666';
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const item = {
+const item = fake(SavedViewDto, {
 	id: ID,
 	name: 'Short stock',
 	visibility: 'team',
@@ -21,7 +23,7 @@ const item = {
 	payload: { v: 1, layout: 'list', url: { stock: ['short'] } },
 	created_by_membership_id: ID,
 	updated_at: '2026-12-20T10:00:00Z'
-};
+});
 
 describe('saved views gateway', () => {
 	it('reads one list, creates, changes, archives and chooses a default', async () => {

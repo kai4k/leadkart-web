@@ -173,7 +173,8 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 
 import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
 import ApprovalsApp from '#lib/features/approvals/components/ApprovalsApp.svelte';
-import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
+import { BulkApproveResponse } from '#lib/api/generated/contract/orders.ts';
+import { fake, fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
 const request = fakePermissionRequest({
@@ -422,10 +423,12 @@ describe('oldest first and bulk approve (ADR 0089)', () => {
 
 	it('approves the ticked requests, lists each skipped one with why, and keeps it ticked', async () => {
 		h.orderRequests = two();
-		h.bulk.mockResolvedValue({
-			approved: 1,
-			skipped: [{ approval_id: ids[1], code: 'not_pending' }]
-		});
+		h.bulk.mockResolvedValue(
+			fake(BulkApproveResponse, {
+				approved: 1,
+				skipped: [{ approval_id: ids[1]!, code: 'not_pending' }]
+			})
+		);
 		open({ box: 'queue', kind: 'discounts' });
 		tick();
 		press('Approve selected');

@@ -7,7 +7,7 @@
 	import { Bookmark, Icon } from '#lib/icons/index.ts';
 	import { createSavedViews } from '../service.svelte';
 	import type { ViewSource } from '../source.ts';
-	import { groupViews } from '../view-models';
+	import { groupViews, keptText } from '../view-models';
 	import SaveViewDialog from './SaveViewDialog.svelte';
 
 	let { list, layout }: ViewSource = $props();
@@ -16,6 +16,7 @@
 	const current = $derived(saved.current);
 	let naming = $state<'save' | 'rename' | null>(null);
 	let removing = $state(false);
+	const kept = $derived(keptText(list.config, list.sort.spec.options.length, layout !== undefined));
 </script>
 
 <Dropdown.Root>
@@ -63,6 +64,7 @@
 	<SaveViewDialog
 		open
 		name={naming === 'rename' ? current?.name : undefined}
+		{kept}
 		onClose={() => (naming = null)}
 		onSubmit={(name, visibility) =>
 			naming === 'rename' ? saved.rename(name) : saved.save(name, visibility)}

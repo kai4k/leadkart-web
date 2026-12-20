@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { api } from '#lib/api/client.ts';
 import { SavedViewCreatedDto, SavedViewListDto } from '#lib/api/generated/contract/saved-views.ts';
+import { seg } from '#lib/utils/path-segment.ts';
 import {
 	savedViewPayloadSchema,
 	type SavedView,
@@ -31,11 +32,11 @@ export const createSavedView = (body: NewSavedView) =>
 export type SavedViewChange = Partial<Pick<NewSavedView, 'name' | 'visibility' | 'payload'>>;
 
 export const updateSavedView = (id: string, change: SavedViewChange) =>
-	api.patchResource(`/v1/saved-views/${id}`, change, z.object({}).passthrough());
+	api.patchResource(`/v1/saved-views/${seg(id)}`, change, z.object({}).passthrough());
 
 /** Removing a view archives it: nothing is deleted. */
 export const archiveSavedView = (id: string) =>
-	api.postResource(`/v1/saved-views/${id}/archivals`, undefined, z.object({}).passthrough());
+	api.postResource(`/v1/saved-views/${seg(id)}/archivals`, undefined, z.object({}).passthrough());
 
 export const chooseDefaultSavedView = (listKey: string, viewId: string | null) =>
 	api.putResource(

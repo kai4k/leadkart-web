@@ -42,7 +42,7 @@ export interface ApplyPlan {
 	columns: string[] | undefined;
 }
 
-/** A view is the whole state: every storable filter it does not name is cleared. */
+/** A view is the whole state: every filter of the list it does not name is cleared, stored by Go or not. */
 export function applyPlan(
 	payload: SavedViewPayload,
 	t: ViewTarget,
@@ -50,7 +50,7 @@ export function applyPlan(
 ): ApplyPlan {
 	const search = new URLSearchParams(current.toString());
 	search.delete('sort');
-	for (const key of t.saved.url ?? []) search.delete(key);
+	for (const key of [...Object.keys(t.urlSchema), ...(t.saved.url ?? [])]) search.delete(key);
 	for (const key of t.saved.url ?? []) {
 		for (const value of payload.url?.[t.saved.as?.[key] ?? key] ?? []) search.append(key, value);
 	}
@@ -64,6 +64,56 @@ export function applyPlan(
 		pages[key] = field.type === 'string[]' ? list : first;
 	}
 	return { search, page: pages, layout: payload.layout, columns: payload.columns };
+}
+
+interface KeptSource {
+	fields: readonly { key: string; label: string; urlKeys?: { from: string; to: string } }[];
+	/** the member filters' own schema: names one the list adds to its bar itself */
+	page?: Readonly<Record<string, { label?: string }>>;
+	saved?: { url?: readonly string[]; page?: readonly string[]; sort?: false };
+}
+
+const inWords = (parts: readonly string[]): string =>
+	parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+
+/** What saving a view of this list keeps, in the words of the save dialog. */
+export function keptText(
+	{ fields, page = {}, saved = {} }: KeptSource,
+	sorts: number,
+	hasLayout: boolean
+): string {
+	const stored = new Set([...(saved.url ?? []), ...(saved.page ?? [])]);
+	const kept = fields.filter((f) =>
+		[
+			f.key,
+			`${f.key}_from`,
+			`${f.key}_to`,
+			`${f.key}_min`,
+			`${f.key}_max`,
+			f.urlKeys?.from,
+			f.urlKeys?.to
+		].some((key) => key !== undefined && stored.has(key))
+	);
+	const all = kept.length === fields.length;
+	const rest = [
+		...(saved.sort !== false && sorts > 1 ? ['sort'] : []),
+		...(hasLayout ? ['layout'] : [])
+	];
+	if (all) {
+		const words = inWords([...(fields.length > 0 ? ['filters'] : []), ...rest]);
+		return words
+			? `Keeps the ${words}. Search text is never saved.`
+			: 'Keeps only the name. Search text is never saved.';
+	}
+	const unlisted = (saved.page ?? [])
+		.filter((key) => !fields.some((f) => f.key === key))
+		.flatMap((key) => page[key]?.label ?? []);
+	const labels = [...kept.map((f) => f.label), ...unlisted];
+	const named = labels.length > 0 ? [`these filters: ${labels.join(', ')}`] : [];
+	const words = inWords(
+		[...rest, ...named].map((p, i) => (i === 0 && rest.length > 0 ? `the ${p}` : p))
+	);
+	return `${words ? `Keeps ${words}` : 'Keeps only the name'}. Other filters and search text are not saved, and applying the view clears them.`;
 }
 
 /** A default view applies only to an address that asks for nothing itself. */

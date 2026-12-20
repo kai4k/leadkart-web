@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	applyPlan,
+	keptText,
 	buildPayload,
 	groupViews,
 	isBareUrl
 } from '../../../../src/lib/features/saved-views/view-models.ts';
+import { SavedViewDto } from '#lib/api/generated/contract/saved-views.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import type { SavedView, ViewTarget } from '../../../../src/lib/features/saved-views/schemas.ts';
 import { FOLLOW_UPS_LIST } from '#lib/features/leads/followups/list-config.ts';
 
@@ -54,6 +57,15 @@ describe('saved view payload', () => {
 		expect(buildPayload(target({ layout: 'register', columns: ['a'] })).columns).toEqual(['a']);
 	});
 
+	it('applying clears the list filters Go cannot store, and keeps what is no filter', () => {
+		const plan = applyPlan(
+			{ v: 1, layout: 'list' },
+			target({ saved: { page: ['owner'] } }),
+			new URLSearchParams('status=x&placed_from=2026-01-01&customer_lead_id=1')
+		);
+		expect(plan.search.toString()).toBe('customer_lead_id=1');
+	});
+
 	it('applies a view as the whole state: every other stored filter is cleared', () => {
 		const plan = applyPlan(
 			{ v: 1, layout: 'register', url: { status: ['draft'] }, page: { team: [ID] } },
@@ -72,16 +84,19 @@ describe('saved view payload', () => {
 
 	it('lists mine first, then the team, and only the creator may change one', () => {
 		const view = (name: string, mine: boolean): SavedView => ({
-			id: name,
-			name,
-			visibility: mine ? 'private' : 'team',
-			mine,
-			is_default: false,
+			...fake(SavedViewDto, {
+				id: mine ? ID : ID.replace(/6$/, '7'),
+				name,
+				visibility: mine ? 'private' : 'team',
+				mine,
+				is_default: false
+			}),
 			payload: { v: 1, layout: 'list' }
 		});
-		expect(groupViews([view('b', false), view('a', true)])).toEqual([
-			{ label: 'My views', views: [view('a', true)] },
-			{ label: 'Team views', views: [view('b', false)] }
+		const [own, shared] = [view('a', true), view('b', false)];
+		expect(groupViews([shared, own])).toEqual([
+			{ label: 'My views', views: [own] },
+			{ label: 'Team views', views: [shared] }
 		]);
 	});
 });
@@ -104,5 +119,48 @@ describe('the follow-ups due range', () => {
 			new URLSearchParams('due_range_from=2026-01-01&due_range_to=2026-01-31')
 		);
 		expect(plan.search.toString()).toBe('due_range_from=2026-12-01');
+	});
+});
+
+describe('what the save dialog says is kept', () => {
+	const fields = [
+		{ key: 'status', label: 'Status', type: 'select' as const },
+		{ key: 'created', label: 'Asked', type: 'date-range' as const },
+		{ key: 'owner', label: 'Owner', type: 'member' as const }
+	];
+	const cleared =
+		' Other filters and search text are not saved, and applying the view clears them.';
+
+	it('names only the stored filters when some are left out', () => {
+		expect(keptText({ fields, saved: { page: ['owner'] } }, 3, false)).toBe(
+			`Keeps the sort and these filters: Owner.${cleared}`
+		);
+		expect(keptText({ fields, saved: { url: ['created_from', 'created_to'] } }, 1, true)).toBe(
+			`Keeps the layout and these filters: Asked.${cleared}`
+		);
+	});
+
+	it('says only the name is kept when nothing is stored', () => {
+		expect(keptText({ fields, saved: {} }, 1, false)).toBe(`Keeps only the name.${cleared}`);
+		expect(keptText({ fields }, 3, false)).toBe(`Keeps the sort.${cleared}`);
+	});
+
+	it('names a stored page filter the bar config does not list (targets: the team)', () => {
+		const config = {
+			fields: [fields[0]!],
+			page: { team: { label: 'Team' } },
+			saved: { page: ['team'], sort: false as const }
+		};
+		expect(keptText(config, 3, false)).toBe(`Keeps these filters: Team.${cleared}`);
+	});
+
+	it('says all the filters when every one is stored', () => {
+		const saved = { url: ['status', 'created_from', 'created_to'], page: ['owner'] };
+		expect(keptText({ fields, saved }, 3, true)).toBe(
+			'Keeps the filters, sort and layout. Search text is never saved.'
+		);
+		expect(keptText({ fields, saved: { ...saved, sort: false } }, 3, false)).toBe(
+			'Keeps the filters. Search text is never saved.'
+		);
 	});
 });

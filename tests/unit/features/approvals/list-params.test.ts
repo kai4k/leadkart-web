@@ -13,6 +13,8 @@ import {
 	BULK_APPROVE_LIMIT
 } from '#lib/features/approvals/bulk-actions.ts';
 import { APPROVALS_MINE_LIST, APPROVALS_QUEUE_LIST } from '#lib/features/approvals/list-config.ts';
+import { BulkApproveResponse } from '#lib/api/generated/contract/orders.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import { listPermissionRequests } from '#lib/features/permission-requests/api.ts';
 import { PERMISSION_QUEUE_LIST } from '#lib/features/permission-requests/list-config.ts';
 
@@ -98,7 +100,7 @@ describe('bulk approve', () => {
 	});
 
 	it('posts the ids and the note under the command id', async () => {
-		const f = answer({ approved: 2, skipped: [] });
+		const f = answer(fake(BulkApproveResponse, { approved: 2, skipped: [] }));
 		await bulkApprove([A, B], 'Season scheme', 'cmd-1');
 		expect(urlOf(f).pathname).toBe('/api/v1/orders/approvals/bulk-approve');
 		const init = f.mock.calls[0]![1] as RequestInit;
@@ -113,13 +115,13 @@ describe('bulk approve', () => {
 		locale.set('en');
 		await waitLocale();
 		const summary = bulkApproveSummary(
-			{
+			fake(BulkApproveResponse, {
 				approved: 1,
 				skipped: [
 					{ approval_id: A, code: 'not_pending' },
 					{ approval_id: B, code: 'not_decider' }
 				]
-			},
+			}),
 			(id) => (id === A ? 'QT-1' : 'QT-2')
 		);
 		expect(summary).toEqual({

@@ -1,24 +1,26 @@
 <script lang="ts">
 	/** Names a view: a new one (with whether the team sees it) or another name for one. */
 	import { z } from 'zod';
-	import { FormDialog, TextField } from '#lib/components/form/index.ts';
-	import Switch from '#lib/components/form/Switch.svelte';
+	import { FormDialog, RadioGroup, RadioItem, TextField } from '#lib/components/form/index.ts';
 	import type { SavedViewVisibility } from '../schemas';
 
 	const schema = z.object({
-		name: z.string().trim().min(1, 'Name the view').max(60, 'At most 60 characters'),
-		team: z.boolean()
+		name: z.string().trim().min(1, 'form.required').max(60, 'form.tooLong'),
+		visibility: z.enum(['private', 'team'])
 	});
 
 	let {
 		open,
 		name = undefined,
+		kept,
 		onClose,
 		onSubmit
 	}: {
 		open: boolean;
 		/** the view being renamed; absent when saving a new one */
 		name?: string;
+		/** what saving keeps of this list's state */
+		kept: string;
 		onClose: () => void;
 		onSubmit: (name: string, visibility: SavedViewVisibility) => Promise<void>;
 	} = $props();
@@ -32,14 +34,12 @@
 		if (!o) onClose();
 	}}
 	title={renaming ? 'Rename view' : 'Save this view'}
-	description={renaming
-		? undefined
-		: 'Keeps the filters, sort and layout. Search text is never saved.'}
+	description={renaming ? undefined : kept}
 	submitLabel={renaming ? 'Rename' : 'Save view'}
 	{schema}
-	initial={() => ({ name: name ?? '', team: false })}
+	initial={() => ({ name: name ?? '', visibility: 'private' as const })}
 	onSubmit={async (v) => {
-		await onSubmit(v.name, v.team ? 'team' : 'private');
+		await onSubmit(v.name, v.visibility);
 		onClose();
 	}}
 	formId="saved-view-form"
@@ -55,10 +55,19 @@
 			error={form.errors.name}
 		/>
 		{#if !renaming}
-			<Switch
-				label="Share with the team"
-				bind:checked={() => form.values.team ?? false, (v) => (form.values.team = v)}
-			/>
+			<RadioGroup
+				label="Who sees it"
+				name="visibility"
+				orientation="horizontal"
+				error={form.errors.visibility}
+				bind:value={
+					() => form.values.visibility ?? 'private',
+					(v) => (form.values.visibility = v === 'team' ? 'team' : 'private')
+				}
+			>
+				<RadioItem value="private" label="Only me" />
+				<RadioItem value="team" label="My team" />
+			</RadioGroup>
 		{/if}
 	{/snippet}
 </FormDialog>
