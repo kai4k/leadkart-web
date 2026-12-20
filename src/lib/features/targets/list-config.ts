@@ -32,6 +32,8 @@ export const TARGETS_LIST: ListConfig<TargetsUrl, TargetsPage> = {
 	url: TARGET_URL_FILTERS,
 	accept: filterAccept(TARGET_FILTER_FIELDS),
 	page: { team: { type: 'string', label: 'Team', member: true } },
+	// Go registers no sort for this web-only list
+	saved: { page: ['team'], sort: false },
 	sort: {
 		options: [
 			{ value: 'team:asc', label: 'Team order' },

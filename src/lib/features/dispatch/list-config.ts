@@ -45,5 +45,9 @@ export const DISPATCH_LIST: ListConfig<DispatchUrlFilters, DispatchPageFilters> 
 	url: URL_FILTERS,
 	accept: filterAccept(DISPATCH_FILTER_FIELDS),
 	page: PAGE_FILTERS,
+	saved: {
+		url: ['created_from', 'created_to', 'dispatched_from', 'dispatched_to'],
+		page: ['owner', 'team']
+	},
 	sort: SORT
 };

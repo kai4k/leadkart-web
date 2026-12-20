@@ -54,5 +54,28 @@ export const LEADS_LIST: ListConfig<LeadUrlFilters, LeadMemberFilters> = {
 	url: LEAD_URL_FILTERS,
 	accept: LEAD_URL_ACCEPT,
 	page: LEAD_PAGE_FILTERS,
+	saved: {
+		url: [
+			'stage',
+			'temperature',
+			'source',
+			'business_type',
+			'medicine_system',
+			'follow_up',
+			'state',
+			'pincode',
+			'created_from',
+			'created_to',
+			'converted_from',
+			'converted_to',
+			'last_contacted_from',
+			'last_contacted_to',
+			'not_contacted_since',
+			'has_phone',
+			'has_gst',
+			'has_drug_licence'
+		],
+		page: ['owner', 'team']
+	},
 	sort: leadSort
 };

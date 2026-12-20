@@ -49,7 +49,7 @@ describe('ListPane selection', () => {
 		const header = target.querySelector('[data-testid="selectable-list"] header')!;
 		// the bar takes the toolbar's footprint in the header: no extra row
 		expect(header.contains(bar())).toBe(true);
-		expect(target.querySelector('[data-testid="host-toolbar"]')).toBeNull();
+		expect(target.querySelector('[data-testid="host-toolbar"]')!.closest('.hidden')).not.toBeNull();
 		expect(bar()!.textContent).toContain('1 selected');
 		[...bar()!.querySelectorAll('button')]
 			.find((b) => b.textContent?.includes('Reassign'))!
@@ -59,7 +59,17 @@ describe('ListPane selection', () => {
 		flushSync();
 		expect(bar()).toBeNull();
 		// clearing brings the toolbar back
-		expect(target.querySelector('[data-testid="host-toolbar"]')).not.toBeNull();
+		expect(target.querySelector('[data-testid="host-toolbar"]')!.closest('.hidden')).toBeNull();
+	});
+
+	it('the toolbar is hidden, never remounted, while rows are selected (its saved views keep their state)', () => {
+		const { selection } = render();
+		const toolbar = target.querySelector('[data-testid="host-toolbar"]');
+		boxes()[0]!.click();
+		flushSync();
+		selection().clear();
+		flushSync();
+		expect(target.querySelector('[data-testid="host-toolbar"]')).toBe(toolbar);
 	});
 
 	it('one polite live region outlives the bar and carries the count; the bar itself does not announce', () => {

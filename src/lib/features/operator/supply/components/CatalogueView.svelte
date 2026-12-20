@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Every lead on sale or taken off it, with the lead and who bought it beside the list. */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -48,6 +49,10 @@
 	}
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
 	{#snippet nav()}<SectionNav items={views} label={SUPPLY_NAV_LABEL} />{/snippet}
 
@@ -72,6 +77,7 @@
 		>
 			{#snippet toolbar()}
 				<ListToolbar
+					views={savedViews}
 					search={{
 						value: search.value,
 						onSearch: (q) => (search.value = q),

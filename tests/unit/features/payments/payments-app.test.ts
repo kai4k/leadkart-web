@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { flushSync, mount, unmount } from 'svelte';
 
 const held = vi.hoisted(() => ({ set: new Set<string>(), goto: undefined as unknown as Mock }));
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../../stubs/SavedViewsStub.svelte')).default
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../../helpers/reactive-page.svelte.ts');
 	return { page: createReactiveUrlPage(new URL('http://localhost/payments/due')) };
@@ -52,6 +55,10 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 vi.mock('#lib/features/company-settings/index.ts', () => ({
 	bankAccountsQuery: () => ({ data: [], isSuccess: true })
 }));
+vi.mock('#lib/features/users/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	nameMemberFilters: () => {}
+}));
 vi.mock('#lib/features/leads/index.ts', () => ({
 	createLeadPicker: () => ({
 		options: [],
@@ -68,6 +75,7 @@ vi.mock('#lib/components/form/index.ts', async (importOriginal) => ({
 }));
 
 import { page } from '$app/state';
+
 import { P } from '#lib/features/auth/permissions.ts';
 import PaymentsApp from '#lib/features/payments/components/PaymentsApp.svelte';
 import type { PaymentView } from '#lib/features/payments/schemas.ts';
@@ -111,7 +119,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 const open = (view: PaymentView, id?: string, opening?: boolean) => {
-	component = mount(PaymentsApp, { target, props: { view, id, opening } });
+	component = mount(PaymentsApp, { target, props: { view, id, opening, memberField } });
 	flushSync();
 };
 const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -122,6 +130,8 @@ const button = (label: string) =>
 		(b) => b.textContent?.replace(/\s+/g, ' ').trim() === label
 	);
 const lastAsked = (list: string) => state.asked.filter((a) => a.list === list).at(-1);
+
+const { default: memberField } = await import('../../stubs/MemberFieldStub.svelte');
 
 describe('the section nav', () => {
 	it('offers Due, Customers, Receipts, every cheque list and the deposit slips, each as a link of its own', () => {
@@ -424,6 +434,14 @@ describe('the deposit slips', () => {
 		expect(lastAsked('slips')!.enabled).toBe(false);
 		expect(text()).toContain('Deposit slips are for accounts');
 		expect(button('Make slip')).toBeUndefined();
+	});
+
+	it('offer the saved views of Go slips list', () => {
+		held.set = new Set([P.ordersChequesReconcile]);
+		open('slips');
+		expect(document.querySelector('[data-testid="saved-views-stub"]')?.textContent).toBe(
+			'orders.deposit_slips'
+		);
 	});
 
 	it('an empty list for accounts invites the first slip', () => {

@@ -49,6 +49,24 @@ export const MARKETPLACE_LIST: ListConfig<MarketplaceUrlFilters> = {
 	fields: MARKETPLACE_FILTER_FIELDS,
 	url: MARKETPLACE_URL_FILTERS,
 	accept: MARKETPLACE_URL_ACCEPT,
+	saved: {
+		url: [
+			'pincode_prefix',
+			'business_type',
+			'medicine_system',
+			'order_value',
+			'buy_timeline',
+			'tier',
+			'has_drug_licence',
+			'has_gst',
+			'gst_verified',
+			'exclusive',
+			'price_min',
+			'price_max',
+			'verified_within_days',
+			'slots_min'
+		]
+	},
 	sort: MARKETPLACE_BROWSE_SORT
 };
 
@@ -57,6 +75,7 @@ export const PURCHASES_LIST: ListConfig<PurchaseUrlFilters> = {
 	fields: PURCHASE_FILTER_FIELDS,
 	url: PURCHASE_URL_FILTERS,
 	accept: PURCHASE_URL_ACCEPT,
+	saved: { url: ['state', 'pricing_mode', 'tier', 'purchased_from', 'purchased_to'] },
 	sort: PURCHASES_SORT
 };
 
@@ -65,5 +84,6 @@ export const WALLET_LIST: ListConfig<WalletUrlFilters> = {
 	fields: WALLET_FILTER_FIELDS,
 	url: WALLET_URL_FILTERS,
 	accept: WALLET_URL_ACCEPT,
+	saved: { url: ['kind', 'at_from', 'at_to'] },
 	sort: WALLET_ENTRIES_SORT
 };

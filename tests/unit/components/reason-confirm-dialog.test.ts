@@ -9,6 +9,7 @@ type HostProps = {
 	open: boolean;
 	confirmText?: string;
 	askReason?: boolean;
+	reasonMaxBytes?: number;
 	onConfirm: (reason: string) => Promise<void>;
 	onOpenChange: (open: boolean) => void;
 };
@@ -63,6 +64,16 @@ describe('ReasonConfirmDialog', () => {
 		expect(confirmBtn().disabled).toBe(true);
 		expect(document.body.textContent).toContain("The name doesn't match.");
 		expect(typedBox().getAttribute('aria-describedby')).toBeTruthy();
+	});
+
+	it('a reason over the byte limit says so and cannot be sent (Go counts UTF-8 bytes)', async () => {
+		await open({ reasonMaxBytes: 9 });
+		type(reasonBox(), 'मनन');
+		expect(confirmBtn().disabled).toBe(false);
+		expect(document.body.textContent).not.toContain('This is too long.');
+		type(reasonBox(), 'मननम');
+		expect(confirmBtn().disabled).toBe(true);
+		expect(document.body.textContent).toContain('This is too long.');
 	});
 
 	it('the confirm button is disabled while the reason is blank (drift C1), enabled once there is one', async () => {

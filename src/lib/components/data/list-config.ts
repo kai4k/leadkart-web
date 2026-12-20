@@ -27,6 +27,7 @@
  * `sort` may be a function of the view and the URL: a view or a URL filter served by its own Go statement offers fewer
  * sorts (Go's `x-view-sorts`), and the menu narrows with it. The sort types live with `createListSort`.
  */
+import type { Component } from 'svelte';
 import type { PageFiltersBase, PageFiltersSchema } from '#lib/hooks/use-page-filters.svelte.ts';
 import type { ListSortSpec } from '#lib/hooks/use-list-sort.svelte.ts';
 import type {
@@ -34,7 +35,7 @@ import type {
 	UrlFiltersBase,
 	UrlFiltersSchema
 } from '#lib/hooks/use-url-filters.svelte.ts';
-import type { FilterBarField } from './FilterBar.svelte';
+import type { FilterBarField, MemberFieldProps } from './FilterBar.svelte';
 import type { RegisterColumn } from './register.ts';
 
 export type {
@@ -48,6 +49,12 @@ export type {
 export type ListConfigSort =
 	| ListSortSpec
 	| ((view: string, url: Pick<URLSearchParams, 'get' | 'getAll' | 'has'>) => ListSortSpec);
+
+/** The owner and team filters of a list's page, over the member field the route hands in. */
+export const ownerTeamFields = (component: Component<MemberFieldProps>): FilterBarField[] => [
+	{ key: 'owner', label: 'Owner', type: 'member', member: { component, multiple: true } },
+	{ key: 'team', label: 'Team', type: 'member', member: { component, multiple: false } }
+];
 
 /** The words of a key whose value is a person, member, staff or company id (CLAUDE.md rule 10). */
 const PERSON_WORDS = [
@@ -121,6 +128,14 @@ export interface ListConfig<
 	/** page-state filters: member keys (opaque, never in the URL) and typed text or phone */
 	page?: PageFiltersSchema<P>;
 	sort: ListConfigSort;
+	/** what a saved view of this list may keep (Go's registry); absent: sort and layout only */
+	saved?: {
+		url?: readonly string[];
+		/** a url key Go stores under another name: this list's key to Go's */
+		as?: Readonly<Record<string, string>>;
+		page?: readonly string[];
+		sort?: false;
+	};
 	/** the register layout's columns (the accounts lists): the layout switch shows when a list has them */
 	register?: RegisterColumn<R>[];
 }

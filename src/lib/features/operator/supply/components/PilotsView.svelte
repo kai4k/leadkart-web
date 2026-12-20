@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** The companies buying marketplace leads free, and how much of each allowance is gone. A name opens that company. */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { ListToolbar, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -52,6 +53,10 @@
 	];
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 {#snippet company(e: Entitlement)}
 	<Button
 		variant="link"
@@ -79,6 +84,7 @@
 			{#snippet list()}
 				<div class="flex flex-col gap-4 p-4" data-testid="pilots-view">
 					<ListToolbar
+						views={savedViews}
 						search={{
 							value: search.value,
 							onSearch: (q) => (search.value = q),

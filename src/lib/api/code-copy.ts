@@ -344,7 +344,21 @@ const CODES = [
 	'field_not_set',
 	'bill_has_settlements',
 	'bill_cancelled',
-	'invalid_bill'
+	'invalid_bill',
+	// saved views (Go 5bv) and bulk approve (5bs)
+	'unknown_list',
+	'invalid_name',
+	'invalid_visibility',
+	'invalid_payload',
+	'payload_too_large',
+	'too_many_views',
+	'view_name_taken',
+	'view_not_found',
+	'invalid_view_id',
+	'not_decider',
+	'too_many_approvals',
+	'invalid_approval_id',
+	'approval_not_found'
 ] as const;
 
 /**

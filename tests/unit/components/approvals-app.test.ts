@@ -17,7 +17,9 @@ const h = vi.hoisted(() => ({
 	goto: undefined as unknown as Mock,
 	orderAsked: [] as string[],
 	orderRequests: [] as unknown[],
-	emailRolesAsked: [] as string[]
+	emailRolesAsked: [] as string[],
+	params: [] as Array<() => unknown>,
+	bulk: undefined as unknown as Mock
 }));
 
 vi.mock('$app/state', async () => {
@@ -27,8 +29,17 @@ vi.mock('$app/state', async () => {
 	};
 });
 const approvalsQueries = vi.hoisted(() => ({
-	approvalsList: (getBox: () => string, getKind: () => string, enabled: () => boolean) => {
-		if (enabled()) h.orderAsked.push(`${getBox()}/${getKind()}`);
+	bulkApproveMutation: () => ({ mutateAsync: h.bulk }),
+	approvalsList: (
+		getBox: () => string,
+		getKind: () => string,
+		enabled: () => boolean,
+		getParams: () => unknown
+	) => {
+		if (enabled()) {
+			h.orderAsked.push(`${getBox()}/${getKind()}`);
+			h.params.push(getParams);
+		}
 		return {
 			get items() {
 				return h.orderRequests;
@@ -59,7 +70,11 @@ vi.mock('$app/navigation', async (importOriginal) => {
 	h.goto = vi.fn(() => Promise.resolve());
 	return { ...(await importOriginal<Record<string, unknown>>()), goto: h.goto };
 });
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../stubs/Empty.svelte')).default
+}));
 vi.mock('#lib/features/users/index.ts', () => ({
+	nameMemberFilters: () => {},
 	// the Administrator-tier rule for acting on a sign-in (identity.users.update, not below the tier, no impersonation)
 	createMemberPermissions: () => ({
 		get recoverAccounts() {
@@ -79,12 +94,10 @@ vi.mock('#lib/features/users/index.ts', () => ({
 }));
 vi.mock('#lib/features/permission-requests/index.ts', async () => {
 	const vm = await import('#lib/features/permission-requests/view-models.ts');
-	const config = await import('#lib/features/permission-requests/list-config.ts');
 	const Empty = (await import('../stubs/Empty.svelte')).default;
 	return {
 		PERMISSION_REQUEST_BOXES: vm.PERMISSION_REQUEST_BOXES,
 		permissionRequestRow: vm.permissionRequestRow,
-		permissionRequestFields: config.permissionRequestFields,
 		PermissionRequestDetail: Empty,
 		CreatePermissionRequestSheet: Empty,
 		permissionRequestDetailQuery: () => ({
@@ -92,10 +105,14 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 				return h.open;
 			}
 		}),
-		permissionRequestListParams: vm.permissionRequestListParams,
-		permissionRequestsList: (getParams: () => { role: string }) => {
+		permissionRequestsList: (
+			getRole: () => string,
+			enabled: () => boolean,
+			getParams: () => unknown
+		) => {
+			if (enabled()) h.params.push(getParams);
 			// the role the app asks Go for, read once as the list is made
-			h.asked.push(getParams().role);
+			h.asked.push(getRole());
 			return {
 				get items() {
 					return h.requests;
@@ -152,11 +169,12 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 	};
 });
 
+import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
 import ApprovalsApp from '#lib/features/approvals/components/ApprovalsApp.svelte';
-import { PERMISSION_REQUESTS_LIST } from '#lib/features/permission-requests/list-config.ts';
-import { MemberFilterField } from '#lib/features/users/member-filter.ts';
+import { PERMISSION_QUEUE_LIST } from '#lib/features/permission-requests/list-config.ts';
 import { createListState } from '#lib/hooks/index.ts';
-import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
+import { BulkApproveResponse } from '#lib/api/generated/contract/orders.ts';
+import { fake, fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
 const request = fakePermissionRequest({
@@ -181,6 +199,8 @@ beforeEach(() => {
 	h.orderAsked = [];
 	h.orderRequests = [];
 	h.emailRolesAsked = [];
+	h.params = [];
+	h.bulk = vi.fn();
 	h.goto?.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -195,10 +215,10 @@ const open = (props: {
 	kind?: 'permissions' | 'discounts' | 'write-offs' | 'email-changes';
 	id?: string;
 }) => {
-	const requestList = createListState(PERMISSION_REQUESTS_LIST, () => props.box);
+	const requestList = createListState(PERMISSION_QUEUE_LIST);
 	component = mount(ApprovalsApp, {
 		target,
-		props: { kind: 'permissions', requestList, memberField: MemberFilterField, ...props }
+		props: { kind: 'permissions', requestList, memberField: MemberFieldStub, ...props }
 	});
 	flushSync();
 };
@@ -383,5 +403,65 @@ describe('requesting', () => {
 		h.maySubmit = false;
 		open({ box: 'mine' });
 		expect(target.textContent).not.toContain('Request permission');
+	});
+});
+
+describe('oldest first and bulk approve (ADR 0089)', () => {
+	const ids = ['00000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000052'];
+	const two = () =>
+		ids.map((id, i) =>
+			fakeApproval({ id, kind: 'discount', state: 'pending', ref: `QT-000${i + 1}` })
+		);
+	const tick = () => {
+		for (const box of target.querySelectorAll<HTMLElement>('[role="checkbox"]')) box.click();
+		flushSync();
+	};
+	const press = (label: string) => {
+		const found = [...document.querySelectorAll('button')].find((b) => {
+			// the bulk bar's icon button is named with the count it acts on
+			const name = b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '';
+			return name === label || name.startsWith(`${label} (`);
+		});
+		expect(found, label).toBeTruthy();
+		found?.click();
+		flushSync();
+	};
+
+	it('the queue asks Go for its own default order: nothing but the box and kind', () => {
+		open({ box: 'queue', kind: 'discounts' });
+		expect(h.params.at(-1)?.()).toEqual({});
+	});
+
+	it('approves the ticked requests, lists each skipped one with why, and keeps it ticked', async () => {
+		h.orderRequests = two();
+		h.bulk.mockResolvedValue(
+			fake(BulkApproveResponse, {
+				approved: 1,
+				skipped: [{ approval_id: ids[1]!, code: 'not_pending' }]
+			})
+		);
+		open({ box: 'queue', kind: 'discounts' });
+		tick();
+		press('Approve selected');
+		press('Approve');
+		await vi.waitFor(() =>
+			expect(document.body.textContent).toContain('Already decided or withdrawn.')
+		);
+		expect(h.bulk).toHaveBeenCalledWith(expect.objectContaining({ ids, note: '' }));
+		expect(document.body.textContent).toContain('1 request approved, 1 skipped');
+		expect(document.body.textContent).toContain('QT-0002');
+		expect(
+			[...target.querySelectorAll('[role="checkbox"]')].map((c) => c.getAttribute('aria-checked'))
+		).toEqual(['false', 'true']);
+	});
+
+	it('nothing is ticked in one’s own box or in the permission queue', () => {
+		h.orderRequests = two();
+		open({ box: 'mine', kind: 'discounts' });
+		expect(target.querySelector('[role="checkbox"]')).toBeNull();
+		unmount(component!);
+		h.requests = [request];
+		open({ box: 'queue' });
+		expect(target.querySelector('[role="checkbox"]')).toBeNull();
 	});
 });

@@ -10,6 +10,7 @@ import { api, type CreatedId } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
+	type ListDepositSlipsParams,
 	chequeSchema,
 	createdIdSchema,
 	depositSlipSchema,
@@ -47,15 +48,13 @@ import {
 export async function listReceivables(
 	params: ListReceivablesParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<Page<ReceivableDto>> {
+): Promise<Page<ReceivableDto, { sort?: string }>> {
 	const { cursor, page_size, ...filters } = params;
-	return toPage(
-		await api.get('/v1/orders/receivables', listReceivablesResponseSchema, {
-			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
-			signal
-		}),
-		'items'
-	);
+	const res = await api.get('/v1/orders/receivables', listReceivablesResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 export const getReceivable = (invoiceId: string, signal?: AbortSignal): Promise<ReceivableDetail> =>
@@ -94,15 +93,13 @@ export const logReminder = (invoiceId: string, req: LogReminderBody) =>
 export async function listCheques(
 	params: ListChequesParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<Page<ChequeDto>> {
+): Promise<Page<ChequeDto, { sort?: string }>> {
 	const { cursor, page_size, ...filters } = params;
-	return toPage(
-		await api.get('/v1/orders/cheques', listChequesResponseSchema, {
-			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
-			signal
-		}),
-		'items'
-	);
+	const res = await api.get('/v1/orders/cheques', listChequesResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 export const getCheque = (id: string, signal?: AbortSignal): Promise<ChequeDto> =>
@@ -167,16 +164,15 @@ export async function listTokenOrders(
 // ── Deposit slips (accounts' own documents: `orders.cheques.reconcile`) ──
 
 export async function listDepositSlips(
-	params: CursorParams = {},
+	params: ListDepositSlipsParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<Page<DepositSlipDto>> {
-	return toPage(
-		await api.get('/v1/orders/deposit-slips', listDepositSlipsResponseSchema, {
-			query: cursorQuery(params),
-			signal
-		}),
-		'items'
-	);
+): Promise<Page<DepositSlipDto, { sort?: string }>> {
+	const { cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/orders/deposit-slips', listDepositSlipsResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 export const getDepositSlip = (id: string, signal?: AbortSignal): Promise<DepositSlipDto> =>

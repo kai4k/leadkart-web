@@ -9,6 +9,12 @@ export const SEARCH_MAX = 100;
 
 const characters = (text: string) => [...text.trim()].length;
 
+/** A document number as typed: one word holding a digit (Go caps the number it matches). */
+export function documentNumber(typed: string): string | undefined {
+	const text = typed.trim();
+	return /^(?=.*\d)[A-Za-z0-9/-]{1,16}$/.test(text) ? text : undefined;
+}
+
 /** May this text be asked: 2 (or `min`) to 100 characters, trimmed. */
 export function searchReady(typed: string, min = SEARCH_MIN): boolean {
 	const n = characters(typed);

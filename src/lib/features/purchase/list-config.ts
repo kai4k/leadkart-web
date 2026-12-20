@@ -75,6 +75,7 @@ export const SUPPLIER_PAYMENTS_LIST: ListConfig<PaymentUrlFilters> = {
 	fields: supplierPaymentFields(),
 	url: URL_FILTERS,
 	accept: { ...filterAccept(supplierPaymentFields()), supplier_id: isUuid },
+	saved: { url: ['status', 'method', 'paid_from', 'paid_to', 'supplier_id'] },
 	sort: PAYMENT_SORT
 };
 

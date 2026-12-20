@@ -6,6 +6,7 @@
 	 * person who may do it; a section with a summary (Payables, Job work) shows it in the record pane until a record is
 	 * opened. How a section's list and record work is its entry in `sections.ts`; this component is the frame over them.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -180,6 +181,12 @@
 	}
 </script>
 
+{#snippet savedViews()}
+	{#if listState}
+		<SavedViewsMenu list={listState} />
+	{/if}
+{/snippet}
+
 <svelte:head><title>{meta.label} · Purchase · LeadKart</title></svelte:head>
 <PageHeader title="Purchase" />
 
@@ -258,6 +265,7 @@
 					{#snippet toolbar()}
 						{#if searchable || filterDefs.length > 0}
 							<ListToolbar
+								views={savedViews}
 								search={searchable
 									? {
 											value: search.value,

@@ -7,6 +7,7 @@
 	 * bar, so they are page state (the members with named chips). The page owns the list's state (`createListState`, its
 	 * snapshot brings Back's search and members back).
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import type { Component, Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -239,6 +240,10 @@
 	});
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <svelte:head><title>Leads · LeadKart</title></svelte:head>
 <PageHeader title={offered.find((v) => v.id === view)?.label ?? 'Leads'} />
 
@@ -301,6 +306,7 @@
 					{/snippet}
 					{#snippet toolbar()}
 						<ListToolbar
+							views={savedViews}
 							search={{
 								value: search.value,
 								onSearch: (q) => (search.value = q),

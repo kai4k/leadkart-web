@@ -12,7 +12,7 @@ import { businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
-import { serverSearchText } from '#lib/utils/search-text.ts';
+import { documentNumber, serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { ORDER_STATE_LABEL as SHARED_ORDER_STATE_LABEL } from '#lib/utils/wire-labels.ts';
 import {
@@ -544,14 +544,6 @@ export const isOpenQuotation = (q: Pick<QuotationDto, 'state'>): boolean => q.st
 
 // ── The list query ──────────────────────────────────────────────────
 
-/** What a list filter bar holds (strings from the URL) and the customer a link narrowed it to. */
-export interface RecordFilterValues {
-	status?: string;
-	placed_from?: string;
-	placed_to?: string;
-	stock?: string;
-}
-
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const day = (v: string | undefined) => (v && DAY.test(v) ? v : undefined);
@@ -560,45 +552,101 @@ const day = (v: string | undefined) => (v && DAY.test(v) ? v : undefined);
 export const customerLink = (raw: string | null | undefined): string | undefined =>
 	raw && isUuid(raw) ? raw : undefined;
 
+/** What the URL holds for either list; a range is its two ends (amounts in paise). */
+export type RecordUrlFilters = {
+	status?: string[];
+	placed_from?: string;
+	placed_to?: string;
+	amount_min?: string;
+	amount_max?: string;
+	stock?: string;
+	invoiced?: string;
+	dispatched?: string;
+	needs_approval?: string;
+};
+
+/** The owners and the team: page state, never in the URL. */
+export type RecordPageFilters = {
+	owner?: string[];
+	team?: string;
+};
+
+const searchParams = (typed: string) => {
+	const number = documentNumber(typed);
+	return number ? { number } : { customer: serverSearchText(typed, CUSTOMER_SEARCH_MIN) };
+};
+
+const paise = (v?: string): number | undefined => (v && /^\d+$/.test(v) ? Number(v) : undefined);
+
+const flag = (v?: string): boolean | undefined =>
+	v === 'true' ? true : v === 'false' ? false : undefined;
+
+/** The URL's states that are states of the list, or none. */
+function states<T>(values: string[] | undefined, schema: { safeParse(v: string): { data?: T } }) {
+	const known = (values ?? []).flatMap((v) => schema.safeParse(v).data ?? []);
+	return known.length ? known : undefined;
+}
+
 /**
- * What both lists send besides the state. A value Go would answer with a 400 is read as absent (a hand-edited link):
- * a customer link that is no id, a day that is no day, a range that ends before it starts. Go's placed days are UTC
- * days (openapi), so a day picked in India starts at 05:30 local time. The customer name typed is asked only once
+ * What both lists send besides their own filters. A value Go would answer with a 400 is read as absent (a hand-edited
+ * link): a customer link that is no id, a day that is no day, a range that ends before it starts. Go's placed days are
+ * UTC days (openapi), so a day picked in India starts at 05:30 local time. The customer name typed is asked only once
  * it meets Go's customer-search rule (`CUSTOMER_SEARCH_MIN`, the shared `serverSearchText`).
  */
-function recordParams(f: RecordFilterValues, customerLeadId?: string, typed = '') {
+function recordParams(
+	f: RecordUrlFilters,
+	customerLeadId?: string,
+	typed = '',
+	{ owner, team }: RecordPageFilters = {},
+	sort?: string
+) {
 	let placed_from = day(f.placed_from);
 	let placed_to = day(f.placed_to);
 	if (placed_from && placed_to && placed_from > placed_to) placed_from = placed_to = undefined;
+	let amount_min = paise(f.amount_min);
+	let amount_max = paise(f.amount_max);
+	if (amount_min !== undefined && amount_max !== undefined && amount_min > amount_max)
+		amount_min = amount_max = undefined;
 	return {
 		customer_lead_id: customerLink(customerLeadId),
-		customer: serverSearchText(typed, CUSTOMER_SEARCH_MIN),
+		...searchParams(typed),
 		placed_from,
-		placed_to
+		placed_to,
+		amount_min,
+		amount_max,
+		owner: owner?.length ? owner : undefined,
+		team: team || undefined,
+		sort
 	};
 }
 
-/** The Go query of the orders list: its URL filters, a customer link, and the customer name typed (page state). */
 export function orderListParams(
-	f: RecordFilterValues,
+	f: RecordUrlFilters,
 	customerLeadId?: string,
-	typed?: string
+	typed?: string,
+	page?: RecordPageFilters,
+	sort?: string
 ): ListOrdersParams {
 	return clean({
-		status: orderStateSchema.safeParse(f.status).data,
+		status: states(f.status, orderStateSchema),
 		stock: f.stock === 'short' ? ('short' as const) : undefined,
-		...recordParams(f, customerLeadId, typed)
+		invoiced: flag(f.invoiced),
+		dispatched: flag(f.dispatched),
+		...recordParams(f, customerLeadId, typed, page, sort)
 	});
 }
 
 export function quotationListParams(
-	f: RecordFilterValues,
+	f: RecordUrlFilters,
 	customerLeadId?: string,
-	typed?: string
+	typed?: string,
+	page?: RecordPageFilters,
+	sort?: string
 ): ListQuotationsParams {
 	return clean({
-		status: quotationStateSchema.safeParse(f.status).data,
-		...recordParams(f, customerLeadId, typed)
+		status: states(f.status, quotationStateSchema),
+		needs_approval: flag(f.needs_approval),
+		...recordParams(f, customerLeadId, typed, page, sort)
 	});
 }
 

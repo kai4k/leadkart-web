@@ -39,3 +39,23 @@ describe('list query refusals', () => {
 		expect(goCodeKey('invalid_x_between')).toBeUndefined();
 	});
 });
+
+describe('saved view and bulk approve refusals', () => {
+	it.each([
+		'unknown_list',
+		'invalid_name',
+		'invalid_visibility',
+		'invalid_payload',
+		'payload_too_large',
+		'too_many_views',
+		'view_name_taken',
+		'view_not_found',
+		'invalid_view_id',
+		'not_decider',
+		'too_many_approvals',
+		'invalid_approval_id',
+		'approval_not_found'
+	])('%s has its own line', (code) => {
+		expect(codeCopy(code)?.trim()).toBeTruthy();
+	});
+});

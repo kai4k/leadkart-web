@@ -140,7 +140,7 @@ export const queriesDouble = {
 	}),
 	receivablesList: listOf('receivables'),
 	chequesList: listOf('cheques'),
-	depositSlipsList: (enabled: () => boolean = () => true) => listOf('slips')(undefined, enabled),
+	depositSlipsList: listOf('slips'),
 	/** the Orders hook the Customers section reads (`orders/index.ts`), answered from the same state */
 	/** the Credit hook the Receipts section reads (`credit/index.ts`), answered from the same state */
 	receiptsList: (getParams?: () => unknown, enabled: () => boolean = () => true) =>

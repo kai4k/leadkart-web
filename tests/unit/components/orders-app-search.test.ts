@@ -58,11 +58,16 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 	const { ACTION, P } = await import('#lib/features/auth/permissions.ts');
 	return { ACTION, P, session: { canAny: () => true, can: () => true } };
 });
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../stubs/Empty.svelte')).default
+}));
+vi.mock('#lib/features/users/index.ts', () => ({ nameMemberFilters: () => {} }));
 for (const c of ['OrderDetail', 'QuotationDetail', 'QuotationFormSheet'])
 	vi.doMock(`#lib/features/orders/components/${c}.svelte`, async () => ({
 		default: (await import('../stubs/Empty.svelte')).default
 	}));
 
+const { default: MemberFieldStub } = await import('../stubs/MemberFieldStub.svelte');
 const { default: OrdersApp } = await import('#lib/features/orders/components/OrdersApp.svelte');
 
 let target: HTMLElement;
@@ -78,7 +83,7 @@ afterEach(() => {
 });
 
 function open(kind: 'orders' | 'quotations') {
-	component = mount(OrdersApp, { target, props: { kind } });
+	component = mount(OrdersApp, { target, props: { kind, memberField: MemberFieldStub } });
 	flushSync();
 }
 function search(text: string) {
@@ -105,6 +110,13 @@ describe('the customer search', () => {
 		open('quotations');
 		search('  Gup ');
 		expect(sent('quotations').customer).toBe('Gup');
+	});
+
+	it('sends a document number as `number`, never also as a name', () => {
+		open('orders');
+		search('SO-1042');
+		expect(sent('orders')).toMatchObject({ number: 'SO-1042' });
+		expect(sent('orders')).not.toHaveProperty('customer');
 	});
 
 	it('does not send a customer link that is no id', () => {

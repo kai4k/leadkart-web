@@ -5,6 +5,7 @@
 	 * URL, the typed search is page state (the page owns the list state; its snapshot brings the search back on Back). The
 	 * allowance banner sits above the cards: what the pilot gives, or why buying is closed today.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -112,6 +113,10 @@
 	}
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
 	{#snippet nav()}<SectionNav items={views} label={MARKET_NAV_LABEL} />{/snippet}
 
@@ -156,6 +161,7 @@
 			{#snippet toolbar()}
 				<AllowanceBanner wallet={walletView} {block} />
 				<ListToolbar
+					views={savedViews}
 					search={{
 						value: search.value,
 						onSearch: (q) => (search.value = q),

@@ -3,6 +3,7 @@
  * as GET returns it (200), or 204 (`null`) when the caller may not read it (ADR 0074); create answers
  * 201 with the request or its id, or 204.
  */
+import type { RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import {
@@ -20,34 +21,25 @@ import {
 	type CreatePermissionRequestResponse,
 	type PermissionRequestDto
 } from './schemas';
-import type { PermissionRequestListParams } from './types';
-
-export type { PermissionRequestListParams };
 
 export type ListRole = 'requester' | 'approver';
 
-export interface ListParams extends CursorParams, PermissionRequestListParams {}
+export interface ListParams extends CursorParams, RequestListParams {
+	role?: ListRole;
+}
 
 export async function listPermissionRequests(
 	params: ListParams = {},
 	signal?: AbortSignal,
 	via?: LoadTransport
-): Promise<Page<PermissionRequestDto>> {
-	return toPage(
-		await api.get('/v1/permission-requests', listPermissionRequestsResponseSchema, {
-			query: {
-				role: params.role,
-				sort: params.sort,
-				requester: params.requester,
-				created_from: params.created_from,
-				created_to: params.created_to,
-				...cursorQuery(params)
-			},
-			signal,
-			via
-		}),
-		'requests'
-	);
+): Promise<Page<PermissionRequestDto> & { meta: { sort?: string } }> {
+	const { cursor, page_size, ...query } = params;
+	const res = await api.get('/v1/permission-requests', listPermissionRequestsResponseSchema, {
+		query: { ...query, ...cursorQuery({ cursor, page_size }) },
+		signal,
+		via
+	});
+	return { ...toPage(res, 'requests'), meta: { sort: res.sort } };
 }
 
 /** Pages the approver queue may span before the search gives up (100 requests a page). */
