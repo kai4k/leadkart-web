@@ -16,7 +16,7 @@ describe('permission requests list', () => {
 
 	it('the requester is a page filter, never a URL one', () => {
 		expect(Object.keys(PERMISSION_REQUESTS_LIST.url)).toEqual(['created_from', 'created_to']);
-		expect(PERMISSION_REQUESTS_LIST.page?.requester.member).toBe(true);
+		expect(PERMISSION_REQUESTS_LIST.page?.requester?.member).toBe(true);
 	});
 
 	it('sends the queue its sort and filters, at most 25 requesters', () => {

@@ -3,10 +3,14 @@
  * screen. Only the approver's box filters and re-orders (Go refuses both on the caller's own requests): the days are in
  * the URL, the requester is a page filter (a member id never goes into the address bar).
  */
-import { filterAccept, type FilterBarField } from '#lib/components/data/FilterBar.svelte';
+import {
+	filterAccept,
+	type FilterBarField,
+	type MemberFieldProps
+} from '#lib/components/data/FilterBar.svelte';
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
 import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
-import { MemberFilterField } from '#lib/features/users/member-filter.ts';
+import type { Component } from 'svelte';
 import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import type {
 	PermissionRequestBox,
@@ -15,16 +19,23 @@ import type {
 } from './view-models';
 
 const FIELDS: FilterBarField[] = [
+	{ key: 'created', label: 'Asked on', type: 'date-range', presets: DAY_PRESETS }
+];
+
+/** The bar's fields, the requester first: the member field is handed in by the route (a feature never imports another). */
+export const permissionRequestFields = (
+	memberField: Component<MemberFieldProps>
+): FilterBarField[] => [
 	{
 		key: 'requester',
 		label: 'Requester',
 		type: 'member',
-		member: { component: MemberFilterField, multiple: true }
+		member: { component: memberField, multiple: true }
 	},
-	{ key: 'created', label: 'Asked on', type: 'date-range', presets: DAY_PRESETS }
+	...FIELDS
 ];
 
-const URL_FILTERS: UrlFiltersSchema<PermissionRequestUrlFilters> = {
+export const PERMISSION_REQUEST_URL_FILTERS: UrlFiltersSchema<PermissionRequestUrlFilters> = {
 	created_from: { type: 'string', label: 'Asked from' },
 	created_to: { type: 'string', label: 'Asked to' }
 };
@@ -48,7 +59,7 @@ export const PERMISSION_REQUESTS_LIST: ListConfig<
 > = {
 	key: 'identity.permission_requests',
 	fields: FIELDS,
-	url: URL_FILTERS,
+	url: PERMISSION_REQUEST_URL_FILTERS,
 	accept: filterAccept(FIELDS),
 	page: { requester: { type: 'string[]', label: 'Requester', member: true } },
 	sort: (view) => permissionRequestSort(view as PermissionRequestBox)

@@ -79,10 +79,12 @@ vi.mock('#lib/features/users/index.ts', () => ({
 }));
 vi.mock('#lib/features/permission-requests/index.ts', async () => {
 	const vm = await import('#lib/features/permission-requests/view-models.ts');
+	const config = await import('#lib/features/permission-requests/list-config.ts');
 	const Empty = (await import('../stubs/Empty.svelte')).default;
 	return {
 		PERMISSION_REQUEST_BOXES: vm.PERMISSION_REQUEST_BOXES,
 		permissionRequestRow: vm.permissionRequestRow,
+		permissionRequestFields: config.permissionRequestFields,
 		PermissionRequestDetail: Empty,
 		CreatePermissionRequestSheet: Empty,
 		permissionRequestDetailQuery: () => ({
@@ -152,6 +154,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 
 import ApprovalsApp from '#lib/features/approvals/components/ApprovalsApp.svelte';
 import { PERMISSION_REQUESTS_LIST } from '#lib/features/permission-requests/list-config.ts';
+import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 import { createListState } from '#lib/hooks/index.ts';
 import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
@@ -195,7 +198,7 @@ const open = (props: {
 	const requestList = createListState(PERMISSION_REQUESTS_LIST, () => props.box);
 	component = mount(ApprovalsApp, {
 		target,
-		props: { kind: 'permissions', requestList, ...props }
+		props: { kind: 'permissions', requestList, memberField: MemberFilterField, ...props }
 	});
 	flushSync();
 };

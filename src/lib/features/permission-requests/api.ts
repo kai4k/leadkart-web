@@ -20,19 +20,11 @@ import {
 	type CreatePermissionRequestResponse,
 	type PermissionRequestDto
 } from './schemas';
+import type { PermissionRequestListParams } from './types';
+
+export type { PermissionRequestListParams };
 
 export type ListRole = 'requester' | 'approver';
-
-/** A box's read without its page: `sort` and the filters are the approver queue's only (§5bs). */
-export interface PermissionRequestListParams {
-	role?: ListRole;
-	sort?: string;
-	/** membership ids */
-	requester?: string[];
-	/** business days, inclusive */
-	created_from?: string;
-	created_to?: string;
-}
 
 export interface ListParams extends CursorParams, PermissionRequestListParams {}
 

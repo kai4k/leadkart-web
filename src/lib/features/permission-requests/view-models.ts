@@ -3,7 +3,7 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
-import type { PermissionRequestListParams } from './api';
+import type { PermissionRequestListParams } from './types';
 import type { PermissionRequestDto, PermissionRequestState } from './schemas';
 
 export const permissionRequestState = defineStatusMap<PermissionRequestState>({

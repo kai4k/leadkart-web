@@ -8,6 +8,7 @@
 	 * to someone who may decide it, so a request outside the caller's reach is the not-found state; what may be decided
 	 * is Go's answer. One list pane serves every kind: each kind brings its list and its row view-model.
 	 */
+	import type { Component } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -18,6 +19,7 @@
 		StatusListRow,
 		type StatusRow
 	} from '#lib/components/data/index.ts';
+	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
@@ -41,6 +43,7 @@
 		CreatePermissionRequestSheet,
 		PermissionRequestDetail,
 		permissionRequestDetailQuery,
+		permissionRequestFields,
 		permissionRequestListParams,
 		permissionRequestRow,
 		permissionRequestsList,
@@ -72,8 +75,10 @@
 		id?: string;
 		/** the permission queue's filters and order, owned by the page (its snapshot) */
 		requestList: ListState<PermissionRequestUrlFilters, PermissionRequestPageFilters>;
+		/** the requester filter's field, handed in by the route (`features/users`) */
+		memberField: Component<MemberFieldProps>;
 	};
-	let { box, kind, id, requestList }: Props = $props();
+	let { box, kind, id, requestList, memberField }: Props = $props();
 
 	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]' as const;
 	const isPermissions = $derived(kind === 'permissions');
@@ -281,7 +286,7 @@
 
 {#snippet queueToolbar()}
 	<ListToolbar
-		fields={requestList.config.fields}
+		fields={permissionRequestFields(memberField)}
 		urlFilters={requestList.filters}
 		pageFilters={requestList.page}
 		sort={requestList.sort}
