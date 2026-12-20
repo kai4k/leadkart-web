@@ -238,9 +238,37 @@ test.describe('Purchase writes', () => {
 		});
 	});
 
-	test('a bill is entered from a receipt, with its lines and the supplier invoice', async ({
-		page
-	}) => {
+	// NumberInput marks text it cannot read after the form has seen the key or the focus leave: only a browser shows it
+	for (const key of ['Tab', 'Enter']) {
+		test(`totals are out of date when ${key} leaves a number that cannot be read`, async ({
+			page
+		}) => {
+			const sheet = await openBill(page);
+			const totals = sheet.getByTestId('bill-preview');
+			await expect(totals).toContainText('1,475.00');
+			const tcs = sheet.getByRole('spinbutton', { name: 'TCS' });
+			await tcs.fill('7x');
+			await tcs.press(key);
+			await expect(tcs).toHaveAttribute('data-unreadable', 'true');
+			await expect(totals).toContainText('Out of date');
+		});
+	}
+
+	test('the stepper on an unreadable number makes the totals current again', async ({ page }) => {
+		const sheet = await openBill(page);
+		const totals = sheet.getByTestId('bill-preview');
+		await expect(totals).toContainText('1,475.00');
+		const tcs = sheet.getByRole('spinbutton', { name: 'TCS' });
+		await tcs.fill('7x');
+		await sheet.getByLabel("Supplier's invoice number").click();
+		await expect(totals).toContainText('Out of date');
+		await tcs.locator('../..').getByRole('button', { name: 'Increment' }).click();
+		await expect(tcs).not.toHaveAttribute('data-unreadable', 'true');
+		await expect(sheet).not.toContainText('Out of date');
+	});
+
+	/** The bill's mocks, and the sheet opened on the receipt. */
+	async function openBill(page: Page) {
 		await registerMocks([
 			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: listOf(receipt) },
 			{ method: 'GET', path: `${P}/goods-receipts/${GRN_ID}`, status: 200, body: receipt },
@@ -322,6 +350,13 @@ test.describe('Purchase writes', () => {
 			.getByRole('button', { name: 'Enter the bill' })
 			.click();
 		const sheet = page.getByRole('dialog', { name: 'Enter supplier bill' });
+		return sheet;
+	}
+
+	test('a bill is entered from a receipt, with its lines and the supplier invoice', async ({
+		page
+	}) => {
+		const sheet = await openBill(page);
 		await sheet.getByLabel("Supplier's invoice number").fill('INV-77');
 		// the total printed on the invoice (5g review fixes): Go checks the lines against it
 		await sheet.getByLabel('Invoice total').fill('1475');

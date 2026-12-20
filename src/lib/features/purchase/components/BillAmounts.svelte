@@ -3,7 +3,6 @@
 	 * The figures of a bill being entered: its lines, charges and TCS, and what Go works them out to while they are typed.
 	 * No money is worked out here: every amount shown is Go's answer.
 	 */
-	import { tick } from 'svelte';
 	import type { z } from 'zod';
 	import { ApiError, MissingFieldError, ValidationError, describeError } from '#lib/api/errors.ts';
 	import { describeMissing } from '#lib/components/feedback/missing-field-copy.ts';
@@ -41,7 +40,9 @@
 	/** a number field commits when left: while one is typed in, or holds no number, the answer is not for what is shown */
 	let typing = $state(false);
 	let unreadable = $state(false);
-	const outdated = $derived(preview.stale || Boolean(failure) || typing || unreadable);
+	const outdated = $derived(
+		preview.stale || preview.pending || Boolean(failure) || typing || unreadable
+	);
 	/** the printed total is further from Go's figure than it allows: said before the save refuses it */
 	const apart = $derived(!outdated && amounts?.invoice_total_within_tolerance === false);
 	const leftOut = $derived(billLeftOutText(values));
@@ -55,30 +56,36 @@
 			: describeError(failure);
 	});
 
-	/** watches the number fields of the whole sheet (the invoice total is outside this component) */
+	// typing is heard from the events; the unreadable mark is watched itself: NumberInput sets it after the form has
+	// seen the key or the focus leave, and the stepper or a removed line takes it away with no event of the field
 	function watchTyping(node: HTMLElement) {
 		const form = node.closest('form');
 		if (!form) return;
 		let field: Element | null = null;
-		const check = async () => {
-			// after the field has committed and said whether it could read the text
-			await tick();
+		const marks = () => {
 			if (field && !field.isConnected) field = null;
 			typing = field !== null;
 			unreadable = form.querySelector('[data-unreadable]') !== null;
 		};
 		const on = (e: Event) => {
 			const target = e.target as Element;
-			const number = target.matches('input[role="spinbutton"]');
-			if (e.type === 'input' && number) field = target;
+			if (e.type === 'input' && target.matches('input[role="spinbutton"]')) field = target;
 			else if (e.type === 'blur' && target === field) field = null;
 			else if (e.type === 'keydown' && (e as KeyboardEvent).key === 'Enter') field = null;
-			else if (e.type !== 'click') return;
-			void check();
+			else return;
+			marks();
 		};
-		const types = ['input', 'blur', 'keydown', 'click'];
+		const types = ['input', 'blur', 'keydown'];
 		for (const type of types) form.addEventListener(type, on, true);
+		const observer = new MutationObserver(marks);
+		observer.observe(form, {
+			subtree: true,
+			childList: true,
+			attributeFilter: ['data-unreadable']
+		});
+		marks();
 		return () => {
+			observer.disconnect();
 			for (const type of types) form.removeEventListener(type, on, true);
 		};
 	}
@@ -189,14 +196,14 @@
 				Working out the totals…
 			{:else if typing || unreadable}
 				Out of date: the totals do not include what is being typed.
-			{:else if preview.stale}
+			{:else if preview.stale || preview.pending}
 				Out of date: the totals are being worked out again.
 			{:else if apart}
 				The lines and GST come to {formatMoney(amounts.computed_total_paise)}. The total printed on
 				the invoice must be within {formatMoney(amounts.invoice_total_tolerance_paise)} of that.
 			{/if}
 		</p>
-		{#if failure && !refused}
+		{#if failure && (!refused || failure instanceof MissingFieldError)}
 			<Button variant="secondary" size="sm" class="self-start" onclick={preview.retry}>
 				Try again
 			</Button>

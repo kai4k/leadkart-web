@@ -431,14 +431,18 @@ export const downloadItc04 = (
 // ── Writes ──────────────────────────────────────────────────────────
 
 /** A create: the answer is `{ id, number, warnings }`, so the lists and what carries its figures are re-read. */
+const billPreviewRoot = [...queryRoots.purchase, 'bill-preview'] as const;
+
 function creating<V>(
 	kind: DocKind,
 	fn: (vars: V) => Promise<Created | null>,
-	successToast: (created: Created | null) => string
+	successToast: (created: Created | null) => string,
+	invalidateOnError?: () => readonly QueryKey[]
 ) {
 	return createResourceMutation({
 		fn,
 		invalidate: () => touches(kind),
+		invalidateOnError,
 		// a warning from Go (cash over the day's limit, stock too near expiry) is said with the success: the record is saved
 		successToast: (_v, created) =>
 			[successToast(created), ...(created?.warnings ?? []).map((w) => WARNING_COPY[w] ?? '')]
@@ -556,7 +560,8 @@ export const retryReceiptMutation = () =>
 	changing('receipt', (v: { id: string }) => api.retryReceipt(v.id), 'Sent again', {
 		rereadOnError: true
 	});
-export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
+export const postBillMutation = () =>
+	creating('bill', api.postBill, named('Bill'), () => [billPreviewRoot]); // a refused save: read the figures again
 export const cancelBillMutation = () =>
 	changing(
 		'bill',
@@ -620,7 +625,7 @@ export function billPreviewQuery(
 	return createQuery(() => {
 		const body = getBody();
 		return {
-			queryKey: [...queryRoots.purchase, 'bill-preview', body],
+			queryKey: [...billPreviewRoot, body],
 			// no body: nothing to ask yet
 			queryFn: body
 				? async ({ signal }: { signal: AbortSignal }) => ({

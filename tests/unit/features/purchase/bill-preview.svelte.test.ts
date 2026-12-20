@@ -17,6 +17,14 @@ vi.mock('#lib/features/purchase/api', async (importOriginal) => ({
 	...gw
 }));
 
+// the mutation's options as declared, to run its failure on the same client
+vi.mock('#lib/api/mutations.ts', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	createResourceMutation: (options: unknown) => options
+}));
+
+import { resourceMutationOptions } from '#lib/api/mutations.ts';
+import { postBillMutation } from '#lib/features/purchase/queries.ts';
 import { createBillPreview } from '#lib/features/purchase/bill-preview.svelte.ts';
 import type { BillPreviewBody } from '#lib/features/purchase/schemas.ts';
 
@@ -69,6 +77,7 @@ function start() {
 	flushSync();
 	return {
 		preview,
+		client,
 		async type(next: BillPreviewBody | undefined, wait = 400) {
 			state.body = next;
 			flushSync();
@@ -138,6 +147,17 @@ describe('createBillPreview', () => {
 		await settle();
 		expect(p.preview.failure).toBeUndefined();
 		expect(p.preview.amounts).toMatchObject({ total_paise: 100 });
+	});
+
+	it('reads the figures again after a refused save', async () => {
+		const p = start();
+		await p.type(body(1));
+		asks[0]!.answer(100);
+		await settle();
+		const save = resourceMutationOptions(p.client, postBillMutation() as never);
+		void save.onError(new NetworkError(new Error('refused')), {} as never);
+		await settle();
+		expect(asks).toHaveLength(2);
 	});
 
 	it('drops the totals when the lines are gone', async () => {

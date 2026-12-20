@@ -132,7 +132,7 @@ describe('BillAmounts', () => {
 		expect(lineText()).toContain(`Out of date: ${LINE_TEXT}`);
 	});
 
-	it('marks both while a number is typed but not committed, and while it cannot be read', async () => {
+	it('marks both while a number is typed but not committed', async () => {
 		await open();
 		const qty = fieldByLabel(lineRows('bill-lines')[0]!, 'Quantity billed');
 		qty.value = '7';
@@ -140,19 +140,45 @@ describe('BillAmounts', () => {
 		await wait(10);
 		expect(block()).toContain('Out of date');
 		expect(lineText()).toContain('Out of date');
-
-		qty.value = '7x';
-		qty.dispatchEvent(new Event('input', { bubbles: true }));
-		qty.dispatchEvent(new FocusEvent('blur'));
-		await wait();
-		expect(qty.getAttribute('data-unreadable')).toBe('true');
-		expect(block()).toContain('Out of date');
-
-		qty.value = '100';
-		qty.dispatchEvent(new Event('input', { bubbles: true }));
 		qty.dispatchEvent(new FocusEvent('blur'));
 		await wait();
 		expect(document.body.textContent).not.toContain('Out of date');
+	});
+
+	// a real Tab, Enter or stepper click marks the field after the form's listeners have run: the mark itself is watched
+	it('follows the unreadable mark itself, with no event beside it', async () => {
+		await open();
+		const qty = fieldByLabel(lineRows('bill-lines')[0]!, 'Quantity billed');
+		qty.setAttribute('data-unreadable', 'true');
+		await wait(10);
+		expect(block()).toContain('Out of date');
+		expect(lineText()).toContain('Out of date');
+		qty.removeAttribute('data-unreadable');
+		await wait(10);
+		expect(document.body.textContent).not.toContain('Out of date');
+	});
+
+	it('marks what is shown while the same figures are read again', async () => {
+		await open();
+		h.previewBill.mockReturnValue(new Promise(() => {}));
+		void (h.client as QueryClient).invalidateQueries();
+		await wait(10);
+		expect(block()).toContain('Out of date');
+	});
+
+	it('offers to ask again when Go misses a field of a record, which is set elsewhere', async () => {
+		h.previewBill.mockRejectedValue(
+			refusal(422, {
+				error: 'missing_field',
+				missing: { kind: 'company', record_id: 'c', field: 'gstin', action: 'purchasing' }
+			})
+		);
+		await open();
+		expect(block()).toContain('These figures cannot be totalled yet.');
+		h.previewBill.mockResolvedValue(answer());
+		button(document.body, 'Try again')!.click();
+		await wait();
+		expect(block()).toContain('1,456.00');
 	});
 
 	it("says Go's reason when it refuses the figures, on the TCS field too, with no retry", async () => {
