@@ -8,6 +8,7 @@
 	 * or the hand-off from "record a payment" / "Pay by cheque" opens the same sheet for a customer and an invoice
 	 * (carried in the page's state, never the address).
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -163,11 +164,16 @@
 	const selection = createPaneSelection('payment', { id: () => id, path: openPath });
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={receiptList} />
+{/snippet}
+
 <svelte:head><title>{title} · Payments · LeadKart</title></svelte:head>
 <PageHeader title="Payments" />
 
 {#snippet receiptsToolbar()}
 	<ListToolbar
+		views={savedViews}
 		search={{
 			value: receiptList.search.value,
 			onSearch: (q) => (receiptList.search.value = q),

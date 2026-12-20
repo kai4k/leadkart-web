@@ -97,6 +97,9 @@ export const BATCHES_LIST: ListConfig<
 	fields: BATCH_FIELDS,
 	url: BATCH_URL,
 	accept: { ...filterAccept(BATCH_FIELDS), maker: goText(100), product_id: isUuid },
+	saved: {
+		url: ['product_id', 'status', 'has_stock', 'expiring_within_days', 'expiry_from', 'expiry_to']
+	},
 	sort: BATCH_SORT,
 	register: BATCH_COLUMNS
 };
@@ -154,6 +157,7 @@ export const MOVEMENTS_LIST: ListConfig<
 	fields: MOVEMENT_FIELDS,
 	url: MOVEMENT_URL,
 	accept: { ...filterAccept(MOVEMENT_FIELDS), product_id: isUuid, batch_id: isUuid },
+	saved: { url: ['type', 'product_id', 'batch_id', 'occurred_from', 'occurred_to'] },
 	sort: MOVEMENT_SORT,
 	register: movementColumns(() => '—')
 };

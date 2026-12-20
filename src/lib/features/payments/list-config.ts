@@ -63,5 +63,8 @@ export const RECEIPTS_LIST: ListConfig<ReceiptUrlFilters> = {
 	fields: RECEIPT_FILTER_FIELDS,
 	url: RECEIPT_URL_FILTERS,
 	accept: filterAccept(RECEIPT_FILTER_FIELDS),
+	saved: {
+		url: ['status', 'method', 'received_from', 'received_to']
+	},
 	sort: RECEIPT_SORT
 };

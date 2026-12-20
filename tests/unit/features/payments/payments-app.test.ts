@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { flushSync, mount, unmount } from 'svelte';
 
 const held = vi.hoisted(() => ({ set: new Set<string>(), goto: undefined as unknown as Mock }));
+vi.mock('#lib/features/saved-views/index.ts', async () => ({
+	SavedViewsMenu: (await import('../../stubs/Empty.svelte')).default
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../../helpers/reactive-page.svelte.ts');
 	return { page: createReactiveUrlPage(new URL('http://localhost/payments/due')) };

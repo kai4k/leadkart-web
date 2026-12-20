@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import {
+	applyPlan,
+	buildPayload,
+	groupViews,
+	isBareUrl
+} from '../../../../src/lib/features/saved-views/view-models.ts';
+import type { SavedView, ViewTarget } from '../../../../src/lib/features/saved-views/schemas.ts';
+
+const ID = '0190b3f4-1111-7222-8333-944455556666';
+
+function target(over: Partial<ViewTarget> = {}): ViewTarget {
+	return {
+		saved: { url: ['status', 'placed_from', 'number'], page: ['owner', 'team'] },
+		url: { status: ['confirmed'], placed_from: undefined, number: '', secret: 'typed' },
+		urlSchema: {
+			status: { type: 'string[]' },
+			placed_from: { type: 'string' },
+			number: { type: 'string' },
+			secret: { type: 'string' }
+		},
+		page: { owner: [ID], team: ID, customer: 'Asha' },
+		pageSchema: { owner: { type: 'string[]' }, team: { type: 'string' } },
+		sort: 'amount:desc',
+		defaultSort: 'placed:desc',
+		layout: 'list',
+		columns: [],
+		...over
+	};
+}
+
+describe('saved view payload', () => {
+	it('save view stores url, member page filters, sort and layout', () => {
+		expect(buildPayload(target())).toEqual({
+			v: 1,
+			layout: 'list',
+			sort: 'amount:desc',
+			url: { status: ['confirmed'] },
+			page: { owner: [ID], team: [ID] }
+		});
+	});
+
+	it('save view never stores a typed phone or name', () => {
+		const json = JSON.stringify(buildPayload(target()));
+		expect(json).not.toContain('typed');
+		expect(json).not.toContain('Asha');
+	});
+
+	it('leaves the default sort and a refused sort out, and keeps columns in the register only', () => {
+		expect(buildPayload(target({ sort: 'placed:desc' }))).not.toHaveProperty('sort');
+		expect(buildPayload(target({ saved: { sort: false } }))).not.toHaveProperty('sort');
+		expect(buildPayload(target({ columns: ['a'] }))).not.toHaveProperty('columns');
+		expect(buildPayload(target({ layout: 'register', columns: ['a'] })).columns).toEqual(['a']);
+	});
+
+	it('applies a view as the whole state: every other stored filter is cleared', () => {
+		const plan = applyPlan(
+			{ v: 1, layout: 'register', url: { status: ['draft'] }, page: { team: [ID] } },
+			target(),
+			new URLSearchParams('status=x&sort=amount:desc&number=5&customer_lead_id=1')
+		);
+		expect(plan.search.toString()).toBe('customer_lead_id=1&status=draft');
+		expect(plan.page).toEqual({ team: ID });
+		expect(plan.layout).toBe('register');
+	});
+
+	it('default view applies only to a bare list URL', () => {
+		expect(isBareUrl(new URLSearchParams(''))).toBe(true);
+		expect(isBareUrl(new URLSearchParams('status=draft'))).toBe(false);
+	});
+
+	it('lists mine first, then the team, and only the creator may change one', () => {
+		const view = (name: string, mine: boolean): SavedView => ({
+			id: name,
+			name,
+			visibility: mine ? 'private' : 'team',
+			mine,
+			is_default: false,
+			payload: { v: 1, layout: 'list' }
+		});
+		expect(groupViews([view('b', false), view('a', true)])).toEqual([
+			{ label: 'My views', views: [view('a', true)] },
+			{ label: 'Team views', views: [view('b', false)] }
+		]);
+	});
+});

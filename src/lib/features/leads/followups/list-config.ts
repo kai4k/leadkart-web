@@ -62,5 +62,6 @@ export const FOLLOW_UPS_LIST: ListConfig<
 	url: FOLLOW_UP_URL_FILTERS,
 	accept: filterAccept(FOLLOW_UP_FILTER_FIELDS),
 	page: PAGE_FILTERS,
+	saved: { url: ['type', 'due'], page: ['owner', 'team'] },
 	sort: FOLLOW_UP_SORT
 };

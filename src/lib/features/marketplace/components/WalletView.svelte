@@ -4,6 +4,7 @@
 	 * balance under paid mode) and the statement, one line per free lead or purchase, newest first. Read-only: a refused
 	 * request never has a line, and the allowance changes only by a buy or by LeadKart extending it.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { ListToolbar, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -71,6 +72,10 @@
 	];
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 {#snippet kind(e: WalletEntry)}
 	{@const r = lineOf(e)}
 	<Badge variant={r.kindText === 'Free lead' ? 'success' : 'neutral'} size="sm">{r.kindText}</Badge>
@@ -122,6 +127,7 @@
 				{/if}
 			{/if}
 			<ListToolbar
+				views={savedViews}
 				fields={listState.config.fields}
 				urlFilters={filters}
 				sort={listState.sort}

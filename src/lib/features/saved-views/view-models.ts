@@ -1,0 +1,82 @@
+/** Pure shapes of saved views: what is stored, what applying one writes, and how the menu groups them. */
+import type { SavedView, SavedViewPayload, ViewTarget } from './schemas';
+
+const asList = (value: unknown): string[] => {
+	const list = Array.isArray(value) ? value : [value];
+	return list.filter((v): v is string => typeof v === 'string' && v !== '');
+};
+
+function pick(
+	keys: readonly string[] | undefined,
+	from: Readonly<Record<string, unknown>>
+): Record<string, string[]> | undefined {
+	const out: Record<string, string[]> = {};
+	for (const key of keys ?? []) {
+		const list = asList(from[key]);
+		if (list.length > 0) out[key] = list;
+	}
+	return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Only the keys the list declares are read, so typed text and phone numbers are never stored. */
+export function buildPayload(t: ViewTarget): SavedViewPayload {
+	const url = pick(t.saved.url, t.url);
+	const pages = pick(t.saved.page, t.page);
+	const sort = t.saved.sort !== false && t.sort !== t.defaultSort ? t.sort : undefined;
+	return {
+		v: 1,
+		layout: t.layout,
+		...(sort ? { sort } : {}),
+		...(url ? { url } : {}),
+		...(pages ? { page: pages } : {}),
+		...(t.layout === 'register' && t.columns.length > 0 ? { columns: [...t.columns] } : {})
+	};
+}
+
+export interface ApplyPlan {
+	/** the list's address: the view's filters and sort, anything a view never holds kept */
+	search: URLSearchParams;
+	page: Record<string, string | string[]>;
+	layout: SavedViewPayload['layout'];
+	columns: string[] | undefined;
+}
+
+/** A view is the whole state: every storable filter it does not name is cleared. */
+export function applyPlan(
+	payload: SavedViewPayload,
+	t: ViewTarget,
+	current: Pick<URLSearchParams, 'toString'>
+): ApplyPlan {
+	const search = new URLSearchParams(current.toString());
+	search.delete('sort');
+	for (const key of t.saved.url ?? []) search.delete(key);
+	for (const [key, list] of Object.entries(payload.url ?? {})) {
+		if (!t.saved.url?.includes(key)) continue;
+		for (const value of list) search.append(key, value);
+	}
+	if (payload.sort) search.set('sort', payload.sort);
+
+	const pages: Record<string, string | string[]> = {};
+	for (const [key, list] of Object.entries(payload.page ?? {})) {
+		const field = t.pageSchema[key];
+		const [first] = list;
+		if (!field || !t.saved.page?.includes(key) || first === undefined) continue;
+		pages[key] = field.type === 'string[]' ? list : first;
+	}
+	return { search, page: pages, layout: payload.layout, columns: payload.columns };
+}
+
+/** A default view applies only to an address that asks for nothing itself. */
+export const isBareUrl = (params: Pick<URLSearchParams, 'size'>): boolean => params.size === 0;
+
+export interface ViewGroup {
+	label: string;
+	views: SavedView[];
+}
+
+export function groupViews(views: readonly SavedView[]): ViewGroup[] {
+	return [
+		{ label: 'My views', views: views.filter((v) => v.mine) },
+		{ label: 'Team views', views: views.filter((v) => !v.mine) }
+	].filter((group) => group.views.length > 0);
+}

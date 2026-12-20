@@ -4,6 +4,7 @@
 	 * beside the list. Filters (state, price mode, tier, bought on) and sort are in the URL; the typed search is page
 	 * state. A purchase is a business record, so its id may be in the path (`/marketplace/purchases/{id}`).
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { resolve } from '$app/paths';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
@@ -56,6 +57,10 @@
 	}
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Purchase">
 	{#snippet nav()}<SectionNav items={views} label={MARKET_NAV_LABEL} />{/snippet}
 
@@ -77,6 +82,7 @@
 		>
 			{#snippet toolbar()}
 				<ListToolbar
+					views={savedViews}
 					search={{
 						value: search.value,
 						onSearch: (q) => (search.value = q),

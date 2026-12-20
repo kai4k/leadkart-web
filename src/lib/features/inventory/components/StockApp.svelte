@@ -6,6 +6,7 @@
 	 * `search`, `category`), read in SQL before the page is cut, never narrowed in the browser. The view and the filters
 	 * live in the URL; the text typed in the search box is page state, never the address bar.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -118,6 +119,10 @@
 	});
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} {layout} />
+{/snippet}
+
 {#snippet detailPane()}
 	{#if id}
 		{#key id}<ProductDetail {id} />{/key}
@@ -186,6 +191,7 @@
 				{/snippet}
 				{#snippet toolbar()}
 					<ListToolbar
+						views={savedViews}
 						search={{
 							value: listState.search.value,
 							onSearch: (q) => (listState.search.value = q),

@@ -35,6 +35,7 @@ export const SUPPLY_CONTACTS_LIST: ListConfig<ContactUrlFilters> = {
 	fields: CONTACT_FILTER_FIELDS,
 	url: CONTACT_URL_FILTERS,
 	accept: CONTACT_URL_ACCEPT,
+	saved: { url: ['state', 'callback_due', 'created_from', 'created_to'] },
 	sort: (view) => (view === 'queue' ? SUPPLY_QUEUE_SORT : SUPPLY_CONTACTS_SORT)
 };
 
@@ -58,6 +59,7 @@ export const SUPPLY_PILOTS_LIST: ListConfig<PilotUrlFilters> = {
 	fields: PILOT_FILTER_FIELDS,
 	url: PILOT_URL_FILTERS,
 	accept: PILOT_URL_ACCEPT,
+	saved: { url: ['mode', 'ended'] },
 	sort: SUPPLY_PILOTS_SORT
 };
 
@@ -74,5 +76,16 @@ export const SUPPLY_CATALOGUE_LIST: ListConfig<CatalogueUrlFilters> = {
 	fields: CATALOGUE_FILTER_FIELDS,
 	url: CATALOGUE_URL_FILTERS,
 	accept: CATALOGUE_URL_ACCEPT,
+	saved: {
+		url: [
+			'listing_state',
+			'availability',
+			'tier',
+			'verified_via',
+			'gst_verified',
+			'verified_from',
+			'verified_to'
+		]
+	},
 	sort: SUPPLY_CATALOGUE_SORT
 };

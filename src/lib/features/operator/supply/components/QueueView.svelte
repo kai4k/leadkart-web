@@ -3,6 +3,7 @@
 	 * The queue (contacts still to be decided, oldest first) and Contacts (every one), each searched by name or number,
 	 * with the contact beside the list. A contact is a business record, so its id may be in the path.
 	 */
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -67,6 +68,10 @@
 	}
 </script>
 
+{#snippet savedViews()}
+	<SavedViewsMenu list={listState} />
+{/snippet}
+
 <AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Contact">
 	{#snippet nav()}<SectionNav items={views} label={SUPPLY_NAV_LABEL} />{/snippet}
 
@@ -97,6 +102,7 @@
 			{/snippet}
 			{#snippet toolbar()}
 				<ListToolbar
+					views={savedViews}
 					search={{
 						value: search.value,
 						onSearch: (q) => (search.value = q),

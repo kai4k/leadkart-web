@@ -121,6 +121,12 @@ export interface ListConfig<
 	/** page-state filters: member keys (opaque, never in the URL) and typed text or phone */
 	page?: PageFiltersSchema<P>;
 	sort: ListConfigSort;
+	/** what a saved view of this list may keep (Go's registry); absent: sort and layout only */
+	saved?: {
+		url?: readonly string[];
+		page?: readonly string[];
+		sort?: false;
+	};
 	/** the register layout's columns (the accounts lists): the layout switch shows when a list has them */
 	register?: RegisterColumn<R>[];
 }

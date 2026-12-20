@@ -61,6 +61,18 @@ export const MEDICINES_LIST: ListConfig<ProductUrlFilters, Record<never, never>,
 	fields: productFilterFields(),
 	url: URL_FILTERS,
 	accept: productFilterAccept,
+	saved: {
+		url: [
+			'missing',
+			'out_of_stock',
+			'quarantined',
+			'own_brand',
+			'schedule',
+			'gst_rate',
+			'hsn',
+			'expiring_within_days'
+		]
+	},
 	sort: SORT,
 	register: REGISTER
 };
