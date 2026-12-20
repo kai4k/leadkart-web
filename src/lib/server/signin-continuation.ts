@@ -89,6 +89,10 @@ export async function refuseSignIn(event: SignInEvent, resp: Response, ctx: Sign
 		// unknown email, wrong password and a malformed email all answer the same 401: one copy
 		return failForm(401, { values, formErrorKey: 'auth.errors.invalidCredentials' }, extra);
 	}
+	// Go ADR 0093: refused before the password is looked at; the browser solves a new challenge for the next try
+	if (code === 'captcha_required' || code === 'captcha_invalid') {
+		return failForm(422, { values, formErrorKey: goFailureKey(422, code) });
+	}
 	if (resp.status !== 403) return failFromStatus(resp, values);
 	// ADR 0079: the right password (and factor) of a person Active in several companies; no session yet. Only Go's
 	// opaque token is kept. A session already in this browser ends here, as a 200 would have replaced it.

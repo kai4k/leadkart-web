@@ -287,7 +287,7 @@ export function idleBoundedBody(
 }
 
 /**
- * Pre-login Go call (login, password reset, refresh, ...): POST JSON, no auth, no
+ * Pre-login Go call (login, password reset, refresh, ...): POST JSON (or a GET without a body), no auth, no
  * scope. Never follows redirects. The deadline covers the WHOLE exchange: these bodies are
  * small token / error envelopes, so the body is read before the clock stops and returned as a
  * fresh `Response` (same status and headers). A stalled body therefore rejects with the same
@@ -300,7 +300,7 @@ export function idleBoundedBody(
  */
 export async function goAuthFetch(
 	path: `/v1/${string}`,
-	init: { method?: 'POST'; body?: unknown; headers?: Record<string, string> } = {},
+	init: { method?: 'GET' | 'POST'; body?: unknown; headers?: Record<string, string> } = {},
 	fetchFn: typeof fetch = fetch
 ): Promise<Response> {
 	const timeout = upstreamTimeout(undefined, config.UPSTREAM_TIMEOUT_MS);

@@ -79,6 +79,8 @@ const UNGUARDED: Record<string, string> = {
 		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.',
 	'api/auth/step-up/+server.ts':
 		'The second factor of a signed-in session: its own ordered checks (session ended, CSRF, access cookie), proven by step-up-endpoint.test.ts.',
+	'api/auth/login-challenge/+server.ts':
+		"The sign-in captcha challenge: before a session exists; no cookie read or written; Go's answer passed through, proven by login-challenge-endpoint.test.ts.",
 	'api/client-errors/+server.ts':
 		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.',
 	'open/[...path]/+server.ts':
@@ -345,6 +347,10 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
 		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.'
 	},
+	'api/auth/login-challenge/+server.ts': {
+		'src/lib/server/proxy.ts#goAuthFetch': 'The one Go call: the public challenge.',
+		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.'
+	},
 	'api/client-errors/+server.ts': {
 		'src/lib/server/client-errors.ts#clientReportWait':
 			'The rate: 30 reports a minute per client (an IPv6 client by its /64) and 300 in all (in-memory buckets; one warn line for what the ceiling refused): no Go call.',
@@ -444,6 +450,9 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
  * output alone.
  */
 const UNGUARDED_REVIEWED: Record<string, string> = {
+	// New (2026-12-20): one public GET to Go through goAuthFetch, no body, no cookie; status and body passed
+	// through, no-store. Read in full.
+	'api/auth/login-challenge/+server.ts': 'f384925bc075d67206a4f965',
 	'+layout.server.ts': 'a3aa6cf586cade7fa9c7c830',
 	// /home review (2026-11-26, pinned batch): the signed-in target is /home (the route /dashboard
 	// became); one cookie read (the access cookie), assertRefreshReachable, no Go call, no cookie set.
@@ -510,7 +519,9 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// (continueSignIn: same branches, plus 403 mfa_required / mfa_enrolment_required, which parks lk_mfa and
 	// lk_mfa_ref and drops a session already in the browser). The load now also calls clearMfaChallenge. Nothing
 	// logged; no password or code in any returned value. Hash by scratch sha256 script, not from a failure.
-	'(auth)/signin/+page.server.ts': '26d1f9a394b82001cb705478',
+	// Sign-in captcha (2026-12-20, Go ADR 0093): the action reads one more form field, captcha, and adds it to the one login
+	// call's body when present. Same Go call, cookies and imports; nothing logged. Re-read in full.
+	'(auth)/signin/+page.server.ts': '2ceb4aacc86cf3c9d6cdf516',
 	// New (2026-12-19, PL-WebB Task 5), read in full. load: redirect to /signin without lk_mfa; no call. Action:
 	// one Go call, POST /v1/auth/login/mfa {mfa_token, code} with X-Device-Token from the parked email's cookie;
 	// cookies only through continueSignIn (session on 200, choice on company_choice_required, restart on 401
@@ -893,7 +904,9 @@ const SHARED_REVIEWED: Record<string, string> = {
 	// setCompanyChoice/setChoiceRef (company choice) or setMfaChallenge/setMfaRef (second factor), each then a 303 to
 	// a fixed path with the checked `next`; establishSession + clearMfaChallenge on 200; clearMfaChallenge +
 	// setSigninNotice on an expired challenge. No token in any returned value; nothing logged.
-	'src/lib/server/signin-continuation.ts': 'f7abc6676b8222c8f187d327'
+	// Sign-in captcha (2026-12-20, Go ADR 0093): 422 captcha_required / captcha_invalid become the form's own line.
+	// No cookie, redirect, call or import changed. Re-read in full.
+	'src/lib/server/signin-continuation.ts': 'fdc5da8a20828617e574ca94'
 };
 
 describe('server modules behind unguarded files: the reviewed hash', () => {

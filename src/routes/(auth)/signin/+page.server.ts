@@ -59,6 +59,9 @@ export const actions: Actions = {
 		const email = (formData.get('email') ?? '').toString();
 		const password = (formData.get('password') ?? '').toString();
 
+		// the browser's solved ALTCHA challenge, when it has one (Go ADR 0093: ignored while the setting is off)
+		const captcha = (formData.get('captcha') ?? '').toString();
+
 		const values = { email };
 
 		const parsed = loginRequestSchema.safeParse({ email, password });
@@ -70,7 +73,7 @@ export const actions: Actions = {
 		const deviceHash = deviceHashOf(parsed.data.email);
 		const call = await callGoForAction(() =>
 			goAuthFetch('/v1/auth/login', {
-				body: parsed.data,
+				body: captcha ? { ...parsed.data, captcha } : parsed.data,
 				headers: deviceHeaders(cookies, deviceHash)
 			})
 		);
