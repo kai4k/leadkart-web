@@ -3,12 +3,20 @@
  * box its route names, the list pane's one page.
  */
 import { seedList, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
+import { readListSort, readUrlFilters } from '#lib/hooks/index.ts';
+import { permissionRequestSort, PERMISSION_REQUESTS_LIST } from './list-config';
 import { permissionRequestsRead } from './queries';
-import { PERMISSION_REQUEST_BOXES } from './view-models';
+import { permissionRequestListParams, type PermissionRequestBox } from './view-models';
 
 export function permissionRequestsFirstScreen({
+	url,
 	params,
 	via
-}: FirstScreenContext<unknown, { box: keyof typeof PERMISSION_REQUEST_BOXES }>): Seed[] {
-	return [seedList(permissionRequestsRead(PERMISSION_REQUEST_BOXES[params.box].role, via))];
+}: FirstScreenContext<unknown, { box: PermissionRequestBox }>): Seed[] {
+	const filters = readUrlFilters(PERMISSION_REQUESTS_LIST.url, url.searchParams, {
+		accept: PERMISSION_REQUESTS_LIST.accept
+	});
+	const sort = readListSort(permissionRequestSort(params.box), url.searchParams);
+	const list = permissionRequestListParams(params.box, filters, undefined, sort);
+	return [seedList(permissionRequestsRead(list, via))];
 }

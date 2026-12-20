@@ -12,11 +12,22 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import { ListPane, StatusListRow, type StatusRow } from '#lib/components/data/index.ts';
+	import {
+		ListPane,
+		ListToolbar,
+		StatusListRow,
+		type StatusRow
+	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
-	import { createDialogState, createPaneSelection, type InfiniteList } from '#lib/hooks/index.ts';
+	import {
+		createDialogState,
+		createPaneSelection,
+		listQuery,
+		type InfiniteList,
+		type ListState
+	} from '#lib/hooks/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -28,12 +39,14 @@
 	import { permissionDescription } from '#lib/features/roles/index.ts';
 	import {
 		CreatePermissionRequestSheet,
-		PERMISSION_REQUEST_BOXES,
 		PermissionRequestDetail,
 		permissionRequestDetailQuery,
+		permissionRequestListParams,
 		permissionRequestRow,
 		permissionRequestsList,
-		type PermissionRequestDto
+		type PermissionRequestDto,
+		type PermissionRequestPageFilters,
+		type PermissionRequestUrlFilters
 	} from '#lib/features/permission-requests/index.ts';
 	import {
 		EMAIL_CHANGE_BOXES,
@@ -53,7 +66,14 @@
 	} from '../view-models';
 	import ApprovalDetail from './ApprovalDetail.svelte';
 
-	let { box, kind, id }: { box: ApprovalsBox; kind: ApprovalKindPath; id?: string } = $props();
+	type Props = {
+		box: ApprovalsBox;
+		kind: ApprovalKindPath;
+		id?: string;
+		/** the permission queue's filters and order, owned by the page (its snapshot) */
+		requestList: ListState<PermissionRequestUrlFilters, PermissionRequestPageFilters>;
+	};
+	let { box, kind, id, requestList }: Props = $props();
 
 	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]' as const;
 	const isPermissions = $derived(kind === 'permissions');
@@ -61,9 +81,20 @@
 
 	// ── permission requests (Identity) ──
 	const requests = permissionRequestsList(
-		() => PERMISSION_REQUEST_BOXES[box].role,
+		() =>
+			permissionRequestListParams(
+				box,
+				requestList.filters.filters,
+				requestList.page?.values,
+				requestList.sort.value
+			),
 		() => isPermissions
 	);
+	const filterable = $derived(isPermissions && box === 'queue');
+	const filtered = $derived(
+		filterable && (requestList.filters.hasActive || requestList.page?.hasActive === true)
+	);
+	let filtersOpen = $state(false);
 	// ── email-change requests (Identity) ──
 	const emailChanges = emailChangeList(
 		() => EMAIL_CHANGE_BOXES[box].role,
@@ -173,8 +204,10 @@
 		}))
 	);
 
-	const listPath = $derived(resolve(route, { box, kind }));
-	const openPath = (requestId: string) => resolve(route, { box, kind, id: requestId });
+	// the list's filters and order stay in the address while a request is open
+	const listPath = $derived(`${resolve(route, { box, kind })}${listQuery()}` as ResolvedPathname);
+	const openPath = (requestId: string) =>
+		`${resolve(route, { box, kind, id: requestId })}${listQuery()}` as ResolvedPathname;
 	// the open request is the route's id; opening and closing it are history entries (Back closes it)
 	const selection = createPaneSelection('approval', {
 		id: () => id,
@@ -182,12 +215,18 @@
 	});
 	const title = $derived(APPROVAL_KINDS[kind].boxLabel[box]);
 	const empty = $derived(
-		box === 'queue'
-			? { title: 'Inbox zero', description: 'Nothing is waiting on your decision.' }
-			: {
-					title: 'No requests yet',
-					description: APPROVAL_KINDS[kind].emptyMine
+		filtered
+			? {
+					title: 'No request matches',
+					description: 'Change or clear the filters.',
+					clear: () => requestList.clear()
 				}
+			: box === 'queue'
+				? { title: 'Inbox zero', description: 'Nothing is waiting on your decision.' }
+				: {
+						title: 'No requests yet',
+						description: APPROVAL_KINDS[kind].emptyMine
+					}
 	);
 </script>
 
@@ -208,6 +247,7 @@
 				rowKey={(r) => r.id}
 				{empty}
 				action={isPermissions && maySubmit ? submitAction : undefined}
+				toolbar={filterable ? queueToolbar : undefined}
 			>
 				{#snippet row(request)}
 					{@const r = pane.row(request)}
@@ -238,6 +278,16 @@
 		{/snippet}
 	</AppFrame>
 </div>
+
+{#snippet queueToolbar()}
+	<ListToolbar
+		fields={requestList.config.fields}
+		urlFilters={requestList.filters}
+		pageFilters={requestList.page}
+		sort={requestList.sort}
+		bind:filtersOpen
+	/>
+{/snippet}
 
 {#snippet submitAction()}
 	<Button size="sm" onclick={() => create.show()}>

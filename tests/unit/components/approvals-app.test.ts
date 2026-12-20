@@ -90,9 +90,10 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 				return h.open;
 			}
 		}),
-		permissionRequestsList: (getRole: () => string) => {
+		permissionRequestListParams: vm.permissionRequestListParams,
+		permissionRequestsList: (getParams: () => { role: string }) => {
 			// the role the app asks Go for, read once as the list is made
-			h.asked.push(getRole());
+			h.asked.push(getParams().role);
 			return {
 				get items() {
 					return h.requests;
@@ -150,6 +151,8 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 });
 
 import ApprovalsApp from '#lib/features/approvals/components/ApprovalsApp.svelte';
+import { PERMISSION_REQUESTS_LIST } from '#lib/features/permission-requests/list-config.ts';
+import { createListState } from '#lib/hooks/index.ts';
 import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
@@ -189,9 +192,23 @@ const open = (props: {
 	kind?: 'permissions' | 'discounts' | 'write-offs' | 'email-changes';
 	id?: string;
 }) => {
-	component = mount(ApprovalsApp, { target, props: { kind: 'permissions', ...props } });
+	const requestList = createListState(PERMISSION_REQUESTS_LIST, () => props.box);
+	component = mount(ApprovalsApp, {
+		target,
+		props: { kind: 'permissions', requestList, ...props }
+	});
 	flushSync();
 };
+
+describe('the permission queue filters', () => {
+	it('only the queue offers filters and a sort', () => {
+		open({ box: 'queue' });
+		expect(target.querySelector('button[aria-expanded]:not([aria-haspopup])')).not.toBeNull();
+		unmount(component!);
+		open({ box: 'mine' });
+		expect(target.querySelector('button[aria-expanded]:not([aria-haspopup])')).toBeNull();
+	});
+});
 
 describe('discounts and write-offs (Orders)', () => {
 	const DISCOUNT_ID = '00000000-0000-4000-8000-000000000042';

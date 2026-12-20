@@ -23,9 +23,18 @@ import {
 
 export type ListRole = 'requester' | 'approver';
 
-export interface ListParams extends CursorParams {
+/** A box's read without its page: `sort` and the filters are the approver queue's only (§5bs). */
+export interface PermissionRequestListParams {
 	role?: ListRole;
+	sort?: string;
+	/** membership ids */
+	requester?: string[];
+	/** business days, inclusive */
+	created_from?: string;
+	created_to?: string;
 }
+
+export interface ListParams extends CursorParams, PermissionRequestListParams {}
 
 export async function listPermissionRequests(
 	params: ListParams = {},
@@ -34,7 +43,14 @@ export async function listPermissionRequests(
 ): Promise<Page<PermissionRequestDto>> {
 	return toPage(
 		await api.get('/v1/permission-requests', listPermissionRequestsResponseSchema, {
-			query: { role: params.role, ...cursorQuery(params) },
+			query: {
+				role: params.role,
+				sort: params.sort,
+				requester: params.requester,
+				created_from: params.created_from,
+				created_to: params.created_to,
+				...cursorQuery(params)
+			},
 			signal,
 			via
 		}),
