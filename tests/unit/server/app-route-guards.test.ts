@@ -202,7 +202,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/payments/due/opening/[id=uuid]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
-				...ACCOUNT
+				...ACCOUNT,
+				'/tasks/[[id=uuid]]'
 			].sort()
 		);
 	});

@@ -334,6 +334,9 @@
 .app-dispatch {
 	--app-accent: var(--app-dispatch);
 }
+.app-tasks {
+	--app-accent: var(--app-tasks);
+}
 .app-purchase {
 	--app-accent: var(--app-purchase);
 }

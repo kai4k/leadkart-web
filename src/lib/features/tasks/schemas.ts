@@ -2,18 +2,23 @@
  * Tasks (work items) as Go sends them: the generated contract, unchanged. A task knows its lead (`lead_id`) when it
  * was made from one; `assigned_by_membership_id` is whoever last reassigned it (ADR 0076 G4e).
  */
-import type { z } from 'zod';
+import { z } from 'zod';
+import { optionalText, requiredText } from '#lib/api/request-schema.ts';
 import {
 	type BulkReassignWorkItemsRequest,
 	BulkReassignWorkItemsResponse,
+	CreateWorkItemRequest,
+	CreateWorkItemResponse,
+	type ReassignWorkItemRequest,
+	WorkItemDto as workItemDtoSchema,
 	ListWorkItemAssignmentsResponse,
 	ListWorkItemsResponse,
 	TasksHandoverSummaryResponse,
-	type WorkItemAssignmentDto,
-	type WorkItemDto
+	type WorkItemAssignmentDto
 } from '#lib/api/generated/contract/tasks.ts';
 
-export type WorkItem = z.output<typeof WorkItemDto>;
+export type WorkItem = z.output<typeof workItemDtoSchema>;
+export const workItemSchema = workItemDtoSchema;
 export const listWorkItemsResponseSchema = ListWorkItemsResponse;
 
 /** A task still to be done: terminal ones (completed, cancelled) are never handed over. */
@@ -45,3 +50,51 @@ export type TasksHandoverSummary = z.output<typeof handoverSummarySchema>;
 
 export const workItemAssignmentsResponseSchema = ListWorkItemAssignmentsResponse;
 export type WorkItemAssignment = z.output<typeof WorkItemAssignmentDto>;
+
+// ── The list screen ─────────────────────────────────────────────────
+
+export type TaskType = WorkItem['type'];
+export type TaskPriority = WorkItem['priority'];
+export type TaskState = WorkItem['state'];
+
+/** Go's filters and sorts of `GET /v1/tasks/work-items` (`tasks.work_items`, ADR 0089). */
+export interface ListTasksParams {
+	state?: TaskState[];
+	type?: TaskType[];
+	priority?: TaskPriority[];
+	/** only the tasks that are not finished */
+	open?: boolean;
+	/** inclusive business days (`YYYY-MM-DD`) */
+	due_from?: string;
+	due_to?: string;
+	assignee?: string[];
+	team?: string;
+	/** `due:asc` (default), `created:desc` or `priority:desc` */
+	sort?: string;
+	cursor?: string;
+	page_size?: number;
+}
+
+/** The new-task form: what, who, and when (a day and a time on the business clock). */
+/** Go's cap on a cancellation or reassignment reason, in UTF-8 bytes. */
+export const REASON_MAX_BYTES = 1000;
+
+export const createTaskSchema = z.object({
+	title: requiredText(200, 'form.required'),
+	description: optionalText(4000).optional(),
+	type: CreateWorkItemRequest.shape.type,
+	priority: CreateWorkItemRequest.shape.priority.unwrap(),
+	assigned_to_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
+	due_date: z.string().min(1, 'form.required'),
+	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required')
+});
+export type CreateTaskForm = z.output<typeof createTaskSchema>;
+export type CreateTaskRequest = z.input<typeof CreateWorkItemRequest>;
+export const createTaskResponseSchema = CreateWorkItemResponse;
+
+/** The reassign form: the new assignee and, optionally, why. */
+export const reassignTaskSchema = z.object({
+	new_assignee_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
+	reason: optionalText(REASON_MAX_BYTES).optional()
+});
+export type ReassignTaskRequest = z.input<typeof ReassignWorkItemRequest>;

@@ -7,15 +7,19 @@
 	 * chip through `onName`, from the per-id names cache (`memberNamesQuery`) whether or not the last search lists them.
 	 * With `multiple`, each pick adds one and the box empties for the next.
 	 */
+	import { untrack } from 'svelte';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import { createMemberPicker } from '../member-picker.svelte.ts';
 	import { memberNamesQuery } from '../queries';
 	import { attributionName } from '../view-models-lifecycle';
 
-	let { label, multiple, value, onValueChange, onName }: MemberFieldProps = $props();
+	/** `purpose`: whose members Go lets this person pick (a lead's by default). */
+	type Props = MemberFieldProps & { purpose?: 'lead' | 'task' };
+	let { label, multiple, value, onValueChange, onName, purpose = 'lead' }: Props = $props();
 
-	const picker = createMemberPicker();
+	// the purpose is fixed by the list that renders the field
+	const picker = createMemberPicker(untrack(() => purpose));
 	const names = memberNamesQuery(() => value);
 	$effect(() => {
 		const known = names.data;

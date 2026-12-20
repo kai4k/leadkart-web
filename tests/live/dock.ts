@@ -30,6 +30,7 @@ export const APPS: readonly AppUnderTest[] = [
 	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Stock' },
 	{ key: 'dispatch', label: 'Dispatch', href: '/dispatch', h1: 'Dispatch' },
 	{ key: 'purchase', label: 'Purchase', href: '/purchase', h1: 'Purchase' },
+	{ key: 'tasks', label: 'Tasks', href: '/tasks', h1: 'Tasks' },
 	{ key: 'reports', label: 'Reports', href: '/reports/targets', h1: 'Reports' },
 	{ key: 'team', label: 'Team', href: '/settings/users', h1: 'Team' },
 	{ key: 'companies', label: 'Companies', href: '/operator/tenants', h1: 'Companies' },

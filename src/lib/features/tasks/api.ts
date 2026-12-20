@@ -1,17 +1,22 @@
 /**
- * Gateway for the Tasks module (`/v1/tasks/work-items`), as far as the web uses it: a leaver's open tasks, their
- * handover, and a task's assignment trail. Components never call these: they go through `queries.ts`.
+ * Gateway for the Tasks module (`/v1/tasks/work-items`): the list, one task and its moves, a leaver's open tasks and
+ * their handover, and a task's assignment trail. Components never call these: they go through `queries.ts`.
  */
 import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	bulkReassignResponseSchema,
+	createTaskResponseSchema,
+	workItemSchema,
 	handoverSummarySchema,
 	listWorkItemsResponseSchema,
 	workItemAssignmentsResponseSchema,
 	type BulkReassignRequest,
 	type BulkReassignResult,
+	type CreateTaskRequest,
+	type ListTasksParams,
+	type ReassignTaskRequest,
 	type TasksHandoverSummary,
 	type WorkItem,
 	type WorkItemAssignment
@@ -71,3 +76,46 @@ export async function listWorkItemAssignments(
 		'items'
 	);
 }
+
+/** One keyset page of the tasks in the caller's scope; the answer says which sort it used. */
+export async function listWorkItems(
+	params: ListTasksParams = {},
+	signal?: AbortSignal
+): Promise<Page<WorkItem, { sort?: string }>> {
+	const { cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/tasks/work-items', listWorkItemsResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
+}
+
+export function getWorkItem(id: string, signal?: AbortSignal): Promise<WorkItem> {
+	return api.get(`/v1/tasks/work-items/${seg(id)}`, workItemSchema, { signal });
+}
+
+const command = (commandId: string) => ({ headers: { 'X-Command-Id': commandId } });
+
+export function createWorkItem(body: CreateTaskRequest, commandId: string) {
+	return api.postJson('/v1/tasks/work-items', body, createTaskResponseSchema, command(commandId));
+}
+
+/** A transition answers the task as GET returns it (200), or 204 (`null`) when the caller may not read it. */
+const transition = (path: string, body: unknown, commandId: string): Promise<WorkItem | null> =>
+	api.postResource(path, body, workItemSchema, command(commandId));
+
+/** `pending` -> `in_progress`. */
+export const startWorkItem = (id: string, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/start`, {}, commandId);
+
+/** Any open state -> `completed`. */
+export const completeWorkItem = (id: string, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/complete`, {}, commandId);
+
+/** Any open state -> `cancelled`, with the reason Go requires. */
+export const cancelWorkItem = (id: string, reason: string, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/cancel`, { reason }, commandId);
+
+/** An open task moves to another member (422 `assignee_not_eligible` outside what the caller may hand work to). */
+export const reassignWorkItem = (id: string, body: ReassignTaskRequest, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/reassign`, body, commandId);

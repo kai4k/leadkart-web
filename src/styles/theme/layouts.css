@@ -170,7 +170,7 @@
 	   band, gutter, pad, the rail's own padding and borders, the divider before Settings), and the pitch of one app in it.
 	   The pebble is the size the pitch leaves after an item's own borders, padding, gap and name, never above the
 	   ceiling; an item is never taller than its pitch. A short desk shrinks the pebble, never hides an app. */
-	--dock-rail-slots: 14;
+	--dock-rail-slots: 15;
 	--dock-item-pad-top: clamp(0.125rem, 0.5cqh, 0.375rem);
 	--dock-item-pad-bottom: clamp(0.0625rem, 0.4cqh, 0.3125rem);
 	--dock-rail-room: calc(

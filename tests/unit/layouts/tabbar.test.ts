@@ -81,7 +81,7 @@ describe('tabLayout', () => {
 	it('takes the top four by phonePriority, not by catalogue order', () => {
 		const { tabs: top, more } = tabLayout(ALL);
 		// home 100, leads 90, orders 80, companies 70 | payments 65, marketplace 62, stock 60, dispatch 55, team 50,
-		// purchase 47, reports 45, settings 40, supply 35, people 30
+		// purchase 47, reports 45, tasks 42, settings 40, supply 35, people 30
 		expect(top.map((a) => a.key)).toEqual(['home', 'leads', 'orders', 'companies']);
 		expect(more.map((a) => a.key)).toEqual([
 			'payments',
@@ -91,6 +91,7 @@ describe('tabLayout', () => {
 			'team',
 			'purchase',
 			'reports',
+			'tasks',
 			'settings',
 			'supply',
 			'people'
@@ -294,6 +295,7 @@ describe('More', () => {
 			'team',
 			'purchase',
 			'reports',
+			'tasks',
 			'settings',
 			'supply',
 			'people'

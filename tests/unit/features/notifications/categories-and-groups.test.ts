@@ -157,9 +157,10 @@ describe('the category table', () => {
 		// the admin who deactivated sees the team; the approver the permission requests now theirs
 		expect(href('team')).toBe('/settings/users');
 		expect(href('permission_requests')).toBe('/approvals/queue/permissions');
-		// tasks have no page in this build
-		expect(href('tasks')).toBeNull();
-		expect(href('work_item', ID)).toBeNull();
+		// a task opens beside the list; the tasks digest opens the list
+		expect(href('tasks')).toBe('/tasks');
+		expect(href('work_item', ID)).toBe(`/tasks/${ID}`);
+		expect(href('work_item', 'not-an-id')).toBeNull();
 	});
 
 	it('names an account-security notice and gives it its own icon, with no page of its own', () => {

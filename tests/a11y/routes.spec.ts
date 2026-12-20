@@ -67,6 +67,7 @@ import {
 	fakeCustomerAccountRow,
 	fakeReceipt,
 	fakeReceiptRow,
+	fakeWorkItem,
 	fakeDepositSlip,
 	fakeGstRate,
 	fakeInboxRow,
@@ -1766,6 +1767,30 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/payments/receipts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('tasks — a task open beside the list (/tasks/{id})', async ({ page }) => {
+			const task = fakeWorkItem(
+				{ id: '00000000-0000-4000-8000-000000000a07', state: 'pending', lead_id: undefined },
+				{ seed: 'a11y-tasks' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tasks.work_items.read', 'tasks.work_items.manage']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/tasks/work-items',
+					status: 200,
+					body: { items: [task], has_more: false, sort: 'due:asc' }
+				},
+				{ method: 'GET', path: `/api/v1/tasks/work-items/${task.id}`, status: 200, body: task },
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
+			await page.goto(`/tasks/${task.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
