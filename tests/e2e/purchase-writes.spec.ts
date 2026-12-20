@@ -12,6 +12,8 @@ import {
 	fakeGoodsReceipt,
 	fakePayable,
 	fakePurchaseBill,
+	fakePurchaseBillLine,
+	fakePurchaseBillPreview,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchasePayment,
@@ -160,6 +162,10 @@ async function fillBatchLine(page: Page, sheet: ReturnType<Page['locator']>) {
 	await row.getByLabel('MRP').press('Tab');
 }
 
+const lastSentTo = async (path: string) => {
+	const call = (await listMockCalls()).findLast((c) => c.path === path && c.body);
+	return JSON.parse(call?.body ?? '{}');
+};
 const sentTo = async (path: string, method = 'POST') => {
 	const call = (await listMockCalls()).find(
 		(c) => c.method === method && c.path === path && c.body
@@ -232,13 +238,86 @@ test.describe('Purchase writes', () => {
 		});
 	});
 
-	test('a bill is entered from a receipt, with its lines and the supplier invoice', async ({
-		page
-	}) => {
+	// NumberInput marks text it cannot read after the form has seen the key or the focus leave: only a browser shows it
+	for (const key of ['Tab', 'Enter']) {
+		test(`totals are out of date when ${key} leaves a number that cannot be read`, async ({
+			page
+		}) => {
+			const sheet = await openBill(page);
+			const totals = sheet.getByTestId('bill-preview');
+			await expect(totals).toContainText('1,475.00');
+			const tcs = sheet.getByRole('spinbutton', { name: 'TCS' });
+			await tcs.fill('7x');
+			await tcs.press(key);
+			await expect(tcs).toHaveAttribute('data-unreadable', 'true');
+			await expect(totals).toContainText('Out of date');
+		});
+	}
+
+	test('the stepper on an unreadable number makes the totals current again', async ({ page }) => {
+		const sheet = await openBill(page);
+		const totals = sheet.getByTestId('bill-preview');
+		await expect(totals).toContainText('1,475.00');
+		const tcs = sheet.getByRole('spinbutton', { name: 'TCS' });
+		await tcs.fill('7x');
+		await sheet.getByLabel("Supplier's invoice number").click();
+		await expect(totals).toContainText('Out of date');
+		await tcs.locator('../..').getByRole('button', { name: 'Increment' }).click();
+		await expect(tcs).not.toHaveAttribute('data-unreadable', 'true');
+		await expect(sheet).not.toContainText('Out of date');
+	});
+
+	/** The bill's mocks, and the sheet opened on the receipt. */
+	async function openBill(page: Page) {
 		await registerMocks([
 			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: listOf(receipt) },
 			{ method: 'GET', path: `${P}/goods-receipts/${GRN_ID}`, status: 200, body: receipt },
 			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/bill-previews`,
+				status: 200,
+				// what Go answers: 100 at ₹12.50, 18% within the state, and ₹1,475 printed on the invoice
+				body: fakePurchaseBillPreview({
+					itc_eligible: true,
+					supplier_state: '27',
+					company_state: '27',
+					lines: [
+						fakePurchaseBillLine({
+							grn_id: GRN_ID,
+							grn_line_no: 1,
+							kind: 'product',
+							description: 'Paracip 500',
+							gst_rate_bps: 1800,
+							qty: 100,
+							rate_paise: 1250,
+							gross_paise: 125_000,
+							trade_discount_bps: 0,
+							scheme_discount_paise: 0,
+							cash_discount_bps: 0,
+							taxable_paise: 125_000,
+							discount_paise: 0,
+							cgst_paise: 11_250,
+							sgst_paise: 11_250,
+							igst_paise: 0
+						})
+					],
+					taxable_paise: 125_000,
+					discount_paise: 0,
+					cgst_paise: 11_250,
+					sgst_paise: 11_250,
+					igst_paise: 0,
+					charges: [],
+					charges_taxable_paise: 0,
+					charges_exempt_paise: 0,
+					tcs_paise: 0,
+					round_off_paise: 0,
+					total_paise: 147_500,
+					computed_total_paise: 147_500,
+					invoice_total_tolerance_paise: 100,
+					invoice_total_within_tolerance: true
+				})
+			},
 			{
 				method: 'POST',
 				path: `${P}/bills`,
@@ -258,8 +337,8 @@ test.describe('Purchase writes', () => {
 					invoice_no: 'INV-77',
 					review: 'ok',
 					taxable_paise: 125_000,
-					cgst_paise: 7_500,
-					sgst_paise: 7_500,
+					cgst_paise: 11_250,
+					sgst_paise: 11_250,
 					igst_paise: 0,
 					paid_paise: 0,
 					debited_paise: 0
@@ -271,9 +350,28 @@ test.describe('Purchase writes', () => {
 			.getByRole('button', { name: 'Enter the bill' })
 			.click();
 		const sheet = page.getByRole('dialog', { name: 'Enter supplier bill' });
+		return sheet;
+	}
+
+	test('a bill is entered from a receipt, with its lines and the supplier invoice', async ({
+		page
+	}) => {
+		const sheet = await openBill(page);
 		await sheet.getByLabel("Supplier's invoice number").fill('INV-77');
 		// the total printed on the invoice (5g review fixes): Go checks the lines against it
-		await sheet.getByLabel('Invoice total').fill('1400');
+		await sheet.getByLabel('Invoice total').fill('1475');
+		await sheet.getByLabel('Invoice total').press('Tab');
+		// Go's figures for what is on the form now, before anything is saved: on the line and in the totals
+		await expect
+			.poll(() => lastSentTo(`${P}/bill-previews`))
+			.toMatchObject({
+				supplier_id: SUPPLIER_ID,
+				invoice_total_paise: 147_500,
+				lines: [{ grn_id: GRN_ID, grn_line_no: 1, qty: 100, rate_paise: 1250 }]
+			});
+		await expect(sheet.getByTestId('bill-lines-row')).toContainText('CGST ₹112.50');
+		await expect(sheet.getByTestId('bill-preview')).toContainText('₹1,475.00');
+		await expect(sheet).not.toContainText('Out of date');
 		await sheet.getByRole('button', { name: 'Save bill' }).click();
 		// the bill is saved from the receipt it bills: the sheet closes and the receipt stays open
 		await expect(sheet).toBeHidden();
@@ -282,7 +380,7 @@ test.describe('Purchase writes', () => {
 		expect(body).toMatchObject({
 			supplier_id: SUPPLIER_ID,
 			invoice_no: 'INV-77',
-			invoice_total_paise: 140_000
+			invoice_total_paise: 147_500
 		});
 		expect(body.lines).toEqual([{ grn_id: GRN_ID, grn_line_no: 1, qty: 100, rate_paise: 1250 }]);
 	});

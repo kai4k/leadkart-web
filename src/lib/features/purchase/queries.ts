@@ -6,7 +6,7 @@
  * Goods in and returns are sagas (X4E-5): the press answers Pending, the open detail is read again until Inventory
  * answers, and the settle re-reads the godown with what the outcome moved (the order or the bill, the lists).
  */
-import { createQuery, type QueryKey } from '@tanstack/svelte-query';
+import { createQuery, skipToken, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
@@ -17,6 +17,7 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
 	AdjustBody,
+	BillPreviewBody,
 	PurchaseBillDto,
 	ChallanReceiptBody,
 	Created,
@@ -429,15 +430,19 @@ export const downloadItc04 = (
 
 // ── Writes ──────────────────────────────────────────────────────────
 
+const billPreviewRoot = [...queryRoots.purchase, 'bill-preview'] as const;
+
 /** A create: the answer is `{ id, number, warnings }`, so the lists and what carries its figures are re-read. */
 function creating<V>(
 	kind: DocKind,
 	fn: (vars: V) => Promise<Created | null>,
-	successToast: (created: Created | null) => string
+	successToast: (created: Created | null) => string,
+	invalidateOnError?: () => readonly QueryKey[]
 ) {
 	return createResourceMutation({
 		fn,
 		invalidate: () => touches(kind),
+		invalidateOnError,
 		// a warning from Go (cash over the day's limit, stock too near expiry) is said with the success: the record is saved
 		successToast: (_v, created) =>
 			[successToast(created), ...(created?.warnings ?? []).map((w) => WARNING_COPY[w] ?? '')]
@@ -555,7 +560,8 @@ export const retryReceiptMutation = () =>
 	changing('receipt', (v: { id: string }) => api.retryReceipt(v.id), 'Sent again', {
 		rereadOnError: true
 	});
-export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
+export const postBillMutation = () =>
+	creating('bill', api.postBill, named('Bill'), () => [billPreviewRoot]); // a refused save: read the figures again
 export const cancelBillMutation = () =>
 	changing(
 		'bill',
@@ -606,3 +612,28 @@ export const receiveChallanMutation = () =>
 		({ id, body }: { id: string; body: ChallanReceiptBody }) => api.receiveChallan(id, body),
 		'Job-work receipt recorded'
 	);
+
+/**
+ * A bill worked out before it is saved. A POST that only reads, so it is a query and invalidates nothing. Each body has
+ * its own key, so a slow answer for earlier figures lands on those figures, never on newer ones; the answer carries the
+ * body it was asked with. `client` is for a caller outside the query context.
+ */
+export function billPreviewQuery(
+	getBody: () => BillPreviewBody | undefined,
+	client?: () => QueryClient
+) {
+	return createQuery(() => {
+		const body = getBody();
+		return {
+			queryKey: [...billPreviewRoot, body],
+			// no body: nothing to ask yet
+			queryFn: body
+				? async ({ signal }: { signal: AbortSignal }) => ({
+						asked: JSON.stringify(body),
+						preview: await api.previewBill(body, signal)
+					})
+				: skipToken,
+			refetchOnWindowFocus: false
+		};
+	}, client);
+}

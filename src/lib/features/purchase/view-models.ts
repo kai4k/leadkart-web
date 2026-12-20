@@ -19,7 +19,6 @@ import type {
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
 import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
-import type { PurchaseBillComputedParts } from '#lib/api/generated/index.ts';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
@@ -32,6 +31,8 @@ import {
 	type PurchaseBillDto,
 	type Ageing,
 	type BillBody,
+	type BillPreview,
+	type BillPreviewBody,
 	type BillChargeForm,
 	type BillLineForm,
 	type ChallanBody,
@@ -980,11 +981,25 @@ export const BILL_CHARGE_LABEL: Record<BillChargeForm['kind'], string> = {
 const afterDiscount = (label: string, paise: number) =>
 	paise ? `${label}, after ${formatMoney(paise)} discount` : label;
 
+type BillAmountsDto = Pick<
+	PurchaseBillDto,
+	| 'taxable_paise'
+	| 'discount_paise'
+	| 'cgst_paise'
+	| 'sgst_paise'
+	| 'igst_paise'
+	| 'charges_exempt_paise'
+	| 'tcs_paise'
+	| 'round_off_paise'
+	| 'total_paise'
+>;
+
 /**
- * A bill's totals as Go worked them: the rows above "Bill total" add up to it. Charges with GST are inside the taxable
- * value (the charges table lists them); charges without GST, TCS and round off show only when there is one.
+ * A bill's totals as Go worked them, saved or not yet: the rows above "Bill total" add up to it. Charges with GST are
+ * inside the taxable value (the charges table lists them); charges without GST, TCS and round off show only when there
+ * is one.
  */
-export function billTotals(b: PurchaseBillDto): DescriptionItem[] {
+export function billAmountRows(b: BillAmountsDto): DescriptionItem[] {
 	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
 	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
 	return [
@@ -995,50 +1010,31 @@ export function billTotals(b: PurchaseBillDto): DescriptionItem[] {
 		...some('Charges without GST', b.charges_exempt_paise),
 		...some('TCS', b.tcs_paise),
 		...some('Round off', b.round_off_paise ?? 0),
-		row('Bill total', b.total_paise),
+		row('Bill total', b.total_paise)
+	];
+}
+
+/** A saved bill's totals, and what has been settled against it. */
+export function billTotals(b: PurchaseBillDto): DescriptionItem[] {
+	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
+	return [
+		...billAmountRows(b),
 		row('Paid', b.paid_paise),
 		row('Returned', b.debited_paise),
 		row('Still owing', b.outstanding_paise)
 	];
 }
 
-type ComputedParts = z.infer<typeof PurchaseBillComputedParts>;
-
-const COMPUTED_KEYS = [
-	'lines_taxable_paise',
-	'discount_paise',
-	'charges_taxable_paise',
-	'charges_exempt_paise',
-	'tax_paise',
-	'tcs_paise',
-	'round_off_paise',
-	'total_paise'
-] as const;
-
-const isComputedParts = (v: unknown): v is ComputedParts =>
-	typeof v === 'object' &&
-	v !== null &&
-	COMPUTED_KEYS.every((k) => Number.isInteger((v as Record<string, unknown>)[k]));
-
-/**
- * The parts of the total Go computed, from an `invoice_total_mismatch`, so the wrong figure can be found; empty when the
- * refusal carries none.
- */
-export function mismatchRows(computed: unknown): DescriptionItem[] {
-	// no operation returns this schema, so no tag module carries it: the shape is checked here, the names come from its type
-	if (!isComputedParts(computed)) return [];
-	const c = computed;
-	const row = (label: string, paise: number) => ({ label, value: formatMoney(paise) });
-	const some = (label: string, paise: number) => (paise ? [row(label, paise)] : []);
-	return [
-		row(afterDiscount('Lines', c.discount_paise), c.lines_taxable_paise),
-		...some('Charges with GST', c.charges_taxable_paise),
-		row('GST', c.tax_paise),
-		...some('Charges without GST', c.charges_exempt_paise),
-		...some('TCS', c.tcs_paise),
-		...some('Round off', c.round_off_paise),
-		row('Total', c.total_paise)
-	];
+/** What Go works one line of the form out to, found by the receipt and its line number; nothing while it has no answer. */
+export function previewLineText(
+	lines: ReadonlyArray<BillPreview['lines'][number]>,
+	row: Pick<BillLineForm, 'grn_id' | 'grn_line_no'>
+): string | undefined {
+	const l = lines.find((x) => x.grn_id === row.grn_id && x.grn_line_no === row.grn_line_no);
+	if (!l) return undefined;
+	const value = afterDiscount('Taxable value', l.discount_paise);
+	const tax = taxText(l.cgst_paise, l.sgst_paise, l.igst_paise);
+	return `${value} ${formatMoney(l.taxable_paise)} · ${tax}`;
 }
 
 export const newBillCharge = (): BillChargeForm => ({
@@ -1118,33 +1114,64 @@ export const toReceiptBody = (f: Form<typeof receiptFormSchema>): ReceiptBody =>
 const given = <K extends string>(key: K, value: number) =>
 	(value > 0 ? { [key]: value } : {}) as Partial<Record<K, number>>;
 
+/** One line's figures; an untyped discount is left out. */
+const billLineFigures = (l: BillLineForm) => ({
+	grn_id: l.grn_id,
+	grn_line_no: l.grn_line_no,
+	rate_paise: rupeesToPaise(l.rate_rupees),
+	...given('trade_discount_bps', percentToBps(l.trade_discount_pct)),
+	...given('scheme_discount_paise', rupeesToPaise(l.scheme_discount_rupees)),
+	...given('cash_discount_bps', percentToBps(l.cash_discount_pct))
+});
+
+const billChargeHead = (c: BillChargeForm) => ({
+	kind: c.kind,
+	label: blank(c.label),
+	gst_rate_bps: slabFromText(c.gst_rate_slab) ?? null
+});
+
 export const toBillBody = (f: Form<typeof billFormSchema>): BillBody => ({
 	supplier_id: f.supplier_id,
 	invoice_no: f.invoice_no,
 	bill_date: f.bill_date,
 	itc_eligible: f.itc_eligible,
 	invoice_total_paise: rupeesToPaise(f.invoice_total_rupees),
-	lines: f.lines.map((l) => ({
-		grn_id: l.grn_id,
-		grn_line_no: l.grn_line_no,
-		qty: l.qty,
-		rate_paise: rupeesToPaise(l.rate_rupees),
-		...given('trade_discount_bps', percentToBps(l.trade_discount_pct)),
-		...given('scheme_discount_paise', rupeesToPaise(l.scheme_discount_rupees)),
-		...given('cash_discount_bps', percentToBps(l.cash_discount_pct))
-	})),
+	lines: f.lines.map((l) => ({ ...billLineFigures(l), qty: l.qty })),
 	...(f.charges.length
 		? {
 				charges: f.charges.map((c) => ({
-					kind: c.kind,
-					label: blank(c.label),
-					amount_paise: rupeesToPaise(c.amount_rupees),
-					gst_rate_bps: slabFromText(c.gst_rate_slab) ?? null
+					...billChargeHead(c),
+					amount_paise: rupeesToPaise(c.amount_rupees)
 				}))
 			}
 		: {}),
 	...given('tcs_paise', rupeesToPaise(f.tcs_rupees))
 });
+
+/**
+ * What the form sends to be worked out while it is typed: nothing until there is a supplier and a line. A figure not
+ * typed yet is left out, and Go leaves that line or charge out of the totals.
+ */
+export function toBillPreviewBody(
+	f: Omit<Form<typeof billFormSchema>, 'invoice_no' | 'bill_date'>
+): BillPreviewBody | undefined {
+	if (!f.supplier_id || !f.lines.length) return undefined;
+	return {
+		supplier_id: f.supplier_id,
+		itc_eligible: f.itc_eligible,
+		...given('invoice_total_paise', rupeesToPaise(f.invoice_total_rupees)),
+		lines: f.lines.map((l) => ({ ...billLineFigures(l), ...given('qty', l.qty) })),
+		...(f.charges.length
+			? {
+					charges: f.charges.map((c) => ({
+						...billChargeHead(c),
+						...given('amount_paise', rupeesToPaise(c.amount_rupees))
+					}))
+				}
+			: {}),
+		...given('tcs_paise', rupeesToPaise(f.tcs_rupees))
+	};
+}
 
 export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
 	supplier_id: f.supplier_id,
@@ -1270,3 +1297,17 @@ export function ageingBands(a: Ageing): Array<{
 /** The label a lines table shows for a bill line's tax. */
 export const taxText = (cgst: number, sgst: number, igst: number): string =>
 	igst > 0 ? `IGST ${formatMoney(igst)}` : `CGST ${formatMoney(cgst)} · SGST ${formatMoney(sgst)}`;
+
+/** The rows Go leaves out of a preview because they are still being filled in; undefined when it counts them all. */
+export function billLeftOutText(f: z.output<typeof billFormSchema>): string | undefined {
+	const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+	const lines = f.lines.filter((l) => !(l.qty > 0)).length;
+	const charges = f.charges.filter(
+		(c) => !(c.amount_rupees > 0) || (c.kind === 'other' && !c.label.trim())
+	).length;
+	const parts = [
+		lines && `${count(lines, 'line')} with no quantity`,
+		charges && `${count(charges, 'charge')} with no amount or, for Other, no label`
+	].filter(Boolean);
+	return parts.length ? `Not in these totals: ${parts.join(', ')}.` : undefined;
+}

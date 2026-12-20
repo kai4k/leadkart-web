@@ -10,7 +10,6 @@ import {
 	ageingBands,
 	billLinesFromReceipt,
 	billTotals,
-	mismatchRows,
 	billRow,
 	billingTone,
 	challanOutstanding,
@@ -428,21 +427,6 @@ describe("a bill's total rows", () => {
 		);
 		expect(partsOf(rows, 'Bill total')).toEqual({ sum: 130360, total: 130360 });
 		expect(rows[0]?.label).toContain('after');
-		expect(rows[0]?.label).toContain('50.00');
-	});
-
-	it("add up to Go's total on a mismatch: the lines are already net of the discount", () => {
-		const rows = mismatchRows({
-			lines_taxable_paise: 100000,
-			discount_paise: 5000,
-			charges_taxable_paise: 10000,
-			charges_exempt_paise: 500,
-			tax_paise: 19800,
-			tcs_paise: 100,
-			round_off_paise: -40,
-			total_paise: 130360
-		});
-		expect(partsOf(rows, 'Total')).toEqual({ sum: 130360, total: 130360 });
 		expect(rows[0]?.label).toContain('50.00');
 	});
 });

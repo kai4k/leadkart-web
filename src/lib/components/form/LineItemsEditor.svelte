@@ -172,7 +172,9 @@
 		>
 			<div class="min-w-0">
 				<p class="truncate text-sm font-medium">{title(line)}</p>
-				{#if sub?.(line)}<p class="text-muted-foreground text-meta truncate">{sub(line)}</p>{/if}
+				{#if sub?.(line)}
+					<p class="text-muted-foreground text-meta truncate" title={sub(line)}>{sub(line)}</p>
+				{/if}
 			</div>
 			{#if removable}
 				<Button

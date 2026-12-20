@@ -11,6 +11,8 @@ import {
 	PurchaseBalances,
 	PurchaseBill,
 	PurchaseBillPage,
+	PurchaseBillPreview,
+	type PurchaseBillPreviewRequest,
 	type PurchaseBillRequest,
 	PurchaseChallan,
 	PurchaseChallanPage,
@@ -81,6 +83,9 @@ export const receiptPageSchema = PurchaseGoodsReceiptPage;
 export type ReceiptRow = z.output<typeof PurchaseGoodsReceiptPage>['items'][number];
 
 export const billSchema = PurchaseBill;
+/** What Go works a bill out to before it is saved. */
+export const billPreviewSchema = PurchaseBillPreview;
+export type BillPreview = z.output<typeof PurchaseBillPreview>;
 export type PurchaseBillDto = z.output<typeof PurchaseBill>;
 export const billPageSchema = PurchaseBillPage;
 export type BillRow = z.output<typeof PurchaseBillPage>['items'][number];
@@ -156,6 +161,7 @@ export type AdjustBody = z.input<typeof PurchaseMaterialAdjustRequest>;
 export type OrderBody = z.input<typeof PurchaseOrderRequest>;
 export type ReceiptBody = z.input<typeof PurchaseGoodsReceiptRequest>;
 export type BillBody = z.input<typeof PurchaseBillRequest>;
+export type BillPreviewBody = z.input<typeof PurchaseBillPreviewRequest>;
 export type PaymentBody = z.input<typeof PurchasePaymentRequest>;
 export type DebitNoteBody = z.input<typeof PurchaseDebitNoteRequest>;
 export type CreditNoteBody = z.input<typeof PurchaseCreditNoteRequest>;
