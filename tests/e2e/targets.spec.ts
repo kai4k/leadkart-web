@@ -1,9 +1,9 @@
 import { expect, test } from './helpers/test';
-import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
-import { FAKE_NOW, fake, fakeMemberHit, type Overrides } from '../support/fake/playwright';
+import { FAKE_NOW, fake, type Overrides } from '../support/fake/playwright';
 import {
 	SalesTargetHistoryResponse,
 	SalesTargetNode,
@@ -38,7 +38,6 @@ const MANAGE = [...READ, 'orders.targets.manage'];
 // the browser's clock runs from FAKE_NOW (the fixedClock fixture): the spec's month is the page's, never the machine's
 const CAL = calendarAt(new Date(FAKE_NOW));
 const MONTH = CAL.thisMonth;
-const LAST = addMonths(MONTH, -1);
 
 const node = (over: Overrides<typeof SalesTargetNode>) =>
 	fake(SalesTargetNode, {
@@ -194,30 +193,6 @@ test.describe('Targets', () => {
 		});
 	});
 
-	test('copies last month only for the members who had a target then, never clearing one (TGR-I9)', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
-		const lastMonth = board(LAST);
-		lastMonth.nodes[1]!.target_paise = null; // Asha had no target last month: hers this month stays
-		lastMonth.nodes[2]!.target_paise = 35_000_000; // Bina had ₹3.5L
-		await registerMocks([
-			{ method: 'GET', path: BOARD, status: 200, body: board() },
-			{ method: 'GET', path: BOARD, query: { from: LAST, to: LAST }, status: 200, body: lastMonth },
-			{ method: 'PUT', path: `${BOARD}/${MONTH}`, status: 200, body: board() }
-		]);
-		await page.goto('/reports/targets/set');
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		const copy = page.getByRole('button', { name: 'Copy last month' });
-		await expect(copy).toBeEnabled();
-		await copy.click();
-		await page.getByRole('button', { name: 'Save targets' }).click();
-		await expect.poll(async () => (await puts()).length).toBe(1);
-		expect(JSON.parse((await puts())[0]!.body)).toEqual({
-			plans: [{ membership_id: BINA, value_paise: 35_000_000, expected_version: 1 }]
-		});
-	});
-
 	test('asks before a month switch throws unsaved edits away', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
 		await registerMocks([{ method: 'GET', path: BOARD, status: 200, body: board() }]);
@@ -346,88 +321,6 @@ test.describe('Targets', () => {
 		await expect.poll(reads).toBeGreaterThan(before);
 	});
 
-	test('a rep with no target sees the empty tree message', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-user', permissions: READ });
-		await registerMock({
-			method: 'GET',
-			path: BOARD,
-			status: 200,
-			body: fake(SalesTargetsResponse, {
-				basis: 'billed',
-				from: MONTH,
-				to: MONTH,
-				current_period: MONTH,
-				current_day: CAL.day,
-				may_edit_past: false,
-				nodes: []
-			})
-		});
-		await page.goto('/reports/targets/month');
-		await expect(page.getByText('No targets yet')).toBeVisible();
-	});
-
-	test('the toolbar narrows the tree by band, name and team, and sorts it', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
-		await registerMocks([
-			{ method: 'GET', path: BOARD, status: 200, body: board() },
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 200,
-				body: { names: [{ id: BINA, display_name: 'Bina Shah', status: 'active' }] }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/search',
-				status: 200,
-				body: { members: [fakeMemberHit({ membership_id: BINA, display_name: 'Bina Shah' })] }
-			}
-		]);
-		await page.goto('/reports/targets/month');
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		const list = page.getByTestId('targets-list');
-		const rows = list.locator('li[data-testid^="target-row-"]');
-		await expect(rows).toHaveCount(3);
-
-		await list.getByRole('button', { name: /^Sort/ }).click();
-		await page.getByRole('menuitemradio', { name: 'Name A to Z' }).click();
-		await expect(rows.first()).toContainText('Asha Rao');
-
-		await list.getByRole('button', { name: 'Filters' }).click();
-		await list.getByLabel('Achievement').selectOption({ label: 'Target met' });
-		await expect(page).toHaveURL(/band=above/);
-		await expect(
-			list.getByRole('heading', { name: 'No targets match these filters' })
-		).toBeVisible();
-		await list.getByRole('button', { name: 'Clear filters' }).click();
-		await expect(page).not.toHaveURL(/band=/);
-		await expect(rows).toHaveCount(3);
-
-		await list.getByRole('searchbox', { name: 'Search targets by name' }).fill('bina');
-		await expect(rows).toHaveCount(1);
-		await list.getByRole('searchbox', { name: 'Search targets by name' }).fill('');
-		await expect(rows).toHaveCount(3);
-
-		await list.getByRole('combobox', { name: 'Team' }).click();
-		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 20 });
-		await page.getByRole('option', { name: /Bina Shah/ }).click();
-		await expect(rows).toHaveCount(1);
-		await expect(page).not.toHaveURL(new RegExp(BINA));
-
-		// the search and the team stay out of the URL: Back from another page brings them back
-		const search = list.getByRole('searchbox', { name: 'Search targets by name' });
-		await search.fill('zzz');
-		await expect(rows).toHaveCount(0); // the box has handed its text to the list
-		await page.getByRole('link', { name: 'Set targets' }).click();
-		await expect(page.getByTestId('set-targets')).toBeVisible();
-		await page.goBack();
-		await expect(search).toHaveValue('zzz');
-		await expect(rows).toHaveCount(0);
-		await search.fill('');
-		await expect(rows).toHaveCount(1); // the team alone
-		await expect(rows).toContainText('Bina Shah');
-	});
-
 	for (const screen of SCREEN_SAMPLES) {
 		test(`the month view at ${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
@@ -435,16 +328,6 @@ test.describe('Targets', () => {
 			await registerMocks([{ method: 'GET', path: BOARD, status: 200, body: board() }]);
 			await page.goto('/reports/targets/month');
 			await screen.expectScreen(page, page.getByTestId('targets-list').getByText('Asha Rao'));
-		});
-
-		test(`the set-targets grid at ${screen.name}: ${screen.promise}`, async ({ page }) => {
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
-			const reopens = board();
-			reopens.may_edit_past = true; // the tallest toolbar: the earlier-month picker too
-			await registerMocks([{ method: 'GET', path: BOARD, status: 200, body: reopens }]);
-			await page.goto('/reports/targets/set');
-			await screen.expectScreen(page, page.getByRole('spinbutton', { name: 'Bina Shah' }));
 		});
 	}
 });

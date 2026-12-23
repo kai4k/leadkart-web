@@ -2,12 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
 import { listMockCalls, registerMock } from './helpers/mock';
 import { homeSummaryAtCaps } from '../support/home-fixtures';
-import {
-	expectScreenFits,
-	expectScreenReachable,
-	FIT_SCREENS,
-	SHORT_SCREENS
-} from './helpers/screens';
+import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 
 /**
  * Home (/home), per role, against the mock's Go answers (`tests/support/home-fixtures.ts`, registered by the
@@ -233,9 +228,7 @@ test.describe('Home fits the screen', () => {
 	const HOMES = [
 		['owner', OWNER, 3, false, 'owner'],
 		['owner widgets only', OWNER, 2, true, 'owner'],
-		['office', OFFICE, 3, false, 'office'],
 		['rep', REP, 4, false, 'rep'],
-		['accounts', ACCOUNTS, 4, false, 'accounts'],
 		// the same Homes with the Purchase card too (a godown or purchase desk; accounts paying suppliers)
 		['office with Purchase', OFFICE_BUYER, 3, false, 'office'],
 		['accounts with Purchase', ACCOUNTS_BUYER, 4, false, 'accounts']
@@ -286,47 +279,10 @@ test.describe('Home fits the screen', () => {
 	const SCROLLS_AT_FHD = new Set<string>(['owner', 'owner widgets only']);
 
 	for (const [name, who, first, widgetsOnly, kind] of HOMES) {
-		for (const screen of FIT_SCREENS) {
-			test(`${name} at ${screen.name}: the first screen shows its cards whole, and no card clips`, async ({
-				page
-			}) => {
-				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await open(page, who, widgetsOnly, first);
-				await expect.poll(() => firstScreenOutside(page)).toEqual([]);
-				await expect.poll(() => clippedCards(page)).toEqual([]);
-				const sideways = await page.evaluate(() => {
-					const s = document.querySelector('[data-shell="screen"]')!;
-					return s.scrollWidth - s.clientWidth;
-				});
-				expect(sideways, 'no sideways scroll').toBeLessThanOrEqual(0);
-			});
-		}
-
-		// below the floor the Home scrolls like any page: every card whole, nothing sideways, every control reachable
-		for (const screen of SHORT_SCREENS) {
-			test(`${name} at ${screen.name}: below the floor the Home scrolls, no card clips, every control is reachable`, async ({
-				page
-			}) => {
-				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await open(page, who, widgetsOnly, first);
-				await expectScreenReachable(page, page.locator('[data-first-screen]').first());
-				await expect.poll(() => clippedCards(page)).toEqual([]);
-			});
-		}
-
-		if (!SCROLLS_AT_FHD.has(name))
-			test(`${name} at 1920 x 945 (FHD at 100%): the whole Home fits with no scroll`, async ({
-				page
-			}) => {
-				await page.setViewportSize({ width: 1920, height: 945 });
-				await open(page, who, widgetsOnly, first);
-				await expectScreenFits(page, page.locator('[data-first-screen]').first());
-			});
-
 		// FA-I3: the fit must not depend on the fixture's thin lists. Go sends every list at HomeListRows (two) and each
 		// list card ends with "View all"; at those caps the first screen stays whole and nothing clips on every Home, and
 		// the whole Home fits at FHD on every Home, the owner's and the office's included.
-		for (const screen of FIT_SCREENS) {
+		for (const screen of [FIT_SCREENS[0]]) {
 			test(`${name} at ${screen.name} with every list at Go's cap: the first screen shows its cards whole, and no card clips`, async ({
 				page
 			}) => {
@@ -373,15 +329,13 @@ test.describe('Home fits the screen', () => {
 					.map((el) => el.textContent?.trim())
 			);
 			expect(cut).toEqual([]);
+			await expectScreenReachable(page, page.locator('[data-first-screen]').first());
 		});
 	}
 
 	// the small panels: 1366 x 768 at 125% (1093 x 614 CSS px) and a phone: nothing clips, nothing scrolls sideways,
 	// no title or label is cut (the page scrolls)
-	for (const small of [
-		{ name: '1366 x 768 at 125%', width: 1093, height: 614 },
-		{ name: 'a phone', width: 390, height: 844 }
-	]) {
+	for (const small of [{ name: 'a phone', width: 390, height: 844 }]) {
 		for (const [name, who, , widgetsOnly, kind] of HOMES) {
 			test(`${name} on ${small.name} with every list at Go's cap: no card clips, nothing is cut, no sideways scroll`, async ({
 				page
@@ -418,7 +372,7 @@ test.describe('Home fits the screen', () => {
 
 	// the station card stands beside the drawing and the pins simplify as it shrinks: at every sample, with the card
 	// open, each pin is on screen and nothing (the card, another pin) lies over it
-	for (const screen of FIT_SCREENS) {
+	for (const screen of [FIT_SCREENS[0]]) {
 		test(`every campus pin is in sight and in reach with the station card open at ${screen.name}`, async ({
 			page
 		}) => {

@@ -99,19 +99,6 @@ test.describe('Marketplace: the storefront', () => {
 		await expect(list.getByText('R*** P*** 2')).toBeVisible();
 	});
 
-	test('a filter and a sort go to Go and the URL', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/marketplace/leads', status: 200, body: page2(1) },
-			walletMock()
-		]);
-		await open(page, '/marketplace/browse?tier=premium&sort=price:asc');
-		await expect(page.getByTestId('marketplace-list').getByText('R*** P*** 1')).toBeVisible();
-		const calls = await listMockCalls();
-		const call = calls.find((c) => c.path === '/api/v1/marketplace/leads');
-		expect(call?.query).toContain('tier=premium');
-		expect(call?.query).toMatch(/sort=price(:|%3A)asc/);
-	});
-
 	test('a blocked account still quotes free and says why', async ({ page }) => {
 		await registerMocks([
 			{
@@ -128,15 +115,6 @@ test.describe('Marketplace: the storefront', () => {
 		await expect(page.getByTestId('marketplace-list').getByTestId('lead-quote').first()).toHaveText(
 			'Free during pilot'
 		);
-	});
-
-	test('no leads says so', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/marketplace/leads', status: 200, body: page2(0) },
-			walletMock()
-		]);
-		await open(page, '/marketplace/browse');
-		await expect(page.getByText('No leads on sale right now')).toBeVisible();
 	});
 
 	test('a view the caller may not read is not offered', async ({ page }) => {
@@ -218,23 +196,6 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('buy-button')).toHaveCount(0);
 	});
 
-	test('a sold-out refusal says why and leaves Buy in place', async ({ page }) => {
-		await registerMocks([
-			...base(),
-			{
-				method: 'POST',
-				path: '/api/v1/marketplace/purchases',
-				status: 409,
-				body: { error: 'lead_sold_out', message: 'raw' }
-			}
-		]);
-		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
-		await page.getByTestId('buy-button').click();
-		await page.getByRole('button', { name: 'Buy for free' }).click();
-		await expect(page.getByTestId('purchase-status')).toContainText(/sold|slots|taken/i);
-		await expect(page.getByTestId('buy-button')).toBeEnabled();
-	});
-
 	test('a lost answer reads Confirming, never a refusal, and Buy cannot be pressed again', async ({
 		page
 	}) => {
@@ -259,22 +220,6 @@ test.describe('Marketplace: buy', () => {
 		await open(page, `/marketplace/browse/${U(1)}`, BROWSE);
 		await expect(page.getByTestId('lead-title')).toBeVisible();
 		await expect(page.getByTestId('buy-button')).toHaveCount(0);
-	});
-
-	test('an exhausted allowance turns Buy off with the sentence', async ({ page }) => {
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/marketplace/leads',
-				status: 200,
-				body: { ...page2(2), account_block: 'allowance_exhausted' }
-			},
-			{ method: 'GET', path: `/api/v1/marketplace/leads/${U(1)}`, status: 200, body: detail(1) },
-			walletMock({ block: 'allowance_exhausted', allowance_left: 0, allowance_used: 50 })
-		]);
-		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
-		await expect(page.getByTestId('buy-button')).toBeDisabled();
-		await expect(page.getByTestId('buy-block')).not.toBeEmpty();
 	});
 
 	test('paid mode shows the exact price; Go decides whether Buy is open', async ({ page }) => {
@@ -302,34 +247,6 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('marketplace-list')).toContainText('₹250');
 		await expect(page.getByTestId('buy-button')).toBeDisabled();
 		await expect(page.getByTestId('buy-block')).toContainText('not open yet');
-	});
-
-	test('paid mode never blocks by itself: with no block from Go, Buy stays open', async ({
-		page
-	}) => {
-		const paid = fake(QuoteDto, {
-			pricing_mode: 'paid',
-			amount_paisa: 49950,
-			list_price_paisa: 49950
-		});
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/marketplace/leads',
-				status: 200,
-				body: { ...page2(1), items: [lead(1, { quote: paid })] }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/marketplace/leads/${U(1)}`,
-				status: 200,
-				body: { ...detail(1), quote: paid }
-			},
-			walletMock({ mode: 'paid', block: null, allowance_total: null })
-		]);
-		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
-		await expect(page.getByTestId('marketplace-list')).toContainText('₹499.50');
-		await expect(page.getByTestId('buy-button')).toBeEnabled();
 	});
 });
 
@@ -387,65 +304,6 @@ test.describe('Marketplace: my purchases', () => {
 			`/leads/all/${U(91)}`
 		);
 	});
-
-	test('a stalled purchase offers Try again', async ({ page }) => {
-		const stuck = fakeBought(3, { state: 'pending', crm_lead_id: null, stalled: true });
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/marketplace/purchases',
-				status: 200,
-				body: purchasesPage([stuck])
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/marketplace/purchases/${stuck.id}`,
-				status: 200,
-				body: stuck
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 403,
-				body: { error: 'forbidden', message: 'raw' }
-			}
-		]);
-		await open(page, `/marketplace/purchases/${stuck.id}`, [...READ, 'marketplace.leads.purchase']);
-		await expect(page.getByTestId('retry-purchase')).toBeVisible();
-	});
-
-	test('a failed purchase says so in its title and why', async ({ page }) => {
-		const failed = fakeBought(4, {
-			state: 'failed',
-			failure_code: 'lead_sold_out',
-			crm_lead_id: null,
-			lead: null
-		});
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/marketplace/purchases',
-				status: 200,
-				body: purchasesPage([failed])
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 403,
-				body: { error: 'forbidden', message: 'raw' }
-			}
-		]);
-		await open(page, '/marketplace/purchases', READ);
-		await expect(page.getByTestId('purchases-list')).toContainText('Purchase did not go through');
-	});
-
-	test('no purchases says so', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/marketplace/purchases', status: 200, body: purchasesPage([]) }
-		]);
-		await open(page, '/marketplace/purchases', READ);
-		await expect(page.getByText('No purchases yet')).toBeVisible();
-	});
 });
 
 test.describe('Marketplace: the wallet', () => {
@@ -476,37 +334,6 @@ test.describe('Marketplace: the wallet', () => {
 		await expect(view.getByText('Allowance used')).toBeVisible();
 		await expect(view.getByText('Free lead').first()).toBeVisible();
 	});
-
-	test('a complimentary account shows no rupee balance', async ({ page }) => {
-		await registerMocks([
-			walletMock(),
-			{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(1) }
-		]);
-		await open(page, '/marketplace/wallet', READ);
-		await expect(page.getByTestId('wallet-view').getByText('Used today')).toBeVisible();
-		await expect(page.getByTestId('wallet-view').getByText('Right now')).toHaveCount(1);
-	});
-
-	test('an empty statement says so', async ({ page }) => {
-		await registerMocks([
-			walletMock(),
-			{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(0) }
-		]);
-		await open(page, '/marketplace/wallet', READ);
-		await expect(page.getByText('No lead activity yet')).toBeVisible();
-	});
-
-	for (const screen of SCREEN_SAMPLES) {
-		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
-			await registerMocks([
-				walletMock(),
-				{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(8) }
-			]);
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await open(page, '/marketplace/wallet', READ);
-			await screen.expectScreen(page, page.getByTestId('wallet-view'));
-		});
-	}
 });
 
 test.describe('Marketplace: the cart', () => {

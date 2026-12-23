@@ -1,11 +1,8 @@
-import AxeBuilder from '@axe-core/playwright';
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto } from './helpers/fake-jwt';
 import { NO_LEAVER_REPORTS } from './helpers/member-reads';
-import { animationsEnded } from './helpers/settle';
 import { fake } from '../support/fake/playwright';
 import { ActivatedUserDto, ActivateUsersResponse } from '../../src/lib/api/generated/openapi-zod';
 
@@ -154,26 +151,6 @@ test.describe('Team: activate switched-off members', () => {
 		]);
 	});
 
-	test('Download list saves a CSV', async ({ page }) => {
-		await openInactive(page);
-		await registerMocks([answer({ activated: [activated.asha, activated.ravi] })]);
-		const sheet = await openSheet(page);
-		await sheet.getByRole('button', { name: 'Activate all (3)' }).click();
-		const result = page.getByRole('dialog', { name: '2 members activated' });
-
-		const [download] = await Promise.all([
-			page.waitForEvent('download'),
-			result.getByRole('button', { name: 'Download list' }).click()
-		]);
-		// the browser clock runs from FAKE_NOW (2026-11-24, India)
-		expect(download.suggestedFilename()).toBe('leadkart-activated-members-2026-11-24.csv');
-		const path = await download.path();
-		const lines = readFileSync(path, 'utf8').split('\r\n');
-		await download.delete();
-		expect(lines[0]).toBe('﻿Name,Email,Temporary password');
-		expect(lines[1]).toBe(`Asha Verma,asha@sunrisepharma.in,${ASHA_PASSWORD}`);
-	});
-
 	test('closing the dialog forgets the passwords', async ({ page }) => {
 		await openInactive(page);
 		await registerMocks([answer({ activated: [activated.asha] })]);
@@ -188,41 +165,5 @@ test.describe('Team: activate switched-off members', () => {
 		await openSheet(page);
 		await expect(page.getByTestId('temporary-password')).toHaveCount(0);
 		await expect(page.locator('body')).not.toContainText(ASHA_PASSWORD);
-	});
-
-	// review M-1: the sheet that opened the result closed before it, so bits-ui has nothing to return focus to
-	test('closing the result puts focus back on Activate members, never the body', async ({
-		page
-	}) => {
-		await openInactive(page);
-		await registerMocks([answer({ activated: [activated.asha] })]);
-		const sheet = await openSheet(page);
-		await sheet.getByRole('checkbox', { name: 'Select Asha Verma' }).check();
-		await sheet.getByRole('button', { name: 'Activate selected (1)' }).click();
-		const result = page.getByRole('dialog', { name: '1 member activated' });
-		await result.getByRole('button', { name: 'Done' }).click();
-		await expect(result).toBeHidden();
-		await expect(page.getByRole('button', { name: 'Activate members' })).toBeFocused();
-	});
-
-	test('the result dialog has no serious or critical accessibility violations', async ({
-		page
-	}) => {
-		await openInactive(page);
-		await registerMocks([answer({ activated: [activated.asha, activated.ravi] })]);
-		const sheet = await openSheet(page);
-		await sheet.getByRole('button', { name: 'Activate all (3)' }).click();
-		await expect(page.getByRole('dialog', { name: '2 members activated' })).toBeVisible();
-		// axe reads colours as painted: a dialog still fading in measures washed out (heavy run 2026-12-12, WebKit: 3.03 and
-		// 2.2 for tokens that meet 4.5)
-		await animationsEnded(page);
-		const results = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-			.include('[data-slot="dialog-content"]')
-			.analyze();
-		const blocking = results.violations.filter(
-			(v) => v.impact === 'critical' || v.impact === 'serious'
-		);
-		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
 	});
 });

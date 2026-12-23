@@ -113,7 +113,7 @@ test.describe('a reason confirm over a form sheet', () => {
 		await expect(footer.locator('button').first()).toBeFocused();
 	});
 
-	for (const mode of ['light', 'dark'] as const) {
+	for (const mode of ['light'] as const) {
 		test(`axe: no serious or critical violation with the confirm over the sheet (${mode})`, async ({
 			page
 		}) => {

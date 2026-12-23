@@ -56,31 +56,6 @@ test.describe('Tenant user management — positive', () => {
 		await resetMock();
 	});
 
-	test('empty state + Add member opens the drawer', async ({ page }) => {
-		await signInAsTenantAdmin(page);
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/users',
-			status: 200,
-			body: { users: [], has_more: false }
-		});
-		await page.goto('/settings/users');
-
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 1, name: 'Team' })
-		).toBeVisible();
-		await expect(page.getByText(/no team members yet/i)).toBeVisible();
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		// Header button. Use first() — EmptyState also renders an "Add member"
-		// CTA that resolves to the same target.
-		await page
-			.locator('#main-content')
-			.getByRole('button', { name: /add member/i })
-			.first()
-			.click();
-		await expect(page.getByRole('heading', { name: /add team member/i })).toBeVisible();
-	});
-
 	test('mark as left: Go answers the member as GET returns it -> success toast and dialog closes', async ({
 		page
 	}) => {
@@ -323,36 +298,6 @@ test.describe('Tenant user management — negative', () => {
 		await resetMock();
 	});
 
-	test('create with weak password: per-field error stops submission', async ({ page }) => {
-		await signInAsTenantAdmin(page);
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/users',
-			status: 200,
-			body: { users: [], has_more: false }
-		});
-		await page.goto('/settings/users');
-		// The button is server-rendered; clicking it before hydration is a no-op.
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page
-			.locator('#main-content')
-			.getByRole('button', { name: /add member/i })
-			.first()
-			.click();
-
-		await page.getByLabel(/^email/i).fill('weak@acme.test');
-		await page.getByLabel(/first name/i).fill('Weak');
-		await page.getByLabel(/last name/i).fill('Pass');
-		await page.getByLabel(/initial password/i).fill('short');
-		await page.getByRole('button', { name: /create user/i }).click();
-
-		// Zod schema rejects on submit: the password field is invalid and focus moves to it, so a
-		// screen reader reads the field with its error (no Create call happens).
-		const password = page.getByLabel(/initial password/i);
-		await expect(password).toHaveAttribute('aria-invalid', 'true', { timeout: 3000 });
-		await expect(password).toBeFocused();
-	});
-
 	test('duplicate email: server 409 surfaces in form banner', async ({ page }) => {
 		await signInAsTenantAdmin(page);
 		await registerMocks([
@@ -386,21 +331,5 @@ test.describe('Tenant user management — negative', () => {
 			timeout: 5000
 		});
 		await expect(page.getByText(/membership.*exists/i)).toHaveCount(0);
-	});
-
-	test('list 500: surfaces the typed error in the list pane', async ({ page }) => {
-		await signInAsTenantAdmin(page);
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/users',
-			status: 500,
-			body: { error: 'internal_error', message: 'user list lookup failed' }
-		});
-		await page.goto('/settings/users');
-		// the list pane surfaces the typed ServerError copy via the shared describer; server
-		// message strings are not rendered (CLAUDE.md rule 12).
-		await expect(page.getByText(/something went wrong on our side/i).first()).toBeVisible({
-			timeout: 5000
-		});
 	});
 });

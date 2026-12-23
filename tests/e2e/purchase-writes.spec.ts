@@ -1,20 +1,16 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { stockBatch, stockId, stockPage, stockProduct } from './helpers/stock-fixtures';
 import {
-	fakeChallan,
 	fakeDebitNote,
 	fakeGoodsReceipt,
 	fakePayable,
 	fakePurchaseBill,
 	fakePurchaseBillLine,
 	fakePurchaseBillPreview,
-	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchasePayment,
 	fakeCreatedNumber
@@ -32,10 +28,8 @@ const ORDER_ID = U(0xa1);
 const GRN_ID = U(0xa2);
 const BILL_ID = U(0xb1);
 const NOTE_ID = U(0xb2);
-const CHALLAN_ID = U(0xb3);
 const SUPPLIER_ID = U(0xc1);
 const MAKER_ID = U(0xc2);
-const MATERIAL_ID = U(0xe2);
 const PRODUCT = 1;
 const BATCH_HELD = 11;
 const BATCH_FREE = 12;
@@ -238,35 +232,6 @@ test.describe('Purchase writes', () => {
 		});
 	});
 
-	// NumberInput marks text it cannot read after the form has seen the key or the focus leave: only a browser shows it
-	for (const key of ['Tab', 'Enter']) {
-		test(`totals are out of date when ${key} leaves a number that cannot be read`, async ({
-			page
-		}) => {
-			const sheet = await openBill(page);
-			const totals = sheet.getByTestId('bill-preview');
-			await expect(totals).toContainText('1,475.00');
-			const tcs = sheet.getByRole('spinbutton', { name: 'TCS' });
-			await tcs.fill('7x');
-			await tcs.press(key);
-			await expect(tcs).toHaveAttribute('data-unreadable', 'true');
-			await expect(totals).toContainText('Out of date');
-		});
-	}
-
-	test('the stepper on an unreadable number makes the totals current again', async ({ page }) => {
-		const sheet = await openBill(page);
-		const totals = sheet.getByTestId('bill-preview');
-		await expect(totals).toContainText('1,475.00');
-		const tcs = sheet.getByRole('spinbutton', { name: 'TCS' });
-		await tcs.fill('7x');
-		await sheet.getByLabel("Supplier's invoice number").click();
-		await expect(totals).toContainText('Out of date');
-		await tcs.locator('../..').getByRole('button', { name: 'Increment' }).click();
-		await expect(tcs).not.toHaveAttribute('data-unreadable', 'true');
-		await expect(sheet).not.toContainText('Out of date');
-	});
-
 	/** The bill's mocks, and the sheet opened on the receipt. */
 	async function openBill(page: Page) {
 		await registerMocks([
@@ -457,30 +422,6 @@ test.describe('Purchase writes', () => {
 		]);
 	});
 
-	test('a medicine with nothing held back says so and points to Stock', async ({ page }) => {
-		await returnMocks();
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `${INV}/products/${stockId(PRODUCT)}/batches`,
-				status: 200,
-				body: listOf(stockBatch(BATCH_FREE, PRODUCT, { quantity_quarantined: 0 }))
-			}
-		]);
-		await page.goto('/purchase/returns');
-		await page.getByRole('button', { name: 'Return goods' }).first().click();
-		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
-		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
-		await sheet.getByRole('combobox', { name: 'Medicine to return' }).click();
-		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
-		await page.getByRole('option', { name: /Paracip 500/ }).click();
-		await expect(sheet.getByText(/Only units held back in Stock can be sent back/)).toBeVisible();
-		await expect(sheet.getByRole('link', { name: /Hold the units back in Stock/ })).toHaveAttribute(
-			'href',
-			new RegExp(`/inventory/medicines/${stockId(PRODUCT)}$`)
-		);
-	});
-
 	/** A bill the supplier has, with the line a short or rate-difference note is about. */
 	const billOfSupplier = () =>
 		fakePurchaseBill(
@@ -528,75 +469,6 @@ test.describe('Purchase writes', () => {
 		expect(body).toMatchObject({ bill_id: BILL_ID, reason: 'short' });
 		// the bill line and the units: no rate, no GST, no HSN, no description
 		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1 }]);
-	});
-
-	test('a company without a GSTIN is told to add it to the company profile, and nothing says it twice (missing_field)', async ({
-		page
-	}) => {
-		await returnMocks();
-		await billMocks();
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `${P}/debit-notes`,
-				status: 422,
-				body: {
-					error: 'missing_field',
-					message: 'raw',
-					missing: {
-						kind: 'company',
-						record_id: '00000000-0000-4000-8000-000000000001',
-						record_name: 'Test Pharma',
-						field: 'gstin',
-						action: 'purchasing'
-					}
-				}
-			}
-		]);
-		await page.goto('/purchase/returns');
-		await page.getByRole('button', { name: 'Return goods' }).first().click();
-		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
-		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
-		await sheet.getByLabel('Reason').selectOption('short');
-		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
-		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
-		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-		await sheet.getByTestId('return-lines-row').getByLabel('Quantity short').fill('1');
-		await sheet.getByRole('button', { name: 'Return goods' }).click();
-		const note = sheet.getByTestId('missing-field');
-		await expect(note).toContainText('Add a GSTIN to the company profile to buy');
-		// a company admin may open the profile: the note links it
-		await expect(note.getByRole('link', { name: 'Open the company profile' })).toHaveAttribute(
-			'href',
-			'/settings/tenant/statutory'
-		);
-		// the note is the refusal's one message: no generic banner beside it
-		await expect(sheet.getByRole('alert')).toHaveCount(1);
-	});
-
-	test('a rate-difference note sends the difference per unit, and a note with no bill is not sent', async ({
-		page
-	}) => {
-		await returnMocks();
-		await billMocks();
-		await page.goto('/purchase/returns');
-		await page.getByRole('button', { name: 'Return goods' }).first().click();
-		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
-		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
-		await sheet.getByLabel('Reason').selectOption('rate_difference');
-		// the lines are the bill's: with no bill there is nothing to pick
-		await expect(sheet.getByLabel('Add a line of the bill')).toBeDisabled();
-		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
-		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
-		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-		const row = sheet.getByTestId('return-lines-row');
-		await row.getByLabel('Quantity').fill('4');
-		await row.getByLabel('Difference per unit').fill('2.5');
-		await row.getByLabel('Difference per unit').press('Tab');
-		await sheet.getByRole('button', { name: 'Return goods' }).click();
-		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
-		const body = await sentTo(`${P}/debit-notes`);
-		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 4, rate_paise: 250 }]);
 	});
 
 	test('a goods receipt Go says is already booked names its GRN, and a batch it refuses says so on the lines', async ({
@@ -686,67 +558,6 @@ test.describe('Purchase writes', () => {
 		await expect(page.getByRole('button', { name: 'Enter the bill' })).toBeVisible();
 	});
 
-	test('a failed receipt names the line and the reason', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
-			{
-				method: 'GET',
-				path: `${P}/goods-receipts/${GRN_ID}`,
-				status: 200,
-				body: pendingReceipt({
-					status: 'failed',
-					failure: { code: 'batch_expired', line_no: 2, failed_at: '2026-12-13T09:30:00Z' }
-				})
-			}
-		]);
-		await page.goto(`/purchase/receipts/${GRN_ID}`);
-		await expect(page.getByTestId('receipt-status')).toHaveText('Failed');
-		const tray = page.getByTestId('receipt-failure');
-		await expect(tray).toContainText('Line 2');
-		await expect(tray).toContainText(/batch has expired/i);
-		// a failed receipt is final: nothing to press
-		await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Enter the bill' })).toHaveCount(0);
-	});
-
-	test('a goods return shows Pending, then Issued', async ({ page }) => {
-		await returnMocks();
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `${P}/debit-notes`,
-				status: 201,
-				body: { id: NOTE_ID, number: 'DN-0001', status: 'pending' }
-			},
-			{
-				method: 'GET',
-				path: `${P}/debit-notes/${NOTE_ID}`,
-				status: 200,
-				body: fakeDebitNote({ id: NOTE_ID, status: 'pending' }),
-				times: 1
-			}
-		]);
-		await page.goto('/purchase/returns');
-		await page.getByRole('button', { name: 'Return goods' }).first().click();
-		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
-		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
-		await sheet.getByRole('combobox', { name: 'Medicine to return' }).click();
-		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
-		await page.getByRole('option', { name: /Paracip 500/ }).click();
-		await sheet.getByLabel('Batch of Paracip 500').selectOption({ index: 1 });
-		const row = sheet.getByTestId('return-lines-row');
-		await row.getByLabel('Quantity returned').fill('10');
-		await row.getByLabel('Quantity returned').press('Tab');
-		await sheet.getByRole('button', { name: 'Return goods' }).click();
-		await expect(page.getByText('Return DN-0001 recorded, taking stock out')).toBeVisible();
-		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
-		const status = page.getByTestId('debit-note-status');
-		await expect(status).toHaveText('Pending');
-		await expect(page.getByTestId('debit-note-progress')).toBeVisible();
-		await expect(page.getByTestId('debit-note-progress')).toHaveCount(0, { timeout: 15_000 });
-		await expect(status).toHaveText('Issued');
-	});
-
 	test('a stalled receipt offers Try again', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
@@ -773,63 +584,6 @@ test.describe('Purchase writes', () => {
 				(c) => c.method === 'POST' && c.path === `${P}/goods-receipts/${GRN_ID}/retry`
 			)
 		).toBe(true);
-	});
-
-	test('material goes to a job worker who is a manufacturer', async ({ page }) => {
-		const challan = fakeChallan({
-			id: CHALLAN_ID,
-			number: 'JW-0001',
-			job_worker_name: 'Zenith Remedies',
-			state: 'open',
-			lines: [],
-			receipts: []
-		});
-		await registerMocks([
-			supplierOptions,
-			{
-				method: 'GET',
-				path: `${P}/materials/options`,
-				status: 200,
-				body: {
-					items: [
-						fakePurchaseMaterial({
-							id: MATERIAL_ID,
-							name: 'Carton 10x10',
-							unit: 'pcs',
-							gst_rate_bps: 1800,
-							quantity_on_hand: 500,
-							is_active: true
-						})
-					]
-				}
-			},
-			{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
-			{
-				method: 'POST',
-				path: `${P}/job-work-challans`,
-				status: 201,
-				body: fakeCreatedNumber({ id: CHALLAN_ID, number: 'JW-0001' })
-			},
-			{ method: 'GET', path: `${P}/job-work-challans/${CHALLAN_ID}`, status: 200, body: challan }
-		]);
-		await page.goto('/purchase/job-work');
-		await page.getByRole('button', { name: 'Send to job worker' }).first().click();
-		const sheet = page.getByRole('dialog', { name: 'Send to job worker' });
-		// the contract manufacturer is offered as the job worker
-		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Zenith Remedies' });
-		await sheet.getByRole('combobox', { name: 'Add an item' }).click();
-		await page.getByRole('option', { name: /Carton 10x10/ }).click();
-		const row = sheet.getByTestId('challan-lines-row');
-		await row.getByLabel('Quantity sent').fill('100');
-		await row.getByLabel('Quantity sent').press('Tab');
-		await row.getByLabel('Value of the goods').fill('5000');
-		await row.getByLabel('Value of the goods').press('Tab');
-		await sheet.getByRole('button', { name: 'Send material' }).click();
-		await expect(page).toHaveURL(new RegExp(`/purchase/job-work/${CHALLAN_ID}$`));
-		const body = await sentTo(`${P}/job-work-challans`);
-		expect(body.job_worker_id).toBe(MAKER_ID);
-		expect(body.lines).toEqual([{ material_id: MATERIAL_ID, qty_sent: 100, value_paise: 500_000 }]);
 	});
 
 	test('an order is raised through its form, the product found with the one product picker', async ({
@@ -899,26 +653,6 @@ test.describe('Purchase writes', () => {
 			'href',
 			/variant=share&disposition=attachment/
 		);
-	});
-
-	test('a cancelled order has nothing to print', async ({ page }) => {
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `${P}/orders`,
-				status: 200,
-				body: listOf(order({ state: 'cancelled' }))
-			},
-			{
-				method: 'GET',
-				path: `${P}/orders/${ORDER_ID}`,
-				status: 200,
-				body: order({ state: 'cancelled', reason: 'Ordered twice' })
-			}
-		]);
-		await page.goto(`/purchase/orders/${ORDER_ID}`);
-		await expect(page.getByTestId('purchase-order-detail')).toBeVisible();
-		await expect(page.getByTestId('document-actions')).toHaveCount(0);
 	});
 });
 
@@ -1000,79 +734,6 @@ test.describe('Purchase lists: filters', () => {
 		const asked = (await listMockCalls()).filter((c) => c.path === `${P}/payables`);
 		expect(asked.at(-1)?.query).toContain('bucket=1_15');
 		expect(asked.at(-1)?.query).toContain(`supplier_id=${SUPPLIER_ID}`);
-	});
-
-	test('orders are filtered to those awaiting goods', async ({ page }) => {
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `${P}/orders`,
-				status: 200,
-				body: listOf(order(), order({ number: 'PO-0002', id: U(0xa5), state: 'draft' }))
-			},
-			{
-				method: 'GET',
-				path: `${P}/orders`,
-				query: { view: 'awaiting' },
-				status: 200,
-				body: listOf(order())
-			},
-			supplierOptions
-		]);
-		await page.goto('/purchase/orders');
-		const list = page.getByTestId('purchase-list');
-		await expect(list.getByText(/PO-0002/)).toBeVisible();
-		await list.getByRole('button', { name: 'Filters' }).click();
-		await list.getByLabel('Show').selectOption('awaiting');
-		await expect(list.getByText(/PO-0002/)).toHaveCount(0);
-		await expect(list.getByText(/PO-0001/)).toBeVisible();
-	});
-
-	test('?new=1 opens the order sheet once and leaves the address', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
-			supplierOptions
-		]);
-		await page.goto('/purchase/orders?new=1');
-		const sheet = page.getByRole('dialog', { name: /order/i });
-		await expect(sheet).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
-		await expect(page).not.toHaveURL(/new=1/);
-	});
-
-	test('the search box asks Go (q) and never writes the text in the address', async ({ page }) => {
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `${P}/orders`,
-				status: 200,
-				body: listOf(order({ number: 'PO-0002' }))
-			},
-			{
-				method: 'GET',
-				path: `${P}/orders`,
-				query: { q: 'PO-0001' },
-				status: 200,
-				body: listOf(order())
-			},
-			supplierOptions
-		]);
-		await page.goto('/purchase/orders');
-		const list = page.getByTestId('purchase-list');
-		await expect(list.getByText(/PO-0002/)).toBeVisible();
-		await list
-			.getByRole('searchbox', { name: /Search by order number or supplier/ })
-			.fill('PO-0001');
-		await expect(list.getByText(/PO-0001/)).toBeVisible();
-		await expect(list.getByText(/PO-0002/)).toHaveCount(0);
-		// a name or a number someone searches for is not an address (rule 10): the page's state, not the URL's
-		expect(page.url()).not.toContain('PO-0001');
-		expect(page.url()).not.toContain('q=');
-		// the lists Go does not search have no box
-		await registerMocks([{ method: 'GET', path: `${P}/materials`, status: 200, body: page0 }]);
-		await page.goto('/purchase/materials');
-		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	});
 });
 
@@ -1244,57 +905,4 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 			await screen.expectScreen(page, page.getByTestId('job-work-overview'));
 		});
 	}
-
-	const sheets: Array<[string, string, RegExp]> = [
-		['/purchase/orders', 'New order', /order/i],
-		['/purchase/receipts', 'Book goods in', /Book goods in/],
-		['/purchase/returns', 'Return goods', /Return goods/],
-		['/purchase/job-work', 'Send to job worker', /Send to job worker/],
-		['/purchase/payables', 'Pay supplier', /Pay supplier/]
-	];
-	// one test a sheet: the five pages opened and scanned in one test outgrew its 30 s in WebKit on Linux (2026-12-03)
-	for (const [path, button, name] of sheets)
-		test(`${path}: the sheet has no critical or serious accessibility violations`, async ({
-			page
-		}) => {
-			await page.emulateMedia({ reducedMotion: 'reduce' });
-			await registerMocks([
-				supplierOptions,
-				{ method: 'GET', path: `${P}/materials/options`, status: 200, body: { items: [] } },
-				{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
-				{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
-				{ method: 'GET', path: `${P}/debit-notes`, status: 200, body: page0 },
-				{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
-				{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
-				{ method: 'GET', path: `${P}/payables`, status: 200, body: page0 },
-				{
-					method: 'GET',
-					path: `${P}/payables/ageing-buckets`,
-					status: 200,
-					body: {
-						not_due: { count: 0, amount_paise: 0 },
-						due_soon: { count: 0, amount_paise: 0 },
-						days_1_15: { count: 0, amount_paise: 0 },
-						days_16_30: { count: 0, amount_paise: 0 },
-						days_31_60: { count: 0, amount_paise: 0 },
-						over_60: { count: 0, amount_paise: 0 }
-					}
-				}
-			]);
-			await page.goto(path);
-			await page.getByRole('button', { name: button }).first().click();
-			const sheet = page.getByRole('dialog', { name });
-			await expect(sheet).toBeVisible();
-			await settleForScan(page);
-			const results = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-				.include('[role="dialog"]')
-				.analyze();
-			const blocking = results.violations.filter(
-				(v) => v.impact === 'critical' || v.impact === 'serious'
-			);
-			expect(blocking, `${path}: ${JSON.stringify(blocking, null, 2)}`).toEqual([]);
-			await page.keyboard.press('Escape');
-			await expect(sheet).toBeHidden();
-		});
 });

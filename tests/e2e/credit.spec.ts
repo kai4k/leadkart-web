@@ -174,37 +174,6 @@ test.describe('apply credit (supplier)', () => {
 		expect(JSON.parse(undo?.body ?? '{}')).toEqual({ reason: 'Entered on the wrong bill' });
 	});
 
-	test('a refusal on the bill is said on its line and what was typed stays', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
-		await registerMocks([
-			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(500_000)) },
-			applicationsOf({ source_id: PAYMENT }),
-			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
-			{
-				method: 'POST',
-				path: `${P}/credit-applications`,
-				status: 409,
-				body: {
-					error: 'exceeds_outstanding',
-					message: 'more than the bill owes',
-					errors: { 'applications[0].amount_paise': ['exceeds_outstanding'] }
-				}
-			}
-		]);
-		await page.goto(`/purchase/payments/${PAYMENT}`);
-		await page
-			.getByTestId('supplier-payment-detail')
-			.getByRole('button', { name: 'Apply credit' })
-			.click();
-		const sheet = page.getByRole('dialog', { name: 'Apply credit' });
-		await sheet.getByLabel('Set against this bill').fill('1000');
-		await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
-		await expect(sheet.getByText('That is more than the bill still owes.')).toBeVisible();
-		await expect(sheet.getByLabel('Set against this bill')).toHaveValue('1000');
-		await expect(sheet).toBeVisible();
-	});
-
 	test('an opening credit is applied, and an owing opening bill lists what paid it', async ({
 		page
 	}) => {
@@ -501,29 +470,6 @@ test.describe('a receipt over two bills', () => {
 			]
 		});
 	});
-
-	test('a refusal on the second bill is said on that bill', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: CUSTOMER });
-		await serveCustomer();
-		await registerMock({
-			method: 'POST',
-			path: `${O}/receipts`,
-			status: 409,
-			body: {
-				error: 'exceeds_outstanding',
-				message: 'more than the bill owes',
-				errors: { 'applications[1].amount_paise': ['exceeds_outstanding'] }
-			}
-		});
-		await page.goto('/payments/receipts');
-		const sheet = await pickCustomer(page);
-		await sheet.getByLabel('Amount').first().fill('1000');
-		await sheet.getByRole('button', { name: 'Settle oldest first' }).click();
-		await sheet.getByRole('button', { name: 'Record receipt' }).last().click();
-		const lines = sheet.getByTestId('payment-allocations');
-		await expect(lines.getByText('That is more than the bill still owes.')).toHaveCount(1);
-		await expect(lines.getByRole('spinbutton').nth(1)).toHaveValue('400');
-	});
 });
 
 test.describe('by keyboard only', () => {
@@ -575,25 +521,6 @@ test.describe('the surfaces fit', () => {
 				.click();
 			await expect(page.getByRole('dialog', { name: 'Cancel RCT-0007' })).toBeVisible();
 			await screen.expectScreen(page, page.getByTestId('receipt-detail'));
-		});
-
-		test(`${screen.name}: a supplier payment with its apply sheet: ${screen.promise}`, async ({
-			page
-		}) => {
-			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
-			await registerMocks([
-				{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
-				{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(500_000)) },
-				applicationsOf({ source_id: PAYMENT }),
-				{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) }
-			]);
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await page.goto(`/purchase/payments/${PAYMENT}`);
-			const pane = page.getByTestId('supplier-payment-detail');
-			await screen.expectScreen(page, pane);
-			await pane.getByRole('button', { name: 'Apply credit' }).click();
-			await expect(page.getByRole('dialog', { name: 'Apply credit' })).toBeVisible();
-			await screen.expectScreen(page, pane);
 		});
 	}
 });

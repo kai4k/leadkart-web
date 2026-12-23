@@ -10,6 +10,11 @@ name: _test
 # thresholds from vitest.config.ts to the WHOLE suite (a shard alone sees a
 # fraction of the code, so its own thresholds are switched off).
 #
+# A pull request runs only the files scripts/ci/affected-tests.mjs picks (all of
+# them when it cannot tell), without coverage: a part of the suite cannot meet
+# the thresholds. A push to main or a dispatch runs everything, and release.yml
+# publishes only after that run is green.
+#
 # Only the `server` and `client` projects run here. The `built` project reads
 # build/ and runs in the build job right after `npm run build`.
 #
@@ -31,17 +36,31 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
         total: [4]
+    # empty on every shard alike: the same commit gives the same selection
+    outputs:
+      full: ${{ steps.select.outputs.files == '' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the selection diffs against the base branch
       - uses: ./.github/actions/setup
-      - name: Vitest shard ${{ matrix.shard }}/${{ matrix.total }} (coverage goes into the blob)
-        run: >-
-          npx vitest run --project server --project client
-          --shard=${{ matrix.shard }}/${{ matrix.total }}
-          --reporter=blob --reporter=default
-          --coverage --coverage.reporter=json
-          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
-          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+      - name: Select the affected test files (pull requests)
+        id: select
+        if: github.event_name == 'pull_request'
+        # a failing script leaves the list empty, which runs everything
+        run: echo "files=$(node scripts/ci/affected-tests.mjs "origin/${GITHUB_BASE_REF}")" >> "$GITHUB_OUTPUT"
+      - name: Vitest shard ${{ matrix.shard }}/${{ matrix.total }} (a full run's coverage goes into the blob)
+        env:
+          FILES: ${{ steps.select.outputs.files }}
+        run: |
+          coverage=(--coverage --coverage.reporter=json
+            --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+            --coverage.thresholds.functions=0 --coverage.thresholds.lines=0)
+          if [ -n "$FILES" ]; then coverage=(); fi
+          # word splitting of FILES is wanted: one filter per path
+          npx vitest run --project server --project client \
+            --shard=${{ matrix.shard }}/${{ matrix.total }} \
+            --reporter=blob --reporter=default "${coverage[@]}" $FILES
       - name: Upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -56,6 +75,7 @@ jobs:
   coverage:
     name: Unit tests (merged, coverage thresholds)
     needs: test
+    if: needs.test.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

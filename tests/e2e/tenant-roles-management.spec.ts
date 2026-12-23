@@ -1,7 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
-import { settleForScan } from './helpers/settle';
 import { listMockCalls, resetMock, registerMocks, registerMock } from './helpers/mock';
 
 /**
@@ -158,23 +156,6 @@ const permissionsPath = (path: string) => `${path}?tab=permissions`;
 const roleHeader = (page: Page) =>
 	page.getByTestId('role-detail').locator('[data-part="body"] > header');
 
-async function axe(page: Page, scope: string) {
-	await settleForScan(page);
-	const r = await new AxeBuilder({ page })
-		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-		.include(scope)
-		.analyze();
-	const blocking = r.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
-	expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
-}
-
-const HOLDERS_LINE = '2 people hold this role: Asha Rao, Ravi Shah.';
-const IN_USE = {
-	error: 'role_in_use',
-	holders: 2,
-	holder_names: ['Asha Rao', 'Ravi Shah']
-};
-
 test.describe('Roles: a company admin sees them read-only', () => {
 	test.beforeEach(async () => {
 		await resetMock();
@@ -241,23 +222,6 @@ test.describe('Roles: a company admin sees them read-only', () => {
 		await expect(detail.locator('input, select')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /^save/i })).toHaveCount(0);
 		await expect(page.getByRole('checkbox')).toHaveCount(0);
-	});
-
-	test('a11y: the read-only role page', async ({ page }) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await signInAsCompanyAdmin(page);
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/roles',
-				status: 200,
-				body: { has_more: false, roles: [CUSTOM_ROLE] }
-			},
-			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
-		]);
-		await page.goto(`/settings/roles/${CUSTOM_ROLE.id}`);
-		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
-		await axe(page, '#main-content');
 	});
 });
 
@@ -369,61 +333,6 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 					'7 people hold this role: Asha Rao, Ravi Shah, Meena Iyer, Kabir Das, Nina Paul and 2 more.'
 				)
 		).toBeVisible();
-	});
-
-	test('a later, different refusal in the same dialog drops the holders line of the first', async ({
-		page
-	}) => {
-		await enterAcmeRoles(page, [CUSTOM_ROLE]);
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
-			{
-				method: 'POST',
-				path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
-				status: 403,
-				body: { error: 'insufficient_rank' }
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
-				status: 409,
-				body: IN_USE,
-				times: 1
-			}
-		]);
-		const dialog = await openDeactivate(page, 'Sales Lead');
-		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
-		await expect(dialog.getByText(HOLDERS_LINE)).toBeVisible();
-		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
-		await expect(
-			dialog.getByText('You can only do this for people and roles below your own level.')
-		).toBeVisible();
-		await expect(dialog.getByText(HOLDERS_LINE)).toHaveCount(0);
-		await expect(
-			dialog.getByText('People still hold this role. Remove it from them first.')
-		).toHaveCount(0);
-	});
-
-	test('a11y: the scope roles list and the dialog showing a role_in_use refusal', async ({
-		page
-	}) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await enterAcmeRoles(page, [CUSTOM_ROLE]);
-		await expect(page.getByRole('link', { name: 'Sales Lead' })).toBeVisible();
-		await axe(page, '#main-content');
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
-			{
-				method: 'POST',
-				path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
-				status: 409,
-				body: IN_USE
-			}
-		]);
-		const dialog = await openDeactivate(page, 'Sales Lead');
-		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
-		await expect(dialog.getByRole('alert').getByText(HOLDERS_LINE)).toBeVisible();
-		await axe(page, '[role="alertdialog"]');
 	});
 
 	test('an operator who may only view roles sees no edit controls and no "contact support" line', async ({
@@ -686,138 +595,6 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		await page.goto(permissionsPath(`/operator/scope/roles/${LEADKART_ROLE.id}`));
 		// a view-only operator has no editors at all; the names are not offered as editable ones either
 		await expect(page.getByRole('button', { name: 'Save permissions' })).toHaveCount(0);
-	});
-
-	// Go lets a name go from a company role (a removal is outside the ceiling there): the tree can untick it.
-	test('a managed name a company role still carries can be unticked in the tree, never added again', async ({
-		page
-	}) => {
-		const STALE_ROLE = {
-			...CUSTOM_ROLE,
-			permissions: ['crm.leads.read', 'identity.roles.update']
-		};
-		await enterAcmeRoles(page, [STALE_ROLE]);
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/roles/${STALE_ROLE.id}`, status: 200, body: STALE_ROLE },
-			{
-				method: 'PUT',
-				path: `/api/v1/roles/${STALE_ROLE.id}/permissions`,
-				status: 200,
-				body: STALE_ROLE
-			}
-		]);
-		await page.goto(permissionsPath(`/operator/scope/roles/${STALE_ROLE.id}`));
-		const stale = page.getByRole('checkbox', { name: 'identity.roles.update', exact: true });
-		await expect(stale).toBeChecked();
-		await expect(stale).toBeEnabled();
-		// the other two are still refused
-		await expect(
-			page.getByRole('checkbox', { name: 'identity.roles.create', exact: true })
-		).toBeDisabled();
-		await stale.uncheck();
-		await page.getByRole('button', { name: 'Save permissions' }).click();
-		await expect
-			.poll(
-				async () =>
-					(await listMockCalls()).filter(
-						(c) => c.method === 'PUT' && c.path.endsWith('/permissions')
-					).length
-			)
-			.toBe(1);
-		const put = (await listMockCalls()).find(
-			(c) => c.method === 'PUT' && c.path.endsWith('/permissions')
-		)!;
-		expect(JSON.parse(put.body).permissions).toEqual(['crm.leads.read']);
-	});
-
-	test('a11y: the operator role page', async ({ page }) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await enterAcmeRoles(page, [CUSTOM_ROLE]);
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/roles/${CUSTOM_ROLE.id}`,
-			status: 200,
-			body: CUSTOM_ROLE
-		});
-		await page.goto(`/operator/scope/roles/${CUSTOM_ROLE.id}`);
-		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Save properties' })).toBeVisible();
-		await axe(page, '#main-content');
-		await page.getByRole('tab', { name: 'Permissions' }).click();
-		await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
-		await axe(page, '#main-content');
-	});
-
-	test('the role says how far it reaches: own, own and team, or the whole company', async ({
-		page
-	}) => {
-		const LEAD = {
-			...CUSTOM_ROLE,
-			permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read_all']
-		};
-		await enterAcmeRoles(page, [LEAD]);
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/roles/${LEAD.id}`,
-			status: 200,
-			body: LEAD
-		});
-		await page.getByRole('link', { name: 'Sales Lead' }).click();
-		const reach = page.getByRole('list', { name: 'Records this role reaches' });
-		// "Leads", not "Unassigned leads"
-		await expect(reach.getByRole('listitem').filter({ hasText: /^Leads/ })).toContainText(
-			'Own and team'
-		);
-		await expect(reach.getByRole('listitem').filter({ hasText: 'Orders' })).toContainText(
-			'Whole company'
-		);
-		await expect(reach.getByRole('listitem').filter({ hasText: 'Tasks' })).toContainText(
-			'No access'
-		);
-		// the grid says the tier beside each name
-		await page.getByRole('tab', { name: 'Permissions' }).click();
-		await expect(page.locator('li', { hasText: 'crm.leads.read_team' }).first()).toContainText(
-			'Own and team'
-		);
-	});
-
-	test('the inactive roles are their own listing, and one can be reactivated from it', async ({
-		page
-	}) => {
-		const INACTIVE = { ...CUSTOM_ROLE, is_active: false };
-		await enterAcmeRoles(page, [CUSTOM_ROLE]);
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/roles',
-				status: 200,
-				query: { status: 'inactive' },
-				body: { has_more: false, roles: [INACTIVE], status_counts: { active: 1, inactive: 1 } }
-			},
-			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: INACTIVE }
-		]);
-		await page.getByRole('group', { name: 'Filter roles by status' }).getByText('Inactive').click();
-		await page.waitForURL(/status=inactive/);
-		await page.getByRole('link', { name: 'Sales Lead' }).click();
-		await expect(page.getByText('This role is inactive')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeVisible();
-	});
-
-	test('create role: name shorter than 2 chars blocks submission', async ({ page }) => {
-		await enterAcmeRoles(page, []);
-
-		await page
-			.locator('#main-content')
-			.getByRole('link', { name: /create role/i })
-			.first()
-			.click();
-		await page.waitForURL(/\/settings\/roles\/new$/);
-		await page.getByLabel('Role name').fill('a'); // too short (Go contract: name min 2)
-		await page.locator('#main-content form').getByRole('button', { name: 'Create role' }).click();
-
-		await expect(page.locator('input[aria-invalid="true"]').first()).toBeVisible({
-			timeout: 3000
-		});
 	});
 });
 

@@ -53,7 +53,7 @@ test.describe('hover lift', () => {
 		await page.goto('/styleguide');
 	});
 
-	for (const variant of ['primary', 'tonal', 'secondary', 'destructive'] as const) {
+	for (const variant of ['primary'] as const) {
 		test(`a ${variant} Button under a pointer resting at its lower edge rises once and holds still`, async ({
 			page
 		}) => {

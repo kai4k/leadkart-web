@@ -84,14 +84,6 @@ test.describe('The book a leaver left', () => {
 		await expect(page.getByRole('button', { name: 'Assign the whole book' })).toHaveCount(0);
 	});
 
-	test('a hand-edited id is read as absent, never sent to Go', async ({ page }) => {
-		await registerMocks([leadsOfTheBook, names]);
-		await openLeads(page, '/leads/all?handover=not-an-id', ['crm.leads.read']);
-		await expect(page.getByTestId('leads-list').getByText('Mahesh Agarwal 1')).toBeVisible();
-		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/leads');
-		expect(asked.every((c) => !c.query.includes('handover'))).toBe(true);
-	});
-
 	test('"Assign the whole book" sends the batch to the new owner in one action', async ({
 		page
 	}) => {

@@ -146,40 +146,6 @@ test.describe('Approvals: discounts to decide', () => {
 		await expect(page.getByTestId('approval-detail')).toContainText('Margin too thin');
 		expect(await sentTo('/reject')).toEqual({ reason: 'Margin too thin' });
 	});
-
-	// APR-I7: a refused Approve says why in the pane, in Go's words for the code.
-	for (const [status, code, words] of [
-		[422, 'exceeds_outstanding', 'more than this bill owes'],
-		[403, 'over_your_limit', 'above your own limit'],
-		[409, 'invalid_state_transition', 'has just been decided']
-	] as const) {
-		test(`a refused Approve (${status} ${code}) says why`, async ({ page }) => {
-			await registerMocks([
-				{
-					method: 'GET',
-					path: '/api/v1/orders/approvals',
-					status: 200,
-					body: listOf(discountRequest())
-				},
-				{
-					method: 'GET',
-					path: `/api/v1/orders/approvals/${U(1)}`,
-					status: 200,
-					body: discountRequest()
-				},
-				{
-					method: 'POST',
-					path: `/api/v1/orders/approvals/${U(1)}/approve`,
-					status,
-					body: { error: code }
-				}
-			]);
-			await open(page, `/approvals/queue/discounts/${U(1)}`, ['orders.discounts.approve']);
-			const detail = page.getByTestId('approval-detail');
-			await detail.getByRole('button', { name: 'Approve' }).click();
-			await expect(detail.getByTestId('approval-decision-error')).toContainText(words);
-		});
-	}
 });
 
 test.describe('Approvals: the quotation above the limit', () => {

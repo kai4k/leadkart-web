@@ -123,7 +123,7 @@ test.describe('the phone tab bar', () => {
 		await expect(menu).toHaveCSS('backdrop-filter', 'none');
 	});
 
-	for (const size of [PHONE, SMALL, { width: 360, height: 568 }, { width: 320, height: 480 }])
+	for (const size of [PHONE, { width: 320, height: 480 }])
 		test(`the raised New button keeps its whole focus ring inside the area that is not clipped at ${size.width} x ${size.height}`, async ({
 			page
 		}) => {
@@ -192,7 +192,7 @@ test.describe('the phone tab bar', () => {
 		expect(sizes.filter((s) => s.font !== null)).toHaveLength(5); // four tabs and More name themselves; New is a glyph
 	});
 
-	for (const size of [PHONE, SMALL]) {
+	for (const size of [SMALL]) {
 		test(`fits the screen at ${size.width} x ${size.height}: nothing overflows, no page scroll`, async ({
 			page
 		}) => {

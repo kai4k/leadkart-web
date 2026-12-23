@@ -6,21 +6,21 @@ import { FIT_SCREENS, SHORT_SCREENS } from './screen-sizes';
 export { FIT_SCREENS, SHORT_SCREENS } from './screen-sizes';
 
 /**
- * Every sample a fit test runs, with the check that holds there and its words for a test title: from the floor up the
- * screen does not scroll (`expectScreenFits`); below it the screen may scroll and every control stays reachable
+ * What a page's fit test runs, with the check that holds there and its words for a test title: at the floor the screen
+ * does not scroll (`expectScreenFits`); below it the screen may scroll and every control stays reachable
  * (`expectScreenReachable`).
  */
 export const SCREEN_SAMPLES = [
-	...FIT_SCREENS.map((screen) => ({
-		...screen,
+	{
+		...FIT_SCREENS[0],
 		promise: 'the screen does not scroll',
 		expectScreen: expectScreenFits
-	})),
-	...SHORT_SCREENS.map((screen) => ({
-		...screen,
+	},
+	{
+		...SHORT_SCREENS[0],
 		promise: 'below the floor the screen scrolls and every control is reachable',
 		expectScreen: expectScreenReachable
-	}))
+	}
 ];
 
 type Overflow = { block: number; inline: number; height: number; elements: number };

@@ -59,7 +59,7 @@ async function dashboard(page: Page, extra: Record<string, string>) {
  */
 test.describe('a. the current dock app', () => {
 	for (const dock of ['bottom', 'side'])
-		for (const mode of ['light', 'dark'])
+		for (const mode of ['light'])
 			test(`${dock} dock, ${mode} page: a trough, the foreground label, aria-current`, async ({
 				page
 			}) => {

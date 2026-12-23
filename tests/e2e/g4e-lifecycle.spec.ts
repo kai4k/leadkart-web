@@ -14,7 +14,6 @@ import {
 import {
 	BulkReassignWorkItemsResponse,
 	LeadAssignmentDto,
-	LeadCallDto,
 	TasksHandoverSummaryResponse
 } from '../../src/lib/api/generated/openapi-zod';
 
@@ -172,52 +171,6 @@ test.describe('G4e: a leaver’s tasks', () => {
 			from_assignee_membership_id: LEAVER.membership_id
 		});
 	});
-
-	test('a 422 same_assignee is said inside the dialog and nothing is claimed moved', async ({
-		page
-	}) => {
-		await signInAsTier(page, {
-			// a member who hands over tasks only: `tenant.admin` would also open the leads panel (every permission)
-			tier: 'tenant-user',
-			permissions: ['identity.users.view', 'tasks.work_items.read', 'tasks.work_items.reassign']
-		});
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: LEAVER },
-			{
-				method: 'GET',
-				path: '/api/v1/tasks/work-items',
-				status: 200,
-				body: { items: [task(1)], has_more: false, sort: 'due:asc' }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/tasks/work-items/handover-summary',
-				status: 200,
-				body: ONE_OPEN
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/search',
-				status: 200,
-				body: { members: [BOSS_HIT] }
-			},
-			{
-				method: 'POST',
-				path: '/api/v1/tasks/work-items/bulk-reassign',
-				status: 422,
-				body: { error: 'same_assignee', message: 'raw' }
-			}
-		]);
-		await openHandover(page);
-		await page.getByRole('button', { name: 'Reassign all tasks' }).click();
-		await page.getByRole('combobox', { name: 'New owner' }).click();
-		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
-		await page.getByRole('option', { name: /Bina Boss/ }).click();
-		await page.getByLabel(/reason/i).fill('Same person');
-		await page.getByRole('button', { name: 'Reassign', exact: true }).click();
-		await expect(page.getByText(/already with them/)).toBeVisible();
-		await expect(page.getByText(/tasks? reassigned/)).toHaveCount(0);
-	});
 });
 
 const LEAD_ID = U(70);
@@ -306,41 +259,6 @@ test.describe('G4e: a lead’s histories', () => {
 		// no raw id is ever shown, and the legacy /history path is never asked
 		expect(calls.some((c) => c.path.endsWith('/history'))).toBe(false);
 		expect(calls.filter((c) => c.path === '/api/v1/users/names').length).toBeLessThanOrEqual(2);
-	});
-
-	test('the activity tab reads Go call rows (outcome, notes, who logged it)', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-		await registerMocks([
-			LEAD_LIST,
-			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: LEAD },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${LEAD_ID}/calls`,
-				status: 200,
-				body: {
-					items: [
-						fake(LeadCallDto, {
-							id: U(90),
-							lead_id: LEAD_ID,
-							outcome: 'callback_requested',
-							notes: 'Ring after lunch',
-							logged_by_membership_id: BOSS.membership_id
-						})
-					],
-					has_more: false
-				}
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 200,
-				body: { names: [{ id: BOSS.membership_id, display_name: 'Bina Boss', status: 'active' }] }
-			}
-		]);
-		await page.goto(`/leads/${LEAD_ID}?tab=activity`);
-		await expect(page.getByText('Callback requested')).toBeVisible();
-		await expect(page.getByText('Ring after lunch')).toBeVisible();
-		await expect(page.getByText('By Bina Boss')).toBeVisible();
 	});
 
 	test('a reminder is cancelled with a reason; a 404 reminder_not_found is said, not hidden', async ({

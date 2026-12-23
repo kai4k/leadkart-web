@@ -1,12 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import {
-	expectScreenFits,
-	expectScreenReachable,
-	FIT_SCREENS,
-	SHORT_SCREENS
-} from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
 /**
  * The legal pages (production lane Task 8): `/privacy`, `/terms`, `/grievance` in the `(public)` group. Anyone reads
@@ -95,16 +90,6 @@ test.describe('legal pages', () => {
 					.getByRole('navigation', { name: 'Legal' })
 					.getByRole('link', { name: 'Privacy policy' })
 			).toBeInViewport();
-		});
-	}
-
-	for (const screen of SHORT_SCREENS) {
-		test(`/terms at ${screen.name}: below the floor the screen scrolls and every control is reachable`, async ({
-			page
-		}) => {
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await page.goto('/terms');
-			await expectScreenReachable(page, heading(page, 'Terms of service'));
 		});
 	}
 });

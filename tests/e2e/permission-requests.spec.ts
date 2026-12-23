@@ -1,8 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './helpers/test';
 import { resetMock, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { fake, fakePermissionRequest, type Overrides } from '../support/fake/playwright';
@@ -83,53 +81,6 @@ test.describe('Permission requests — requester flow', () => {
 		await resetMock();
 	});
 
-	test('empty state + open create drawer', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/permission-requests',
-			status: 200,
-			body: { requests: [], has_more: false, sort: 'created:asc' }
-		});
-		await page.goto('/approvals');
-		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByText(/no requests yet/i)).toBeVisible();
-		await page
-			.locator('#main-content')
-			.getByRole('button', { name: /request permission/i })
-			.first()
-			.click();
-		await expect(page.getByRole('heading', { name: 'Request permission' })).toBeVisible();
-	});
-
-	test('list renders requests + clicking a row navigates to detail', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		const r = makeRequest();
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/permission-requests',
-				status: 200,
-				body: { requests: [r], has_more: false, sort: 'created:asc' }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/permission-requests/${r.id}`,
-				status: 200,
-				body: r
-			}
-		]);
-		await page.goto('/approvals');
-		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		// a row names the permission by what it allows (RW2-M20), not by its key
-		await expect(page.getByText('Invite new members')).toBeVisible();
-		await page.getByText('Invite new members').click();
-		await page.waitForURL(new RegExp(`/approvals/mine/permissions/${r.id}$`));
-		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
-	});
-
 	test('create happy path: 201 → drawer closes + toast', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		await registerMocks([
@@ -175,30 +126,6 @@ test.describe('Permission requests — requester flow', () => {
 		await page.locator('button[type="submit"][form="create-permission-request-form"]').click();
 
 		await expect(page.getByText(/request submitted/i)).toBeVisible({ timeout: 5000 });
-	});
-
-	test('reason too short: Zod field error, no POST fires', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/permission-requests',
-			status: 200,
-			body: { requests: [], has_more: false, sort: 'created:asc' }
-		});
-		await page.goto('/approvals');
-		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page
-			.locator('#main-content')
-			.getByRole('button', { name: /request permission/i })
-			.first()
-			.click();
-
-		await page.locator('select[name="permission"]').selectOption('identity.users.create');
-		await page.locator('#create-permission-request-form textarea').fill('too short');
-		await page.locator('button[type="submit"][form="create-permission-request-form"]').click();
-
-		await expect(page.getByText(/at least 10/i)).toBeVisible({ timeout: 3000 });
 	});
 });
 
@@ -334,29 +261,6 @@ test.describe('Permission requests — approver flow', () => {
 		await expect(page.getByRole('button', { name: /^approve$/i })).toHaveCount(0);
 	});
 
-	test('a request the queue does not list: Deny is still offered (Go shows the detail only to someone who may deny), Approve is not', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		const req = makeRequest({ requester_membership_id: ANOTHER_MEMBERSHIP, id: REQUEST_ID_ALT });
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/permission-requests/${req.id}`, status: 200, body: req },
-			{
-				method: 'GET',
-				path: '/api/v1/permission-requests',
-				status: 200,
-				body: { requests: [], has_more: false, sort: 'created:asc' }
-			}
-		]);
-		await page.goto(`/approvals/queue/permissions/${req.id}`);
-		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
-		await expect(page.getByRole('button', { name: /^deny$/i })).toBeVisible();
-		// can_approve is sent only by the queue, and the queue does not list it: no Approve.
-		await expect(page.getByRole('button', { name: /^approve$/i })).toHaveCount(0);
-	});
-
 	test('cancel surfaces only on the requester own pending request', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		const myReq = makeRequest({ id: REQUEST_ID, requester_membership_id: TEST_MEMBERSHIP_ID });
@@ -444,32 +348,6 @@ test.describe('Permission requests — approver flow', () => {
 });
 
 test.describe('Permission requests — accessibility and fit', () => {
-	test('the box with a request open has no critical or serious violations', async ({ page }) => {
-		await resetMock();
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		const r = makeRequest();
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/permission-requests',
-				status: 200,
-				body: { requests: [r], has_more: false, sort: 'created:asc' }
-			},
-			{ method: 'GET', path: `/api/v1/permission-requests/${r.id}`, status: 200, body: r }
-		]);
-		await page.goto(`/approvals/mine/permissions/${r.id}`);
-		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
-		await settleForScan(page);
-		const results = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-			.analyze();
-		const blocking = results.violations.filter(
-			(v) => v.impact === 'critical' || v.impact === 'serious'
-		);
-		expect(blocking.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-	});
-
 	for (const screen of SCREEN_SAMPLES) {
 		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await resetMock();

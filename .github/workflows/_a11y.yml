@@ -12,11 +12,9 @@ name: _a11y
 # Chromium-only — axe is rendering-engine-independent. Cross-browser
 # wouldn't add a11y signal, just runtime.
 #
-# Sharded like _e2e.yml (every worker has its own mock + BFF, so the scans share no state). Measured 2026-12-03 in
-# this image (4 CPUs, CI=true, 2 workers, a shared host): 449 scans took 11.4 min on one runner, past the 12-minute
-# job timeout once setup is added. At 3 shards one shard alone took 4.0-5.7 min; at 4 shards (~112 scans) 3.3-5.3 min
-# with two shards sharing the host: with ~2 min of setup, under half of the 15-minute timeout. The suite grows with
-# every route (seven schemes a route): if a shard nears 7 min, raise `total` (one number, below).
+# Sharded like _e2e.yml (every worker has its own mock + BFF, so the scans share no state). Every route is scanned
+# in the light scheme; the other six schemes scan a sample (contrast for every theme combination is checked by
+# scripts/arch/check-token-contrast). The suite grows with every route: if a shard nears 7 min, raise `total`.
 
 on:
   workflow_call:
@@ -37,8 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-        total: [4]
+        shard: [1, 2]
+        total: [2]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

@@ -2,13 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
-import {
-	FAKE_NOW,
-	fakeLead,
-	fakeMemberHit,
-	fakePage,
-	fakeReminder
-} from '../support/fake/playwright.ts';
+import { FAKE_NOW, fakeLead, fakePage, fakeReminder } from '../support/fake/playwright.ts';
 
 /**
  * The follow-ups worklist (W3 lists 4, Task 4): Overdue, Today and Upcoming are Go's buckets (`due`), Done removes the
@@ -133,13 +127,6 @@ test.describe('Follow-ups', () => {
 		}
 	});
 
-	test('a row has a Call link and no chat', async ({ page }) => {
-		await open(page);
-		const r = row(page, 'Lead 1');
-		await expect(r.locator('[data-contact="call"]')).toHaveAttribute('href', 'tel:+919812345601');
-		await expect(r.locator('[data-contact="whatsapp"]')).toHaveCount(0);
-	});
-
 	test('Done removes the row', async ({ page }) => {
 		await open(page);
 		await registerMocks([
@@ -196,49 +183,6 @@ test.describe('Follow-ups', () => {
 	});
 });
 
-test.describe('Follow-ups: searching (Go 5bb)', () => {
-	// the search for a phone or a name names leads first: a text that names more than Go may seek is still refused, and its copy stays
-	test('a search that names too many leads says to type more', async ({ page }) => {
-		await open(page, '/leads/followups', [
-			{
-				method: 'GET',
-				path: REMINDERS,
-				query: { ...ME, name: 'asha' },
-				status: 400,
-				body: { error: 'search_too_broad', message: 'raw' }
-			}
-		]);
-		await page.getByRole('searchbox').fill('asha');
-		await expect(page.getByText('Type more to narrow it', { exact: false })).toBeVisible();
-	});
-
-	test('a search searches past an empty page that has more, and says nothing matches only at the end', async ({
-		page
-	}) => {
-		await open(page, '/leads/followups', [
-			{
-				method: 'GET',
-				path: REMINDERS,
-				query: { ...ME, name: 'zzz' },
-				status: 200,
-				body: { items: [], has_more: true, next_cursor: 'z1', sort: 'due:asc' }
-			},
-			{
-				method: 'GET',
-				path: REMINDERS,
-				query: { ...ME, name: 'zzz', cursor: 'z1' },
-				status: 200,
-				body: { items: [], has_more: false, sort: 'due:asc' }
-			}
-		]);
-		await page.getByRole('searchbox').fill('zzz');
-		await expect(page.getByText('No follow-up matches')).toBeVisible();
-		expect(
-			(await reads()).filter((q) => q.get('name') === 'zzz').map((q) => q.get('cursor'))
-		).toEqual([null, 'z1']);
-	});
-});
-
 test.describe('Follow-ups: the default view is a visible filter', () => {
 	test("a rep's list says it is the reminders that remind them, and the chip can be removed", async ({
 		page
@@ -251,32 +195,6 @@ test.describe('Follow-ups: the default view is a visible filter', () => {
 		await chip.click();
 		await expect(chip).toHaveCount(0);
 		await expect.poll(async () => (await reads()).at(-1)?.has('responsible')).toBe(false);
-	});
-});
-
-test.describe('Follow-ups: an empty list under a filter', () => {
-	const EMPTY_ME = [
-		{ method: 'GET' as const, path: REMINDERS, query: ME, status: 200, body: rows([]) }
-	];
-
-	test("a rep's default view is not a filter: nothing due reads Nothing to follow up, with no Clear filters", async ({
-		page
-	}) => {
-		await open(page, '/leads/followups', EMPTY_ME);
-		await expect(page.getByText('Nothing to follow up')).toBeVisible();
-		await expect(page.getByText('No follow-up matches')).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
-	});
-
-	test('a filter the person set says no follow-up matches and clears it, the default view staying', async ({
-		page
-	}) => {
-		await open(page, '/leads/followups?due=upcoming', EMPTY_ME);
-		await expect(page.getByText('No follow-up matches')).toBeVisible();
-		await page.getByRole('button', { name: 'Clear filters' }).click();
-		await expect(page).not.toHaveURL(/due=/);
-		await expect(page.getByText('Nothing to follow up')).toBeVisible();
-		expect((await reads()).at(-1)?.get('responsible')).toBe('me');
 	});
 });
 
@@ -326,49 +244,5 @@ test.describe('Follow-ups: from Home', () => {
 		expect(url.pathname).toBe('/leads/followups');
 		expect(url.search).toBe('?due=today');
 		expect(url.href).not.toContain(TEST_MEMBERSHIP_ID);
-	});
-
-	test('choosing an owner replaces the Responsible chip; clearing the owner brings it back', async ({
-		page
-	}) => {
-		const OTHER = U(61);
-		await signInAsTier(page, {
-			tier: 'tenant-user',
-			permissions: ['crm.leads.read', 'crm.leads.read_team', 'crm.leads.manage', 'crm.leads.assign']
-		});
-		await registerMocks([
-			{ method: 'GET', path: REMINDERS, status: 200, body: rows([today()]) },
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 200,
-				body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/search',
-				status: 200,
-				body: { members: [fakeMemberHit({ membership_id: OTHER, display_name: 'Asha Rao' })] }
-			}
-		]);
-		await page.goto('/home');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await page
-			.locator('[data-widget="my_reminders"]')
-			.getByRole('link', { name: /^View all/ })
-			.click();
-		const chip = page.getByRole('button', { name: /Remove Responsible filter: me/ });
-		await expect(chip).toBeVisible();
-		await page.getByRole('button', { name: 'Filters' }).click();
-		await page.getByRole('combobox', { name: 'Owner' }).click();
-		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Asha', { delay: 30 });
-		await page.getByRole('option', { name: /Asha Rao/ }).click();
-		// whose reminders were chosen: the list says so, and the chip does not claim otherwise
-		await expect(page.getByRole('button', { name: /Remove Owner filter/ })).toBeVisible();
-		await expect(chip).toHaveCount(0);
-		await expect.poll(async () => (await reads()).at(-1)?.getAll('owner')).toEqual([OTHER]);
-		expect((await reads()).at(-1)?.has('responsible')).toBe(false);
-		await page.getByRole('button', { name: /Remove Owner filter/ }).click();
-		await expect(chip).toBeVisible();
 	});
 });

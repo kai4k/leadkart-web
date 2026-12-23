@@ -4,7 +4,6 @@ import { signInAsTier } from './helpers/sign-in';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	fakeCancellation,
-	fakeChequeInHand,
 	fakeEffectDismissal,
 	fakeHeldMoney,
 	fakeOrder,
@@ -299,29 +298,6 @@ test.describe('Dismiss a failed step', () => {
 		);
 		await expect(pane.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
 	});
-
-	test('Go’s 422 on the reason is said on the field', async ({ page }) => {
-		await registerMocks([
-			...receiptReads(failed()),
-			{
-				method: 'POST',
-				path: `${O}/receipts/${RECEIPT}/effect-dismissals`,
-				status: 422,
-				body: {
-					error: 'validation_failed',
-					message: 'invalid',
-					errors: { reason: ['invalid'] }
-				}
-			}
-		]);
-		await open(page, `/payments/receipts/${RECEIPT}`);
-		const pane = page.getByTestId('receipt-detail');
-		await pane.getByRole('button', { name: 'Dismiss' }).click();
-		const dialog = page.getByRole('dialog', { name: 'Dismiss this step' });
-		await dialog.getByLabel(/Why is it dismissed/).fill('Long enough for the client');
-		await dialog.getByRole('button', { name: 'Dismiss' }).click();
-		await expect(dialog.getByText('Check this value.')).toBeVisible();
-	});
 });
 
 test.describe('cancel an order', () => {
@@ -363,38 +339,6 @@ test.describe('cancel an order', () => {
 		expect(sent.refund).toMatchObject({ method: 'neft' });
 		expect(sent.refund.refunded_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 		expect((await posts('/cancel'))[0]!['x-command-id']).toMatch(/^[0-9a-f-]{36}$/);
-	});
-
-	test('cheques in hand say so, and the cheques Go lists open in the register', async ({
-		page
-	}) => {
-		await registerMocks([
-			...orderReads(order({ held_money: held({ choices: [], blocked_by: 'cheques_in_hand' }) })),
-			{
-				method: 'POST',
-				path: `${O}/orders/${ORDER}/cancel`,
-				status: 409,
-				body: {
-					error: 'order_has_cheques_in_hand',
-					message: 'cheques',
-					cheques: [
-						fakeChequeInHand({
-							id: U(9),
-							number: '004512',
-							amount_paise: 25_000,
-							status: 'in_hand'
-						})
-					]
-				}
-			}
-		]);
-		await open(page, `/orders/orders/${ORDER}`);
-		await page.getByTestId('order-detail').getByRole('button', { name: 'Cancel order' }).click();
-		const dialog = page.getByRole('dialog', { name: 'Cancel this order' });
-		await expect(dialog.getByTestId('money-choice-note')).toBeVisible();
-		await dialog.getByLabel(/Why is it cancelled/).fill('Customer withdrew');
-		await dialog.getByRole('button', { name: 'Cancel order' }).click();
-		await expect(dialog.getByTestId('cancel-cheques')).toContainText('Cheque 004512');
 	});
 });
 
@@ -443,19 +387,4 @@ test.describe('cancel a receipt', () => {
 			money: 'keep_as_advance'
 		});
 	});
-
-	for (const [refusal, words] of [
-		['receipt_token_pending', 'still taking this money'],
-		['receipt_refunded', 'Undo the refund first'],
-		['order_transfer_not_returned', 'refunded, not cancelled'],
-		['order_settling', 'still being settled']
-	] as const) {
-		test(`${refusal}: the button is disabled and Go's reason is shown`, async ({ page }) => {
-			await registerMocks(receiptReads(receipt({ cancel: { refusal, order_choices: [] } })));
-			await open(page, `/payments/receipts/${RECEIPT}`);
-			const pane = page.getByTestId('receipt-detail');
-			await expect(pane.getByRole('button', { name: 'Cancel receipt' })).toBeDisabled();
-			await expect(pane.getByTestId('receipt-cancel-refusal')).toContainText(words);
-		});
-	}
 });

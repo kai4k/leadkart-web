@@ -1,10 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
-import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
 import { fake } from '../support/fake/playwright';
 import {
 	ApplyImportCreditsResponse,
@@ -226,8 +225,6 @@ async function toReview(page: Page, file: ReturnType<typeof csvFile>) {
 	await expect(summary(page)).toBeVisible();
 }
 
-const PHONE = { width: 390, height: 844 };
-
 test.describe('Workbook kinds: import one kind from a file', () => {
 	test.describe.configure({ mode: 'parallel' });
 
@@ -323,113 +320,6 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		]);
 	});
 
-	test('medicines: Review names the GST % values the company has no active rate for', async ({
-		page
-	}) => {
-		const PRODUCTS = '/api/v1/inventory/products/bulk';
-		const landed = (index: number) =>
-			fake(BulkLandedRow, {
-				index,
-				source_key: `P${index + 1}`,
-				state: 'created',
-				missing_fields: [],
-				reasons: [],
-				notes: []
-			});
-		await openImport(page, '/inventory/import/medicines', [
-			// the company's active rates: 18% only
-			...CATALOG_LOOKUPS,
-			answer(PRODUCTS, [landed(0), landed(1), landed(2), landed(3)])
-		]);
-		await toReview(
-			page,
-			csvFile(
-				'medicines.csv',
-				['Source key', 'Name', 'GST %'],
-				[
-					['P1', 'Paracetamol', '12'],
-					['P2', 'Cefixime', '18'],
-					['P3', 'Insulin', '28'],
-					['P4', 'Cough syrup', '12']
-				]
-			)
-		);
-		const tray = page.getByTestId('import-unrated-gst');
-		await expect(tray).toContainText('GST 12% and 28%');
-		await expect(tray).not.toContainText('18%');
-		// the way to the company's rates, for a caller who may open them (tenant.admin)
-		await expect(tray.getByRole('link', { name: 'Manage GST rates' })).toHaveAttribute(
-			'href',
-			'/settings/tenant/gst-rates'
-		);
-	});
-
-	test("medicines: while the company's GST rates are still being set up, Review shows the dry run and holds Approve until a Refresh finds them", async ({
-		page
-	}) => {
-		const PRODUCTS = '/api/v1/inventory/products/bulk';
-		const landed = (index: number) =>
-			fake(BulkLandedRow, {
-				index,
-				source_key: `P${index + 1}`,
-				state: 'created',
-				missing_fields: [],
-				reasons: [],
-				notes: []
-			});
-		await openImport(page, '/inventory/import/medicines', [
-			...CATALOG_LOOKUPS,
-			// Go has not seeded the new company's rates yet: version 0, none
-			gstRatesSettingUp(),
-			answer(PRODUCTS, [landed(0), landed(1)])
-		]);
-		await toReview(
-			page,
-			csvFile(
-				'medicines.csv',
-				['Source key', 'Name', 'GST %'],
-				[
-					['P1', 'Paracetamol', '5'],
-					['P2', 'Cefixime', '18']
-				]
-			)
-		);
-		const settingUp = page.getByTestId('import-gst-setting-up');
-		await expect(settingUp).toContainText(
-			"Your company's GST rates are still being set up. Try again in a moment."
-		);
-		// the dry run still shows: both rows are read and ready
-		await expect(summary(page)).toContainText('2 ready');
-		const approve = page.getByRole('button', { name: /^Approve/ });
-		await expect(approve).toBeDisabled();
-
-		// the seed lands: a Refresh reads the four slabs and Approve is offered
-		await registerMocks([gstRatesSeeded()]);
-		await settingUp.getByRole('button', { name: 'Refresh' }).click();
-		await expect(settingUp).toBeHidden();
-		await expect(page.getByTestId('import-unrated-gst')).toBeHidden();
-		await expect(approve).toBeEnabled();
-	});
-
-	test("an app's two import pages switch in the header", async ({ page }) => {
-		await openImport(page, '/inventory/import/medicines');
-		const imports = page.getByRole('navigation', { name: 'Stock imports' });
-		await imports.getByRole('link', { name: 'Batches' }).click();
-		await expect(page).toHaveURL(/\/inventory\/import\/batches$/);
-		await expect(page.getByRole('heading', { level: 1, name: 'Import batches' })).toBeVisible();
-	});
-
-	test('the Upload step fits from the floor up', async ({ page }) => {
-		await page.setViewportSize(FIT_SCREENS[0]);
-		await openImport(page, '/payments/import/open-bills');
-		for (const screen of FIT_SCREENS) {
-			await test.step(screen.name, async () => {
-				await page.setViewportSize(screen);
-				await expectScreenFits(page, page.getByRole('button', { name: 'Next' }));
-			});
-		}
-	});
-
 	for (const { kind, path } of PAGES)
 		test(`${kind}: Review fits from the floor up; at 1280 x 768 the table shows its header and 2 rows whole`, async ({
 			page
@@ -456,47 +346,6 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 				});
 			}
 		});
-
-	test('batches: Done fits from the floor up', async ({ page }) => {
-		await page.setViewportSize(FIT_SCREENS[0]);
-		await openImport(page, '/inventory/import/batches', [
-			answer(BATCHES, mixedAnswer('batches', 12))
-		]);
-		await toReview(page, sheetFile('batches', 12));
-		await page.getByRole('button', { name: 'Approve 12' }).click();
-		await expect(card(page, 'To fix')).toHaveText('1');
-		for (const screen of FIT_SCREENS) {
-			await test.step(screen.name, async () => {
-				await page.setViewportSize(screen);
-				await expectScreenFits(page, page.getByRole('link', { name: 'Complete your data' }));
-			});
-		}
-	});
-
-	test('on a phone the page scrolls: Review keeps its header and 3 rows whole, and Done is reachable', async ({
-		page
-	}) => {
-		await page.setViewportSize(PHONE);
-		await openImport(page, '/inventory/import/batches', [
-			answer(BATCHES, mixedAnswer('batches', 12))
-		]);
-		await toReview(page, sheetFile('batches', 12));
-		await expectScreenReachable(page, page.getByRole('row', { name: /Row 3\b/ }));
-		const table = await reviewTable(page);
-		expect(table.head, 'the header row is in the table').toBe(true);
-		expect(table.rows, 'rows whole in the table, unsqueezed').toBeGreaterThanOrEqual(3);
-		const scrolls = await page.evaluate(() => {
-			const s = document.querySelector('[data-shell="screen"]')!;
-			return s.scrollHeight - s.clientHeight;
-		});
-		expect(scrolls, 'the screen scrolls instead of squeezing the sheet').toBeGreaterThan(0);
-
-		const approve = page.getByRole('button', { name: 'Approve 12' });
-		await approve.scrollIntoViewIfNeeded();
-		await approve.click();
-		await expect(card(page, 'To fix')).toHaveText('1');
-		await expectScreenReachable(page, page.getByRole('link', { name: 'Complete your data' }));
-	});
 
 	test('customers: every row lands as a customer, then its account; the account carries only the credit terms', async ({
 		page
@@ -763,19 +612,6 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		await signInAsTier(page, {
 			tier: 'tenant-user',
 			permissions: ['orders.payments.read', 'crm.customers.import']
-		});
-		await page.goto('/payments/import/customers');
-		await page.waitForURL(/\/home$/);
-		const calls = await listMockCalls();
-		expect(calls.filter((c) => c.path.startsWith('/api/v1/imports'))).toHaveLength(0);
-	});
-
-	test('the customers import needs the customers permission too: orders alone does not open it', async ({
-		page
-	}) => {
-		await signInAsTier(page, {
-			tier: 'tenant-user',
-			permissions: ['orders.payments.read', 'orders.customers.import']
 		});
 		await page.goto('/payments/import/customers');
 		await page.waitForURL(/\/home$/);

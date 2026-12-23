@@ -1,24 +1,16 @@
 name: _e2e
-# Reusable workflow — Playwright e2e sharded across 6 parallel runners.
+# Reusable workflow — Playwright e2e sharded across 4 parallel runners.
 # Called by ci.yml (needs build to have uploaded the build/ artifact).
 #
 # The three chromium projects run together in each shard: `chromium` holds the
 # journey lane (tests/e2e/lanes.ts, cross-browser specs, chromium here on a PR),
 # `render` and `bff` the chromium-only lanes. One --shard flag covers all three
-# because Playwright counts their tests in one pool (2026-12-21): 1,605 tests
-# in 124 files — 770 journey, 661 render, 174 bff.
+# because Playwright counts their tests in one pool: about 1,030 tests
+# (2026-12-24).
 #
-# Sharding strategy:
-#   Playwright v1.40+ distributes TESTS (not files) across shards.
-#   At 4 shards (~1,470 chromium tests) the slowest shard took 11-12 min and
-#   met the 12 min job timeout (2026-12-18); 6 shards put each near 7 min.
-#   The timeout stays the hang guard: add shards, never raise it.
-#
-# 6 shards × 2 workers each (playwright.config.ts `workers` under CI; every
-# worker runs its own mock Go API + BFF, tests/e2e/helpers/servers.ts) = 12
-# Playwright workers, consuming GitHub free-tier concurrency budget (20
-# concurrent jobs allowed).
-# Bump to 8 shards when the slowest shard nears 10 min.
+# 4 shards × 2 workers each (playwright.config.ts `workers` under CI; every
+# worker runs its own mock Go API + BFF, tests/e2e/helpers/servers.ts).
+# The timeout stays the hang guard: add shards, never raise it.
 
 on:
   workflow_call:
@@ -41,8 +33,8 @@ jobs:
       matrix:
         # `total` propagates into the --shard=N/M flag below so adding
         # more shards is a single-number change.
-        shard: [1, 2, 3, 4, 5, 6]
-        total: [6]
+        shard: [1, 2, 3, 4]
+        total: [4]
     steps:
       - uses: actions/checkout@v7
 
