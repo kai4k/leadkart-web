@@ -96,8 +96,8 @@
 		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>Roles for {user ? displayName(user) : 'user'}</Sheet.Title>
 			<Sheet.Description>
-				Assignments are immediate. Each role contributes its default permissions; user-level
-				grants/revokes overlay on top.
+				Assignments take effect immediately. Each role adds its default permissions; grants and
+				revocations set for this member apply on top.
 			</Sheet.Description>
 		</Sheet.Header>
 		<Sheet.Body>
@@ -136,7 +136,7 @@
 			<section class="stack stack-tight">
 				<h3 class="overline">Available</h3>
 				{#if availableRoles.length === 0}
-					<p class="body-sm text-muted-foreground">All catalogue roles already assigned.</p>
+					<p class="body-sm text-muted-foreground">All roles are already assigned.</p>
 				{:else}
 					<ul class="stack stack-tight" aria-label="Available roles">
 						{#each availableRoles as role (role.id)}

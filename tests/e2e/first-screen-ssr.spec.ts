@@ -165,7 +165,7 @@ async function peopleLists() {
 			method: 'GET',
 			path: '/api/v1/roles',
 			status: 200,
-			body: { roles: [ROLE], status_counts: { active: 1, inactive: 0 } }
+			body: { has_more: false, roles: [ROLE], status_counts: { active: 1, inactive: 0 } }
 		}
 	]);
 }
@@ -273,14 +273,19 @@ test.describe('the server read carries only what the BFF writes', () => {
 			});
 			await registerMocks([
 				{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
-				{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+				{
+					method: 'GET',
+					path: '/api/v1/tenants',
+					status: 200,
+					body: { has_more: false, tenants: [ACME] }
+				},
 				{
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
 					body: { users: [], has_more: false, status_counts: { active: 0, inactive: 0, left: 0 } }
 				},
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } }
 			]);
 			const value = mintScopeCookie(
 				{ id: ACME.id, slug: ACME.slug, display_name: ACME.display_name },

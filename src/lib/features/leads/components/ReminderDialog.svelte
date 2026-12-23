@@ -28,7 +28,7 @@
 	bind:open
 	{onOpenChange}
 	title="Set a reminder"
-	description="A reminder is a nudge on this lead for one person."
+	description="Remind one person about this lead."
 	submitLabel="Set reminder"
 	schema={createReminderSchema}
 	initial={() => ({ assigned_to_membership_id: me, due_date: '', due_time: '10:00', notes: '' })}

@@ -80,7 +80,7 @@ const BOSS_HIT = fakeMemberHit({
  */
 async function openHandover(page: Page) {
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 		{
 			method: 'GET',
 			path: '/api/v1/users',

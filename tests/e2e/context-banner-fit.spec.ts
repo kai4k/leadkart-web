@@ -61,6 +61,7 @@ async function impersonatingOnTeam(page: Page) {
 			path: '/api/v1/platform/impersonation/sessions',
 			status: 200,
 			body: {
+				has_more: false,
 				sessions: [
 					fakeImpersonationSession({
 						session_id: HELD,

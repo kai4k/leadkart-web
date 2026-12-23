@@ -58,10 +58,15 @@ async function operator(page: Page) {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [ACME], has_more: false }
+			body: { has_more: false, tenants: [ACME] }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/tenants',
+			status: 200,
+			body: { has_more: false, tenants: [ACME] }
+		},
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
 	]);
 	await page.goto('/operator/tenants');
@@ -100,14 +105,14 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [OWN, ACME], has_more: false }
+				body: { has_more: false, tenants: [OWN, ACME] }
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/tenants',
 				query: { slug: OWN.slug },
 				status: 200,
-				body: { tenants: [OWN] }
+				body: { has_more: false, tenants: [OWN] }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${OWN.id}`, status: 200, body: OWN }
 		]);
@@ -147,7 +152,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 				path: '/api/v1/tenants',
 				query: { slug: OWN.slug },
 				status: 200,
-				body: { tenants: [OWN] }
+				body: { has_more: false, tenants: [OWN] }
 			}
 		]);
 		const post = (body: Record<string, unknown>) =>
@@ -421,7 +426,12 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 				status: 200,
 				body: fakePage(() => entitlement, 1, { sort: 'company_name:asc' })
 			},
-			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				status: 200,
+				body: { has_more: false, tenants: [ACME] }
+			},
 			{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 			{ method: 'GET', path, status: 200, body: entitlement },
 			{ method: 'PUT', path, status: 200, body: { ...entitlement, allowance_total: 50 } }

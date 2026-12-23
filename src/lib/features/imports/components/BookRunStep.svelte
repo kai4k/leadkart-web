@@ -56,7 +56,7 @@
 			variant="meter"
 			class="shrink-0"
 			label={run.phase === 'check' ? 'Checking every sheet…' : 'Importing…'}
-			valueLabel="{formatCount(run.progress.done)} of {formatCount(run.progress.of)} chunks"
+			valueLabel="{formatCount(run.progress.done)} of {formatCount(run.progress.of)} parts"
 			value={run.progress.done}
 			max={run.progress.of}
 		/>

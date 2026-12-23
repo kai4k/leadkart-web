@@ -34,7 +34,7 @@ export function isOperatorScopePath(pathname: string): boolean {
  * The BFF's own English text for a dead operator scope (409 body `message`, and the last-resort line
  * before a locale is ready). The user's line is `errors.code.scope_invalid`.
  */
-export const SCOPE_EXPIRED_MESSAGE = 'Operator scope expired — select the tenant again';
+export const SCOPE_EXPIRED_MESSAGE = 'Operator scope expired. Select the tenant again.';
 
 /**
  * Response header the BFF proxy sets when it renewed the session while answering a call (a stale

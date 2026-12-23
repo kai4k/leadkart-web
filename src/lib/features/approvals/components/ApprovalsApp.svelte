@@ -278,7 +278,7 @@
 
 	const unfiltered = $derived(
 		box === 'queue'
-			? { title: 'Inbox zero', description: 'Nothing is waiting on your decision.' }
+			? { title: 'Nothing to decide', description: 'Nothing is waiting on your decision.' }
 			: {
 					title: 'No requests yet',
 					description: APPROVAL_KINDS[kind].emptyMine

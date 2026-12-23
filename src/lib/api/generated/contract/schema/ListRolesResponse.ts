@@ -10,6 +10,7 @@ import { StatusCounts } from './StatusCounts';
 
 export const ListRolesResponse = /*#__PURE__*/ z
 	.object({
+		has_more: /*#__PURE__*/ z.boolean(),
 		roles: /*#__PURE__*/ z.array(RoleDto),
 		status_counts: /*#__PURE__*/ StatusCounts.optional()
 	})

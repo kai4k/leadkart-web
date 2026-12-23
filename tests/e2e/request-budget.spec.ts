@@ -63,10 +63,15 @@ test.beforeEach(async ({ page }) => {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [ACME], has_more: false }
+			body: { has_more: false, tenants: [ACME] }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/tenants',
+			status: 200,
+			body: { has_more: false, tenants: [ACME] }
+		},
 		{
 			method: 'GET',
 			path: '/api/v1/users',
@@ -77,7 +82,7 @@ test.beforeEach(async ({ page }) => {
 			method: 'GET',
 			path: '/api/v1/roles',
 			status: 200,
-			body: { roles: ROLES, status_counts: { active: 3, inactive: 0 } }
+			body: { has_more: false, roles: ROLES, status_counts: { active: 3, inactive: 0 } }
 		}
 	]);
 	await loadSettled(page, '/operator/tenants');

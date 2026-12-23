@@ -265,8 +265,8 @@
 								<Card.Header>
 									<Card.Title>Organizational hierarchy</Card.Title>
 									<Card.Description>
-										The role above this one in the org tree (one parent, ADR 0054). Used by
-										hierarchy-scoped lists.
+										The role above this one in the org tree (one parent). Used by lists filtered by
+										hierarchy.
 									</Card.Description>
 								</Card.Header>
 								<Card.Content class="stack stack-relaxed">

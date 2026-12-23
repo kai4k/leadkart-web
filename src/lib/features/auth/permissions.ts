@@ -1,6 +1,6 @@
 /**
  * Go's permission catalogue, as far as the web checks it
- * (leadkart-go internal/identity/domain/permission/permission.go).
+ * (leadkart-go internal/common/permission/permission.go).
  *
  * The one place a permission name is spelled in the web's authorisation
  * code: components, nav config and guards say `P.crmLeadsRead`, never a

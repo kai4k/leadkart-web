@@ -155,9 +155,14 @@ test.describe('security headers + CSP', () => {
 				method: 'GET',
 				path: '/api/v1/inventory/product-categories',
 				status: 200,
-				body: { items: [] }
+				body: { has_more: false, items: [] }
 			},
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+			{
+				method: 'GET',
+				path: '/api/v1/roles',
+				status: 200,
+				body: { has_more: false, roles: [ROLE] }
+			},
 			{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE },
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
 			// the lead's owner is named from one names read (on the list and on the lead)
@@ -236,7 +241,7 @@ test.describe('security headers + CSP', () => {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [acme], has_more: false }
+			body: { has_more: false, tenants: [acme] }
 		});
 		await page.goto('/operator/tenants');
 		await expect(page.locator('#main-content')).toBeVisible();

@@ -64,7 +64,7 @@
 					<NumberInput
 						label="Minimum length"
 						name="min_length"
-						hint="NIST SP 800-63B recommends 8 or more. Stripe and GitHub use 8."
+						hint="NIST SP 800-63B recommends 8 or more."
 						bind:value={minLength}
 						min={PASSWORD_MIN_LENGTH_FLOOR}
 						max={PASSWORD_MIN_LENGTH_CEILING}

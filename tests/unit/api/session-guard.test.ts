@@ -137,7 +137,7 @@ describe('session guard — scope_invalid', () => {
 		await vi.waitFor(() => expect(deps.goto).toHaveBeenCalledTimes(1));
 		expect(deps.goto).toHaveBeenCalledWith('/signin');
 		expect(deps.notify).toHaveBeenCalledTimes(1);
-		expect(deps.notify).toHaveBeenCalledWith('Could not leave the tenant context — signing out');
+		expect(deps.notify).toHaveBeenCalledWith('Could not leave the tenant context. Signing out.');
 		expect(deps.clearCache).toHaveBeenCalledTimes(1);
 
 		// Navigation settled, user is on /signin; a straggling 409 must not re-arm.
@@ -205,7 +205,7 @@ describe('session guard — scope_changed (another tab changed the context)', ()
 		expect(deps.goto).not.toHaveBeenCalled();
 		expect(deps.clearCache).not.toHaveBeenCalled();
 		expect(deps.notify).not.toHaveBeenCalledWith(
-			'Could not leave the tenant context — signing out'
+			'Could not leave the tenant context. Signing out.'
 		);
 	});
 

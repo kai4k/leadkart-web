@@ -81,7 +81,7 @@
 			<Progress
 				variant="meter"
 				label="Importing…"
-				valueLabel="chunk {formatCount(chunk)} of {formatCount(runner.sent.of)}"
+				valueLabel="part {formatCount(chunk)} of {formatCount(runner.sent.of)}"
 				value={runner.sent.chunks}
 				max={runner.sent.of}
 			/>

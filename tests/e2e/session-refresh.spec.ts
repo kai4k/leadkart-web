@@ -409,7 +409,12 @@ test.describe('session refresh', () => {
 			tier: 'tenant-admin',
 			permissions: ['tenant.admin', 'identity.users.view', 'identity.users.manage']
 		});
-		await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/roles',
+			status: 200,
+			body: { has_more: false, roles: [] }
+		});
 		await registerMock({
 			method: 'POST',
 			path: '/api/v1/auth/refresh',
@@ -442,7 +447,12 @@ test.describe('session refresh', () => {
 			tier: 'tenant-admin',
 			permissions: ['tenant.admin', 'identity.users.view', 'identity.users.manage']
 		});
-		await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/roles',
+			status: 200,
+			body: { has_more: false, roles: [] }
+		});
 		await registerMock({
 			method: 'POST',
 			path: '/api/v1/auth/refresh',
@@ -608,7 +618,12 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 			tier: 'tenant-admin',
 			permissions: ['tenant.admin', 'identity.users.view', 'identity.users.manage']
 		});
-		await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/roles',
+			status: 200,
+			body: { has_more: false, roles: [] }
+		});
 		await rejectRefresh('tenant_not_active');
 		await registerMock({
 			method: 'GET',

@@ -2,6 +2,12 @@ name: _e2e
 # Reusable workflow — Playwright e2e sharded across 6 parallel runners.
 # Called by ci.yml (needs build to have uploaded the build/ artifact).
 #
+# The three chromium projects run together in each shard: `chromium` holds the
+# journey lane (tests/e2e/lanes.ts, cross-browser specs, chromium here on a PR),
+# `render` and `bff` the chromium-only lanes. One --shard flag covers all three
+# because Playwright counts their tests in one pool (2026-12-21): 1,605 tests
+# in 124 files — 770 journey, 661 render, 174 bff.
+#
 # Sharding strategy:
 #   Playwright v1.40+ distributes TESTS (not files) across shards.
 #   At 4 shards (~1,470 chromium tests) the slowest shard took 11-12 min and
@@ -50,8 +56,9 @@ jobs:
 
       - name: E2E — shard ${{ matrix.shard }}/${{ matrix.total }}
         # Pull requests run Chromium alone; Firefox and WebKit run on push to main
-        # (_e2e-cross-browser.yml, same image and sharding pattern).
-        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/${{ matrix.total }}
+        # (_e2e-cross-browser.yml, same image and sharding pattern) and only ever
+        # the journey lane there.
+        run: npx playwright test --project=chromium --project=render --project=bff --shard=${{ matrix.shard }}/${{ matrix.total }}
         env:
           CI: 'true'
 

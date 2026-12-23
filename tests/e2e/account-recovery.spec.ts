@@ -354,7 +354,7 @@ test.describe('Team: an admin recovers a member’s account', () => {
 	async function openMeera(page: Page) {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			NO_LEAVER_REPORTS,
 			{
 				method: 'GET',
@@ -527,7 +527,7 @@ test.describe('Team: an admin brings a leaver back', () => {
 	async function openLeaver(page: Page, permissions: string[]) {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions });
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			NO_LEAVER_REPORTS,
 			{
 				method: 'GET',
@@ -702,7 +702,7 @@ test.describe('People (LeadKart staff)', () => {
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
 				status: 200,
-				body: { memberships }
+				body: { has_more: false, memberships }
 			}
 		]);
 		await open(page, '/operator/persons');

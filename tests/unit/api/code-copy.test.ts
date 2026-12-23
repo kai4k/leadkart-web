@@ -175,7 +175,7 @@ describe('the code table', () => {
 			'You can only do this for people and roles below your own level.'
 		);
 		expect(codeCopy('role_level_breaks_reporting')).toBe(
-			'That level would break a reporting line — a manager must stay above the people who report to them.'
+			'That level would break a reporting line. A manager must stay above the people who report to them.'
 		);
 	});
 
@@ -216,7 +216,7 @@ describe('the code table', () => {
 		expect(goCodeKey('some_new_code')).toBeUndefined();
 	});
 
-	// Go: internal/identity/ports/authn/session_policy.go:13, 403 on every route but change-password and
+	// Go: internal/common/authn/session_policy.go:13, 403 on every route but change-password and
 	// capabilities while the flag is set (BFF_API_CHANGES row 23). It used to read "You don't have permission".
 	it('password_change_required says what to do, to the client and to a server action alike', () => {
 		expect(goFailureKey(403, 'password_change_required')).toBe(

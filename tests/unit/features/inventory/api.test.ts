@@ -243,7 +243,10 @@ describe('batches and stock movements', () => {
 
 describe('reference data', () => {
 	it('categories: the names from { items: [{ category }] }', async () => {
-		const f = answer({ items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] });
+		const f = answer({
+			items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }],
+			has_more: false
+		});
 		expect(await listCategories()).toEqual(['Analgesic', 'Antibiotic']);
 		expect(urlOf(f)).toBe('/api/v1/inventory/product-categories');
 	});

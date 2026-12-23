@@ -1,3 +1,4 @@
+import { rupeesToPaise } from './money.ts';
 /**
  * The oldest-first rule, the one place the web says it: a credit is set against open bills by due date, then bill date,
  * then id, each bill taking what it owes (or what is left), the rest staying on account. It is Go's rule
@@ -64,4 +65,20 @@ export function settleOldestFirst(paise: number, bills: readonly OpenBill[]): Ta
 		return 0;
 	};
 	return fillInOrder(paise, [...bills].sort(older));
+}
+
+/** Zod refinement for a payment split: it cannot put more than the amount, nor over too many bills. */
+export function checkApplications(
+	v: { amount_rupees: number; applications: readonly { amount_rupees: number }[] },
+	ctx: { addIssue(issue: { code: 'custom'; path: string[]; message: string }): void }
+): void {
+	const taking = v.applications.filter((a) => a.amount_rupees > 0);
+	const put = taking.reduce((sum, a) => sum + rupeesToPaise(a.amount_rupees), 0);
+	const message =
+		put > rupeesToPaise(v.amount_rupees)
+			? 'purchase.errors.beyondAmount'
+			: taking.length > MAX_APPLICATIONS
+				? 'purchase.errors.tooManyBills'
+				: null;
+	if (message) ctx.addIssue({ code: 'custom', path: ['applications'], message });
 }

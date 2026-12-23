@@ -26,7 +26,7 @@
 	bind:open
 	{onOpenChange}
 	title="Suspend {tenant?.display_name ?? 'tenant'}"
-	description="All tenant users will be unable to sign in until the tenant is reactivated. Active sessions are revoked server-side."
+	description="All tenant users will be unable to sign in until the tenant is reactivated. Active sessions are revoked."
 	confirmLabel="Suspend tenant"
 	variant="warning"
 	reasonLabel="Reason (required, audited)"

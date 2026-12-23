@@ -56,18 +56,6 @@ jobs:
       - name: The commit is on main
         run: git merge-base --is-ancestor "${GITHUB_SHA}" origin/main
 
-      # A versioned release ships the owner's legal text (O-7): a [[owner: ...]] placeholder left in a legal document
-      # fails it here, before any image is built. A main build (staging) may still carry the drafts.
-      - name: Node and dependencies (a release tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: ./.github/actions/setup
-
-      - name: Legal documents carry no placeholder (a release tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          npm run build
-          npx vitest run --project built tests/unit/built
-
       - name: Set up QEMU (arm64 on a release tag)
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:

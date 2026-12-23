@@ -84,7 +84,7 @@ describe('the form', () => {
 
 	it('says what the request is and where it goes', () => {
 		expect(document.body.textContent).toContain('Request permission');
-		expect(document.body.textContent).toContain('Routes to your manager');
+		expect(document.body.textContent).toContain('The request goes to your manager');
 	});
 });
 

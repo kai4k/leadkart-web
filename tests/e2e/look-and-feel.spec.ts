@@ -287,7 +287,7 @@ test.describe('Look and feel', () => {
 		});
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } }
 		]);
 		await page.goto('/settings/users');
 		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });

@@ -47,7 +47,7 @@ async function signInAsTenantAdmin(page: Page) {
 		method: 'GET',
 		path: '/api/v1/roles',
 		status: 200,
-		body: { roles: [] }
+		body: { has_more: false, roles: [] }
 	});
 }
 

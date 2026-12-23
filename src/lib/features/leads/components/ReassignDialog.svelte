@@ -22,7 +22,7 @@
 	bind:open
 	{onOpenChange}
 	title="Reassign lead"
-	description="Hand this lead, with its pending reminders and open tasks, to another team member. The history keeps the trail."
+	description="Hand this lead, with its pending reminders and open tasks, to another team member. The change is recorded in the lead's history."
 	submitLabel="Reassign"
 	schema={reassignLeadSchema}
 	initial={() => ({ assignee_membership_id: '', reason: '' })}

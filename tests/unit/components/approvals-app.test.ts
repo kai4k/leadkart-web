@@ -350,9 +350,9 @@ describe('the list', () => {
 		expect(h.asked.at(-1)).toBe('approver');
 	});
 
-	it('an empty queue says Inbox zero, an empty own box says no requests yet', () => {
+	it('an empty queue says Nothing to decide, an empty own box says no requests yet', () => {
 		open({ box: 'queue' });
-		expect(target.textContent).toContain('Inbox zero');
+		expect(target.textContent).toContain('Nothing to decide');
 		unmount(component!);
 		open({ box: 'mine' });
 		expect(target.textContent).toContain('No requests yet');

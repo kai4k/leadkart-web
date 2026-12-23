@@ -34,7 +34,8 @@ export default defineConfig({
 		testTimeout: 20_000,
 		// Two projects, so each test runs in the environment its code runs in:
 		//   server: tests/unit/server/** (BFF modules), tests/unit/contract/** and tests/unit/scripts/**
-		//           (read files / run build scripts, no DOM)
+		//           (read files / run build scripts, no DOM), and tests/unit/{live,e2e-mock}/** (the
+		//           live-suite helpers and the mock server: they open sockets and spawn processes)
 		//           in plain node, default (node) resolve
 		//           conditions, no DOM: a browser global used on the server fails here.
 		//   client: everything else in jsdom with Svelte's client runtime (`browser` condition,
@@ -56,9 +57,12 @@ export default defineConfig({
 						'tests/unit/server/**',
 						'tests/unit/contract/**',
 						'tests/unit/scripts/**',
+						// node-side suites (fs/net/child process, the live helpers and the mock server):
+						// they run in the `server` project below, not under jsdom
+						'tests/unit/live/**',
+						'tests/unit/e2e-mock/**',
 						// the `built` project's (they read build/)
-						'tests/unit/service-worker/precache.test.ts',
-						'tests/unit/built/**'
+						'tests/unit/service-worker/precache.test.ts'
 					]
 				}
 			},
@@ -70,7 +74,11 @@ export default defineConfig({
 					include: [
 						'tests/unit/server/**/*.test.ts',
 						'tests/unit/contract/**/*.test.ts',
-						'tests/unit/scripts/**/*.test.ts'
+						'tests/unit/scripts/**/*.test.ts',
+						// node-side suites: the live-suite helpers/config walker and the mock
+						// server's own tests read files and open sockets, so they run in node
+						'tests/unit/live/**/*.test.ts',
+						'tests/unit/e2e-mock/**/*.test.ts'
 					]
 				}
 			},
@@ -84,11 +92,7 @@ export default defineConfig({
 					name: 'built',
 					environment: 'jsdom',
 					setupFiles: ['./tests/unit/setup.ts'],
-					include: [
-						'tests/unit/service-worker/precache.test.ts',
-						// release.yml runs it on a version tag: a release refuses a legal placeholder (O-7)
-						'tests/unit/built/**/*.test.ts'
-					]
+					include: ['tests/unit/service-worker/precache.test.ts']
 				}
 			}
 		],

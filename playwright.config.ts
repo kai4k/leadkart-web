@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import { FLOOR_VIEWPORT } from './tests/e2e/helpers/screen-sizes.ts';
+import {
+	BFF_SPECS,
+	JOURNEY_SPECS,
+	PERF_SPEC_PATTERN,
+	RENDER_SPECS,
+	laneMatch
+} from './tests/e2e/lanes.ts';
 import type { FixedClock } from './tests/e2e/helpers/servers.ts';
 
 // The browser viewport of every behaviour project: the screen-fit floor (owner rule, 2026-12-10), the smallest desktop
@@ -10,15 +17,18 @@ import type { FixedClock } from './tests/e2e/helpers/servers.ts';
 /**
  * Playwright config — multi-browser e2e + chromium-only visual regression.
  *
- * Two test suites share one process:
- *   1. e2e (tests/e2e/) — behaviour against the production build.
- *      Cross-browser matrix in CI (chromium / firefox / webkit) so the
- *      auth + CRUD surfaces are verified on every JS engine.
+ * Three suites share one process:
+ *   1. e2e (tests/e2e/) — the JOURNEY lane: real multi-step user paths against the
+ *      production build, cross-browser matrix in CI (chromium / firefox / webkit) so
+ *      the auth + CRUD surfaces are verified on every JS engine. The RENDER and BFF
+ *      lanes live in the same directory and the same build (tests/e2e/lanes.ts says
+ *      which spec is which); they are chromium-only projects below.
  *   2. visual (tests/visual/) — pixel-diff snapshots, chromium only.
  *      Visual diffs across browsers are noise (different font hinting,
  *      sub-pixel rounding); the canonical industry pattern is to pin
  *      one rendering engine and assume the others render visually
  *      similar (Playwright docs, Vercel Argos-CI, Chromatic all do this).
+ *   3. a11y (tests/a11y/) — axe-core scans, chromium only, for the same reason.
  *
  * Every WORKER runs its own two backend servers (tests/e2e/helpers/servers.ts, a worker-scoped
  * auto fixture; no `webServer` here):
@@ -67,12 +77,14 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		serviceWorkers: 'block'
 	},
 	projects: [
-		// ── e2e (behaviour, cross-browser) ────────────────────────────
+		// ── e2e journey lane (multi-step user paths, cross-browser) ───
+		// The specs in tests/e2e/lanes.ts JOURNEY_SPECS: each drives a real user through the wired app
+		// (sign in, act, see the result). Cross-browser because these are the paths that must work on
+		// every engine. The render and bff lanes (below) are chromium-only and run in CI's `e2e` job beside them.
 		{
 			name: 'chromium',
 			testDir: './tests/e2e',
-			// timing benches are annotations on shared hardware: they run in the `perf` project, never in CI's chromium
-			testIgnore: /[.]perf[.]spec[.]ts$/,
+			testMatch: laneMatch(JOURNEY_SPECS),
 			use: { ...devices['Desktop Chrome'], viewport: FLOOR_VIEWPORT }
 		},
 		// ── perf (CPU-throttled timing benches, chromium only, on demand: `npm run test:perf`) ──
@@ -80,7 +92,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		{
 			name: 'perf',
 			testDir: './tests/e2e',
-			testMatch: /[.]perf[.]spec[.]ts$/,
+			testMatch: PERF_SPEC_PATTERN,
 			// frame timings under CPU throttling: a second browser on the same CPUs would be in every sample
 			fullyParallel: false,
 			workers: 1,
@@ -105,16 +117,35 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		{
 			name: 'firefox',
 			testDir: './tests/e2e',
-			testIgnore: /[.]perf[.]spec[.]ts$/,
+			testMatch: laneMatch(JOURNEY_SPECS),
 			workers: process.env.CI ? undefined : '25%',
 			use: { ...devices['Desktop Firefox'], viewport: FLOOR_VIEWPORT }
 		},
 		{
 			name: 'webkit',
 			testDir: './tests/e2e',
-			testIgnore: /[.]perf[.]spec[.]ts$/,
+			testMatch: laneMatch(JOURNEY_SPECS),
 			workers: process.env.CI ? 1 : '25%',
 			use: { ...devices['Desktop Safari'], viewport: FLOOR_VIEWPORT }
+		},
+		// ── render lane (what a page or component draws, chromium only) ──
+		// tests/e2e/lanes.ts RENDER_SPECS: layout, computed style, focus order, scroll reach, screen fit,
+		// announced state. One engine is enough — these assert this app's own CSS and DOM, not engine
+		// behaviour (the cross-engine lane is the journey one above).
+		{
+			name: 'render',
+			testDir: './tests/e2e',
+			testMatch: laneMatch(RENDER_SPECS),
+			use: { ...devices['Desktop Chrome'], viewport: FLOOR_VIEWPORT }
+		},
+		// ── bff lane (the server side of the app, chromium only) ──────
+		// tests/e2e/lanes.ts BFF_SPECS: status codes, headers, cookies, redirects, SSR HTML, rate limits,
+		// body caps, capability guards, proxy rules, request counts. The browser is only the HTTP client.
+		{
+			name: 'bff',
+			testDir: './tests/e2e',
+			testMatch: laneMatch(BFF_SPECS),
+			use: { ...devices['Desktop Chrome'], viewport: FLOOR_VIEWPORT }
 		},
 		// ── a11y deep (axe-core on every route, chromium only) ───────
 		// Separate project so `npx playwright test --project=a11y` runs

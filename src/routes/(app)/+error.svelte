@@ -1,24 +1,5 @@
 <script lang="ts">
-	import { _ } from 'svelte-i18n';
-	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
-	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import RouteError, { routeErrorTitleKey } from '#lib/components/feedback/RouteError.svelte';
-
-	const status = $derived(page.status);
+	import RouteErrorPage from '#lib/layouts/RouteErrorPage.svelte';
 </script>
 
-<svelte:head>
-	<title>{status} · LeadKart</title>
-</svelte:head>
-
-<div class="stack stack-relaxed">
-	<PageHeader title={$_(routeErrorTitleKey(status))} crumbs={[]} />
-	<RouteError
-		{status}
-		error={page.error}
-		homeHref={resolve('home')}
-		homeLabel={$_('errors.route.backToHome')}
-		signInHref={status === 401 ? resolve('signin') : undefined}
-	/>
-</div>
+<RouteErrorPage />

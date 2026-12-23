@@ -98,7 +98,7 @@ const orderReads = (o: unknown) => [
 		method: 'GET' as const,
 		path: `${O}/orders/${ORDER}/payments`,
 		status: 200,
-		body: { payments: [] }
+		body: { has_more: false, payments: [] }
 	},
 	{
 		method: 'GET' as const,

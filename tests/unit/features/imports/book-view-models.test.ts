@@ -124,9 +124,12 @@ describe('book view-models', () => {
 				sheet({ key: 'batches', refused: 'x' }),
 				sheet({ key: 'customers', rows: [] })
 			])
-		).toEqual({ line: 'company.xlsx: 1 of 4 sheets to import, in link order.', sending: 1 });
+		).toEqual({
+			line: 'company.xlsx: 1 of 4 sheets to import, in the order they link to each other.',
+			sending: 1
+		});
 		expect(reviewSummary('a.xlsx', [sheet({ denied: true })])).toEqual({
-			line: 'a.xlsx: 0 of 1 sheet to import, in link order.',
+			line: 'a.xlsx: 0 of 1 sheet to import, in the order they link to each other.',
 			sending: 0
 		});
 	});
@@ -151,8 +154,8 @@ describe('book view-models', () => {
 			(error) => `described ${String(error)}`
 		);
 		expect(rows.map((r) => r.status)).toEqual([
-			'Checking: 1 of 3 chunks',
-			'Importing: 0 of 3 chunks',
+			'Checking: 1 of 3 parts',
+			'Importing: 0 of 3 parts',
 			'Imported',
 			'Failed: described the chunk',
 			'Not imported: Suppliers was not imported',

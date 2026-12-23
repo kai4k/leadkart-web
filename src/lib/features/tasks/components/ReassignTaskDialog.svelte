@@ -28,7 +28,7 @@
 	bind:open
 	{onOpenChange}
 	title="Reassign task"
-	description="Hand this task to another team member. Its history keeps the trail."
+	description="Hand this task to another team member. Its history records the change."
 	submitLabel="Reassign"
 	schema={reassignTaskSchema}
 	initial={() => ({ new_assignee_membership_id: '', reason: '' })}

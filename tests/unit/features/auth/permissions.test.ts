@@ -25,7 +25,7 @@ import {
 	unchangeablePermissions
 } from '#lib/features/roles/permissions-catalogue.ts';
 
-const GO_FILE = 'internal/identity/domain/permission/permission.go';
+const GO_FILE = 'internal/common/permission/permission.go';
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
 
 /** Go's permission names at the pinned commit, or null when there is no checkout / commit. */
@@ -109,12 +109,7 @@ describe("PLATFORM_RESERVED (Go's platformReserved)", () => {
 		() => {
 			const r = spawnSync(
 				'git',
-				[
-					'-C',
-					goDir,
-					'show',
-					`${SOURCE.commit}:internal/identity/domain/permission/implication.go`
-				],
+				['-C', goDir, 'show', `${SOURCE.commit}:internal/common/permission/implication.go`],
 				{ encoding: 'utf8', shell: false }
 			);
 			expect(r.status).toBe(0);
@@ -271,10 +266,7 @@ describe("ACTION's operator twins against Go's platformEquivalents (implication.
 			const names = goNamesByPath(read(GO_FILE));
 			expect(names.get('CompanySettings.Read')).toBe('company_settings.read');
 			expect(names.get('Home.DataCompleteness.View')).toBe('home.data_completeness.view');
-			const equivalents = goEquivalents(
-				read('internal/identity/domain/permission/implication.go'),
-				names
-			);
+			const equivalents = goEquivalents(read('internal/common/permission/implication.go'), names);
 			expect(equivalents.get('company_settings.read')).toEqual([
 				'platform.tenants.view',
 				'platform.tenants.manage'
@@ -345,7 +337,7 @@ describe("isBlockedInTenantContext against Go's scope rule (authn/scope_policy.g
 	it.skipIf(!existsSync(join(goDir, '.git')))(
 		"SCOPE_IGNORED_MODULES are Go's ignored route groups that are permission modules",
 		() => {
-			const r = show(['show', `${SOURCE.commit}:internal/identity/ports/authn/scope_policy.go`]);
+			const r = show(['show', `${SOURCE.commit}:internal/common/authn/scope_policy.go`]);
 			expect(r.status).toBe(0);
 			// whole groups only (`ignore("/api/v1/platform/")`); a single route names its method
 			const groups = [...r.stdout.matchAll(/ignore\("\/api\/v1\/([a-z_-]+)/g)].map((m) => m[1]!);
@@ -366,7 +358,7 @@ describe("isBlockedInTenantContext against Go's scope rule (authn/scope_policy.g
 				'--',
 				'internal',
 				':!*_test.go',
-				':!internal/identity/ports/authn'
+				':!internal/common/authn'
 			]);
 			expect(r.status).toBe(0);
 			const files = r.stdout.trim().split('\n');

@@ -15,7 +15,8 @@ import {
 	STAGE_LABEL,
 	TEMPERATURE_LABEL,
 	TEMPERATURES,
-	validHandoverId
+	validHandoverId,
+	type LeadFilterValues
 } from './view-models';
 
 /**
@@ -23,34 +24,7 @@ import {
  * the rest one string. No owner, team or typed search: a member's id, a name and a phone never go into the address
  * bar, so they are the page's own state (`LeadMemberFilters`, the search box).
  */
-export type LeadUrlFilters = {
-	stage?: string[];
-	temperature?: string[];
-	source?: string[];
-	state?: string[];
-	city?: string[];
-	district?: string[];
-	pincode?: string[];
-	business_type?: string[];
-	medicine_system?: string[];
-	product_range?: string[];
-	dosage_form?: string[];
-	created_from?: string;
-	created_to?: string;
-	converted_from?: string;
-	converted_to?: string;
-	last_contacted_from?: string;
-	last_contacted_to?: string;
-	not_contacted_since?: string;
-	follow_up?: string;
-	has_phone?: string;
-	has_gst?: string;
-	has_drug_licence?: string;
-	/** a handover or bulk-call id ("the book X left", ADR 0077): a link, never a filter-bar field; shown as a chip */
-	handover?: string;
-	/** a customer gap an import left ("Complete your data" links here) */
-	missing?: string;
-};
+export type LeadUrlFilters = LeadFilterValues;
 
 /** The leads list's key in Go's list registry (one namespace for the list, its saved views and its exports). */
 export const LEAD_LIST_KEY = 'crm.leads';

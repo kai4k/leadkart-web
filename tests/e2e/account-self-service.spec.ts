@@ -247,6 +247,7 @@ test.describe('Account sessions', () => {
 			path: '/api/v1/auth/sessions',
 			status: 200,
 			body: {
+				has_more: false,
 				sessions: [
 					fakeSessionDto({ device_label: 'Test Browser', is_current: true }),
 					fakeSessionDto({

@@ -60,7 +60,7 @@ describe('LazyPage', () => {
 		host(load);
 		await settle();
 		expect(target.textContent).toContain("Couldn't load the import");
-		expect(target.textContent).toContain('check your network');
+		expect(target.textContent).toContain('Check your network');
 		expect(target.textContent).not.toContain('Loading the import');
 		expect(load).toHaveBeenCalledTimes(1);
 

@@ -14,7 +14,7 @@ import { signInAsTier } from './helpers/sign-in';
 
 const REPLACED = 'You were signed out because you signed in on another device.';
 
-/** Go's authn answer to a token of a session a later sign-in ended (internal/identity/ports/authn/security_stamp.go). */
+/** Go's authn answer to a token of a session a later sign-in ended (internal/common/authn/security_stamp.go). */
 const replacedAnswer = (method: 'GET' | 'POST', path: string, times?: number) =>
 	registerMock({
 		method,
@@ -85,7 +85,12 @@ test.describe('signed in on another device', () => {
 			tier: 'tenant-admin',
 			permissions: ['tenant.admin', 'identity.users.view', 'identity.users.manage']
 		});
-		await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/roles',
+			status: 200,
+			body: { has_more: false, roles: [] }
+		});
 		await refreshReplaced();
 		await replacedAnswer('GET', '/api/v1/users');
 

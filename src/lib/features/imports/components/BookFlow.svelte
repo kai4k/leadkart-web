@@ -78,7 +78,7 @@
 				accept=".xlsx"
 				maxSize={MAX_FILE_BYTES}
 				hint={spec.words?.hint ??
-					'A LeadKart workbook, version 1 (.xlsx): every sheet lands in link order'}
+					'A LeadKart workbook, version 1 (.xlsx). Sheets are imported in the order they link to each other'}
 				error={flow.error}
 			/>
 			{#if spec.words?.template}<TemplateLink file={spec.words.template} />{/if}

@@ -137,7 +137,7 @@ test.describe('Orders: the list', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/payments`,
 				status: 200,
-				body: { payments: [] }
+				body: { has_more: false, payments: [] }
 			}
 		]);
 		await open(page, '/orders');
@@ -211,7 +211,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/payments`,
 				status: 200,
-				body: { payments: [] }
+				body: { has_more: false, payments: [] }
 			}
 		]);
 	});
@@ -315,7 +315,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
 				status: 200,
-				body: { credit_notes: [] }
+				body: { has_more: false, credit_notes: [] }
 			},
 			{
 				method: 'GET',
@@ -351,7 +351,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
 				status: 200,
-				body: { credit_notes: [] }
+				body: { has_more: false, credit_notes: [] }
 			},
 			{
 				method: 'GET',
@@ -418,7 +418,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
 				status: 200,
-				body: { credit_notes: [] }
+				body: { has_more: false, credit_notes: [] }
 			},
 			{
 				method: 'GET',
@@ -482,7 +482,7 @@ test.describe('Quotations', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(5)}/payments`,
 				status: 200,
-				body: { payments: [] }
+				body: { has_more: false, payments: [] }
 			}
 		]);
 		await open(page, `/orders/quotations/${U(1)}`);
@@ -539,7 +539,7 @@ async function serveOrder(
 			method: 'GET',
 			path: `/api/v1/orders/orders/${id}/payments`,
 			status: 200,
-			body: { payments: extra.payments ?? [] }
+			body: { has_more: false, payments: extra.payments ?? [] }
 		},
 		{
 			method: 'GET',
@@ -551,7 +551,7 @@ async function serveOrder(
 			method: 'GET',
 			path: `/api/v1/orders/orders/${id}/credit-notes`,
 			status: 200,
-			body: { credit_notes: extra.credit_notes ?? [] }
+			body: { has_more: false, credit_notes: extra.credit_notes ?? [] }
 		},
 		{
 			method: 'GET',
@@ -1465,7 +1465,7 @@ test.describe('Orders: fit', () => {
 					method: 'GET',
 					path: `/api/v1/orders/orders/${U(1)}/payments`,
 					status: 200,
-					body: { payments: [] }
+					body: { has_more: false, payments: [] }
 				}
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });

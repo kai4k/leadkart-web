@@ -61,7 +61,7 @@
 			is complete.
 		</Alert>
 		<TextareaField
-			label="Reason (required, audited — minimum 10 characters)"
+			label="Reason (required, audited, at least 10 characters)"
 			name="reason"
 			singleLine
 			rows={3}
@@ -71,7 +71,7 @@
 			error={form.errors.reason}
 		/>
 		<NumberInput
-			label="Duration (minutes — max 240)"
+			label="Duration (minutes, max 240)"
 			name="duration_minutes"
 			min={1}
 			max={240}

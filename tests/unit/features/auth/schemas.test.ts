@@ -46,7 +46,7 @@ describe('sessionDtoSchema', () => {
 
 describe('listSessionsResponseSchema', () => {
 	it('parses an array of sessions', () => {
-		const raw = { sessions: [] };
+		const raw = { sessions: [], has_more: false };
 		expect(listSessionsResponseSchema.parse(raw).sessions).toEqual([]);
 	});
 });

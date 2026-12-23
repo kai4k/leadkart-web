@@ -77,7 +77,7 @@ const answer = (over: Record<string, unknown>) => ({
 async function openInactive(page: Page) {
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 		NO_LEAVER_REPORTS,
 		{
 			method: 'GET',

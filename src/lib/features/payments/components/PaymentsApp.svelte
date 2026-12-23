@@ -483,7 +483,7 @@
 						? { title: 'No cheque matches', description: 'Try a different search.' }
 						: {
 								title: 'No cheques here',
-								description: 'Log a cheque with the button above, or from the invoice it pays.'
+								description: 'Log a cheque here, or from the invoice it pays.'
 							}}
 				>
 					{#snippet action()}

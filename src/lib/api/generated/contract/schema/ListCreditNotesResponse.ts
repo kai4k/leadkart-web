@@ -8,5 +8,8 @@ import { z } from 'zod';
 import { CreditNoteDto } from './CreditNoteDto';
 
 export const ListCreditNotesResponse = /*#__PURE__*/ z
-	.object({ credit_notes: /*#__PURE__*/ z.array(CreditNoteDto) })
+	.object({
+		has_more: /*#__PURE__*/ z.boolean(),
+		credit_notes: /*#__PURE__*/ z.array(CreditNoteDto)
+	})
 	.passthrough();

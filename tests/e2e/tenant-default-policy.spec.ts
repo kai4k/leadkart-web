@@ -58,10 +58,15 @@ test.describe('A company that never saved a security policy', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [FRESH, SAVED], has_more: false }
+				body: { has_more: false, tenants: [FRESH, SAVED] }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${FRESH.id}`, status: 200, body: FRESH },
-			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [FRESH] } }
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				status: 200,
+				body: { has_more: false, tenants: [FRESH] }
+			}
 		]);
 		await page.goto('/operator/tenants');
 		await expect(page.getByText('Fresh Pharma').first()).toBeVisible();
@@ -138,7 +143,7 @@ test.describe('One tenant in the list breaks the contract', () => {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [broken, SAVED], has_more: false }
+			body: { has_more: false, tenants: [broken, SAVED] }
 		});
 		await page.goto('/operator/tenants');
 		const main = page.locator('#main-content');

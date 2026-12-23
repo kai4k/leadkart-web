@@ -752,7 +752,7 @@ test('live: the Team import page stops on a refused chunk, and Re-check and cont
 
 	await page.getByRole('button', { name: 'Approve 2' }).click();
 	await expect(
-		page.getByText(/The import stopped at chunk 1: A row in it needs a fix/)
+		page.getByText(/The import stopped at part 1: A row in it needs a fix/)
 	).toBeVisible();
 	const [importId] = [...importIds] as [string];
 	expect(importIds.size, 'one import id for the whole run, the refused chunk included').toBe(1);

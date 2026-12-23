@@ -70,7 +70,7 @@ describe('roles gateway', () => {
 	});
 
 	describe('listRoles', () => {
-		const listing = { roles: [gwRole], status_counts: { active: 1, inactive: 2 } };
+		const listing = { roles: [gwRole], status_counts: { active: 1, inactive: 2 }, has_more: false };
 		const reply = () => {
 			const fetchMock = vi.fn().mockResolvedValue(
 				new Response(JSON.stringify(listing), {

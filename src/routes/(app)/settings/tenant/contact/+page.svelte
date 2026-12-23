@@ -10,8 +10,8 @@
 	<Card.Header>
 		<Card.Title>Contact</Card.Title>
 		<Card.Description>
-			Admin phone and postal address. Used on tax filings, drug-control submissions, and outbound
-			platform notifications.
+			Admin phone and postal address. Used on tax filings, drug-control submissions, and platform
+			notifications.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content>

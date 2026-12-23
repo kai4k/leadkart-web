@@ -50,7 +50,7 @@ describe('editRoleFormSchema: the role detail form always sends both fields', ()
 
 describe('listRolesResponseSchema', () => {
 	it('parses empty roles list', () => {
-		expect(listRolesResponseSchema.parse({ roles: [] }).roles).toEqual([]);
+		expect(listRolesResponseSchema.parse({ roles: [], has_more: false }).roles).toEqual([]);
 	});
 });
 

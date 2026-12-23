@@ -80,7 +80,7 @@
 	bind:open
 	{onOpenChange}
 	title={`Manager for ${user ? displayName(user) : 'user'}`}
-	description="Used by hierarchy-scoped lists (lead reports, leave approvals) and the org tree."
+	description="Used by the org tree and by lists filtered by hierarchy (lead reports, leave approvals)."
 	submitLabel="Save"
 	{schema}
 	initial={() => ({ manager: user?.reports_to ?? '', reason: '' })}

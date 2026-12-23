@@ -4,7 +4,7 @@
  *
  * Go's rules (leadkart-go, read-only reference; `tests/unit/support/go-personas-pinned.test.ts` pins
  * the tables below to Go's own files at the commit in SOURCE.json):
- *   - `internal/identity/ports/authn/authorize.go` `satisfiesIn` + `EffectivePermissions`: for every
+ *   - `internal/common/authn/authorize.go` `satisfiesIn` + `EffectivePermissions`: for every
  *     name in the catalogue, in the caller's OWN tenant
  *       1. a super user satisfies everything;
  *       2. a held name satisfies itself, except a platform-reserved one (other than `tenant.admin`),
@@ -12,7 +12,7 @@
  *       3. `tenant.admin` implies every known, non-platform-reserved name;
  *       4. a platform operator's `platform.*` grant satisfies the `identity.*` names it is the
  *          equivalent of.
- *   - `internal/identity/domain/permission/implication.go`: `platformReserved` and
+ *   - `internal/common/permission/implication.go`: `platformReserved` and
  *     `platformEquivalents` (copied below).
  *   - `internal/identity/ports/me_http.go`: `permissions` is what the JWT holds, `effective_permissions`
  *     is the list above; `rank` / `tier` come from the caller's best (lowest) role level.

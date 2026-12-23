@@ -83,12 +83,18 @@ describe('personDtoSchema', () => {
 
 describe('listPersonMembershipsResponseSchema', () => {
 	it('parses a response with one membership', () => {
-		const result = listPersonMembershipsResponseSchema.safeParse({ memberships: [VALID_USER_DTO] });
+		const result = listPersonMembershipsResponseSchema.safeParse({
+			memberships: [VALID_USER_DTO],
+			has_more: false
+		});
 		expect(result.success).toBe(true);
 	});
 
 	it('parses a response with an empty memberships array', () => {
-		const result = listPersonMembershipsResponseSchema.safeParse({ memberships: [] });
+		const result = listPersonMembershipsResponseSchema.safeParse({
+			memberships: [],
+			has_more: false
+		});
 		expect(result.success).toBe(true);
 	});
 

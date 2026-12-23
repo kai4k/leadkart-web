@@ -29,11 +29,11 @@ describe('saved views gateway', () => {
 	it('reads one list, creates, changes, archives and chooses a default', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValueOnce(json({ items: [item] }))
+			.mockResolvedValueOnce(json({ items: [item], has_more: false }))
 			.mockResolvedValueOnce(json({ id: ID }, 201))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }))
-			.mockResolvedValueOnce(json({ items: [] }));
+			.mockResolvedValueOnce(json({ items: [], has_more: false }));
 		vi.stubGlobal('fetch', fetchMock);
 
 		const views = await listSavedViews('orders.orders');
@@ -64,7 +64,7 @@ describe('saved views gateway', () => {
 	it('reads a payload it does not understand as an empty view', async () => {
 		vi.stubGlobal(
 			'fetch',
-			vi.fn().mockResolvedValue(json({ items: [{ ...item, payload: { v: 9 } }] }))
+			vi.fn().mockResolvedValue(json({ items: [{ ...item, payload: { v: 9 } }], has_more: false }))
 		);
 		expect((await listSavedViews('orders.orders'))[0]?.payload).toEqual({ v: 1, layout: 'list' });
 	});

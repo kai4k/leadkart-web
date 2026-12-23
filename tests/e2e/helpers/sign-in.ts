@@ -281,12 +281,22 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 			body: { unread_count: 0 }
 		},
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },
-		{ method: 'GET', path: '/api/v1/auth/sessions', status: 200, body: { sessions: [session] } },
+		{
+			method: 'GET',
+			path: '/api/v1/auth/sessions',
+			status: 200,
+			body: { has_more: false, sessions: [session] }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${tenantId}`, status: 200, body: tenant },
 		// Slug lookup is now the canonical filter form `GET /v1/tenants?slug=…`
 		// (ADR 0052) returning ListTenantsResponse. The mock-server matches on
 		// pathname only — both the bare GET and the slug-filter GET land here.
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [tenant] } },
+		{
+			method: 'GET',
+			path: '/api/v1/tenants',
+			status: 200,
+			body: { has_more: false, tenants: [tenant] }
+		},
 		// The operator dashboard (/home for a platform caller) asks for these on first paint.
 		...(isPlatform
 			? [
@@ -309,7 +319,7 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 						method: 'GET' as const,
 						path: '/api/v1/platform/impersonation/sessions',
 						status: 200,
-						body: { sessions: [] }
+						body: { has_more: false, sessions: [] }
 					}
 				]
 			: [])

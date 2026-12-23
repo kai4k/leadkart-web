@@ -292,7 +292,7 @@ describe('ImportWizard', () => {
 
 		await until(() =>
 			expect(text()).toContain(
-				'The import stopped at chunk 1: These records changed while importing. Check them and try again. Rows before it were imported.'
+				'The import stopped at part 1: These records changed while importing. Check them and try again. Rows before it were imported.'
 			)
 		);
 		expect((await button('Cancel import')).disabled).toBe(false);

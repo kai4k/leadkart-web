@@ -89,9 +89,7 @@
 	<header class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
 		<div class="stack stack-tight">
 			<h2 class="h5">Active sessions</h2>
-			<p class="caption text-muted-foreground">
-				Each row is a device or browser signed in to your account.
-			</p>
+			<p class="caption text-muted-foreground">Devices and browsers signed in to your account.</p>
 			<p id="sign-out-others-note" class="caption text-muted-foreground">
 				This device stays signed in. Every other device is signed out; its access ends within 10
 				minutes at the latest.

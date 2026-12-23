@@ -251,7 +251,7 @@ async function shell(page: Page, extra: Record<string, string>, path: string) {
 	});
 	await registerMocks([
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } }
 	]);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto(path);

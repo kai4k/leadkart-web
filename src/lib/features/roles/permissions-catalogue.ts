@@ -1,6 +1,6 @@
 /**
  * Frontend mirror of the backend's IdentityPermissions catalogue
- * (internal/identity/domain/permission/permission.go) — every name Go
+ * (internal/common/permission/permission.go) — every name Go
  * recognises, nothing else.
  *
  * `tests/unit/features/auth/permissions.test.ts` compares this list with
@@ -519,7 +519,7 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 ];
 
 /**
- * Go's `platformReserved` (internal/identity/domain/permission/implication.go): names `tenant.admin` never implies.
+ * Go's `platformReserved` (internal/common/permission/implication.go): names `tenant.admin` never implies.
  * Nobody but a super user may put one on a role or grant one (`authority.mayChangePermissions`:
  * "platform-reserved"), and none can be asked for in a permission request (`permission.IsRequestable`).
  * `tenant.admin` is in the list: only an owner confers it. Held against Go's file in

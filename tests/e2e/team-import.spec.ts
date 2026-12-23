@@ -94,7 +94,7 @@ function pageReads(): MockFixture[] {
 			method: 'GET',
 			path: '/api/v1/roles',
 			status: 200,
-			body: { roles: [fakeRole({ id: ROLE_ID, name: 'Sales Rep' })] }
+			body: { has_more: false, roles: [fakeRole({ id: ROLE_ID, name: 'Sales Rep' })] }
 		},
 		{ method: 'GET', path: '/api/v1/imports', status: 200, body: { imports: [], has_more: false } },
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
@@ -303,7 +303,7 @@ test.describe('Team: import members from a file', () => {
 
 		await expect(
 			page.getByText(
-				'The import stopped at chunk 2: A row in it needs a fix. Rows before it were imported.'
+				'The import stopped at part 2: A row in it needs a fix. Rows before it were imported.'
 			)
 		).toBeVisible();
 		await expect(card(page, 'Created')).toHaveText('500');
