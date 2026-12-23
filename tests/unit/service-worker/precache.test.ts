@@ -45,13 +45,16 @@ async function installList(source: string): Promise<string[]> {
 	expect(source).toMatch(envImport); // the shape this sandbox stands in for
 	const listeners = new Map<string, (event: unknown) => void>();
 	let added: string[] = [];
+	// Kit refuses to load `$app/service-worker` unless `self` is one of these
+	class ServiceWorkerGlobalScope {}
 	const sandbox = {
+		ServiceWorkerGlobalScope,
 		URL,
 		Response,
 		location: { pathname: '/service-worker.js', origin: 'https://leadkart.test' },
-		self: {
+		self: Object.assign(new ServiceWorkerGlobalScope(), {
 			addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn)
-		},
+		}),
 		caches: {
 			keys: () => Promise.resolve([]),
 			open: () =>
