@@ -42,7 +42,12 @@ interface Anchor {
 	open?: (page: Page) => Promise<void>;
 }
 const USERS = { method: 'GET', path: '/api/v1/users', status: 200 } as const;
-const ROLES = { method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } } as const;
+const ROLES = {
+	method: 'GET',
+	path: '/api/v1/roles',
+	status: 200,
+	body: { roles: [], has_more: false }
+} as const;
 
 const HOME: Anchor = {
 	name: 'home',
