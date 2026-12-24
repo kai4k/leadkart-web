@@ -8,9 +8,13 @@ purchase lines and the ITC summary through one `ReportPage`, period presets with
 and the activity feed naming every export.
 
 **Spec:** `docs/superpowers/specs/2026-12-17-w1-registers-exports-design.md` (its "Calls made" 1-22 are binding here).
-**Go plan:** `docs/superpowers/plans/2026-12-17-w1-registers-exports-go.md` (21 tasks). This plan starts once Go Tasks
+**Go plan:** `docs/superpowers/plans/2026-12-17-w1-registers-exports-go.md` (21 tasks plus 6A-6E). This plan starts once Go Tasks
 1-6 are merged (contract with the `Report` and `Gstr1Section` schemas, permissions, exporter, ITC-04 move); each later
 task names the Go task it waits on.
+
+**Exports are jobs (`leadkart-go/docs/adr/0094-exports-are-built-by-a-job.md`).** Tasks 1, 2 and 5 are done and Task 3
+is done except `EXPORT_ACCESS`; Task 3A moves what they built to the job path. Where a later task names a gateway that
+returns a `DownloadedFile` from a `GET …/export`, it is now `requestExport` on `POST …/export`, returning `{ id }`.
 
 **Depends on (other slices):** w3-lists-daily plan 2 Task 4 (`ListToolbar`'s `export` slot) before Task 6; w3 plan 6
 (the web batch register list over plan 5 Task B4) for the Batches button; w1-documents 1.12 (Invoices list), 0.1
@@ -27,16 +31,15 @@ after w4 web-1 Task 2 writes its entries with `family`, registers its routes thr
 `compareReportRows`; one that merges before is migrated by w4 web-1.** Neither plan forks the other's catalogue,
 gateway, route, presets or print rule.
 
-**Architecture:** Go names and builds every file; the web never builds a CSV or XLSX. A download goes through the BFF
-proxy as any read (`api.getFile`, which replaces `api.getBlob` and also returns Go's file name), so the context headers,
-refresh and CSRF stay the BFF's. Go sends the headers right after its count probe and streams the body; the proxy
-bounds only the time to first byte (`upstreamTimeout`, src/lib/server/proxy.ts), so the hash-pinned proxy stays as it
-is unless Task 2's streaming proof fails (then Task 14). One shared `ExportAction` (`components/data/`, in
-`ListToolbar`'s `export` slot) takes the files a list offers as functions its feature's gateway supplies (components
-never fetch); one `createDownload` service owns busy state, abort and the refusal toasts. Reports are a feature
-(`lib/features/reports/`) with one gateway (`getReport`), one view model (columns by kind, totals, phone cards, the
-`DataTable` `sortValue` of each column over the complete rows) and one `ReportPage` that every report route renders
-with its catalogue entry.
+**Architecture:** Go names and builds every file; the web never builds a CSV or XLSX. An export is three calls through the
+BFF proxy, so the context headers, refresh and CSRF stay the BFF's: `POST …/export?format=&<filters>` (202 `{ id }`),
+`GET /v1/exports/{id}` polled while the person stays on the page, then `GET /v1/exports/{id}/file` (`api.getFile`). If
+they leave, Go's notification carries the export id and opens the same download. One shared `ExportAction`
+(`components/data/`, in `ListToolbar`'s `export` slot) takes the requests a list offers as functions its feature's
+gateway supplies (components never fetch); one `createExport` service owns the pending state, the polling and the
+refusal toasts. Reports are a feature (`lib/features/reports/`) with one gateway (`getReport`), one view model (columns
+by kind, totals, phone cards, the `DataTable` `sortValue` of each column over the complete rows) and one `ReportPage`
+that every report route renders with its catalogue entry. Report screens stay direct `GET`s.
 
 **Tech Stack:** SvelteKit 2 / Svelte 5 runes, svelte-query, bits-ui via `ui/`, Zod over `src/lib/api/generated`,
 Vitest (server + client projects), Playwright (`tests/e2e`, mock server), `tests/live` on real Go.
@@ -47,7 +50,7 @@ Vitest (server + client projects), Playwright (`tests/e2e`, mock server), `tests
 
 Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
 
-- Reuse first: `ExportAction`, `createDownload`, the period presets and `ReportPage` are shared on their second use, so
+- Reuse first: `ExportAction`, `createExport`, the period presets and `ReportPage` are shared on their second use, so
   every occurrence in the stable features migrates in the same commit (the ITC-04 download, the audit date filter).
   Leads, orders, inventory get only mechanical edits (an `ExportAction` in the toolbar and a gateway function).
 - Components never fetch: a list's export function lives in its feature's `api.ts` and reuses the list's own query
@@ -61,11 +64,10 @@ Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
   takes natural height. Fit tests reuse `FIT_SCREENS` + `expectScreenFits` and `SHORT_SCREENS` + `expectScreenReachable`
   (`tests/e2e/helpers/screens.ts`). Phone: cards, no sideways scroll.
 - One primary button per view: on a report page the primary is none (Export and Print are secondary).
-- Never touch the hash-pinned server files (`api/[...path]`: it already passes `content-disposition`, so a file's
-  name reaches the browser unchanged) except through Task 14, which runs only if Task 2's streaming proof fails;
-  never `src/routes/(app)/+layout.svelte`, `.dependency-cruiser.cjs`, the size cap.
+- Never touch the hash-pinned server files (`api/[...path]` already passes `content-disposition`, so a file's
+  name reaches the browser unchanged); never `src/routes/(app)/+layout.svelte`, `.dependency-cruiser.cjs`, the size cap.
 - Contract cadence: every task that waits on a later Go task re-runs `npm run openapi:codegen` at that Go merge, commits
-  `SOURCE.json` with it, and adds the `audit.request.get:/…/export` copy keys of the export routes that merge brought
+  `SOURCE.json` with it, and adds the `audit.request.post:/…/export` copy keys of the export routes that merge brought
   (Task 4's walk is red on `main` otherwise). Enums the web lists (`Gstr1Section`, `ExportFormat`) come from the
   generated schemas (`.options`), never hand-written.
 - Exports are hidden inside an operator scope (`inTenantContext`) and during an impersonation session
@@ -84,9 +86,9 @@ Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
 1. An export sends exactly the list's current filters (the shared query builder), never the cursor or page size.
 2. `ExportAction` is invisible when the caller lacks the export permission, inside an operator's company scope and
    during an impersonation session (spec call 2).
-3. A refusal is a toast matched on the error subclass and `code` (`export_too_large` with `max_rows`, `RateLimitError`
-   for `export_busy` with its retry seconds, `AuthError` / 403), never on the message; a stream Go cut after its
-   headers is a `NetworkError` ("The download was cut off: try again"); a failed download saves nothing.
+3. A refusal is a toast matched on the error subclass and `code` (`export_too_large` with `max_rows`,
+   `export_pending_limit`, `export_expired` / `export_not_found`, `AuthError` / 403), never on the message; a failed or
+   expired export saves nothing and says how to get the file again; polling stops when the owner is destroyed.
 4. Report money is integer paise formatted once by kind; totals are Go's, never re-summed on the client.
 5. Client sort is offered only because the rows are complete (`has_more: false`); a `report_too_large` answer shows the
    tray, never a partial table.
@@ -97,15 +99,15 @@ Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
 
 **Create**
 
-- `src/lib/api/export.ts`: `ExportFormat`, `EXPORT_TYPES`, `exportFile()`.
-- `src/lib/hooks/use-download.svelte.ts`: `createDownload()`.
+- `src/lib/api/export.ts`: `ExportFormat`, `EXPORT_TYPES`, `requestExport()`, `getExport()`, `getExportFile()`.
+- `src/lib/hooks/use-export.svelte.ts`: `createExport()` (replaces `use-download.svelte.ts`, Task 3A).
 - `src/lib/components/data/ExportAction.svelte`.
 - `src/lib/utils/period-presets.ts`: the presets and the Indian FY arithmetic.
 - `src/lib/features/reports/{schemas.ts,api.ts,queries.ts,view-models.ts,catalogue.ts,first-screen.ts,index.ts}`.
 - `src/lib/features/reports/components/{ReportPage.svelte,ReportTable.svelte,ReportCards.svelte,ReportTotals.svelte,ReportCatalogue.svelte,ReturnPeriodField.svelte,Gstr1Downloads.svelte}`.
 - `src/routes/(app)/reports/+page.{ts,svelte}` (catalogue), `src/routes/(app)/reports/[report=reportkey]/+page.{ts,svelte}`,
   `src/routes/(app)/reports/gstr-1/[[section=gstr1section]]/+page.{ts,svelte}`, `src/routes/(app)/reports/gstr-3b/+page.{ts,svelte}`.
-- Tests: `tests/unit/api/export.test.ts`, `tests/unit/hooks/use-download.test.ts`,
+- Tests: `tests/unit/api/export.test.ts`, `tests/unit/hooks/use-export.test.ts`,
   `tests/unit/components/export-action.test.ts`, `tests/unit/utils/period-presets.test.ts`,
   `tests/unit/features/reports/{view-models,catalogue,api}.test.ts`, `tests/unit/components/report-page.test.ts`,
   `tests/e2e/exports.spec.ts`, `tests/e2e/reports.spec.ts`, `tests/live/reports.live.spec.ts`.
@@ -121,7 +123,7 @@ Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
   `src/lib/features/purchase/{api.ts,queries.ts,components/JobWorkOverview.svelte,components/PayablesOverview.svelte,components/PurchaseApp.svelte}`,
   `src/lib/features/{leads,orders,payments,inventory}/api.ts` and their app components (`LeadsApp`, `OrdersApp`,
   `PaymentsApp`, `StockApp`), `src/routes/(dev)/styleguide/{Components,Patterns,Fields}.svelte`,
-  `tests/e2e/mock-server/server.mjs` (a text body and a streamed body), `tests/a11y/routes.spec.ts`,
+  `tests/e2e/mock-server/server.mjs` (a text body), `tests/a11y/routes.spec.ts`,
   `src/lib/api/errors.ts` (`copyValuesOf` reads `max_rows`), `src/lib/api/code-copy.ts` (+ `errors.code.*` in en.json),
   `src/lib/features/operator/audit/components/PlatformAccessList.svelte` (presets).
 
@@ -160,7 +162,7 @@ Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
 
 ### Task 2: Files from Go: `api.getFile`, `exportFile`, the error plumbing, ITC-04 on `/export`, the streaming proof
 
-**Waits on:** Task 1. Merges together with Go Task 6 (no shim: between the two merges the ITC-04 download fails).
+**Done.** Its `exportFile`, the ITC-04 `GET` download and `export_busy` copy are replaced by Task 3A.
 
 **Files:** `src/lib/api/client.ts`, create `src/lib/api/export.ts`, `tests/unit/api/export.test.ts`, the client's
 existing test file for `getBlob` (rename its cases), `src/lib/api/errors.ts` (`copyValuesOf` reads `max_rows` as
@@ -222,7 +224,7 @@ test('a stream cut after its headers saves nothing and says so');
 
 ### Task 3: `ExportAction` and `createDownload`
 
-**Waits on:** Task 2.
+**Done except `EXPORT_ACCESS`.** Task 3A adds it and replaces the download service and `ExportAction`'s file options.
 
 **Files:** create `src/lib/hooks/use-download.svelte.ts` (export from `src/lib/hooks/index.ts`),
 `src/lib/components/data/ExportAction.svelte` (export from `src/lib/components/data/index.ts`), tests;
@@ -289,30 +291,123 @@ it('choosing Excel starts the xlsx fetch and marks it busy');
 
 ---
 
+### Task 3A: Request, poll, download: move the built pieces to the job path
+
+**Waits on:** Go Task 6C (which waits on 6B and 6D). Merges together with Go 6C (no shim: between the two merges the ITC-04 download fails).
+
+**Files:** `src/lib/api/generated/*` (codegen), `src/lib/api/export.ts`, `tests/unit/api/export.test.ts`; rename
+`src/lib/hooks/use-download.svelte.ts` to `use-export.svelte.ts` (and its test and `hooks/index.ts` export);
+`src/lib/components/data/ExportAction.svelte` and its test; `src/lib/config/nav.ts` (`EXPORT_ACCESS`, as Task 3's
+interface); `src/lib/features/purchase/{api.ts,queries.ts,components/JobWorkOverview.svelte}`;
+`src/routes/(dev)/styleguide/Patterns.svelte`; `src/lib/api/code-copy.ts`, `src/lib/i18n/locales/en.json`
+(`export_pending_limit`, `export_not_found`, `export_not_ready`, `export_expired`; remove `export_busy` and
+`export.busy`); `tests/e2e/mock-server/server.mjs`, `tests/e2e/purchase.spec.ts`; delete
+`tests/e2e/export-stream.spec.ts`, and the mock's `chunks` / `abortAfterChunks` support if nothing else uses it
+(`tests/e2e/helpers/mock.ts` types it). Because codegen brings Go's new notification category and target kind `export`
+(Go 6E) and the compiler then demands them, this task also adds `CATEGORIES.export` (icon `Download`, group `work`),
+`TARGET_LINKS.export: () => null` (there is no export page) in `src/lib/features/notifications/categories.ts` and
+`notifications.category.export` in `en.json`; if 6E merges later, those three lines move with its codegen.
+
+**Interfaces:**
+
+```ts
+// export.ts — exportFile is gone
+export function requestExport(
+	path: `/v1/${string}/export`,
+	format: ExportFormat,
+	query: Record<string, QueryValue>
+): Promise<{ id: string }>; // POST, 202
+export function getExport(id: string, signal?: AbortSignal): Promise<ExportStatus>; // { status: 'pending' | 'ready' | 'failed', format, file_name, rows, ready_at, expires_at }
+export function getExportFile(
+	id: string,
+	format: ExportFormat,
+	signal?: AbortSignal
+): Promise<DownloadedFile>; // api.getFile('/v1/exports/{id}/file')
+
+// use-export.svelte.ts
+export interface ExportRun {
+	readonly busy: string | null; // the key of the export being prepared
+	start(key: string, request: () => Promise<{ id: string }>): Promise<void>; // request, then open(id)
+	open(id: string): Promise<void>; // poll until ready or failed, then save the file
+}
+export function createExport(): ExportRun;
+```
+
+- At 202 a toast says "We're preparing your file. We'll notify you when it's ready."
+- `open` polls every 2 s. `ready` saves the file under Go's name. Leaving the page stops the polling; nothing else
+  is needed, the notification carries the id (Task 3B).
+- `failed` → "We couldn't build your file. Export again." `410 export_expired` or `404 export_not_found` → "This file
+  has expired. Export again." `429 export_pending_limit` → "Too many exports are waiting. Try again when one is
+  ready." `422 export_too_large` keeps its copy.
+- `ExportFileOption` is `{ key; label; format; request: () => Promise<{ id: string }> }`: `load` and `fallbackName` go.
+- Purchase: `itc04Csv` → `requestItc04Export(from, to, table)`; `JobWorkOverview` calls
+  `createExport().start(table, …)`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('requestExport posts the filters and the format and returns the id');
+it('saves the file once the export turns ready');
+it('a failed export says so and saves nothing');
+it('an expired export says so and saves nothing');
+it('the 11th pending export toasts the limit');
+it('stops polling when its owner is destroyed');
+it('choosing Excel requests an xlsx export and marks it busy'); // export-action.test.ts
+// e2e purchase.spec.ts
+test('an ITC-04 export is requested, prepared and downloaded');
+```
+
+- [ ] **Step 2: Run** `npx vitest run tests/unit/api/export.test.ts tests/unit/hooks/use-export.test.ts tests/unit/components/export-action.test.ts` → FAIL.
+- [ ] **Step 3: Implement**; `git grep -nE "exportFile|createDownload|export_busy" src tests` is empty.
+- [ ] **Step 4: Run** the files, `tests/e2e/purchase.spec.ts`, `npm run lint`, `npm run arch:check`, `npm run check` → PASS.
+- [ ] **Step 5: Commit** `feat(exports): an export is requested, prepared and then downloaded`.
+
+---
+
+### Task 3B: The export notification downloads the file
+
+**Waits on:** Task 3A; Go Task 6E.
+
+**Files:** `src/lib/layouts/NotificationBell.svelte`, `src/lib/features/notifications/{view-models.ts,components/Inbox.svelte,components/InboxPanel.svelte}`,
+`src/lib/i18n/locales/en.json`, the notification unit tests, `tests/e2e/exports.spec.ts` (create).
+
+**Interfaces:**
+
+- A row whose target is `{ kind: 'export', id }` with a UUID id carries `exportId`, and choosing it calls
+  `open(exportId)` in the inbox and the panel.
+- `NotificationBell.svelte` owns the one `createExport()` and hands `open` down: the inbox overlay closes on
+  choosing a notice, and a service owned inside it would be destroyed with it and cancel the download.
+
+- [ ] **Step 1: Write the failing tests** `it('an export notice carries its export id')`, `it('a target without a UUID opens nothing')`, e2e `test('choosing a ready notice downloads the file')`, `test('a failed or expired one says so')`.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** the files, `npm run check` → PASS.
+- [ ] **Step 5: Commit** `feat(notifications): an export notice downloads its file`.
+
+---
+
 ### Task 4: The activity feed names every export
 
 **Waits on:** Task 1 (the spec carries the export routes; extend as later Go tasks land: the walk fails until copy exists).
 
-**Files:** `src/lib/features/audit/view-models.ts`, `src/lib/i18n/locales/en.json` (`audit.request.get:/<route>/export`
+**Files:** `src/lib/features/audit/view-models.ts`, `src/lib/i18n/locales/en.json` (`audit.request.post:/<route>/export`
 keys and `audit.export.*`), `tests/unit/features/audit/view-models.test.ts`.
 
 **Interfaces:**
 
 - `REQUEST_ACTIONS` adds `'api.export'`.
-- The request row of an `api.export` reads `format` and `rows` from the payload: "Exported the leads list: 1,234 rows,
-  Excel"; a refusal (status ≥ 400) "Tried to export the leads list (refused)" with the code line when known; code
-  `export_aborted` "Started exporting the leads list; the download was cut off after 1,200 rows". Rows by
-  `formatCount` (the existing Indian grouping helper in `#lib/utils/format.ts`); format labels CSV / Excel / Portal JSON.
-- The copy walk ("the copy table tracks the spec, both ways") walks writes and every `GET` whose path ends in `/export`.
+- The `POST` row reads `format`: "Requested an export of the leads list, Excel"; a refusal (status ≥ 400) "Tried to
+  export the leads list (refused)" with the code line when known. The file row (`GET /v1/exports/{id}/file`) is named
+  by its payload's `export_route` and reads "Exported the leads list: 1,234 rows, Excel". Rows by `formatCount`
+  (`#lib/utils/format.ts`); format labels CSV / Excel / Portal JSON.
+- The copy walk ("the copy table tracks the spec, both ways") walks writes (so every `POST …/export`) and `GET /v1/exports/{id}/file`.
   Each later task that regenerates the contract adds the keys its Go merge brought (contract cadence).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it('every export route has plain copy'); // fails for each GET .../export without a key
+it('every export route has plain copy'); // fails for each POST .../export without a key
 it('an export row says what, how many and which format');
 it('a refused export says it was refused, never the rows');
-it('an aborted export says it was cut off and how far it got');
+it('a file download names the list from export_route');
 it('has no orphan key'); // (existing) now counts export keys too
 ```
 
@@ -395,7 +490,7 @@ it('a date-range field with urlKeys from/to round-trips a preset through the URL
 
 ### Task 6: Wave A list exports
 
-**Waits on:** Tasks 3, 4; Go Tasks 7-10; w3 plan 2 Task 4 (`ListToolbar` `export` slot; see the merge order above).
+**Waits on:** Tasks 3A, 4; Go Tasks 7-10; w3 plan 2 Task 4 (`ListToolbar` `export` slot: landed).
 
 **Files:** `src/lib/features/{leads,orders,payments,inventory,purchase}/api.ts` (one `export<List>` each, over the
 list's extracted filter builder), their app components (`LeadsApp.svelte`, `OrdersApp.svelte`, `PaymentsApp.svelte`,
@@ -405,15 +500,17 @@ their copy keys.
 
 **Interfaces:**
 
-| Gateway (feature `api.ts`)                                   | Go route                              | Filter builder (extracted, shared with the list) | `EXPORT_ACCESS` key |
-| ------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------ | ------------------- |
-| `exportLeads(params: ListLeadsParams, format, signal)`       | `/v1/crm/leads/export`                | `leadsFilterQuery` (from `leadsQuery`)           | `leads`             |
-| `exportOrders(params: ListOrdersParams, format, signal)`     | `/v1/orders/orders/export`            | `ordersFilterQuery` (from `listOrders`)          | `orders`            |
-| `exportReceivables(params, format, signal)`                  | `/v1/orders/receivables/export`       | `receivablesFilterQuery`                         | `payments`          |
-| `exportCustomerAccounts(params, format, signal)`             | `/v1/orders/customer-accounts/export` | `customerAccountsFilterQuery`                    | `payments`          |
-| `exportProducts(params: ListProductsParams, format, signal)` | `/v1/inventory/products/export`       | `productsFilterQuery` (from `listProducts`)      | `catalog`           |
-| `exportBatches(params, format, signal)`                      | `/v1/inventory/batches/export`        | the batch register's builder (w3 plan 6)         | `stock`             |
-| `exportPayables(params, format, signal)`                     | `/v1/purchase/payables/export`        | the `listPage` params mapper, for payables       | `purchasePayments`  |
+Every gateway is `requestExport` over the route (a `POST`; it takes no abort signal and returns `{ id }`).
+
+| Gateway (feature `api.ts`)                           | Go route                              | Filter builder (extracted, shared with the list) | `EXPORT_ACCESS` key |
+| ---------------------------------------------------- | ------------------------------------- | ------------------------------------------------ | ------------------- |
+| `exportLeads(params: ListLeadsParams, format)`       | `/v1/crm/leads/export`                | `leadsFilterQuery` (from `leadsQuery`)           | `leads`             |
+| `exportOrders(params: ListOrdersParams, format)`     | `/v1/orders/orders/export`            | `ordersFilterQuery` (from `listOrders`)          | `orders`            |
+| `exportReceivables(params, format)`                  | `/v1/orders/receivables/export`       | `receivablesFilterQuery`                         | `payments`          |
+| `exportCustomerAccounts(params, format)`             | `/v1/orders/customer-accounts/export` | `customerAccountsFilterQuery`                    | `payments`          |
+| `exportProducts(params: ListProductsParams, format)` | `/v1/inventory/products/export`       | `productsFilterQuery` (from `listProducts`)      | `catalog`           |
+| `exportBatches(params, format)`                      | `/v1/inventory/batches/export`        | the batch register's builder (w3 plan 6)         | `stock`             |
+| `exportPayables(params, format)`                     | `/v1/purchase/payables/export`        | the `listPage` params mapper, for payables       | `purchasePayments`  |
 
 - Each app passes `files` for CSV and Excel built from the list's current params (the same `$derived` the list query
   reads, `sort` included once the list has one). Fallback names mirror Go's (`leads-<business day>.csv`).
@@ -424,7 +521,7 @@ their copy keys.
 - [ ] **Step 1: Write the failing tests** per gateway: `it('exportLeads sends the list filters and the format, never cursor or page_size')`; per app one component test `it('the Export menu offers CSV and Excel with the permission')`.
 - [ ] **Step 2: Run** the files → FAIL.
 - [ ] **Step 3: Implement**: extract each builder (the list's own call keeps its behaviour; its existing tests stay green unchanged), then add the gateway and the `ExportAction`.
-- [ ] **Step 4: Run** the feature unit tests and `tests/e2e/exports.spec.ts` (Task 13 grows it; here one case per app: the BFF call carries the filter, the file is saved under Go's name) → PASS.
+- [ ] **Step 4: Run** the feature unit tests and `tests/e2e/exports.spec.ts` (Task 13 grows it; here one case per app: the BFF call carries the filter, the file is saved under Go's name once ready) → PASS.
 - [ ] **Step 5: Commit** `feat(lists): Export on Leads, Orders, Due, Customers, Medicines and Payables` (and Batches when w3's list is in).
 
 ---
@@ -443,7 +540,7 @@ Task 6), the Invoices list component 1.12 ships, tests.
 
 ### Task 8: The reports feature: envelope, view model, `ReportPage`
 
-**Waits on:** Task 1 (the `Report` schema arrives with Go Task 2), Task 3, Task 5.
+**Waits on:** Task 1 (the `Report` schema arrives with Go Task 2), Task 3A, Task 5.
 
 **Files:** create `src/lib/features/reports/{schemas.ts,api.ts,queries.ts,view-models.ts,catalogue.ts,index.ts}`,
 `components/{ReportPage.svelte,ReportTable.svelte,ReportCards.svelte,ReportTotals.svelte}`, tests.
@@ -455,7 +552,7 @@ Task 6), the Invoices list component 1.12 ships, tests.
 export const reportSchema; export type Report; export type ReportColumn; // kind: 'text' | 'date' | 'money' | 'quantity' | 'rate' | 'flag'; priority 1 | 2 | 3
 // api.ts
 export function getReport(path: ReportPath, query: ReportQuery, signal?: AbortSignal, via?: LoadTransport): Promise<Report>;
-export function exportReport(path: ReportPath, format: ExportFormat, query: ReportQuery, signal?: AbortSignal): Promise<DownloadedFile>; // path + '/export'
+export function requestReportExport(path: ReportPath, format: ExportFormat, query: ReportQuery): Promise<{ id: string }>; // POST path + '/export'
 export type ReportPath = '/v1/orders/reports/sales-register' | '/v1/orders/reports/gstr-1' | '/v1/orders/reports/gstr-3b' | '/v1/purchase/reports/purchase-register' | '/v1/purchase/reports/purchase-lines' | '/v1/purchase/reports/itc-summary';
 // queries.ts
 export const reportRead = (path: ReportPath, query: ReportQuery, via?: LoadTransport) => ({ queryKey: ['report', path, query], queryFn });
@@ -512,6 +609,7 @@ it('REPORTS: every entry has a nav route, an export rule and presets that exist'
 
 **Interfaces:**
 
+- The `reports` app and `/reports/targets` already exist (`config/nav.ts`, `src/routes/(app)/reports/`): extend them.
 - `NAV_ROUTES`: `reportsCatalogue` (`/reports`, access `anyOf(P.reportsSalesView, P.reportsGstView, P.reportsPurchaseView, P.ordersOrdersRead)`),
   `reportsSalesRegister` (`/reports/sales-register`, `anyOf(P.reportsSalesView)`), `reportsDayBook`
   (`/reports/day-book`, same), `reportsGstr1` (`/reports/gstr-1`, `anyOf(P.reportsGstView)`), `reportsGstr3b`,
@@ -625,8 +723,8 @@ repo already documents the Reports app.
   (the file's first line is the header Go's column spec names; the row count matches the screen's); a Sales Executive
   sees no Export on Leads; GSTR-1 portal JSON parses and carries `gstin` and `fp`; an operator inside a company sees
   no Export, nor does an impersonation session; the company activity feed shows "Exported ..."; a large seeded leads
-  export (as many rows as the live company holds, the more the better) downloads whole through the BFF.
-- e2e: one export per wave-A list; a 429 shows the retry toast; a 422 shows the cap toast; refusals save no file.
+  export (as many rows as the live company holds, the more the better) is prepared and downloads whole through the BFF.
+- e2e: one export per wave-A list; a 429 shows the pending-limit toast; a 422 shows the cap toast; refusals save no file.
 - [ ] **Step 1:** `npm run verify`, `npm run test` (both projects, coverage floors hold), `npm run build`,
       `npm run size:critical`, full `npm run test:e2e`, `npm run test:a11y`, `npm run test:live` against Go at the merged
       commit, screenshots light / dark / desktop / phone / fit sizes for the catalogue, the sales register and GSTR-1.
@@ -635,36 +733,30 @@ repo already documents the Reports app.
 
 ---
 
-### Task 14 (only if Task 2's streaming proof fails): the proxy streams a slow export
+### Task 14: removed
 
-**Files:** the hash-pinned `src/routes/api/[...path]/+server.ts` and/or `src/lib/server/proxy.ts` (whichever the proof
-names), the pins and hash in `tests/unit/server/app-server-files.test.ts`, `src/lib/api/timeouts.ts` (a named
-`EXPORT_UPSTREAM_TIMEOUT_MS` only if a longer time to first byte is what is missing).
-
-- A deliberate, reviewed change (CLAUDE.md protected files): read the whole file (every Go call, cookie, import),
-  change only what the failing proof names (a buffered body, a compression that holds headers, or the TTFB bound for
-  paths ending in `/export`), update pins and hash in the same commit, the review in the commit message; never rehash
-  from failure output.
-- [ ] **Step 1:** the failing `tests/e2e/export-stream.spec.ts` case is the test. **Step 2-4:** implement; run it, `tests/unit/server/app-server-files.test.ts`, the proxy unit tests → PASS.
-- [ ] **Step 5: Commit** `fix(bff): stream export bodies through the proxy` with the review in the body.
+The file is now a stored object fetched after the job finishes, so no response streams a slow export (ADR 0094).
+Nothing depends on this task: the proxy's idle limit is already covered by `tests/unit/server/proxy-response-idle.test.ts`.
 
 ---
 
 ## Self-review
 
-- Spec coverage: calls 1-2 (Tasks 3, 4: own-company only, impersonation hidden, every export audited and named,
-  aborted streams included), 3 (Task 2's streaming proof, Task 14), 5-6 (Task 8: complete rows, DataTable sort,
+- Spec coverage: calls 1-2 (Tasks 3A, 4: own-company only, impersonation hidden, every export audited and named,
+  requests and file downloads), 3 (Tasks 3A, 3B), 5-6 (Task 8: complete rows, DataTable sort,
   envelope totals), 7 (Tasks 5, 10: presets, return period, one `from`/`to` pair), 12 (Tasks 1, 3: permissions,
   `EXPORT_ACCESS`), 13 (Tasks 6, 12: the Batches button on w3's list), 14 (Task 9: Day book), 15 (Task 8: print), 16
   (Task 8: phone cards), 17 (Task 10: generated section enum), 18 (Task 10: mismatch tray), 19-20 (Task 9), 21 (Tasks
   6, 12: `ListToolbar` `export` slot, merge order). Calls 4, 8-11, 22 are Go-only.
-- Names other tasks must match are Go's (routes, permissions, codes `export_too_large`, `export_busy`,
+- Names other tasks must match are Go's (routes, permissions, codes `export_too_large`, `export_pending_limit`,
   `report_too_large`, `company_not_gst_registered`, `gstin_mismatch`, `invalid_return_period`, `member_not_found`,
   `impersonation_not_allowed`), the generated `Gstr1Section` / `ExportFormat` enums, `caps.impersonation`, the w3
   `ListToolbar` `export` slot, and the files cited above; nothing here is guessed from a screen.
 - No placeholders: the lists without a web screen yet (receipts, follow-ups, batches) are re-checked in Task 12 and
   otherwise owned by named tasks of other slices.
-- Task count: 13, plus Task 14 only if the streaming proof fails.
+- Task count: 1-13 plus 3A and 3B; 14 is removed.
+
+Superseded by ADR 0094 (Tasks 3A, 3B): the pre-flight rulings on the streaming proof, Task 14, `export_busy` and aborted streams.
 
 ### Pre-flight amendments (2026-12-17, `D:/tmp/product-audit/preflight-w1-registers-exports.md`)
 

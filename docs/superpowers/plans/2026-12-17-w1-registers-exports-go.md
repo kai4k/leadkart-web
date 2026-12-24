@@ -2,15 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** One shared exporter and one report contract in Go: every business list exports to CSV / XLSX with the list's own filters and scope, every export (success, refusal or aborted stream) leaves one `api.export` audit row, and the sales register, GSTR-1 (with the portal JSON and the offline-tool CSVs), GSTR-3B outward, the purchase register, the purchase lines register (Rule 65) and the ITC summary are served on `GET /api/v1/{module}/reports/{key}[/export]`, under a new `reports.*` permission family and one `<module>.<group>.export` per exported list group.
+**Goal:** One shared exporter and one report contract in Go: every business list exports to CSV / XLSX with the list's own filters and scope, every file export is built by a background job (ADR 0094) and announced to its requester, every export request and download leaves one `api.export` audit row, and the sales register, GSTR-1 (with the portal JSON and the offline-tool CSVs), GSTR-3B outward, the purchase register, the purchase lines register (Rule 65) and the ITC summary are served on `GET /api/v1/{module}/reports/{key}` (screen) and `POST /api/v1/{module}/reports/{key}/export` (file), under a new `reports.*` permission family and one `<module>.<group>.export` per exported list group.
 
-**Architecture:** A kernel leaf `internal/common/reportperiod` holds the period values (IST business days, return periods, report caps) that app queries take. A ports-only package `internal/common/tablehttp` holds the column spec (`Column[T]`), the refusals, the report envelope writer and the exporter: an `*Exporter` built once in `cmd/api` (four slots, a write deadline) whose `Run` / `RunBook` / `SendFile` first run a capped count probe (refusing `export_too_large` before any byte), then send the headers at once and stream the rows page by page with a flush after each, extending the write deadline through `http.ResponseController`; a failure after the headers aborts the connection (`http.ErrAbortHandler`). A list export declares its list's `listquery.ListSpec` (w3 plan 1), parses with the list's own function and walks the list's own query handler 200 rows at a time; a report is one period-bounded statement per source with its own plan gate, shaped by a pure builder in the module's `app/query`. The edge write audit (`authn.AuditWrites`, ADR 0087) records every request routed to a pattern ending in `/export` as `api.export` (the action chosen from the pattern, refusals included); the handler adds format, rows and params through `authn.NoteExport`. No events; no business writes.
+**Architecture:** A kernel leaf `internal/common/reportperiod` holds the period values (IST business days, return periods, report caps) that app queries take. A ports-only package `internal/common/tablehttp` holds the column spec (`Column[T]`), the refusals, the report envelope writer and the file writers. A `POST …/export` route (owning module) checks permission, parses with the list's own function, probes the row cap and asks the new module `internal/exports` for the file; `exports` stores the request, a River job on the `exports` queue calls the owning module's builder, uploads the whole file and publishes `export.ready` or `export.failed` (ADR 0094 has the mechanics; Tasks 6A-6F). A list export declares its list's `listquery.ListSpec` (w3 plan 1), parses with the list's own function and walks the list's own query handler 200 rows at a time; a report is one period-bounded statement per source with its own plan gate, shaped by a pure builder in the module's `app/query`. The edge write audit (`authn.AuditWrites`, ADR 0087) records every request routed to a pattern ending in `/export` as `api.export` (the action chosen from the pattern, refusals included); the handler adds format, rows and params through `authn.NoteExport`. Events: only the three of `internal/exports` (Task 6D); no business writes.
 
 **Tech Stack:** Go 1.26, stdlib ServeMux, sqlc v1.31.1 (`go tool sqlc generate`) + pgx/v5, goose, excelize v2.11.1 (already in `go.mod`), testify + go-cmp, testcontainers (`//go:build integration`, pgtest).
 
-**Spec:** `D:/Development/leadkart-web/docs/superpowers/specs/2026-12-17-w1-registers-exports-design.md` (its "Calls made in writing this" are settled; its "Facts to verify" block lists every external fact and its pinned value). Roadmap D12, D13, features 1.13, 1.14, 1.15, 1.19.
+**Spec:** `leadkart-web/docs/superpowers/specs/2026-12-17-w1-registers-exports-design.md` and `leadkart-go/docs/adr/0094-exports-are-built-by-a-job.md` (its "Calls made in writing this" are settled; its "Facts to verify" block lists every external fact and its pinned value). Roadmap D12, D13, features 1.13, 1.14, 1.15, 1.19.
 
-**Repo:** `leadkart-go` (a D:/tmp clone; branch `feat/w1-registers-exports` off `main`, or one branch per lane below). Paths are relative to it. Read `CLAUDE.md`, `.claude/skills/tdl-discipline/SKILL.md`, `.claude/skills/verify-green/SKILL.md` first; invoke tdl-discipline before touching `domain/ app/ ports/ adapters/`.
+**Repo:** `leadkart-go` (Tasks 1-6 are merged; branch from `main`, one branch per lane below, merged by PR). Paths are relative to it. Read `CLAUDE.md`, `.claude/skills/tdl-discipline/SKILL.md`, `.claude/skills/verify-green/SKILL.md` first; invoke tdl-discipline before touching `domain/ app/ ports/ adapters/`.
 
 **Depends on (other slices, by name):**
 
@@ -24,37 +24,37 @@
 
 **Order and lanes:**
 
-- Lane F (foundation, sequential): 1 → 2 → 3 → 4, with 5 in parallel to 2-4; then 6. Task 3 waits on w3 plan 1.
-- After 6, three lanes in parallel (one branch each): **O** (orders: 7, 12, 13 (13 may start after Task 2, it is pure), 14, 15, 16, 11 when 1.12 merged, 19), **C** (crm + inventory: 8, 9 (its Batches half after w3 plan 5 Task B4)), **P** (purchase: 10, 17, 18, 20). Task 21 last, on the merged result.
-- Shared files touched by several lanes (`api/openapi.yaml`, `docs/BFF_API_CHANGES.md`, `cmd/internal/bridges/member_names.go`, the `cmd/api` wiring): each lane edits only its own operations / section / lines; rebase, never reorder another lane's text.
+- Lane F (foundation, sequential): 1 → 2 → 3 → 4, with 5 in parallel to 2-4; then 6 (all done). Then, sequentially: 6A → 6B → 6D → 6C → 6E (6C needs the job, so it follows 6D; 6F is folded into 6C). No lane starts before 6E.
+- After 6E, three lanes in parallel (one branch each): **O** (orders: 7, 12, 13 (13 may start after Task 2, it is pure), 14, 15, 16, 11, 19; 11, 12 and the GST return tasks start after PBI-01 (Invoice snapshot, branch `feat/pbi-01-invoice-snapshot`) has merged: it adds `orders.invoices.seller_gstin`), **C** (crm + inventory: 8, 9 (its Batches half after w3 plan 5 Task B4)), **P** (purchase: 10, 17, 18, 20). Task 21 last, on the merged result.
+- Shared files touched by several lanes (`api/openapi.yaml`, `docs/BFF_API_CHANGES.md`, `internal/host/bridges/member_names.go`, the `internal/host` and `cmd/worker` wiring): each lane edits only its own operations / section / lines; rebase, never reorder another lane's text.
 
 ## Global Constraints
 
-- Go is the contract: every new route is in `api/openapi.yaml` in the same commit (`TestArch_RouteHasSpecOperation`, each module's `route_spec_test.go`), with `x-required-permissions`, its query parameters and its refusal codes; `docs/BFF_API_CHANGES.md` gains one section `5ae. Reports v0 and list export (branch …)` that each lane appends to. `components/schemas/Report`, `ReportColumn`, `Gstr1Section` and the shared refusal responses land in Task 2; later tasks only reference them.
-- Module boundaries: each module reads only its own schema. Member names come through the module's `MemberNameReader` port bound to `identityquery.ResolveMemberNamesHandler` by `cmd/internal/bridges/member_names.go`; the company GSTIN through an orders port bound to `identityquery.CompanyGSTHandler` (ADR 0085). No cross-schema SQL, no cross-module import outside `cmd/internal/bridges`.
+- Go is the contract: every new route is in `api/openapi.yaml` in the same commit (`TestArch_RouteHasSpecOperation`, each module's `route_spec_test.go`), with `x-required-permissions`, its query parameters and its refusal codes; `docs/BFF_API_CHANGES.md` gains one section with the next free id (`5ae` is taken; Tasks 1-6 are `5bm`), "Exports as jobs, reports and registers", that each lane appends to. `components/schemas/Report`, `ReportColumn`, `Gstr1Section` and the shared refusal responses land in Task 2; later tasks only reference them.
+- Module boundaries: each module reads only its own schema. Member names come through the module's `MemberNameReader` port bound to `identityquery.ResolveMemberNamesHandler` by `internal/host/bridges/member_names.go`; the company GSTIN through an orders port bound to `identityquery.CompanyGSTHandler` (ADR 0085). No cross-schema SQL, no cross-module import outside `internal/host/bridges`. No cross-module transaction; events leave through the outbox and every subscriber is idempotent. Infra tests call the real sqlc-backed methods, no hand-written SQL.
 - Kernel placement: values app queries take live in the kernel leaf `reportperiod`; HTTP writers in the ports-only `tablehttp` (`TestArch_PortsOnlyHelpersImportedFromPorts`). No app or adapter imports `tablehttp`.
-- No events, no business writes, no new business table. Never delete a business record (ADR 0071): nothing here writes one.
-- **An export is a route whose pattern ends in `/export`.** It is registered `GET`, wrapped `authn.RejectTenantScope` (own company only), refused to impersonation tokens by `authn.ImpersonationRefused` (Task 4), gated by the list's read permission AND its export permission (two nested `authn.RequirePermission`; `authn` has no all-of gate and none is added), and answers through the injected `*tablehttp.Exporter` (`Run`, `RunBook` or `SendFile`) with `authn.NoteExport` as the note. Only `internal/common/tablehttp` and `internal/documents/ports` set `Content-Disposition` (`TestArch_OnlyTheExporterWritesFiles`, case-insensitive).
-- Export limits, exactly: `tablehttp.ExportPageSize = 200` (= `pagination.MaxPageSize`), `MaxExportRows = 100_000`, `ExportSlots = 4`, `ExportDeadline = 5 * time.Minute`. The capped count probe (`LIMIT MaxExportRows+1`) over the export's filter decides `422 export_too_large` (`max_rows`) before any byte; no free slot → `429 export_busy`, `Retry-After: 5`; a failure after the headers aborts the connection and records `export_aborted`. Report limits: `reportperiod.MaxReportRows = 5_000` → `422 report_too_large` with `max_rows`; `MaxPeriodDays = 366` → `422 period_too_long`; GST source rows `MaxGSTSourceRows = 100_000` → `422 report_too_large`.
-- Refusal codes (RFC 9457 `error`), exactly: `invalid_period` 400 (`errors.from` / `errors.to` = `[invalid_period]`), `period_too_long` 422, `invalid_return_period` 422, `report_too_large` 422, `export_too_large` 422, `export_busy` 429, `invalid_format` 400, `invalid_filter` 400 (existing per-module codes for a list's own filters stay as the list answers them), `company_not_gst_registered` 409, `gstin_mismatch` 409, `member_not_found` 404 (a `seller_id` outside reach), `impersonation_not_allowed` 403 and `tenant_scope_not_supported` 403 (existing). `export_aborted` is an audit code only (the client sees a cut connection).
-- Files: CSV = UTF-8 with BOM, CRLF, header row of the column labels, every text cell through `csvsafe.Cell`, money as rupees `1234.50`, dates `YYYY-MM-DD`, rates as percent (`18`, `2.5`), flags `Yes` / `No`. XLSX = one sheet named after the export (several for a book), typed cells (strings with `SetCellStr`, never a formula), header bold and frozen, money `#,##0.00`, dates `dd-mm-yyyy`, a bold `Total` row on reports. File name `<stem>-<YYYY-MM-DD>.<csv|xlsx>` (the IST business day of the export). Headers: `Content-Type`, `Content-Disposition: attachment; filename="…"`, `Cache-Control: no-store`, no `Content-Length` (streamed). GST offline files keep the offline tool's formats (Task 15).
+- No business writes. The only new table is `exports.requests` and the only new events are those of `internal/exports` (Tasks 6B, 6D). Never delete a business record (ADR 0071); an export request is not one and is deleted after 7 days.
+- **A file export is `POST …/export` (ADR 0094),** wrapped `authn.RejectTenantScope` (own company only), refused to impersonation tokens by `authn.ImpersonationRefused`, gated by the list's read permission AND its export permission (two nested `authn.RequirePermission`; no all-of gate is added). It parses with the list's own function, probes the row cap and hands the request to the injected `tablehttp.Requests` port (Task 6B), answering `202 {"id": …}`. The file is downloaded from `GET /api/v1/exports/{id}/file`. Report screens stay direct `GET`. Only `internal/common/tablehttp` and `internal/documents/ports` set `Content-Disposition` (`TestArch_OnlyTheExporterWritesFiles`).
+- Export limits, exactly: `tablehttp.ExportPageSize = 200` (= `pagination.MaxPageSize`), `MaxExportRows = 100_000` (CSV and portal JSON: the rows of the one file), `MaxXLSXRows = 50_000` (XLSX: summed over its sheets); over the cap → `422 export_too_large` (`max_rows`) on the `POST`, from a capped count probe (`LIMIT cap+1`). The same member asking for the same export while it is pending gets the pending id; at most 10 pending per member, the 11th → `429 export_pending_limit`. `exports` queue: 4 jobs per worker process. Report limits: `reportperiod.MaxReportRows = 5_000` (rows of the screen answer) → `422 report_too_large` with `max_rows`; `MaxPeriodDays = 366` → `422 period_too_long`; GST source rows `MaxGSTSourceRows = 100_000` → `422 report_too_large`.
+- Refusal codes (RFC 9457 `error`), exactly: `invalid_period` 400 (`errors.from` / `errors.to` = `[invalid_period]`), `period_too_long` 422, `invalid_return_period` 422, `report_too_large` 422, `export_too_large` 422, `export_pending_limit` 429, `export_not_found` 404, `export_not_ready` 409, `export_expired` 410, `invalid_format` 400, `invalid_filter` 400 (existing per-module codes for a list's own filters stay as the list answers them), `company_not_gst_registered` 409, `gstin_mismatch` 409, `member_not_found` 404 (a `seller_id` outside reach), `impersonation_not_allowed` 403 and `tenant_scope_not_supported` 403 (existing).
+- Files: CSV = UTF-8 with BOM, CRLF, header row of the column labels, every text cell through `csvsafe.Cell`, money as rupees `1234.50`, dates `YYYY-MM-DD`, rates as percent (`18`, `2.5`), flags `Yes` / `No`. XLSX = one sheet named after the export (several for a book), typed cells (strings with `SetCellStr`, never a formula), header bold and frozen, money `#,##0.00`, dates `dd-mm-yyyy`, a bold `Total` row on reports. File name `<stem>-<YYYY-MM-DD>.<csv|xlsx>` (the IST business day of the export). Headers: `Content-Type`, `Content-Disposition: attachment; filename="…"`, `Cache-Control: no-store`, on `GET /api/v1/exports/{id}/file`. GST offline files keep the offline tool's formats (Task 15).
 - Report envelope (`components/schemas/Report`), exactly: `key`, `title`, `period {from, to}`, `generated_at`, `columns [{key, label, kind, total, priority}]`, `rows [object]` (each row's members are its columns' keys, plus optional `ref {kind, id}`), `totals {key: integer}` (only columns with `total`), `row_count`, `has_more` (always `false` in v0). Kinds `text | date | money | quantity | rate | flag`; money integer paise; dates `YYYY-MM-DD`; rates basis points.
 - Period: `from`, `to` are `YYYY-MM-DD`, inclusive, IST business days, turned into `[start, end)` instants with `expiry.DayStart` and the company's `business_day_utc_offset_minutes` from the module's policy replica. FY and FY-quarter arithmetic live once, in `reportperiod` (`FinancialYearOf`, `ParseFinancialYear`, `QuarterOf`, over business-day dates only), pinned equal to `invoicenumber.FromDate` / `ParseFinancialYear` by a parity test in `internal/orders/domain/invoicenumber` (`internal/common/indianfy` was deleted on main b03919a0; consolidation item 9). Never `time.Now().UTC()` dates; ports take `now func() time.Time` (ADR 0085 M2).
 - Plan-gate canon for every new statement (`internal/orders/adapters/credit_notes_explain_integration_test.go` is the pattern): five seeded companies plus `pgtest.SeedTail` (≥ 5,000 small companies) on every table read, `sharedPG.GiveBack`, `pgtest.ShippedStatement(...).Plan` AND `.GenericPlan` under `rlstest.SetSessionTenant`, exact `pgtest.IndexNames`, no `Seq Scan` on the business table, no `Sort` over a multi-page set (a period read sorts at most one company-month, stated in the test), keyset walks proven with `pgtest.RequireSeekWalk`. A capped count statement (`Count<List>Capped`) reads the list's own index under a `Limit` node, no Sort, with the list's scope predicate. Gates own their statistics; no hints, no `enable_*`, no statistics-only fixes. Fixtures build only reachable states.
 - Permissions: added to the closed catalogue (`permission.go` struct, values and `allNames`), never platform-reserved, no platform equivalent; tenant.admin implies them. The web mirror (`permissions-catalogue.ts`) follows in the web plan.
 - **Migrations:** goose; versions are assigned at merge time, monotonic on `main`. Names below carry a provisional version; a lane that rebases renumbers its unmerged migrations (never an applied one). `go tool sqlc generate`; `task sqlc:check` clean.
 - TDD per task; gates before each commit: `gofmt -l`, `go build ./...`, `go vet ./...`, `task test:arch`, `task test:int:compile`, `task lint`, `task sqlc:check`, the task's targeted `go test` (and `-tags=integration -run` for its gates). One heavy run for the feature (Task 21).
-- Commits: Conventional Commits, `git add <paths>` only, message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; verify-green before every commit; never `--no-verify`, amend or push.
+- Commits: Conventional Commits, `git add <paths>` only, message ends with the attribution line of the session that makes it; verify-green before every commit; never `--no-verify` or amend; work reaches `main` by PR.
 
 ## Review Focus
 
-1. **A rep exports more than the list shows them.** An export parses its request with the list's own function and calls the list's own query handler (and its capped count with the same query), so the scope (ADR 0075) and the `?assignee=` probe refusal (crm H8) are the list's. Test: Task 8 `TestE2E_LeadsExport_FollowsTheListScope` (a sales executive's file holds only their leads; `?assignee=<another member>` answers 403 and leaves a refused `api.export` row).
-2. **An export that fails or is refused leaves no file and one audit row.** Over the cap, busy, a forbidden caller, an operator inside scope, an impersonation session: one RFC 9457 answer before any byte. A database error after the headers: the connection is aborted (no complete-looking file) and the row says `export_aborted` with the rows sent. Exactly one `api.export` row on every path; a success row carries `format`, `rows` and only allowed params (a text key is `"set"`). Tests: Task 3 `TestRun_OverTheCapRefusesBeforeAnyByte`, `TestRun_AFailureAfterTheHeadersAbortsTheConnection`; Task 4 `TestExportAudit_EveryExportRouteIsAudited`, `TestAuditWrites_ARefusedExportIsAPIExport`, `TestExportAudit_ASearchTextIsNeverRecorded`.
-3. **A 100,000-row export through a 10 s time-to-first-byte proxy and a 30 s server write timeout.** Headers leave right after the probe; the body streams with the deadline extended. Tests: Task 3 `TestRun_HeadersLeaveBeforeTheWalk`, `TestExport_StreamsThroughTheServedChain`; Task 8 `TestE2E_LeadsExport_StreamsAHundredThousandRows`.
+1. **A rep exports more than the list shows them.** The `POST` parses with the list's own function and the job runs the list's own query handler as the requester (stored query string plus verified claims), so the scope (ADR 0075) and the `?assignee=` probe refusal (crm H8) are the list's. Test: Task 8 `TestLeadsExport_FollowsTheListScope` (a sales executive's file holds only their leads; `?assignee=<another member>` answers 403 and leaves a refused `api.export` row).
+2. **An export that fails or is refused offers no file.** Over the cap, over the pending limit, a forbidden caller, operator scope, impersonation: one RFC 9457 answer on the `POST`. A job that fails its last attempt marks the request `failed` and publishes `export.failed`; a half-written file is never uploaded as ready; another member or company gets `404`; a revoked permission refuses the download. `POST` and file `GET` each leave exactly one `api.export` row. Tests: Tasks 6B, 6D; Task 4 `TestExportAudit_EveryExportRouteIsAudited`, `TestAuditWrites_ARefusedExportIsAPIExport`, `TestExportAudit_ASearchTextIsNeverRecorded`.
+3. **A 100,000-row export.** The `POST` answers at once and the job builds the file within River's job timeout; nothing depends on a proxy or server write timeout. Test: Task 8 `TestLeadsExport_BuildsAHundredThousandRows`.
 4. **A spreadsheet runs a customer's name.** `=HYPERLINK(...)` as a lead name is `'=HYPERLINK(...)` in CSV and a plain string cell in XLSX. Test: Task 3 `TestRun_NeutralisesFormulaCells`.
 5. **An invoice at 23:30 IST on the 30th.** It is in that month's register and GSTR-1, not the next (UTC 18:00 the same day; 00:30 IST on the 1st is 19:00 UTC the day before and belongs to the 1st). Test: Task 12 `TestSalesRegister_TheDayIsTheIndianBusinessDay`.
 6. **A credit note for a B2C invoice of an earlier month.** Against a B2CL invoice: CDNUR in the note's month; against a B2CS invoice of any month: netted into B2CS of the note's month by place of supply and rate (a net may go negative and is kept); against a registered buyer: CDNR. Tests: Task 13 shared cases `credit note against an earlier B2CL invoice`, `credit note nets B2CS of its own month`.
-7. **GSTR-1 on a company without a GSTIN, a period mixing GSTINs, or a quarter typed as 45 days.** `409 company_not_gst_registered`; `409 gstin_mismatch`; `422 invalid_return_period`. Tests: Task 14 `TestE2E_Gstr1_RefusesAnUnregisteredCompany`, `TestGstr1_RefusesAPeriodUnderTwoGSTINs`; Task 2 `TestReturnPeriod_MonthOrFYQuarterOnly`.
+7. **GSTR-1 on a company without a GSTIN, a period mixing GSTINs, or a quarter typed as 45 days.** `409 company_not_gst_registered`; `409 gstin_mismatch`; `422 invalid_return_period`. Tests: Task 14 `TestGstr1_RefusesAnUnregisteredCompany`, `TestGstr1_RefusesAPeriodUnderTwoGSTINs`; Task 2 `TestReturnPeriod_MonthOrFYQuarterOnly`.
 
 ---
 
@@ -64,21 +64,22 @@
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `docs/adr/00NN-exports-and-reports-are-audited-reads.md` (create; next free number at merge, monotonic on main: no plan holds a number in advance (program rule), called ADR-EXPORT below), `docs/adr/0087-*.md`, `docs/adr/0051-*.md` (one amendment line each)                                                                 | The decision record                                                                                               |
 | `internal/common/reportperiod/{doc.go,period.go,return_period.go}` + tests (create)                                                                                                                                                                                                                                              | Period values, return periods, report caps (kernel leaf)                                                          |
-| `internal/common/tablehttp/{doc.go,column.go,refusal.go,report.go,exporter.go,export.go,book.go,file.go}` + `*_test.go` (create)                                                                                                                                                                                                 | Column spec, refusals, report envelope, exporter (probe, stream, slots, deadline)                                 |
+| `internal/common/tablehttp/{doc.go,column.go,refusal.go,report.go,exporter.go,export.go,book.go,file.go}` + `*_test.go` (create)                                                                                                                                                                                                 | Column spec, refusals, report envelope, exporter (writers to a file, builders, the request port)                  |
 | `internal/architecture/kernel_arch_test.go` (modify), `internal/architecture/export_files_arch_test.go`, `internal/architecture/export_routes_arch_test.go` (create)                                                                                                                                                             | Classify the two packages; only two packages write `Content-Disposition`; export routes take their list's filters |
 | `internal/common/httpmw/requestlog.go` (modify: `Unwrap`)                                                                                                                                                                                                                                                                        | Flush and write deadlines reach the connection                                                                    |
 | `internal/identity/ports/authn/{write_audit.go,write_audit_prerouting.go,session_policy.go,export_audit.go,export_audit_test.go}` (modify/create)                                                                                                                                                                                | The edge records `/export` routes; impersonation refused; `NoteExport`                                            |
-| `internal/common/audit/reader.go`, `cmd/api/write_audit.go`, `cmd/api/export_audit_gate_test.go`, `cmd/api/export_stream_test.go` (modify/create)                                                                                                                                                                                | `api.export` rows, the fitness functions, the served chain streams                                                |
-| `cmd/api` wiring (the composition root that builds each module's HTTP server)                                                                                                                                                                                                                                                    | One `*tablehttp.Exporter` passed to every module's export handlers                                                |
+| `internal/common/audit/reader.go`, `internal/host/write_audit.go`, `internal/host/export_audit_gate_test.go`, `internal/host/export_stream_test.go` (modify/create)                                                                                                                                                              | `api.export` rows, the fitness functions, the served chain serves a download                                      |
+| `internal/host/{server.go,wire_exports.go,bridges/}`, `cmd/worker/wire_exports.go`                                                                                                                                                                                                                                               | The request port passed to every module's export routes; builders bound to the job                                |
 | `internal/identity/domain/permission/{permission.go,permission_test.go}`, `internal/identity/app/seed/{role_catalog.go,role_catalog_test.go}` (modify)                                                                                                                                                                           | The new permissions and their grants                                                                              |
-| `internal/identity/app/query/company_gst.go` and Identity's company reader adapter (modify), `cmd/internal/bridges/{member_names.go,company_gstin.go}` (modify/create)                                                                                                                                                           | Cross-module reads through bridges                                                                                |
+| `internal/identity/app/query/company_gst.go` and Identity's company reader adapter (modify), `internal/host/bridges/{member_names.go,company_gstin.go}` (modify/create)                                                                                                                                                          | Cross-module reads through bridges                                                                                |
 | `internal/purchase/ports/{jobwork_http.go,itc04_csv.go,exports_http.go,export_columns.go,reports_http.go,listspecs.go}` (modify/create)                                                                                                                                                                                          | ITC-04 to `/export`, purchase exports and reports                                                                 |
 | `internal/purchase/app/query/{purchase_register.go,itc_summary.go,purchase_lines.go}` + tests, `adapters/sql/{reports.sql,export_counts.sql}`, `adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go` (create)                                                                                                 | Purchase reports and counts                                                                                       |
 | `internal/orders/ports/{exports_http.go,export_columns.go,reports_http.go,gstr1_files.go,listspecs.go}` + tests, `ports/testdata/gstr1/*` (create); `ports/{list_http.go,receivables_http.go,customer_accounts_http.go,cheques_http.go,deposit_slips_http.go}` (modify: request parsers extracted)                               | Orders exports and reports                                                                                        |
 | `internal/orders/app/query/{report_period.go,sales_register.go,gstr1.go,gstr1_build.go,gstr1_sections.go,gstr3b.go,company_gstin.go}` + tests, `app/query/testdata/gstr1_cases.json` (create); `adapters/sql/{reports.sql,export_counts.sql}`, `adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go` (create) | Orders reports and counts                                                                                         |
 | `internal/crm/ports/{http.go,exports_http.go,listspecs.go}`, `internal/crm/app/query/member_names.go`, `adapters/sql/export_counts.sql` (modify/create)                                                                                                                                                                          | Leads and follow-ups exports                                                                                      |
 | `internal/inventory/ports/{http.go,exports_http.go,listspecs.go}`, `adapters/sql/export_counts.sql` (create/modify)                                                                                                                                                                                                              | Medicines and Batches exports (over w3's batch register)                                                          |
-| `migrations/<v>_orders_credit_notes_issued_index.sql`, `<v>_purchase_bills_bill_date_index.sql` (create; versions at merge; no invoice column migration: w1-documents Go Task 12 owns `buyer_name`, `seller_gstin`)                                                                                                              | Indexes and generated columns                                                                                     |
+| `internal/common/objectstore/` (moved from `internal/documents/adapters`), `internal/exports/{domain,app,adapters,ports,integrationevents}` (create)                                                                                                                                                                             | Object store; export requests, job, routes, events (Tasks 6A-6E)                                                  |
+| `migrations/<v>_orders_credit_notes_issued_index.sql`, `<v>_purchase_bills_bill_date_index.sql` (create; versions at merge; `orders.invoices.seller_gstin` comes from PBI-01)                                                                                                                                                    | Indexes and generated columns                                                                                     |
 | `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`, `docs/MODULES.md` (modify)                                                                                                                                                                                                                                                        | Contract, change log, module map                                                                                  |
 
 ---
@@ -327,17 +328,198 @@ func TestE2E_ITC04Export_RefusedToImpersonation(t *testing.T) // an impersonatio
 
 ---
 
+### Task 6A: Object store in the kernel, and an exports bucket
+
+**Files:**
+
+- Create: `internal/common/objectstore/{objectstore.go,s3.go,s3_integration_test.go}` (moved from `internal/documents/adapters/objectstore_s3.go` and `objectstore_s3_integration_test.go`)
+- Create: `internal/common/objectstore/kernel.go` (`//lk:kernel substrate the S3 object store (documents, exports)`), with its line under "Substrate" in `docs/adr/0051-single-module-types-move-to-identity.md`; `internal/common/objectstore/errors.go` (`ErrObjectExists`, `ErrObjectNotFound`, `ErrRetentionNotConfigured`)
+- Modify: `internal/documents/app/ports.go` and `app/query/shared_document.go` alias the three sentinels (`var ErrObjectNotFound = objectstore.ErrObjectNotFound`), so their users keep compiling; `internal/documents/adapters/render_archive_integration_test.go` and every other constructor call of the moved store
+- Modify: the documents imports of it (`internal/host/wire_documents.go` `wireObjectStore`, `cmd/worker/wire_documents.go` `wireObjectStore`); `internal/common/config/config.go` (`ObjectStoreConfig` gains `ExportsBucket string` `koanf:"exports_bucket"`, env `LEADKART_OBJECT_STORE__EXPORTS_BUCKET`, beside `Bucket` in the struct, the known-key map and the validation cases of `common/config/documents_test.go`); `docker/compose.yml` (api and worker env, default `leadkart-dev-exports`; the minio bucket init creates that bucket without Object Lock with a 1-day lifecycle expiry); `docker/compose.prod.yml` (required for api AND worker as `${LEADKART_OBJECT_STORE__EXPORTS_BUCKET:?...}`; header bucket note)
+
+**Interfaces:** `objectstore.NewS3(cfg config.ObjectStoreConfig)` keeps `Put([]byte)`, `Get`, `CheckRetention`; add `PutFile(ctx, key, path, contentType string) error` for a streamed upload with no retention. The unconfigured store moves with it. Documents keeps its own consumer interface; no behaviour changes there.
+
+- [ ] **Step 1: Write the failing test** `TestS3_PutFileThenGetRoundTrips` (integration; the exports bucket has no Object Lock).
+- [ ] **Step 2: Run** → FAIL. **Step 3: Move and implement.** **Step 4: Run** the moved documents tests, `go build ./...`, `task test:arch`, `task test:int:compile` → PASS.
+- [ ] **Step 5: Commit** `refactor(objectstore): the S3 client is common; an exports bucket beside documents`.
+
+---
+
+### Task 6B: Module `internal/exports`: requests, events, status and download
+
+**Files:**
+
+- Create: `internal/exports/domain/exportrequest/{exportrequest.go,repository.go}`, `app/{application.go,command/request_export.go,query/{get_export.go,open_export_file.go},builder.go}`, `adapters/{exportrequest_pg.go,sql/requests.sql}`, `ports/{http.go,routes.go,http_test.go,route_spec_test.go}`, `integrationevents/{event.go,catalogue.go,registry.go,mapping.go,arch_test.go}`; `internal/common/tablehttp/{requests.go,download.go}`; `internal/host/{wire_exports.go,bridges/export_builders.go}`; `migrations/<v>_exports_requests.sql` (schema `exports`, table, RLS), `<v>_exports_grants.sql`
+- Modify, to register the module (the arch tests fail until each lists it): `sqlc.yaml`; `internal/common/pg/privileges.go` (schema list, table privileges, grants migration list, its error text); `internal/architecture/multi_tenancy_arch_test.go` (module map), `route_gate_table_arch_test.go` (rows), `session_policy_arch_test.go` (import of `ports.AddRoutes`), `event_schema_arch_test.go` (`"exports": eventsOf(exportsevents.Catalogue())`); `internal/common/audit/reader.go` (`Modules`), `internal/identity/ports/listspecs.go` (activity module enum), `api/openapi.yaml` (module enum, tag, routes); `.github/workflows/ci.yml` (matrix `{ name: exports, pkg: ./internal/exports/... }`); `internal/host/server.go` (wiring, object store on `ExportsBucket`); `CLAUDE.md` (13 bounded contexts)
+- Modify, for the audit wrap: `internal/common/authn/export_audit.go` (`IsExportRoute` accepts `GET …/export`, `POST …/export` and `GET /api/v1/exports/{id}/file`; `mayBeExport`, used by `write_audit.go` and `write_audit_prerouting.go`, also matches a path `/api/v1/exports/…/file`, which its `/export` suffix check never does; `ExportRecord` gains `Route`) and `export_audit_test.go` (`POST …/export` is now true); `internal/host/write_audit.go` (payload `export_route`); `internal/host/export_audit_gate_test.go` (`specExports` also lists `POST …/export` and the file route)
+
+**Interfaces:**
+
+- `exports.requests`: `id`, `tenant_id`, `membership_id`, `route`, `name`, `format`, `query`, `claims jsonb` (verified claims, never the token), `status` (`pending|ready|failed`), `row_count`, `file_name`, `object_key`, `created_at`, `ready_at`. RLS on the tenant plane, through the Transactor.
+- `exports/app` owns the builder type (it may not import `tablehttp`, a ports-only helper), and `internal/host/bridges` adapts the module's one to it:
+
+```go
+// exports/app/builder.go
+type Builder struct {
+	Name        string   // in the notification: "ITC-04"
+	Route       string   // the POST route's r.Pattern, verbatim
+	Permissions []string // the download re-checks all of them
+	Build       func(ctx context.Context, format string, q url.Values, w io.Writer) (Built, error)
+}
+type Built struct {
+	FileName, ContentType string
+	Rows                  int
+}
+
+// common/tablehttp/requests.go: what a module's ports offers and consumes
+type Builder struct {
+	Name, Route string
+	Permissions []string
+	Build       func(ctx context.Context, format Format, q url.Values, w io.Writer) (Built, error)
+}
+type Built struct {
+	FileName, ContentType string
+	Rows                  int
+}
+type Requests interface {
+	Request(ctx context.Context, route, name string, format Format, q url.Values) (id string, err error)
+}
+var ErrPendingLimit = errors.New("tablehttp: too many pending exports") // Accept answers 429 export_pending_limit
+
+// common/tablehttp/download.go
+func Download(w http.ResponseWriter, r *http.Request, name, contentType string, body io.Reader)
+```
+
+- `Requests` is bound in `host/bridges` to `command.RequestExport`: it returns the pending id for the same member, route, format and query; refuses the 11th pending (the bridge maps the domain error to `tablehttp.ErrPendingLimit`); in one transaction stores the row and publishes `exports.export_requested.v1` to the outbox.
+- Events (`Topic = "exports.events"`): `exports.export_requested.v1` `{tenant_id, export_id}`; `exports.export_ready.v1` `{tenant_id, export_id, membership_id, name, format, file_name, row_count, ready_at}`; `exports.export_failed.v1` `{tenant_id, export_id, membership_id, name, format}` (the ADR's `export.requested / ready / failed`).
+- `GET /api/v1/exports/{id}` → `{status, format, file_name, rows, ready_at, expires_at}`; `GET /api/v1/exports/{id}/file` → the file. Requester only, else `404 export_not_found`; pending or failed → `409 export_not_ready`; 24 h after `ready_at` → `410 export_expired`; the download re-checks the builder's permissions against the live token and notes one `api.export` row with the row count and `export_route`.
+
+- [ ] **Step 1: Write the failing tests** (`internal/exports/ports`, harness `internal/host/hosttest`). No job exists yet: seed `ready` and `failed` rows through the repository and the file through a fake object store, with a fake builder.
+
+```go
+func TestRequestExport_SameAskWhilePendingReturnsTheSameID(t *testing.T)
+func TestRequestExport_EleventhPendingIsRefused(t *testing.T)
+func TestGetExport_AnotherMemberOrCompanyGets404(t *testing.T)
+func TestExportFile_UnfinishedOrFailedOffersNoFile(t *testing.T)
+func TestExportFile_ExpiredIsRefused(t *testing.T)
+func TestExportFile_ARevokedPermissionRefusesTheDownload(t *testing.T)
+func TestExportFile_LeavesOneExportRow(t *testing.T) // through the real mux: proves the /file route is audit-wrapped
+func TestExportFile_ImpersonationIsRefusedAndRecorded(t *testing.T) // through the real mux
+```
+
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (tdl-discipline; add-migration skill for the two files). **Step 4: Run** the tests, `go build ./...`, `task test:arch`, `task sqlc:check`, `task test:int:compile` → PASS.
+- [ ] **Step 5: Commit** `feat(exports): export requests, events, status and requester-only download`.
+
+---
+
+### Task 6C: `tablehttp` writes files, not responses; ITC-04 moves to the job path
+
+**Waits on:** Tasks 6B and 6D.
+
+**Files:**
+
+- Modify: `internal/common/tablehttp/{exporter.go,export.go,book.go,file.go,limits.go}` and their tests
+- Modify: `internal/host/write_audit.go` (drop the aborted row), `internal/host/server.go` (`NewExporter`), `internal/common/authn/export_audit.go` (`IsExportRoute` drops `GET …/export`; `ExportCaller`'s doc loses the concurrency cap), `internal/architecture/session_policy_arch_test.go`
+- Modify: `internal/purchase/ports/jobwork_http.go` (`exportItc04` becomes `POST /api/v1/purchase/job-work-returns/export?from&to&table=4|5A`, registered with an exported `const ITC04ExportRoute`: same checks, `period.Validate()`, then `Accept`), `itc04_csv.go` (offered as a `tablehttp.Builder` running `query.Itc04` from the query values); `internal/host/bridges/export_builders.go`, `cmd/worker/wire_exports.go`, `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
+- Tests that assume `GET …/export` or a streamed response: `common/authn/{export_audit_test.go,export_caller_test.go}` (`TestIsExportRoute_IsAGetEndingInExport`, `TestAuditWrites_*` including `AnAbortedStreamStillRecords`, `TestAuditRefusalsBeforeRouting_RecordsARefusedExport`, `TestImpersonationRefused_EveryExportRoute`), `host/{export_audit_test.go,export_audit_gate_test.go}`, `host/export_stream_test.go` (delete), `purchase/ports/{exporter_fakes_test.go,itc04_export_test.go,purchase_integration_test.go,purchase_itc04_export_integration_test.go}`
+- Remove: export slots (`ExportSlots`, `TenantExportSlots`, `MemberExportSlots`), `ExportDeadline`, `ExportStall` and the rolling write deadline, the connection abort, `CodeExportBusy`, `Outcome.Aborted`, `export_aborted`
+
+**Interfaces:** `Run`, `RunBook`, `SendFile`, `Book` and `File` are replaced by one acceptance and three writers. `Export[T]`, column specs, `csvsafe`, cell formats and row caps are unchanged; each writer re-applies the cap.
+
+```go
+type AcceptSpec struct {
+	Route      string // the exported constant the route is registered with (equals r.Pattern)
+	Name       string
+	Formats    []Format
+	List       *listquery.ListSpec
+	TextParams []string
+	Probe      Probe
+	Note       Note
+}
+
+// Accept parses the format, probes the cap, calls Requests, answers 202 {"id"} and notes the audit row.
+func (ex *Exporter) Accept(w http.ResponseWriter, r *http.Request, req Requests, a AcceptSpec)
+
+func WriteList[T any](ctx context.Context, ex *Exporter, w io.Writer, format Format, spec Export[T], walk Walk[T]) (rows int, err error)
+func (ex *Exporter) WriteBook(ctx context.Context, w io.Writer, load BookLoader) (rows int, err error)
+func WriteFile[T any](ctx context.Context, ex *Exporter, w io.Writer,
+	load func(ctx context.Context, limit int) (T, int, error),
+	write func(ctx context.Context, w io.Writer, data T) (int, error)) (rows int, err error)
+func (ex *Exporter) FileName(stem string, format Format, offsetMinutes int) string
+```
+
+The file name and the company's time offset are decided in the worker at build time: the builder reads the offset for the claims' company, calls `FileName` and returns it in `Built.FileName`, which the job stores on the row.
+
+- [ ] **Step 1: Write the failing tests** `TestAccept_OverTheCapRefusesBeforeARequestIsStored`, `TestWrite_NeutralisesFormulaCells`, `TestDownload_SetsTheFileHeaders`; delete the slot, deadline and abort tests. In `itc04_export_test.go`: `POST` → 202 with an id; after the job the file is `itc-04-table-<t>-<from>-to-<to>.csv` with the same header as before; a bad table or period refuses on the `POST` with one audit row; `GET …/export` is gone.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** the tests, `go build ./...`, `task test:arch` (if `route_gate_table_arch_test.go` cannot read a constant route pattern, teach the gate to resolve file-level string constants; do not inline the string), `task test:int:compile` → PASS.
+- [ ] **Step 5: Commit** `feat(purchase): ITC-04 is built by the export job; tablehttp writes to a writer`. Merge together with the web plan's export request flow (no shim; the old download stops working at this merge).
+
+---
+
+### Task 6D: The export job, its events and cleanup
+
+**Files:**
+
+- Create: `internal/exports/app/jobs/{build_export.go,purge_requests.go}`, `ports/subscribers/export_requested.go`, `cmd/worker/wire_exports.go`
+- Modify: `cmd/worker/wire_host.go` (`wireModules`), `cmd/worker/main.go` (`jobs.Config.Queues`: `river.QueueDefault` 10 AND `exports_build` `MaxWorkers: 4`; the default applies only when `Queues` is empty), `cmd/worker/wire_documents.go` or `wire_exports.go` (object store, exports bucket)
+
+**Interfaces:**
+
+- Subscriber on `export_requested` inserts one River job `{TenantID, RequestID}` on queue `exports_build` (the arch gate's queue names need an underscore), `Timeout` 10 min, `MaxAttempts` 3, unique by request id, with a `// river:idempotent` comment (a `ready` row is skipped).
+- The job loads the row under the tenant's RLS scope, puts the stored claims and tenancy on `ctx` (`authn.WithClaims`), runs the builder for the route into a file under `TMPDIR`, uploads it, then in one transaction marks the row `ready` and publishes `export_ready`. On the last failed attempt it marks `failed` and publishes `export_failed`. A redelivered event or a retried job on a `ready` row does nothing.
+- A daily periodic job deletes request rows older than 7 days (the file expires by the bucket lifecycle), tenant by tenant in the way the other `cmd/worker` periodics do.
+
+- [ ] **Step 1: Write the failing tests**
+
+```go
+func TestBuildExport_ReadyOnlyAfterTheWholeFileIsUploaded(t *testing.T)
+func TestBuildExport_LastAttemptFailureMarksFailedAndPublishes(t *testing.T)
+func TestBuildExport_AppliesTheRequestersRowScope(t *testing.T)
+func TestExportRequested_RedeliveryEnqueuesOneJob(t *testing.T)
+func TestPurgeRequests_DeletesOnlyRowsOlderThanSevenDays(t *testing.T)
+```
+
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** the tests, `task test:arch`, `task test:int:compile` → PASS.
+- [ ] **Step 5: Commit** `feat(exports): the job builds the file and announces ready or failed`.
+
+---
+
+### Task 6E: Export notifications
+
+**Waits on:** Task 6D.
+
+**Files:**
+
+- Modify: `internal/notifications/domain/notification/{category.go,target.go}` (category `export`; target kind `export` carrying the export id, listed by `TargetKinds()`; `recordKinds` maps source type `export` to it, so the source key is `export:<uuid>`), `internal/notifications/ports/subscribers/` (new export subscriber for `export_ready` and `export_failed`), `internal/host/wire_notifications.go`, `cmd/worker/wire_notifications.go`, `api/openapi.yaml` (category and target enums)
+- Create: `migrations/<v>_notifications_export_category.sql` (widen `notifications_category_check`, as `20261229010008` does)
+
+**Interfaces:** the requester alone is notified; "Your <name> export is ready" (`name` is in the event) targets the export (the web downloads it), "Your <name> export failed" targets the same. One notification per event id.
+
+- [ ] **Step 1: Write the failing tests** `TestExportReady_NotifiesTheRequesterOnce`, `TestExportFailed_NotifiesTheRequester`, and the category constraint through the real repository method.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** the tests, `task test:arch`, `task sqlc:check` → PASS.
+- [ ] **Step 5: Commit** `feat(notifications): an export tells its requester it is ready or failed`.
+
+---
+
+Task 6F (ITC-04 on the job path) is folded into Task 6C.
+
+---
+
+**Every export task below (Tasks 7-21) follows the job path of 6A-6E:** register `POST …/export` in the owning module's `ports` (an exported route constant, checks, the list's parser, capped probe, `Accept` → `202 {"id"}`); offer a `tablehttp.Builder` that runs the same parser and query over the stored query values with the requester's claims on `ctx`; bind it in `internal/host/bridges/export_builders.go` and `cmd/worker/wire_exports.go`. Where a task says `Run`, `RunBook` or `SendFile`, that is `Accept` on the route and `WriteList`, `WriteBook` or `WriteFile` in the builder. HTTP + DB tests sit in `internal/<module>/ports` on `internal/host/hosttest` and read the file through `GET /api/v1/exports/{id}/file` after running the job.
+
+---
+
 ### Task 7 (lane O): Orders, Due and Customers exports (wave A)
 
 **Files:**
 
 - Modify: `internal/orders/ports/list_http.go` (extract `ordersListRequest(r) (query.ListOrdersPageQuery, problem)` used by `handleListOrders`), `receivables_http.go` (`receivablesListRequest`), `customer_accounts_http.go` (`customerAccountsListRequest`), `listspecs.go` (the orders, receivables and customer-accounts specs (functions in this file, never package variables) with `Route` and `Filters` if w3 plan 5 lane A has not, returned from `ListSpecs()` at once; w3 adds their sorts and `x-list-key`), `http.go` (routes), `internal/orders/adapters/sql/export_counts.sql` (`CountOrdersCapped`, `CountReceivablesCapped`, `CountCustomerAccountsCapped`, each the list's default-order predicate with its scope twin, `LIMIT $cap`), the readers, `app/query` (each list query gains `Count(ctx, q, limit int) (int, error)`)
-- Create: `internal/orders/ports/exports_http.go` (`handleExportOrders`, `handleExportReceivables`, `handleExportCustomerAccounts`), `export_columns.go` (`orderExportColumns`, `receivableExportColumns`, `customerAccountExportColumns`), `exports_http_test.go`; `adapters/export_counts_explain_integration_test.go`; `cmd/api/orders_exports_e2e_test.go`
+- Create: `internal/orders/ports/exports_http.go` (`handleExportOrders`, `handleExportReceivables`, `handleExportCustomerAccounts`), `export_columns.go` (`orderExportColumns`, `receivableExportColumns`, `customerAccountExportColumns`), `exports_http_test.go`; `adapters/export_counts_explain_integration_test.go`; `internal/orders/ports/export_http_test.go`
 - Modify: `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
 
 **Interfaces:**
 
-- Routes: `GET /api/v1/orders/orders/export` (`orders.orders.read` + `orders.orders.export`), `GET /api/v1/orders/receivables/export` and `GET /api/v1/orders/customer-accounts/export` (`orders.payments.read` + `orders.payments.export`), each `RejectTenantScope`, each taking exactly its list's query parameters (no `cursor`, `page_size`; `sort` once the list offers it) plus `format`.
+- Routes: `POST /api/v1/orders/orders/export` (`orders.orders.read` + `orders.orders.export`), `POST /api/v1/orders/receivables/export` and `POST /api/v1/orders/customer-accounts/export` (`orders.payments.read` + `orders.payments.export`), each `RejectTenantScope`, each taking exactly its list's query parameters (no `cursor`, `page_size`; `sort` once the list offers it) plus `format`.
 - The walk calls the list's handler (`a.Queries.ListOrdersPage`, `ListReceivables`, `ListCustomerAccounts`) with `PageSize: tablehttp.ExportPageSize` from the first cursor until `HasMore` is false (or the cursor is empty); a seller name column resolves ids per page through `query.MemberNameReader` (already bound for approvals).
 - Columns (labels exactly as the web list shows them): Orders: number, placed on, customer, seller, status, items, total, paid, outstanding. Due: invoice number, invoice date, customer, due on, days overdue, total, paid, outstanding, last reminder. Customers: customer, GSTIN, credit limit, terms (days), on hold (flag), outstanding, overdue, credit to apply. `TextParams`: `q`.
 - **Parser hand-over (S13):** if w3 plan 5 lane A (A2 Orders, A3 Due, A4 Customers) lands first, these tasks call its `ListSpec` parse instead of extracting; if this task lands first, A2/A3/A4 replace `ordersListRequest`, `receivablesListRequest`, `customerAccountsListRequest` with the `ListSpec` parse and the export route keeps calling the same function (`TestOrdersListRequest_IsTheListsParser` holds either way).
@@ -348,9 +530,9 @@ func TestE2E_ITC04Export_RefusedToImpersonation(t *testing.T) // an impersonatio
 func TestOrdersListRequest_IsTheListsParser(t *testing.T) // the same bad filter answers the same problem from the list and the export
 func TestExportReceivables_WalksEveryPage(t *testing.T) // fake handler with 3 pages (200, 200, 7) → 407 data rows, cursor passed through
 func TestOrdersCounts_ReadTheListIndexesUnderCustomAndGenericPlans(t *testing.T) // integration: each Count…Capped (company and scoped twin): the list's index, a Limit node, no Seq Scan, no Sort
-func TestE2E_OrdersExports_FollowTheOrdersScope(t *testing.T) // a sales manager's Due file holds only their team's invoices; an accounts member's holds the company's
-func TestE2E_OrdersExports_SameFiltersAsTheList(t *testing.T) // ?status=confirmed&placed_from=… → exactly the list's rows, in its order
-func TestE2E_OrdersExports_AuditRow(t *testing.T) // one api.export row each, params per the ListSpec filters (status, placed_from, placed_to, customer_id; q "set")
+func TestOrdersExports_FollowTheOrdersScope(t *testing.T) // a sales manager's Due file holds only their team's invoices; an accounts member's holds the company's
+func TestOrdersExports_SameFiltersAsTheList(t *testing.T) // ?status=confirmed&placed_from=… → exactly the list's rows, in its order
+func TestOrdersExports_AuditRow(t *testing.T) // one api.export row each, params per the ListSpec filters (status, placed_from, placed_to, customer_id; q "set")
 ```
 
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** the tests, the orders list tests (unchanged), the gates (`-tags=integration -run OrdersCounts`), `task sqlc:check`, `task test:arch`, `task test:int:compile` → PASS.
@@ -363,24 +545,24 @@ func TestE2E_OrdersExports_AuditRow(t *testing.T) // one api.export row each, pa
 **Files:**
 
 - Modify: `internal/crm/ports/http.go` (extract `listLeadsRequest(ctx, r, a) (query.ListLeadsQuery, problem)` from `handleListLeads`: cursor, page size, `parseListFilter`, scope, `assignee_status`, the H8 probe refusal), routes; `internal/crm/ports/listspecs.go` (the leads spec, Route + Filters, returned from `ListSpecs()`, if w3 plan 3 has not); `internal/crm/adapters/sql/export_counts.sql` (`CountLeadsCapped` + scoped twin), reader, `app/query` (`Count`)
-- Create: `internal/crm/app/query/member_names.go` (`type MemberNameReader interface{ MemberNames(ctx context.Context, tenantID tenancy.ID, membershipIDs []string) (map[string]string, error) }`), `internal/crm/ports/exports_http.go`, `exports_http_test.go`, `internal/crm/adapters/export_counts_explain_integration_test.go`; `cmd/api/crm_exports_e2e_test.go`
-- Modify: `cmd/internal/bridges/member_names.go` (`var _ crmquery.MemberNameReader = MemberNames{}`: the same bridge type serves both ports), the `cmd/api` crm wiring (names reader and exporter to the export handler), `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
+- Create: `internal/crm/app/query/member_names.go` (`type MemberNameReader interface{ MemberNames(ctx context.Context, tenantID tenancy.ID, membershipIDs []string) (map[string]string, error) }`), `internal/crm/ports/exports_http.go`, `exports_http_test.go`, `internal/crm/adapters/export_counts_explain_integration_test.go`; `internal/crm/ports/export_http_test.go`
+- Modify: `internal/host/bridges/member_names.go` (`var _ crmquery.MemberNameReader = MemberNames{}`: the same bridge type serves both ports), the `internal/host` and `cmd/worker` crm wiring (names reader to the builder, request port to the route), `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
 
-**Interfaces:** `GET /api/v1/crm/leads/export` (`crm.leads.read` + `crm.leads.export`, `RejectTenantScope`), the list's parameters + `format`. Columns: name, mobile, city, district, state, pincode, business type, medicine system, stage, temperature, owner (name), assigned on, GSTIN, drug licence numbers, source, created on, converted on, lost reason. `TextParams`: `name`, `q`, `city`, `pincode`. **Parser hand-over:** with w3 plan 3 (CRM lists) as in Task 7 for `listLeadsRequest`.
+**Interfaces:** `POST /api/v1/crm/leads/export` (`crm.leads.read` + `crm.leads.export`, `RejectTenantScope`), the list's parameters + `format`. Columns: name, mobile, city, district, state, pincode, business type, medicine system, stage, temperature, owner (name), assigned on, GSTIN, drug licence numbers, source, created on, converted on, lost reason. `TextParams`: `name`, `q`, `city`, `pincode`. **Parser hand-over:** with w3 plan 3 (CRM lists) as in Task 7 for `listLeadsRequest`.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```go
 func TestListLeadsRequest_RefusesTheAssigneeProbe(t *testing.T) // the H8 403 from the shared parser, for both routes
 func TestLeadsCounts_ReadTheListIndexesUnderCustomAndGenericPlans(t *testing.T)
-func TestE2E_LeadsExport_FollowsTheListScope(t *testing.T) // Review Focus 1
-func TestE2E_LeadsExport_OwnerNamesResolve(t *testing.T) // the owner column holds the member's display name, a leaver's too
-func TestE2E_LeadsExport_NoPhoneIsBlank(t *testing.T) // an imported customer with no phone exports an empty mobile cell
-func TestE2E_LeadsExport_StreamsAHundredThousandRows(t *testing.T) // integration: one company seeded with 100,000 leads (bulk COPY): the response headers arrive within 2 s of the request; the CSV holds 100,000 data rows; it completes within ExportDeadline; the elapsed time is logged for the ADR's record. 100,001 leads → 422 export_too_large before any byte
+func TestLeadsExport_FollowsTheListScope(t *testing.T) // Review Focus 1
+func TestLeadsExport_OwnerNamesResolve(t *testing.T) // the owner column holds the member's display name, a leaver's too
+func TestLeadsExport_NoPhoneIsBlank(t *testing.T) // an imported customer with no phone exports an empty mobile cell
+func TestLeadsExport_BuildsAHundredThousandRows(t *testing.T) // integration: one company seeded with 100,000 leads (bulk COPY): POST answers 202 within 2 s; the job finishes within River's job timeout (set one on the worker if the default is too short, and log the elapsed time); the CSV holds 100,000 data rows. 100,001 leads → 422 export_too_large on the POST
 ```
 
 - [ ] **Step 2-4:** Run → FAIL; implement; run the tests, `go test ./internal/crm/...`, the gates, `task test:arch` (bridge gates: `TestArch_BridgesImportOnlyQueriesAndPorts`) → PASS.
-- [ ] **Step 5: Commit** `feat(crm): Leads export with the list's scope, filters and owner names, streamed`.
+- [ ] **Step 5: Commit** `feat(crm): Leads export with the list's scope, filters and owner names`.
 
 ---
 
@@ -390,16 +572,16 @@ func TestE2E_LeadsExport_StreamsAHundredThousandRows(t *testing.T) // integratio
 
 **Files:**
 
-- Modify: `internal/inventory/ports/http.go` (extract `listProductsRequest` from `handleListProducts`; register `GET /api/v1/inventory/products/export` and `GET /api/v1/inventory/batches/export`), `listspecs.go` (the products spec, Route + Filters, returned from `ListSpecs()`, if w3 plan 5 lane B has not), `internal/inventory/adapters/sql/export_counts.sql` (`CountProductsCapped`; `CountBatchesCapped` over the batch register's predicates and its index), readers, `app/query` (`Count` on each), `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
-- Create: `internal/inventory/ports/exports_http.go`, `exports_http_test.go`, `internal/inventory/adapters/export_counts_explain_integration_test.go`; `cmd/api/inventory_exports_e2e_test.go`
+- Modify: `internal/inventory/ports/http.go` (extract `listProductsRequest` from `handleListProducts`; register `POST /api/v1/inventory/products/export` and `POST /api/v1/inventory/batches/export`), `listspecs.go` (the products spec, Route + Filters, returned from `ListSpecs()`, if w3 plan 5 lane B has not), `internal/inventory/adapters/sql/export_counts.sql` (`CountProductsCapped`; `CountBatchesCapped` over the batch register's predicates and its index), readers, `app/query` (`Count` on each), `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
+- Create: `internal/inventory/ports/exports_http.go`, `exports_http_test.go`, `internal/inventory/adapters/export_counts_explain_integration_test.go`; `internal/inventory/ports/export_http_test.go`
 
 **Interfaces:**
 
-- `GET /api/v1/inventory/products/export` (`inventory.catalog.read` + `inventory.catalog.export`; the products list's parameters, so every Stock view: low, expiring, held, inactive). Medicines columns: name, SKU, category, HSN, GST rate, pack, dosage form, schedule, MRP, sale rate, on hand, reorder level, status.
-- `GET /api/v1/inventory/batches/export` (the batch register's read permission as B4 ships it + `inventory.stock.export`; the register's parameters). Batches columns: the register item's fields with values in rupees and totals on the two value columns in XLSX.
+- `POST /api/v1/inventory/products/export` (`inventory.catalog.read` + `inventory.catalog.export`; the products list's parameters, so every Stock view: low, expiring, held, inactive). Medicines columns: name, SKU, category, HSN, GST rate, pack, dosage form, schedule, MRP, sale rate, on hand, reorder level, status.
+- `POST /api/v1/inventory/batches/export` (the batch register's read permission as B4 ships it + `inventory.stock.export`; the register's parameters). Batches columns: the register item's fields with values in rupees and totals on the two value columns in XLSX.
 - **Parser hand-over:** products with w3 plan 5 lane B (B2/B3) as in Task 7 for `listProductsRequest`; batches always use B4's parser.
 
-- [ ] **Step 1: Write the failing tests:** `TestListProductsRequest_IsTheListsParser`, `TestInventoryCounts_ReadTheListIndexesUnderCustomAndGenericPlans` (products; batches after B4), `TestE2E_InventoryExports_MedicinesFollowTheView` (low=true export = the Running low list's rows), `TestE2E_InventoryExports_BatchesFollowTheRegister` (a register filter → the same rows), `TestE2E_InventoryExports_BatchValuesInRupees`.
+- [ ] **Step 1: Write the failing tests:** `TestListProductsRequest_IsTheListsParser`, `TestInventoryCounts_ReadTheListIndexesUnderCustomAndGenericPlans` (products; batches after B4), `TestInventoryExports_MedicinesFollowTheView` (low=true export = the Running low list's rows), `TestInventoryExports_BatchesFollowTheRegister` (a register filter → the same rows), `TestInventoryExports_BatchValuesInRupees`.
 - [ ] **Step 2-4:** Run → FAIL; implement; `go tool sqlc generate`; run the tests and gates, `task sqlc:check`, `task test:arch` → PASS.
 - [ ] **Step 5: Commit** `feat(inventory): Medicines and Batches exports over their lists`.
 
@@ -407,34 +589,34 @@ func TestE2E_LeadsExport_StreamsAHundredThousandRows(t *testing.T) // integratio
 
 ### Task 10 (lane P): Payables export
 
-**Files:** Modify `internal/purchase/ports/payments_http.go` (extract `payablesRequest` from `listPayables`), `listspecs.go` (the payables spec, returned from `ListSpecs()`, if w3 plan 5 lane D has not), `internal/purchase/adapters/sql/export_counts.sql` (`CountPayablesCapped`), reader, `app/query` (`Count`); create `internal/purchase/ports/exports_http.go`, `export_columns.go`, `exports_http_test.go`, `adapters/export_counts_explain_integration_test.go`, `cmd/api/purchase_exports_e2e_test.go`; modify `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`.
+**Files:** Modify `internal/purchase/ports/payments_http.go` (extract `payablesRequest` from `listPayables`), `listspecs.go` (the payables spec, returned from `ListSpecs()`, if w3 plan 5 lane D has not), `internal/purchase/adapters/sql/export_counts.sql` (`CountPayablesCapped`), reader, `app/query` (`Count`); create `internal/purchase/ports/exports_http.go`, `export_columns.go`, `exports_http_test.go`, `adapters/export_counts_explain_integration_test.go`, `internal/purchase/ports/export_http_test.go`; modify `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`.
 
-**Interfaces:** `GET /api/v1/purchase/payables/export` (`purchase.payments.read` + `purchase.payments.export`, `RejectTenantScope`), the payables list's parameters (supplier, bucket, …) + `format`. Columns: supplier, GSTIN, bill (our number), supplier invoice number, bill date, due on, days overdue, ageing bucket, total, paid, debited, outstanding; opening bills with their own kind label. **Parser hand-over:** with w3 plan 5 Task D4 for `payablesRequest`.
+**Interfaces:** `POST /api/v1/purchase/payables/export` (`purchase.payments.read` + `purchase.payments.export`, `RejectTenantScope`), the payables list's parameters (supplier, bucket, …) + `format`. Columns: supplier, GSTIN, bill (our number), supplier invoice number, bill date, due on, days overdue, ageing bucket, total, paid, debited, outstanding; opening bills with their own kind label. **Parser hand-over:** with w3 plan 5 Task D4 for `payablesRequest`.
 
-- [ ] **Step 1: Tests:** `TestPayablesRequest_IsTheListsParser`, the count gate, `TestE2E_PayablesExport_SameRowsAsTheList` (a bucket filter), `TestE2E_PayablesExport_AuditRow`.
+- [ ] **Step 1: Tests:** `TestPayablesRequest_IsTheListsParser`, the count gate, `TestPayablesExport_SameRowsAsTheList` (a bucket filter), `TestPayablesExport_AuditRow`.
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS (`task test:arch`, `task sqlc:check`).
 - [ ] **Step 5: Commit** `feat(purchase): Payables export with the list's filters`.
 
 ---
 
-### Task 11 (lane O, after 1.12 merged): Invoices export
+### Task 11 (lane O, after 1.12 and PBI-01 merged): Invoices export
 
-**Files:** Modify the 1.12 invoices list port (its request parser, extracted if it is inline; its `ListSpec` as 1.12 or w3 declares it), `internal/orders/adapters/sql/export_counts.sql` (`CountInvoicesCapped`), `internal/orders/ports/exports_http.go`, `export_columns.go` (`invoiceExportColumns`), tests, `api/openapi.yaml`.
+**Files:** Modify the invoices list port `internal/orders/ports` (1.12 has landed: its request parser, extracted if it is inline; its `ListSpec`), `internal/orders/adapters/sql/export_counts.sql` (`CountInvoicesCapped`), `internal/orders/ports/exports_http.go`, `export_columns.go` (`invoiceExportColumns`), tests, `api/openapi.yaml`. The `seller_gstin` column and its write at issue are PBI-01's; this plan adds no migration for it.
 
-**Interfaces:** `GET /api/v1/orders/invoices/export` (`orders.invoices.read` + `orders.invoices.export`). Columns: number, date, customer, GSTIN, place of supply, taxable, CGST, SGST, IGST, round-off, total, due on, outstanding, status. 1.12's page is `{items, next_cursor}` with no `has_more`: the walk stops on an empty cursor.
+**Interfaces:** `POST /api/v1/orders/invoices/export` (`orders.invoices.read` + `orders.invoices.export`). Columns: number, date, customer, GSTIN, place of supply, taxable, CGST, SGST, IGST, round-off, total, due on, outstanding, status. 1.12's page is `{items, next_cursor}` with no `has_more`: the walk stops on an empty cursor.
 
-- [ ] **Step 1: Tests:** the count gate, `TestE2E_InvoicesExport_SameRowsAsTheList`, `TestE2E_InvoicesExport_HeadsAddUp` (taxable + heads + round-off = total per row).
+- [ ] **Step 1: Tests:** the count gate, `TestInvoicesExport_SameRowsAsTheList`, `TestInvoicesExport_HeadsAddUp` (taxable + heads + round-off = total per row).
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS.
 - [ ] **Step 5: Commit** `feat(orders): Invoices export`.
 
 ---
 
-### Task 12 (lane O, after 1.8 merged): The sales register (orders report plumbing)
+### Task 12 (lane O, after 1.8 and PBI-01 merged): The sales register (orders report plumbing)
 
 **Files:**
 
-- Create: `migrations/<v>_orders_credit_notes_issued_index.sql` (`CREATE INDEX idx_orders_credit_notes_tenant_issued ON orders.credit_notes (tenant_id, issued_at, id)`) (no invoice column migration: w1-documents Go Task 12 ships `buyer_name`, `buyer_gstin`, `seller_gstin` and `customer_lead_id` as plain NOT NULL columns of `orders.invoices`, and this task reads those; consolidation sweep: the former generated `buyer_name` / `seller_gstin` would have duplicated them), `internal/orders/adapters/sql/reports.sql` (`ListSalesRegisterInvoices`, `ListSalesRegisterNotes`, and their keyset twins `…Page` on `(issued_at, id)` for the export; `CountSalesRegisterCapped`), `internal/orders/adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go`, `internal/orders/app/query/{report_period.go,sales_register.go,sales_register_test.go}`, `internal/orders/ports/{reports_http.go,reports_http_test.go}`, `cmd/api/orders_reports_e2e_test.go`
-- Modify: `internal/orders/app/app.go` (`Queries.SalesRegister`), the `cmd/api` orders wiring, `internal/orders/ports/http.go` (routes), `api/openapi.yaml` (the two routes, referencing Task 2's components), `docs/BFF_API_CHANGES.md`
+- Create: `migrations/<v>_orders_credit_notes_issued_index.sql` (`CREATE INDEX idx_orders_credit_notes_tenant_issued ON orders.credit_notes (tenant_id, issued_at, id)`) (`buyer_gstin` and `customer_lead_id` are columns of `orders.invoices`; `seller_gstin` is PBI-01's, so this task needs PBI-01 merged; check `buyer_name` against the current schema and add it here as a plain column only if it is absent), `internal/orders/adapters/sql/reports.sql` (`ListSalesRegisterInvoices`, `ListSalesRegisterNotes`, and their keyset twins `…Page` on `(issued_at, id)` for the export; `CountSalesRegisterCapped`), `internal/orders/adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go`, `internal/orders/app/query/{report_period.go,sales_register.go,sales_register_test.go}`, `internal/orders/ports/{reports_http.go,reports_http_test.go}`, `internal/orders/ports/export_http_test.go`
+- Modify: `internal/orders/app/app.go` (`Queries.SalesRegister`), the `internal/host` and `cmd/worker` orders wiring, `internal/orders/ports/http.go` (routes), `api/openapi.yaml` (the two routes, referencing Task 2's components), `docs/BFF_API_CHANGES.md`
 
 **Interfaces:**
 
@@ -442,7 +624,7 @@ func TestE2E_LeadsExport_StreamsAHundredThousandRows(t *testing.T) // integratio
 - `query.SalesRegisterQuery{TenantID; Period ReportPeriod; Scope leadscope.Scope; CustomerID, SellerID, Kind, PlaceOfSupply string; Registered *bool; Limit int}` → `[]SalesRegisterRow{Kind ("invoice"|"credit_note"|"cancellation_note"); ID, OrderID, Number string; IssuedAt time.Time; Day time.Time; CustomerLeadID, CustomerName, GSTIN, PlaceOfSupply, SellerID, SellerName string; TaxablePaise, CGSTPaise, SGSTPaise, IGSTPaise, RoundOffPaise, TotalPaise int64}` (notes negative), ordered by `(issued_at, id)`, read with `LIMIT Limit+1` per source (`reportperiod.MaxReportRows` on screen) and merged; `Kind=credit_note` includes cancellation notes; scope through `leadIDsInScope` (`lead_scope.go`); a `SellerID` outside the caller's reach → `ErrMemberNotFound` (`404 member_not_found`, as w4's reports).
 - `query.SalesRegisterWalk(ctx, q, yield)` for the export: both `…Page` statements in pages of 200, merged in `(issued_at, id)` order; `Count` sums both sources' capped counts.
 - Statements read `orders.invoices` (`buyer_gstin`, `customer_lead_id`, `buyer_name`, `seller_gstin` columns; the invoice's own `customer_lead_id` for scope) joined to `orders.orders` on `(tenant_id, id)` only for `seller_membership_id`, and `orders.credit_notes` joined to its invoice; period predicate `issued_at >= $start AND issued_at < $end`; optional filters as `sqlc.narg`; `customer_lead_id = ANY($leads)` when the scope is restricted.
-- Routes: `GET /api/v1/orders/reports/sales-register` (`reports.sales.view`, `RejectTenantScope`) and `/export` (+ `reports.sales.export`, through `ex.Run`). Columns per the spec's "Sales register"; `ref {kind: "order", id: order_id}`.
+- Routes: `GET /api/v1/orders/reports/sales-register` (screen; `reports.sales.view`, `RejectTenantScope`) and `POST …/sales-register/export` (+ `reports.sales.export`; `Exporter.Accept`, builder running the walk). Columns per the spec's "Sales register"; `ref {kind: "order", id: order_id}`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -455,9 +637,9 @@ func TestSalesRegister_ASellerOutOfReachIsNotFound(t *testing.T)
 func TestSalesRegisterWalk_MergesBothSourcesInOrder(t *testing.T)
 func TestSalesRegisterInvoices_UseTheIssuedIndexUnderCustomAndGenericPlans(t *testing.T) // 5 companies × 30,000 invoices + tail; [idx_orders_invoices_tenant_issued, orders pkey]; no Seq Scan; the Sort, if any, is over one company-month (assert the plan's rows estimate ≤ the month's seeded count); the …Page twin seeks (RequireSeekWalk)
 func TestSalesRegisterNotes_UseTheIssuedIndexUnderCustomAndGenericPlans(t *testing.T) // [idx_orders_credit_notes_tenant_issued, invoices key]; the …Page twin seeks
-func TestE2E_SalesRegister_ReportAndExport(t *testing.T) // an invoice and a credit note in the month: two rows, totals net; export xlsx has a Total row; one api.export row
-func TestE2E_SalesRegister_RepSeesOwnSales(t *testing.T) // a sales executive with reports.sales.view: only their leads' documents
-func TestE2E_SalesRegister_Refusals(t *testing.T) // invalid_period (errors.from), period_too_long, 403 without reports.sales.view, 403 tenant_scope_not_supported in operator scope, report_too_large with max_rows when MaxReportRows is exceeded (seeded through the fake in the port test, not e2e)
+func TestSalesRegister_ReportAndExport(t *testing.T) // an invoice and a credit note in the month: two rows, totals net; export xlsx has a Total row; one api.export row
+func TestSalesRegister_RepSeesOwnSales(t *testing.T) // a sales executive with reports.sales.view: only their leads' documents
+func TestSalesRegister_Refusals(t *testing.T) // invalid_period (errors.from), period_too_long, 403 without reports.sales.view, 403 tenant_scope_not_supported in operator scope, report_too_large with max_rows when MaxReportRows is exceeded (seeded through the fake in the port test, not e2e)
 ```
 
 - [ ] **Step 2-4:** Run → FAIL; implement; `go tool sqlc generate`; run the tests, the gates (`-tags=integration -run SalesRegister`), `task sqlc:check`, `task test:arch` → PASS.
@@ -488,7 +670,7 @@ type Gstr3bOutward struct { Rows31 []Row31; Rows32 []Row32 } // 3.1 (a)..(e); 3.
 func BuildGstr3bOutward(g Gstr1) Gstr3bOutward
 ```
 
-Rules (the case table states each as a named case): registered = GSTIN non-empty; inter-state = place of supply ≠ company state; B2B per invoice per rate (rate > 0); B2CL per invoice per rate (unregistered, inter-state, invoice value > threshold); B2CS by (OE, place of supply, rate), net of every credit note issued in the period against a B2CS invoice, whatever the invoice's month (the net may go negative and is kept); nil (rate 0) by inter/intra × registered/unregistered, a note on a nil line netting there; CDNR per note per rate (registered); CDNUR per note per rate (unregistered and the invoice was B2CL); HSN B2B / B2C by (HSN, UQC, rate) over every line, notes subtracting value and tax from their `(HSN, UQC, rate)` bucket (a note line's UQC is `invoice.UQCPacks`: every sales line is in packs, GOR-M7; a note subtracts its `Quantity` = Σ `lines[].returns[].qty` (w1-purchase-stock Go T9, consolidation item 4) from the bucket's quantity, 0 for a value-only note or before T9 lands); a note on an opening bill (`invoice_id` null, `opening_receivable_id` set, w1-purchase-stock Go T12) is reported against the opening's `number` and `bill_date` as the original document: CDNR when the buyer is registered, else CDNUR when inter-state and the opening's `bill_amount_paise` is above `B2CLThresholdPaise`, else netted into B2CS of its own month (a null `bill_amount_paise` is not above); docs per series (nature `Invoices for outward supply` / `Credit Note`, a cancellation-note series as `Credit Note` too), `cancelled = 0`; summary per section. 3.1(a) = rate > 0 net of notes, (c) = nil, (b)(d)(e) zero rows present; 3.2 = inter-state unregistered (B2CL + inter-state B2CS, net) by place of supply. Rows sorted deterministically (by date, number, rate; aggregates by place of supply, rate).
+Rules (the case table states each as a named case): registered = GSTIN non-empty; inter-state = place of supply ≠ company state; B2B per invoice per rate (rate > 0); B2CL per invoice per rate (unregistered, inter-state, invoice value > threshold); B2CS by (OE, place of supply, rate), net of every credit note issued in the period against a B2CS invoice, whatever the invoice's month (the net may go negative and is kept); nil (rate 0) by inter/intra × registered/unregistered, a note on a nil line netting there; CDNR per note per rate (registered); CDNUR per note per rate (unregistered and the invoice was B2CL); HSN B2B / B2C by (HSN, UQC, rate) over every line, notes subtracting value and tax from their `(HSN, UQC, rate)` bucket (a note line's UQC is `invoice.UQCPacks`: every sales line is in packs, GOR-M7; a note subtracts its `Quantity` = Σ `lines[].returns[].qty` (w1-purchase-stock Go T9, consolidation item 4) from the bucket's quantity, 0 for a value-only note or before T9 lands); a note on an opening bill (`invoice_id` null, `opening_receivable_id` set, w1-purchase-stock Go T12) is reported against the opening's `number` and `bill_date` as the original document: CDNR when the buyer is registered, else CDNUR when inter-state and the opening's `bill_amount_paise` is above `B2CLThresholdPaise`, else netted into B2CS of its own month (a null `bill_amount_paise` is not above); docs per series (nature `Invoices for outward supply` / `Credit Note`, a cancellation-note series as `Credit Note` too), `cancelled = 0`; summary per section. 3.1(a) = rate > 0 net of notes, (c) = nil, (b)(d)(e) zero rows present; 3.2 = inter-state unregistered (B2CL + inter-state B2CS, net) by place of supply. Rows sorted deterministically (by date, number, rate; aggregates by place of supply, rate). GSTR-3B is net of credit and cancellation notes issued in the period.
 
 - [ ] **Step 1: Write the case table** (names verbatim, each with its inputs and expected sections): `a registered buyer is B2B per rate`, `an unregistered inter-state invoice above the threshold is B2CL`, `exactly the threshold is B2CS`, `intra-state unregistered is B2CS whatever the value`, `a nil-rated line goes to nil, the rest of its invoice to B2B`, `credit note to a registered buyer is CDNR`, `credit note against an earlier B2CL invoice`, `credit note nets B2CS of its own month` (its invoice from an earlier month), `a B2CS net may go negative`, `a credit note on a nil line nets table 8`, `a note nets its invoice line's HSN and UQC bucket`, `HSN splits B2B and B2C and nets notes`, `docs report each series once with no cancellations`, `3.1 sums taxable net of notes and puts nil in (c)`, `3.2 lists inter-state supplies to unregistered persons by place of supply`, `a note on an opening bill to a registered buyer is CDNR against the opening's number and date`, `a note on an opening bill of unknown amount nets B2CS`, `a returned quantity lowers its HSN bucket's quantity`.
 - [ ] **Step 2: Write the failing tests:** `TestBuildGstr1_SharedCases` (reads the JSON, `cmp.Diff` per section), `TestBuildGstr3bOutward_SharedCases`, `TestBuildGstr1_IsDeterministic` (shuffled input → same output), `TestGstr1Sections_MatchTheSpecEnum` (the constants equal `components/schemas/Gstr1Section`'s enum in order: the one list the web's types are generated from).
@@ -501,8 +683,8 @@ Rules (the case table states each as a named case): registered = GSTIN non-empty
 
 **Files:**
 
-- Modify: `internal/orders/adapters/sql/reports.sql` (`ListGSTInvoiceLines`: the period's invoices with `jsonb_to_recordset(tax_lines)` (keys `hsn_code`, `uqc`, `quantity`, `gst_rate_bps`, `taxable_value_paise`, `cgst_paise`, `sgst_paise`, `igst_paise`, `adapters/conversion.go` `jsonTaxLine`), `seller_gstin`, `LIMIT MaxGSTSourceRows+1`; `ListGSTNoteLines`: the period's notes with `jsonb_to_recordset(lines)` (`jsonCreditLine` keys, plus the line's `returns[].qty` summed once w1-purchase-stock Go T9 has landed) LEFT JOIN the invoice and LEFT JOIN `orders.opening_receivables` on `opening_receivable_id` (number, bill_date, bill_amount_paise; same schema), exactly one matching (consolidation item 4); `ListDocSeries`: per `(number_kind, number_financial_year)` of documents issued in the period, `min/max(number_seq)` with their `number_display`, `count(*)`; `CountGSTSourceCapped`), `adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go`, `internal/identity/app/query/company_gst.go` (`CompanyGSTView.GSTIN`) and Identity's company reader adapter (it reads and returns the GSTIN), `internal/orders/ports/reports_http.go`, `api/openapi.yaml`
-- Create: `internal/orders/app/query/{gstr1.go,gstr1_test.go,company_gstin.go}` (port `CompanyGSTINReader{ CompanyGSTIN(ctx context.Context, tenantID tenant.ID) (string, error) }`), `cmd/internal/bridges/company_gstin.go` (+ wiring), `cmd/api/orders_gstr1_e2e_test.go`
+- Modify: `internal/orders/adapters/sql/reports.sql` (`ListGSTInvoiceLines`: the period's invoices with `jsonb_to_recordset(tax_lines)` (keys `hsn_code`, `uqc`, `quantity`, `gst_rate_bps`, `taxable_value_paise`, `cgst_paise`, `sgst_paise`, `igst_paise`, `adapters/conversion.go` `jsonTaxLine`), `seller_gstin`, `LIMIT MaxGSTSourceRows+1`; `ListGSTNoteLines`: the period's notes with `jsonb_to_recordset(lines)` (`jsonCreditLine` keys, plus the line's `returns[].qty` summed once w1-purchase-stock Go T9 has landed) LEFT JOIN the invoice and LEFT JOIN `orders.opening_receivables` on `opening_receivable_id` (number, bill_date, bill_amount_paise; same schema), exactly one matching (consolidation item 4); `ListDocSeries`: per `(number_kind, number_financial_year)` of documents issued in the period, `min/max(number_seq)` with their `number_display`, `count(*)`; `CountGSTSourceCapped`), `adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go`, `internal/identity/app/query/company_gst.go` (`CompanyGSTView.GSTIN`) and Identity's company reader adapter (it reads and returns the GSTIN; skip whatever PBI-01 already added), `internal/orders/ports/reports_http.go`, `api/openapi.yaml`
+- Create: `internal/orders/app/query/{gstr1.go,gstr1_test.go,company_gstin.go}` (port `CompanyGSTINReader{ CompanyGSTIN(ctx context.Context, tenantID tenant.ID) (string, error) }`), `internal/host/bridges/company_gstin.go` (+ wiring), `internal/orders/ports/export_http_test.go`
 
 **Interfaces:** `query.Gstr1Query{TenantID; Period ReportPeriod}` → `Gstr1View{GSTIN string; FP string; Return Gstr1}`. The GSTIN is the period's invoices' `seller_gstin` when they all agree (`ErrGSTINMismatch` → `409 gstin_mismatch` with the distinct GSTINs when they do not); a period with no invoices takes the company's current GSTIN; empty → `ErrCompanyNotGSTRegistered` (`409 company_not_gst_registered`); the period must pass `reportperiod.ReturnPeriod`. Route `GET /api/v1/orders/reports/gstr-1?from&to&section=` (`reports.gst.view`, `RejectTenantScope`; `section` parsed by `ParseGstr1Section`, default `summary`; unknown → `invalid_filter`) answers the envelope of that section with the offline tool's column labels (spec "GSTR-1 sections"), money in paise, rates in bps.
 
@@ -515,9 +697,9 @@ func TestGstr1_TheReturnCarriesTheInvoicesGSTIN(t *testing.T) // company GSTIN c
 func TestGSTInvoiceLines_UseTheIssuedIndexUnderCustomAndGenericPlans(t *testing.T) // plan gate as Task 12, the lateral jsonb unnest on the period's rows only
 func TestGSTNoteLines_UseTheIssuedIndexUnderCustomAndGenericPlans(t *testing.T)
 func TestDocSeries_UseTheIssuedIndexes(t *testing.T)
-func TestE2E_Gstr1_SectionsMatchTheBuilder(t *testing.T) // a registered and an unregistered inter-state invoice above the threshold, a nil line, a credit note: B2B 1 row, B2CL 1, nil 1, CDNR 1, HSN B2B/B2C rows, docs 2 series
-func TestE2E_Gstr1_RefusesAnUnregisteredCompany(t *testing.T) // 409 company_not_gst_registered
-func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
+func TestGstr1_SectionsMatchTheBuilder(t *testing.T) // a registered and an unregistered inter-state invoice above the threshold, a nil line, a credit note: B2B 1 row, B2CL 1, nil 1, CDNR 1, HSN B2B/B2C rows, docs 2 series
+func TestGstr1_RefusesAnUnregisteredCompany(t *testing.T) // 409 company_not_gst_registered
+func TestGstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 ```
 
 - [ ] **Step 2-4:** Run → FAIL; implement; `go tool sqlc generate`; run the tests and gates, `task sqlc:check`, `task test:arch` → PASS.
@@ -529,14 +711,15 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 **Files:** Create `internal/orders/ports/{gstr1_files.go,gstr1_files_test.go}`, `internal/orders/ports/testdata/gstr1/{return.json,b2b.csv,b2cl.csv,b2cs.csv,cdnr.csv,cdnur.csv,exemp.csv,hsn_b2b.csv,hsn_b2c.csv,docs.csv}` (goldens; `exemp.csv` is the offline tool's name for the `nil` section's file); modify `reports_http.go`, `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`.
 
-**Interfaces:** `GET /api/v1/orders/reports/gstr-1/export?from&to&format=json|csv|xlsx[&section=]` (`reports.gst.view` + `reports.gst.export`, `RejectTenantScope`; `section` is the `Gstr1Section` enum, one token set with the screen).
+**Interfaces:** `POST /api/v1/orders/reports/gstr-1/export?from&to&format=json|csv|xlsx[&section=]` (`reports.gst.view` + `reports.gst.export`, `RejectTenantScope`; `section` is the `Gstr1Section` enum, one token set with the screen).
 
 - `json`: the portal file: `gstin`, `fp`, `version`, `hash`, `b2b [{ctin, inv [{inum, idt (dd-mm-yyyy), val, pos, rchrg "N", inv_typ "R", itms [{num, itm_det {rt, txval, iamt, camt, samt, csamt}}]}]}]`, `b2cl [{pos, inv [...]}]`, `b2cs [{sply_ty INTER|INTRA, pos, typ "OE", rt, txval, iamt, camt, samt, csamt}]`, `cdnr [{ctin, nt [{ntty "C", nt_num, nt_dt, val, pos, rchrg, inv_typ, itms}]}]`, `cdnur [{typ "B2CL", ntty, nt_num, nt_dt, val, pos, itms}]`, `nil {inv [{sply_ty INTRB2B|INTRAB2B|INTRB2C|INTRAB2C, nil_amt, expt_amt, ngsup_amt}]}`, `hsn {hsn_b2b [...], hsn_b2c [...]}` (`num, hsn_sc, uqc, qty, rt, txval, iamt, camt, samt, csamt`), `doc_issue {doc_det [{doc_num (numeric: 1 invoices for outward supply, 5 credit note), doc_typ, docs [{num, from, to, totnum, cancel, net_issue}]}]}`; money as JSON numbers with two decimals written from paise as exact decimals (never through float64). Each key, enum and code is a "Facts to verify" row: the implementer checks them against the current GSTN schema before pinning the golden and records the version in `version` and in the test's comment.
-- `csv` (`section` required, any section but `summary`; `nil` writes the offline tool's `exemp` template): the offline tool's import template headers for that section, no BOM, dates `dd-Mon-yyyy`, place of supply `27-Maharashtra` (`gststate` name), money rupees two decimals, text through `csvsafe`. Checked against the offline tool's current templates before pinning ("Facts to verify").
+- `csv` (`section` required, any section but `summary`; `nil` writes the offline tool's `exemp` template): the offline tool's import template headers for that section, no BOM, dates `dd-Mon-yyyy`, place of supply `27-Maharashtra` (`gststate` name), money rupees two decimals, text through `csvsafe`. Checked against the offline tool's current templates before pinning ("Facts to verify"). `section=summary` with `format=csv` is refused `400 invalid_format`.
 - `xlsx`: one sheet per section with the screen's columns (readable, not for import), through `ex.RunBook`.
-- json and csv through `ex.SendFile` (probe = `CountGSTSourceCapped` over the period, refusing `export_too_large` over `MaxGSTSourceRows`; the GSTIN checks of Task 14 run before the headers too), note `authn.NoteExport` with params `{from, to, section}`. File names `gstr1-<fp>.json`, `gstr1-<fp>-<section>.csv` (`nil` named `exemp`), `gstr1-<fp>.xlsx`.
+- json and csv through `ex.SendFile` (probe = `CountGSTSourceCapped` over the period, refusing `export_too_large` over `MaxGSTSourceRows`; the GSTIN checks of Task 14 run before the 202 too), note `authn.NoteExport` with params `{from, to, section}`. File names `gstr1-<fp>.json`, `gstr1-<fp>-<section>.csv` (`nil` named `exemp`), `gstr1-<fp>.xlsx`.
+- Release gate, not a unit test: the portal JSON and every section CSV import without errors in the GSTN offline tool before the feature ships.
 
-- [ ] **Step 1: Write the failing tests:** `TestGstr1JSON_MatchesTheGolden` (the case-table return → `return.json` byte for byte), `TestGstr1CSV_EachSectionMatchesItsGolden` (including `section=nil` → the `exemp.csv` golden), `TestGstr1JSON_MoneyIsExactDecimal` (paise 1 → `0.01`, 10000000000001 → `100000000000.01`), `TestGstr1CSV_RequiresASectionOtherThanSummary`, `TestE2E_Gstr1Export_EachFormatLeavesOneRow`.
+- [ ] **Step 1: Write the failing tests:** `TestGstr1JSON_MatchesTheGolden` (the case-table return → `return.json` byte for byte), `TestGstr1CSV_EachSectionMatchesItsGolden` (including `section=nil` → the `exemp.csv` golden), `TestGstr1JSON_MoneyIsExactDecimal` (paise 1 → `0.01`, 10000000000001 → `100000000000.01`), `TestGstr1CSV_RequiresASectionOtherThanSummary`, `TestGstr1Export_EachFormatLeavesOneRow`.
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS.
 - [ ] **Step 5: Commit** `feat(orders): GSTR-1 portal JSON, offline-tool CSVs and a readable workbook`.
 
@@ -546,9 +729,9 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 **Files:** Modify `internal/orders/app/query/gstr1.go` (`Gstr3bQuery` reuses the GSTR-1 reads and `BuildGstr3bOutward`), `internal/orders/ports/reports_http.go`, tests, `api/openapi.yaml`.
 
-**Interfaces:** `GET /api/v1/orders/reports/gstr-3b?from&to&section=3.1|3.2` (`reports.gst.view`, `RejectTenantScope`) and `/export?format=csv|xlsx&section=` (+ `reports.gst.export`; a handful of rows: `ex.SendFile` / `ex.RunBook` with the GSTR-1 source probe). 3.1 rows in statutory order with labels "(a) Outward taxable supplies (other than zero rated, nil rated and exempted)", "(b) Outward taxable supplies (zero rated)", "(c) Other outward supplies (nil rated, exempted)", "(d) Inward supplies (liable to reverse charge)", "(e) Non-GST outward supplies" (a "Facts to verify" row); columns total taxable value, integrated tax, central tax, state/UT tax, cess. 3.2 columns place of supply, taxable value, integrated tax (unregistered persons; the composition and UIN rows are empty: LeadKart records neither).
+**Interfaces:** `GET /api/v1/orders/reports/gstr-3b?from&to&section=3.1|3.2` (`reports.gst.view`, `RejectTenantScope`) and `POST …/gstr-3b/export?format=csv|xlsx&section=` (+ `reports.gst.export`; a handful of rows: `ex.SendFile` / `ex.RunBook` with the GSTR-1 source probe). 3.1 rows in statutory order with labels "(a) Outward taxable supplies (other than zero rated, nil rated and exempted)", "(b) Outward taxable supplies (zero rated)", "(c) Other outward supplies (nil rated, exempted)", "(d) Inward supplies (liable to reverse charge)", "(e) Non-GST outward supplies" (a "Facts to verify" row); columns total taxable value, integrated tax, central tax, state/UT tax, cess. 3.2 columns place of supply, taxable value, integrated tax (unregistered persons; the composition and UIN rows are empty: LeadKart records neither).
 
-- [ ] **Step 1: Tests:** `TestE2E_Gstr3b_OutwardMatchesGstr1` (3.1(a) taxable = B2B + B2CL + B2CS taxable − CDNR − CDNUR in the same month; (c) = nil), `TestE2E_Gstr3b_InterStateUnregisteredByState`.
+- [ ] **Step 1: Tests:** `TestGstr3b_OutwardMatchesGstr1` (3.1(a) taxable = B2B + B2CL + B2CS taxable − CDNR − CDNUR in the same month; (c) = nil), `TestGstr3b_InterStateUnregisteredByState`.
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS.
 - [ ] **Step 5: Commit** `feat(orders): GSTR-3B outward (3.1, 3.2) from the same rows as GSTR-1`.
 
@@ -562,16 +745,16 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 **Files:**
 
-- Create: `migrations/<v>_purchase_bills_bill_date_index.sql` (`CREATE INDEX idx_purchase_bills_tenant_bill_date ON purchase.bills (tenant_id, bill_date, id)`; shared with w3-lists-daily plan 5 Task D3's `bill_date` sorts: whichever lands first creates it, the second reuses it, consolidation sweep), `internal/purchase/adapters/sql/reports.sql` (`ListPurchaseRegisterBills`: bills with `status = 'live' AND bill_date BETWEEN $from AND $to`, `jsonb_to_recordset(lines)` UNION ALL `jsonb_to_recordset(charges)` grouped by `gst_rate_bps` (exempt charges at rate 0), `tcs_paise`, the bill's `supplier_state`, joined to `purchase.suppliers` for name and GSTIN; `ListPurchaseRegisterNotes`: `status = 'issued'` debit notes created in `[start, end)` with supplier and per-rate lines; keyset `…Page` twins for the export; `CountPurchaseRegisterCapped`), `adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go`, `internal/purchase/app/query/{purchase_register.go,itc_summary.go}` + tests, `internal/purchase/ports/{reports_http.go,reports_http_test.go}`, `cmd/api/purchase_reports_e2e_test.go`
-- Modify: `internal/purchase/app/app.go`, the `cmd/api` purchase wiring, `internal/purchase/ports/http.go`, `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
+- Create: `migrations/<v>_purchase_bills_bill_date_index.sql` (`CREATE INDEX idx_purchase_bills_tenant_bill_date ON purchase.bills (tenant_id, bill_date, id)`; shared with w3-lists-daily plan 5 Task D3's `bill_date` sorts: whichever lands first creates it, the second reuses it, consolidation sweep), `internal/purchase/adapters/sql/reports.sql` (`ListPurchaseRegisterBills`: bills with `status = 'live' AND bill_date BETWEEN $from AND $to`, `jsonb_to_recordset(lines)` UNION ALL `jsonb_to_recordset(charges)` grouped by `gst_rate_bps` (exempt charges at rate 0), `tcs_paise`, the bill's `supplier_state`, joined to `purchase.suppliers` for name and GSTIN; `ListPurchaseRegisterNotes`: `status = 'issued'` debit notes created in `[start, end)` with supplier and per-rate lines; keyset `…Page` twins for the export; `CountPurchaseRegisterCapped`), `adapters/reports_pg.go`, `adapters/reports_explain_integration_test.go`, `internal/purchase/app/query/{purchase_register.go,itc_summary.go}` + tests, `internal/purchase/ports/{reports_http.go,reports_http_test.go}`, `internal/purchase/ports/export_http_test.go`
+- Modify: `internal/purchase/app/app.go`, the `internal/host` and `cmd/worker` purchase wiring, `internal/purchase/ports/http.go`, `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`
 
 **Interfaces:**
 
 - `query.PurchaseRegisterQuery{TenantID; Period reportperiod.Period; Start, End time.Time; SupplierID, Kind string; ITC *bool; RateBps *int; Limit int}` → `[]PurchaseRegisterRow{Kind ("bill"|"debit_note"); ID, Number, SupplierID, SupplierName, GSTIN, SupplierState, InvoiceNo string; Date time.Time; RateBps int; TaxablePaise, CGSTPaise, SGSTPaise, IGSTPaise, TaxPaise int64; ITCEligible, Held bool; ITCPaise int64; TCSPaise int64 /* first row of a bill only; never in ITC */}` (notes negative; a note's ITC is its tax reversed; supplier state from the bill, name and GSTIN from the supplier master).
 - `query.ITCSummaryQuery` → `[]ITCSummaryRow{Month string ("2026-11"); TaxablePaise; EligibleCGST, EligibleSGST, EligibleIGST; ReversedCGST, ReversedSGST, ReversedIGST; NetITCPaise int64}` built in Go from the register rows of the period (≤ 12 rows: its export writes from memory through `ex.SendFile` / `ex.Run` with a constant probe).
-- Routes `GET /api/v1/purchase/reports/purchase-register[/export]` (`reports.purchase.view` [+ `.export`], `RejectTenantScope`) and `/itc-summary[/export]` (`reports.gst.view` [+ `reports.gst.export`], `RejectTenantScope`: the ITC summary stays with the accounts roles, controller ruling 2026-12-17); test `TestE2E_ITCSummary_PurchaseManagerIs403` (the Purchase Manager reads the register, not the summary); `ref {kind: bill | debit_note, id}`.
+- Routes `POST /api/v1/purchase/reports/purchase-register[/export]` (`reports.purchase.view` [+ `.export`], `RejectTenantScope`) and `/itc-summary[/export]` (`reports.gst.view` [+ `reports.gst.export`], `RejectTenantScope`: the ITC summary stays with the accounts roles, controller ruling 2026-12-17); test `TestITCSummary_PurchaseManagerIs403` (the Purchase Manager reads the register, not the summary); `ref {kind: bill | debit_note, id}`.
 
-- [ ] **Step 1: Write the failing tests:** `TestPurchaseRegister_NotesNetAndITCFollowsEligibility`, `TestPurchaseRegister_SupplierStateIsTheBills`, `TestITCSummary_OneRowPerMonth`, `TestPurchaseRegisterBills_UseTheBillDateIndexUnderCustomAndGenericPlans` (5 × 30,000 bills + tail; `[idx_purchase_bills_tenant_bill_date, suppliers pkey]`; the `…Page` twin seeks), `TestPurchaseRegisterNotes_UseTheCreatedIndexUnderCustomAndGenericPlans`, `TestE2E_PurchaseRegister_ReportAndExport`, `TestE2E_PurchaseRegister_AHeldBillIsListedAndFlagged`, `TestE2E_PurchaseRegister_APendingDebitNoteIsNotListed`, `TestPurchaseRegister_ACancelledBillIsNotListed`, `TestPurchaseRegister_TaxableChargeJoinsItsRateRow` (a freight charge at 18 % on a bill of 12 % lines makes an 18 % row), `TestPurchaseRegister_ExemptChargeIsAnExemptRow`, `TestPurchaseRegister_TCSIsAColumnOutsideITC` (ITC summary unchanged by TCS).
+- [ ] **Step 1: Write the failing tests:** `TestPurchaseRegister_NotesNetAndITCFollowsEligibility`, `TestPurchaseRegister_SupplierStateIsTheBills`, `TestITCSummary_OneRowPerMonth`, `TestPurchaseRegisterBills_UseTheBillDateIndexUnderCustomAndGenericPlans` (5 × 30,000 bills + tail; `[idx_purchase_bills_tenant_bill_date, suppliers pkey]`; the `…Page` twin seeks), `TestPurchaseRegisterNotes_UseTheCreatedIndexUnderCustomAndGenericPlans`, `TestPurchaseRegister_ReportAndExport`, `TestPurchaseRegister_AHeldBillIsListedAndFlagged`, `TestPurchaseRegister_APendingDebitNoteIsNotListed`, `TestPurchaseRegister_ACancelledBillIsNotListed`, `TestPurchaseRegister_TaxableChargeJoinsItsRateRow` (a freight charge at 18 % on a bill of 12 % lines makes an 18 % row), `TestPurchaseRegister_ExemptChargeIsAnExemptRow`, `TestPurchaseRegister_TCSIsAColumnOutsideITC` (ITC summary unchanged by TCS).
 - [ ] **Step 2-4:** Run → FAIL; implement; `go tool sqlc generate`; run tests and gates, `task sqlc:check`, `task test:arch` → PASS.
 - [ ] **Step 5: Commit** `feat(purchase): the purchase register per bill and rate, debit notes netted, and the ITC summary by month`.
 
@@ -581,9 +764,9 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 **Files:** Modify `internal/purchase/adapters/sql/reports.sql` (`ListPurchaseLines`: the period's live bills (`status = 'live'`, consolidation item 4), `jsonb_to_recordset(lines)` joined to the goods receipt line by `(grn_id, grn_line_no)` for batch number, mfg, expiry, free qty, and to the supplier for its drug licence numbers; `ListPurchaseLinesPage` keyset on `(bill_date, bill id, line)`; `CountPurchaseLinesCapped`), adapter, plan gates, `internal/purchase/app/query/purchase_lines.go` + test, `ports/reports_http.go`, `api/openapi.yaml`.
 
-**Interfaces:** `GET /api/v1/purchase/reports/purchase-lines[/export]` (`reports.purchase.view` [+ `.export`], `RejectTenantScope`), filters `supplier_id`, `item_kind` (`product | material`). Columns per the spec's "Purchase lines". Rows ≤ `MaxReportRows` on screen; the export walks `ListPurchaseLinesPage` so a year exports whole.
+**Interfaces:** `GET /api/v1/purchase/reports/purchase-lines` and `POST …/purchase-lines/export` (`reports.purchase.view` [+ `.export`], `RejectTenantScope`), filters `supplier_id`, `item_kind` (`product | material`). Columns per the spec's "Purchase lines". Rows ≤ `MaxReportRows` on screen; the export walks `ListPurchaseLinesPage` so a year exports whole.
 
-- [ ] **Step 1: Tests:** `TestPurchaseLines_CarryTheReceiptBatch`, the plan gates (both statements and the count), `TestE2E_PurchaseLines_ExportsAYear`.
+- [ ] **Step 1: Tests:** `TestPurchaseLines_CarryTheReceiptBatch`, the plan gates (both statements and the count), `TestPurchaseLines_ExportsAYear`.
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS.
 - [ ] **Step 5: Commit** `feat(purchase): the purchase lines register with batch, expiry and the supplier's licence (Rule 65)`.
 
@@ -595,9 +778,9 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 **Files:** Modify `internal/orders/ports/{list_http.go,cheques_http.go,deposit_slips_http.go}` and the 0.1 receipts port (request parsers extracted: `quotationsListRequest`, `chequesListRequest`, `depositSlipsListRequest`, `receiptsListRequest`), `listspecs.go`, `export_counts.sql` (a `Count…Capped` each), `exports_http.go`, `export_columns.go`; `internal/crm/ports/http_reminders.go` (`listRemindersRequest`), `crm/ports/exports_http.go`, crm `export_counts.sql`; tests; `api/openapi.yaml`; `docs/BFF_API_CHANGES.md`.
 
-**Interfaces:** `GET /api/v1/orders/quotations/export` (`orders.quotations.read` + `.export`), `GET /api/v1/orders/cheques/export` (`orders.payments.read` + `orders.payments.export`; every cheque view through the list's `view` parameter), `GET /api/v1/orders/deposit-slips/export` (`orders.cheques.reconcile` + `orders.payments.export`), `GET /api/v1/orders/receipts/export` (the receipts list's read + `orders.payments.export`), `GET /api/v1/crm/reminders/export` (`crm.leads.read` + `crm.leads.export`). Columns = each list's shown fields with names resolved. **Parser hand-over** as Task 7 with w3 plan 5 lane A (A1 quotations, A5 cheques, A6 deposit slips) and plan 3 (follow-ups) for the extractors named above.
+**Interfaces:** `POST /api/v1/orders/quotations/export` (`orders.quotations.read` + `.export`), `POST /api/v1/orders/cheques/export` (`orders.payments.read` + `orders.payments.export`; every cheque view through the list's `view` parameter), `POST /api/v1/orders/deposit-slips/export` (`orders.cheques.reconcile` + `orders.payments.export`), `POST /api/v1/orders/receipts/export` (the receipts list's read + `orders.payments.export`), `POST /api/v1/crm/reminders/export` (`crm.leads.read` + `crm.leads.export`). Columns = each list's shown fields with names resolved. **Parser hand-over** as Task 7 with w3 plan 5 lane A (A1 quotations, A5 cheques, A6 deposit slips) and plan 3 (follow-ups) for the extractors named above.
 
-- [ ] **Step 1: Tests:** one `TestE2E_<List>Export_SameRowsAsTheList` per route, the count gates, `TestE2E_ChequesExport_EachViewIsItsList`.
+- [ ] **Step 1: Tests:** one `Test<List>Export_SameRowsAsTheList` per route, the count gates, `TestChequesExport_EachViewIsItsList`.
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS.
 - [ ] **Step 5: Commit** `feat(orders,crm): quotations, cheques, deposit slips, receipts and follow-ups export`.
 
@@ -607,9 +790,9 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 **Files:** Modify `internal/purchase/ports/{suppliers_http.go,orders_http.go,receipts_http.go,bills_http.go,debit_notes_http.go,payments_http.go,materials_http.go,jobwork_http.go}` (request parsers extracted: `suppliersListRequest`, `purchaseOrdersListRequest`, `goodsReceiptsListRequest`, `billsListRequest`, `debitNotesListRequest`, `supplierPaymentsListRequest`, `materialsListRequest`, `jobWorkChallansListRequest`), `listspecs.go`, `export_counts.sql` (a `Count…Capped` each), `exports_http.go`, `export_columns.go`, tests, `api/openapi.yaml`, `docs/BFF_API_CHANGES.md`.
 
-**Interfaces:** `GET /api/v1/purchase/{suppliers,orders,goods-receipts,bills,debit-notes,payments,materials,job-work-challans}/export` with the list's read + respectively `purchase.suppliers.export`, `purchase.orders.export` (orders and goods receipts), `purchase.bills.export` (bills and debit notes), `purchase.payments.export`, `purchase.materials.export`, `purchase.jobwork.export`. No route conflicts with `/{id}` (literal wins; `TestArch_RouteRegistration_NoConflicts`). **Parser hand-over** as Task 7 with w3 plan 5 lane D (D1-D8) for the extractors named above.
+**Interfaces:** `POST /api/v1/purchase/{suppliers,orders,goods-receipts,bills,debit-notes,payments,materials,job-work-challans}/export` with the list's read + respectively `purchase.suppliers.export`, `purchase.orders.export` (orders and goods receipts), `purchase.bills.export` (bills and debit notes), `purchase.payments.export`, `purchase.materials.export`, `purchase.jobwork.export`. No route conflicts with `/{id}` (literal wins; `TestArch_RouteRegistration_NoConflicts`). **Parser hand-over** as Task 7 with w3 plan 5 lane D (D1-D8) for the extractors named above.
 
-- [ ] **Step 1: Tests:** one `TestE2E_<List>Export_SameRowsAsTheList` per route; the count gates; `TestRouteRegistration_ExportsDoNotConflict`.
+- [ ] **Step 1: Tests:** one `Test<List>Export_SameRowsAsTheList` per route; the count gates; `TestRouteRegistration_ExportsDoNotConflict`.
 - [ ] **Step 2-4:** Run → FAIL; implement; run → PASS.
 - [ ] **Step 5: Commit** `feat(purchase): every purchase list exports`.
 
@@ -617,9 +800,9 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 ### Task 21: The feature's heavy run, pins and docs
 
-**Files:** Modify `cmd/api/export_audit_gate_test.go` (pin the export count `len(exports) == 28` and list them: ITC-04; orders, receivables, customer-accounts, invoices, quotations, cheques, deposit-slips, receipts; crm leads, reminders; inventory products, batches; purchase payables, suppliers, orders, goods-receipts, bills, debit-notes, payments, materials, job-work-challans; reports sales-register, gstr-1, gstr-3b, purchase-register, purchase-lines, itc-summary), create `internal/architecture/export_routes_arch_test.go` (`TestExportRoutes_TakeTheirListsFilters`: every list export's OpenAPI query parameters equal its list operation's minus `cursor` and `page_size`, plus `format`), `docs/MODULES.md` (reports and exports per module), `docs/BFF_API_CHANGES.md` (section `5ae` complete: every route, permission, code, the ITC-04 move, the parser hand-overs done), `api/openapi.yaml` (lint clean).
+**Files:** Modify `internal/host/export_audit_gate_test.go` (pin the export count `len(exports) == 28` and list them: ITC-04; orders, receivables, customer-accounts, invoices, quotations, cheques, deposit-slips, receipts; crm leads, reminders; inventory products, batches; purchase payables, suppliers, orders, goods-receipts, bills, debit-notes, payments, materials, job-work-challans; reports sales-register, gstr-1, gstr-3b, purchase-register, purchase-lines, itc-summary), create `internal/architecture/export_routes_arch_test.go` (`TestExportRoutes_TakeTheirListsFilters`: every list export's OpenAPI query parameters equal its list operation's minus `cursor` and `page_size`, plus `format`), `docs/MODULES.md` (reports and exports per module), `docs/BFF_API_CHANGES.md` (section `5ae` complete: every route, permission, code, the ITC-04 move, the parser hand-overs done), `api/openapi.yaml` (lint clean).
 
-- [ ] **Step 1:** Run the full gates: `task ci` equivalent (`gofmt`, build, vet, `task test:arch`, `task test:int:compile`, `task lint`, `task sqlc:check`, `go test ./...`), then `go test -tags=integration ./...` (every plan gate and e2e, the 100,000-row stream). Fix inside the owning task's files only. If a lane or a dependency (0.1, 1.12, w3 B4) has not merged, the pin lists only the routes present and names the missing ones in the commit; it reaches 28 with the last of them.
+- [ ] **Step 1:** Run the full gates: `task ci` equivalent (`gofmt`, build, vet, `task test:arch`, `task test:int:compile`, `task lint`, `task sqlc:check`, `go test ./...`), then `go test -tags=integration ./...` (every plan gate and e2e, the 100,000-row export). Fix inside the owning task's files only. If a lane or a dependency (0.1, 1.12, w3 B4) has not merged, the pin lists only the routes present and names the missing ones in the commit; it reaches 28 with the last of them.
 - [ ] **Step 2:** Request one review (superpowers:requesting-code-review) over the merged lanes; one fix wave.
 - [ ] **Step 3: Commit** `docs(reports): reports v0 and list export in the module map and the BFF change log`.
 
@@ -629,10 +812,12 @@ func TestE2E_Gstr1_NeedsReportsGstView(t *testing.T) // a sales manager → 403
 
 - Spec coverage: 1.13 (Tasks 2, 5, 12 contract; web plan presets), 1.14 (12-16), 1.15 (3, 4, 6-11, 19, 20), 1.19 (17, 18). D12: Tasks 3, 4, 5. D13: Task 2. PA-R4 / PA-U2 (reports): Task 5. PA-R5 / PAQ8: Task 4.
 - No placeholder steps: each task names files, interfaces, test names and assertions; code bodies are left where the signature and tests fix them. The 1.8 jsonb key names in Task 12's generated columns are read from 1.8 as merged.
-- Names agree across tasks: `reportperiod.Period`, `ReturnPeriod`, `MaxReportRows`, `tablehttp.Exporter`, `NewExporter`, `Run`, `RunBook`, `SendFile`, `Probe`, `Outcome`, `Note`, `authn.NoteExport`, `IsExportRoute`, `ExportPageSize`, `ReportPeriod`, `PeriodOf`, `MemberNameReader`, `CompanyGSTINReader`, `Gstr1Section`, `BuildGstr1`, `BuildGstr3bOutward`, `Count<List>Capped`.
-- Risks called out: every external GST fact is in the spec's "Facts to verify" block with its pinned value; the streaming path is proved end to end in Go (Tasks 3, 8) and through the BFF in the web plan's Task 3.
+- Names agree across tasks: `reportperiod.Period`, `ReturnPeriod`, `MaxReportRows`, `Exporter.Accept`, `WriteList`, `WriteBook`, `WriteFile`, `tablehttp.Download`, `Builder`, `Requests`, `Probe`, `Outcome`, `Note`, `authn.NoteExport`, `IsExportRoute`, `ExportPageSize`, `ReportPeriod`, `PeriodOf`, `MemberNameReader`, `CompanyGSTINReader`, `Gstr1Section`, `BuildGstr1`, `BuildGstr3bOutward`, `Count<List>Capped`.
+- Risks called out: every external GST fact is in the spec's "Facts to verify" block with its pinned value; the job path is proved end to end in Go (Tasks 6B, 6D, 8).
 
 ### Pre-flight amendments (2026-12-17, `D:/tmp/product-audit/preflight-w1-registers-exports.md`)
+
+Superseded by ADR 0094 (Tasks 6A-6E): B5's "probe, then stream" and "async export jobs a follow-up", and every slot, deadline and abort ruling.
 
 Applied as ruled: B1 (leaf `reportperiod`), B2 and S7 (grants exactly per spec call 12; the executive test excludes `reports.`), B3 (controller: the batch register is w3 plan 5 Task B4; Task 9 only exports it), B4 (controller: two named packages, case-insensitive), B5 (controller: probe, then stream with `http.ResponseController`; the proxy unchanged unless the web streaming proof fails; async export jobs a follow-up), B6 (controller: one constant per token, the `Gstr1Section` enum generated into the web types), B7 (schemas in Task 2), S1, S2, S3 (controller), S4 (controller: injected `*Exporter`), S5 (`RunBook`), S6 (generated columns; the GSTIN rule below), S9, S10, S12/S13 (controller: `ListSpec` in `Export`, named extractors, hand-over steps; merge order: w3 plan 1 → Task 3; per list, the second lander swaps the parser), S20 (pin == 28, listed), program-wide migration rule, N4, N5 (spec call 11), N6 (spec "Facts to verify"), N7, N14, N15 (streaming), N17, N18, N20.
 
@@ -646,7 +831,7 @@ Counter-rulings:
 - **N10 supplier master.** Not fixed here: bills snapshot `supplier_state` (used) but no GSTIN or name (purchase_init.sql). Adding a bill snapshot is the purchase slice's aggregate change; recorded as a follow-up in spec call 11.
 - **N11 batch costs to dispatch roles.** Moved with B3 to w3 plan 5 Task B4 (its read permission and columns); the Batches export shows what the register shows.
 - **N9 (GSTR-1 first-screen seeds time out).** Accepted: the client query takes over (web plan).
-- **Cross-slice item for the controller:** w1-sales-rules Go Task 24 (`GET …/einvoice-json`) sets `Content-Disposition` in `internal/orders/ports`. Under the two-package gate it must send through `tablehttp.SendFile` (a ports-only helper `orders/ports` may import; `NoteExport` does nothing outside an export route), or the gate goes red when both land.
+- **Cross-slice item for the controller:** w1-sales-rules Go Task 24 (`GET …/einvoice-json`) sets `Content-Disposition` in `internal/orders/ports`. Under the two-package gate it must send through `tablehttp.Download` (Task 6B; one record's file, not a list export, so it stays a `GET`; a ports-only helper `orders/ports` may import; `NoteExport` does nothing outside an export route), or the gate goes red when both land.
 
 ## Cross-slice hand-overs applied (consolidation)
 
@@ -656,7 +841,7 @@ Consolidation pass, 2026-12-17. Edits made in place:
 - Merge order with w4 go-1 (item 3): lane F Tasks 1–6 first; report Tasks 12, 14–18 merging after w4 go-1 Task 6 register through `tablehttp.ReportDef`.
 - ADR number assigned at merge (item 7); no slice holds 0088.
 - Task 5 grants: `reports.gst.*` (GSTR-1, 3B, ITC summary) accounts roles only; `reports.purchase.*` + `exports.purchase` accounts roles and Purchase Manager. ITC summary routes gated `reports.gst.view`.
-- Task 12: no `orders_invoices_report_columns` migration; w1-documents Go Task 12 ships `buyer_name`, `buyer_gstin`, `seller_gstin`, `customer_lead_id` as plain columns.
+- Task 12: no `orders_invoices_report_columns` migration; w1-documents Go Task 12 ships `buyer_name`, `buyer_gstin`, `customer_lead_id` as plain columns. It did not ship `seller_gstin`: PBI-01 adds it.
 - Task 13/14: credit notes against opening receivables (w1-documents Task 13) report against the opening number and bill date (CDNR / CDNUR / B2CS rules); HSN quantity lowered by goods returned (w1-purchase-stock Task 9).
 - Task 17/18 (item 4): purchase-stock Task 4 `bills.status` (`live` only), Task 8 charges (taxable joins its rate row, exempt is an exempt row, TCS its own column outside ITC); `idx_purchase_bills_tenant_bill_date` shared with w3 plan 5 D3.
 - w3 plan 1 code review (I-2, I-4, M-3), 2026-12-17: dependencies note and Tasks 7, 8, 9, 10: every spec declared here is a function in `ports/listspecs.go` returned from `ListSpecs()` at once (no `ordersListSpec`-style package variables registered later by w3); `x-list-key` on every operation with a `sort`; page keys snake_case among the spec's `Filters`.
