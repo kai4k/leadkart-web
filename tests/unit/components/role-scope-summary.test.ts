@@ -35,8 +35,8 @@ describe('ScopeSummary', () => {
 	it('is a list a screen reader can walk, named for what it is', () => {
 		render([]);
 		expect(document.querySelector('ul[aria-label="Records this role reaches"]')).toBeTruthy();
-		// four families and the unassigned lead pool
-		expect(document.querySelectorAll('li')).toHaveLength(5);
+		// four sales families, four people families and the unassigned lead pool
+		expect(document.querySelectorAll('li')).toHaveLength(9);
 	});
 	it('says whether the holders see the unassigned leads (RW3-M9)', () => {
 		render(['crm.leads.read']);

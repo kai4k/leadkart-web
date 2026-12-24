@@ -7,7 +7,7 @@
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { ListSort } from './schema/ListSort';
-export { sort__10 } from './schema/sort__10';
+export { sort__11 } from './schema/sort__11';
 export { CreateConsignmentNoteRequest } from './schema/CreateConsignmentNoteRequest';
 export { CreateConsignmentNoteResponse } from './schema/CreateConsignmentNoteResponse';
 export { ConsignmentNoteDto } from './schema/ConsignmentNoteDto';

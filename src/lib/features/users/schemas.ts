@@ -26,6 +26,7 @@ import {
 	SearchMembersResponse,
 	TransferReportsRequest,
 	TransferReportsResponse,
+	SetEmploymentRequest,
 	UpdateUserProfileRequest
 } from '#lib/api/generated/contract/users.ts';
 import {
@@ -83,6 +84,9 @@ export const updateMemberProfileRequestSchema = UpdateUserProfileRequest;
  * it, else an Indian mobile as Go stores it.
  */
 export const memberMobileFormSchema = z.object({ mobile: optionalMobileField }).strict();
+
+/** `PUT /v1/users/{id}/employment-details`: `''` clears a field. */
+export const setEmploymentRequestSchema = SetEmploymentRequest.strict();
 
 export const markUserLeftRequestSchema = MarkUserLeftRequest.extend({
 	reason: reasonField

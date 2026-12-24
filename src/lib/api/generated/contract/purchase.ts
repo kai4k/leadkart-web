@@ -14,7 +14,7 @@ export { ImportNote } from './schema/ImportNote';
 export { BulkLandedRow } from './schema/BulkLandedRow';
 export { BulkLandingAnswer } from './schema/BulkLandingAnswer';
 export { FillOpeningBillNumberRequest } from './schema/FillOpeningBillNumberRequest';
-export { sort__16 } from './schema/sort__16';
+export { sort__17 } from './schema/sort__17';
 export { BulkRetryRequest } from './schema/BulkRetryRequest';
 export { BulkRetryAnswer } from './schema/BulkRetryAnswer';
 export { ImportCreditPreviewDto } from './schema/ImportCreditPreviewDto';

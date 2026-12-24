@@ -21,6 +21,10 @@ export function createMemberPermissions() {
 		get update() {
 			return may(ACTION.userUpdate);
 		},
+		/** Set a member's joining date and employment type. */
+		get employment() {
+			return may(ACTION.userEmployment);
+		},
 		/** The roles drawer assigns and revokes: either route is reason enough to open it. */
 		get manageRoles() {
 			return may(ACTION.roleAssign) || may(ACTION.roleRevoke);

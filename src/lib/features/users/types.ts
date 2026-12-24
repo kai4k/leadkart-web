@@ -14,7 +14,8 @@ import type {
 	handoverPreviewSchema,
 	bulkImportUserRowSchema,
 	memberMobileFormSchema,
-	updateMemberProfileRequestSchema
+	updateMemberProfileRequestSchema,
+	setEmploymentRequestSchema
 } from './schemas';
 
 import type { UserDto } from '#lib/features/auth/types.ts';
@@ -46,6 +47,9 @@ export type MemberProfile = Pick<
 	UserDto,
 	'membership_id' | 'designation' | 'department' | 'status_message'
 >;
+export type SetEmploymentRequest = z.output<typeof setEmploymentRequestSchema>;
+/** The employment form: `''` clears a field. */
+export type EmploymentType = Exclude<SetEmploymentRequest['employment_type'], ''>;
 /** The admin's mobile form: blank clears the member's number. */
 export type MemberMobileForm = z.output<typeof memberMobileFormSchema>;
 /** One row of a team import as Go takes it (`POST /v1/users/bulk`). */
@@ -76,4 +80,8 @@ export interface UserFilters {
 	role?: string;
 	/** Only the members one bulk import created (its `import_id`). */
 	import_id?: string;
+	department?: string;
+	employment_type?: EmploymentType;
+	/** `<key>:<dir>`, one of Go's offered sorts; absent = newest first. */
+	sort?: string;
 }

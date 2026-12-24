@@ -69,6 +69,7 @@ import { UpdateTenantDisplayPreferencesRequest } from './contract/schema/UpdateT
 import { SuspendTenantRequest } from './contract/schema/SuspendTenantRequest';
 import { ListSort } from './contract/schema/ListSort';
 import { sort } from './contract/schema/sort';
+import { sort__2 } from './contract/schema/sort__2';
 import { GrantedOverrideDto } from './contract/schema/GrantedOverrideDto';
 import { UserPermissionOverridesDto } from './contract/schema/UserPermissionOverridesDto';
 import { UserHandoverDto } from './contract/schema/UserHandoverDto';
@@ -82,6 +83,7 @@ import { MemberNamesResponse } from './contract/schema/MemberNamesResponse';
 import { ReportingChangeDto } from './contract/schema/ReportingChangeDto';
 import { ListReportingHistoryResponse } from './contract/schema/ListReportingHistoryResponse';
 import { UpdateUserProfileRequest } from './contract/schema/UpdateUserProfileRequest';
+import { SetEmploymentRequest } from './contract/schema/SetEmploymentRequest';
 import { HandoverPreviewDto } from './contract/schema/HandoverPreviewDto';
 import { SwitchOffUserRequest } from './contract/schema/SwitchOffUserRequest';
 import { HandoverRequestDto } from './contract/schema/HandoverRequestDto';
@@ -137,7 +139,7 @@ import { RecordSearchGroup } from './contract/schema/RecordSearchGroup';
 import { RecordSearchResponse } from './contract/schema/RecordSearchResponse';
 import { CreatePermissionRequestRequest } from './contract/schema/CreatePermissionRequestRequest';
 import { CreatePermissionRequestResponse } from './contract/schema/CreatePermissionRequestResponse';
-import { sort__2 } from './contract/schema/sort__2';
+import { sort__3 } from './contract/schema/sort__3';
 import { PermissionRequestDto } from './contract/schema/PermissionRequestDto';
 import { ListPermissionRequestsResponse } from './contract/schema/ListPermissionRequestsResponse';
 import { ApprovePermissionRequestRequest } from './contract/schema/ApprovePermissionRequestRequest';
@@ -145,7 +147,7 @@ import { DenyPermissionRequestRequest } from './contract/schema/DenyPermissionRe
 import { CreateEmailChangeRequestRequest } from './contract/schema/CreateEmailChangeRequestRequest';
 import { ContactImportRow } from './contract/schema/ContactImportRow';
 import { BulkImportContactsRequest } from './contract/schema/BulkImportContactsRequest';
-import { sort__3 } from './contract/schema/sort__3';
+import { sort__4 } from './contract/schema/sort__4';
 import { ContactUploadStateCountsDto } from './contract/schema/ContactUploadStateCountsDto';
 import { ContactUploadApprovalDto } from './contract/schema/ContactUploadApprovalDto';
 import { ContactUploadDto } from './contract/schema/ContactUploadDto';
@@ -158,35 +160,35 @@ import { ContactHolderDto } from './contract/schema/ContactHolderDto';
 import { ContactDetailDto } from './contract/schema/ContactDetailDto';
 import { CreateUnverifiedContactWarnings } from './contract/schema/CreateUnverifiedContactWarnings';
 import { CreateUnverifiedContactResponse } from './contract/schema/CreateUnverifiedContactResponse';
-import { sort__4 } from './contract/schema/sort__4';
+import { sort__5 } from './contract/schema/sort__5';
 import { ListUnverifiedContactsResponse } from './contract/schema/ListUnverifiedContactsResponse';
 import { DoNotContactRequest } from './contract/schema/DoNotContactRequest';
 import { LogVerificationCallRequest } from './contract/schema/LogVerificationCallRequest';
 import { LogVerificationCallResponse } from './contract/schema/LogVerificationCallResponse';
-import { sort__5 } from './contract/schema/sort__5';
+import { sort__6 } from './contract/schema/sort__6';
 import { CallbackWindowDto } from './contract/schema/CallbackWindowDto';
 import { VerificationCallDto } from './contract/schema/VerificationCallDto';
 import { ListContactCallsResponse } from './contract/schema/ListContactCallsResponse';
 import { VerifyUnverifiedContactRequest } from './contract/schema/VerifyUnverifiedContactRequest';
 import { RejectUnverifiedContactRequest } from './contract/schema/RejectUnverifiedContactRequest';
-import { sort__6 } from './contract/schema/sort__6';
+import { sort__7 } from './contract/schema/sort__7';
 import { QuoteDto } from './contract/schema/QuoteDto';
 import { MarketplaceLeadDto } from './contract/schema/MarketplaceLeadDto';
 import { BrowseMarketplaceResponse } from './contract/schema/BrowseMarketplaceResponse';
 import { PurchaseLeadDto } from './contract/schema/PurchaseLeadDto';
 import { PurchaseDto } from './contract/schema/PurchaseDto';
 import { MarketplaceLeadDetailDto } from './contract/schema/MarketplaceLeadDetailDto';
-import { sort__7 } from './contract/schema/sort__7';
+import { sort__8 } from './contract/schema/sort__8';
 import { ListPurchasesResponse } from './contract/schema/ListPurchasesResponse';
 import { RequestPurchaseBody } from './contract/schema/RequestPurchaseBody';
 import { CheckoutBody } from './contract/schema/CheckoutBody';
 import { CheckoutLineDto } from './contract/schema/CheckoutLineDto';
 import { CheckoutResponse } from './contract/schema/CheckoutResponse';
 import { LeadWalletResponse } from './contract/schema/LeadWalletResponse';
-import { sort__8 } from './contract/schema/sort__8';
+import { sort__9 } from './contract/schema/sort__9';
 import { LeadWalletEntryDto } from './contract/schema/LeadWalletEntryDto';
 import { ListWalletEntriesResponse } from './contract/schema/ListWalletEntriesResponse';
-import { sort__9 } from './contract/schema/sort__9';
+import { sort__10 } from './contract/schema/sort__10';
 import { EntitlementDto } from './contract/schema/EntitlementDto';
 import { ListEntitlementsResponse } from './contract/schema/ListEntitlementsResponse';
 import { SetEntitlementRequest } from './contract/schema/SetEntitlementRequest';
@@ -201,7 +203,7 @@ import { TierDto } from './contract/schema/TierDto';
 import { SetTierRequest } from './contract/schema/SetTierRequest';
 import { CreateProductRequest } from './contract/schema/CreateProductRequest';
 import { CreateProductResponse } from './contract/schema/CreateProductResponse';
-import { sort__10 } from './contract/schema/sort__10';
+import { sort__11 } from './contract/schema/sort__11';
 import { ProductDto } from './contract/schema/ProductDto';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
 import { BulkAssumeTaken } from './contract/schema/BulkAssumeTaken';
@@ -211,11 +213,11 @@ import { BulkLandingReason } from './contract/schema/BulkLandingReason';
 import { ImportNote } from './contract/schema/ImportNote';
 import { BulkLandedRow } from './contract/schema/BulkLandedRow';
 import { BulkLandingAnswer } from './contract/schema/BulkLandingAnswer';
-import { sort__11 } from './contract/schema/sort__11';
+import { sort__12 } from './contract/schema/sort__12';
 import { BatchDto } from './contract/schema/BatchDto';
 import { BatchRegisterRowDto } from './contract/schema/BatchRegisterRowDto';
 import { ListBatchRegisterResponse } from './contract/schema/ListBatchRegisterResponse';
-import { sort__12 } from './contract/schema/sort__12';
+import { sort__13 } from './contract/schema/sort__13';
 import { MovementDto } from './contract/schema/MovementDto';
 import { ProductMovementDto } from './contract/schema/ProductMovementDto';
 import { MovementRegisterRowDto } from './contract/schema/MovementRegisterRowDto';
@@ -273,7 +275,7 @@ import { AddLeadNoteRequest } from './contract/schema/AddLeadNoteRequest';
 import { AddLeadNoteResponse } from './contract/schema/AddLeadNoteResponse';
 import { CreateWorkItemRequest } from './contract/schema/CreateWorkItemRequest';
 import { CreateWorkItemResponse } from './contract/schema/CreateWorkItemResponse';
-import { sort__13 } from './contract/schema/sort__13';
+import { sort__14 } from './contract/schema/sort__14';
 import { WorkItemDto } from './contract/schema/WorkItemDto';
 import { ListWorkItemsResponse } from './contract/schema/ListWorkItemsResponse';
 import { DashboardResponse } from './contract/schema/DashboardResponse';
@@ -295,7 +297,7 @@ import { MarkFailedRequest } from './contract/schema/MarkFailedRequest';
 import { QuotationLineRequest } from './contract/schema/QuotationLineRequest';
 import { CreateQuotationRequest } from './contract/schema/CreateQuotationRequest';
 import { CreateQuotationResponse } from './contract/schema/CreateQuotationResponse';
-import { sort__14 } from './contract/schema/sort__14';
+import { sort__15 } from './contract/schema/sort__15';
 import { OrderLineItemDto } from './contract/schema/OrderLineItemDto';
 import { QuotationDiscount } from './contract/schema/QuotationDiscount';
 import { QuotationDto } from './contract/schema/QuotationDto';
@@ -324,7 +326,7 @@ import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
 import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
 import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
 import { FillOpeningBillNumberRequest } from './contract/schema/FillOpeningBillNumberRequest';
-import { sort__15 } from './contract/schema/sort__15';
+import { sort__16 } from './contract/schema/sort__16';
 import { InvoiceRowDto } from './contract/schema/InvoiceRowDto';
 import { ListInvoicesResponse } from './contract/schema/ListInvoicesResponse';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
@@ -334,14 +336,14 @@ import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { CreditNoteDetailDto } from './contract/schema/CreditNoteDetailDto';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
-import { sort__16 } from './contract/schema/sort__16';
+import { sort__17 } from './contract/schema/sort__17';
 import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
 import { DepositSlipDto } from './contract/schema/DepositSlipDto';
 import { ListDepositSlipsResponse } from './contract/schema/ListDepositSlipsResponse';
 import { CreateDepositSlipRequest } from './contract/schema/CreateDepositSlipRequest';
 import { SetDepositSlipChequesRequest } from './contract/schema/SetDepositSlipChequesRequest';
 import { DepositSlipDayRequest } from './contract/schema/DepositSlipDayRequest';
-import { sort__17 } from './contract/schema/sort__17';
+import { sort__18 } from './contract/schema/sort__18';
 import { CustomerAccountRowDto } from './contract/schema/CustomerAccountRowDto';
 import { ListCustomerAccountsResponse } from './contract/schema/ListCustomerAccountsResponse';
 import { CustomerAccountDto } from './contract/schema/CustomerAccountDto';
@@ -381,7 +383,7 @@ import { CustomerStatementDto } from './contract/schema/CustomerStatementDto';
 import { ImportCreditPreviewDto } from './contract/schema/ImportCreditPreviewDto';
 import { ApplyImportCreditsRequest } from './contract/schema/ApplyImportCreditsRequest';
 import { ApplyImportCreditsResponse } from './contract/schema/ApplyImportCreditsResponse';
-import { sort__18 } from './contract/schema/sort__18';
+import { sort__19 } from './contract/schema/sort__19';
 import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
 import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
 import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
@@ -643,6 +645,7 @@ export {
 	SuspendTenantRequest,
 	ListSort,
 	sort,
+	sort__2,
 	GrantedOverrideDto,
 	UserPermissionOverridesDto,
 	UserHandoverDto,
@@ -656,6 +659,7 @@ export {
 	ReportingChangeDto,
 	ListReportingHistoryResponse,
 	UpdateUserProfileRequest,
+	SetEmploymentRequest,
 	HandoverPreviewDto,
 	SwitchOffUserRequest,
 	HandoverRequestDto,
@@ -711,7 +715,7 @@ export {
 	RecordSearchResponse,
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse,
-	sort__2,
+	sort__3,
 	PermissionRequestDto,
 	ListPermissionRequestsResponse,
 	ApprovePermissionRequestRequest,
@@ -719,7 +723,7 @@ export {
 	CreateEmailChangeRequestRequest,
 	ContactImportRow,
 	BulkImportContactsRequest,
-	sort__3,
+	sort__4,
 	ContactUploadStateCountsDto,
 	ContactUploadApprovalDto,
 	ContactUploadDto,
@@ -732,35 +736,35 @@ export {
 	ContactDetailDto,
 	CreateUnverifiedContactWarnings,
 	CreateUnverifiedContactResponse,
-	sort__4,
+	sort__5,
 	ListUnverifiedContactsResponse,
 	DoNotContactRequest,
 	LogVerificationCallRequest,
 	LogVerificationCallResponse,
-	sort__5,
+	sort__6,
 	CallbackWindowDto,
 	VerificationCallDto,
 	ListContactCallsResponse,
 	VerifyUnverifiedContactRequest,
 	RejectUnverifiedContactRequest,
-	sort__6,
+	sort__7,
 	QuoteDto,
 	MarketplaceLeadDto,
 	BrowseMarketplaceResponse,
 	PurchaseLeadDto,
 	PurchaseDto,
 	MarketplaceLeadDetailDto,
-	sort__7,
+	sort__8,
 	ListPurchasesResponse,
 	RequestPurchaseBody,
 	CheckoutBody,
 	CheckoutLineDto,
 	CheckoutResponse,
 	LeadWalletResponse,
-	sort__8,
+	sort__9,
 	LeadWalletEntryDto,
 	ListWalletEntriesResponse,
-	sort__9,
+	sort__10,
 	EntitlementDto,
 	ListEntitlementsResponse,
 	SetEntitlementRequest,
@@ -775,7 +779,7 @@ export {
 	SetTierRequest,
 	CreateProductRequest,
 	CreateProductResponse,
-	sort__10,
+	sort__11,
 	ProductDto,
 	ListProductsResponse,
 	BulkAssumeTaken,
@@ -785,11 +789,11 @@ export {
 	ImportNote,
 	BulkLandedRow,
 	BulkLandingAnswer,
-	sort__11,
+	sort__12,
 	BatchDto,
 	BatchRegisterRowDto,
 	ListBatchRegisterResponse,
-	sort__12,
+	sort__13,
 	MovementDto,
 	ProductMovementDto,
 	MovementRegisterRowDto,
@@ -847,7 +851,7 @@ export {
 	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
-	sort__13,
+	sort__14,
 	WorkItemDto,
 	ListWorkItemsResponse,
 	DashboardResponse,
@@ -869,7 +873,7 @@ export {
 	QuotationLineRequest,
 	CreateQuotationRequest,
 	CreateQuotationResponse,
-	sort__14,
+	sort__15,
 	OrderLineItemDto,
 	QuotationDiscount,
 	QuotationDto,
@@ -898,7 +902,7 @@ export {
 	ReceivableDetailDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
-	sort__15,
+	sort__16,
 	InvoiceRowDto,
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
@@ -908,14 +912,14 @@ export {
 	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
-	sort__16,
+	sort__17,
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListDepositSlipsResponse,
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
-	sort__17,
+	sort__18,
 	CustomerAccountRowDto,
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
@@ -955,7 +959,7 @@ export {
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
-	sort__18,
+	sort__19,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -1218,6 +1222,7 @@ export const schemas = {
 	SuspendTenantRequest,
 	ListSort,
 	sort,
+	sort__2,
 	GrantedOverrideDto,
 	UserPermissionOverridesDto,
 	UserHandoverDto,
@@ -1231,6 +1236,7 @@ export const schemas = {
 	ReportingChangeDto,
 	ListReportingHistoryResponse,
 	UpdateUserProfileRequest,
+	SetEmploymentRequest,
 	HandoverPreviewDto,
 	SwitchOffUserRequest,
 	HandoverRequestDto,
@@ -1286,7 +1292,7 @@ export const schemas = {
 	RecordSearchResponse,
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse,
-	sort__2,
+	sort__3,
 	PermissionRequestDto,
 	ListPermissionRequestsResponse,
 	ApprovePermissionRequestRequest,
@@ -1294,7 +1300,7 @@ export const schemas = {
 	CreateEmailChangeRequestRequest,
 	ContactImportRow,
 	BulkImportContactsRequest,
-	sort__3,
+	sort__4,
 	ContactUploadStateCountsDto,
 	ContactUploadApprovalDto,
 	ContactUploadDto,
@@ -1307,35 +1313,35 @@ export const schemas = {
 	ContactDetailDto,
 	CreateUnverifiedContactWarnings,
 	CreateUnverifiedContactResponse,
-	sort__4,
+	sort__5,
 	ListUnverifiedContactsResponse,
 	DoNotContactRequest,
 	LogVerificationCallRequest,
 	LogVerificationCallResponse,
-	sort__5,
+	sort__6,
 	CallbackWindowDto,
 	VerificationCallDto,
 	ListContactCallsResponse,
 	VerifyUnverifiedContactRequest,
 	RejectUnverifiedContactRequest,
-	sort__6,
+	sort__7,
 	QuoteDto,
 	MarketplaceLeadDto,
 	BrowseMarketplaceResponse,
 	PurchaseLeadDto,
 	PurchaseDto,
 	MarketplaceLeadDetailDto,
-	sort__7,
+	sort__8,
 	ListPurchasesResponse,
 	RequestPurchaseBody,
 	CheckoutBody,
 	CheckoutLineDto,
 	CheckoutResponse,
 	LeadWalletResponse,
-	sort__8,
+	sort__9,
 	LeadWalletEntryDto,
 	ListWalletEntriesResponse,
-	sort__9,
+	sort__10,
 	EntitlementDto,
 	ListEntitlementsResponse,
 	SetEntitlementRequest,
@@ -1350,7 +1356,7 @@ export const schemas = {
 	SetTierRequest,
 	CreateProductRequest,
 	CreateProductResponse,
-	sort__10,
+	sort__11,
 	ProductDto,
 	ListProductsResponse,
 	BulkAssumeTaken,
@@ -1360,11 +1366,11 @@ export const schemas = {
 	ImportNote,
 	BulkLandedRow,
 	BulkLandingAnswer,
-	sort__11,
+	sort__12,
 	BatchDto,
 	BatchRegisterRowDto,
 	ListBatchRegisterResponse,
-	sort__12,
+	sort__13,
 	MovementDto,
 	ProductMovementDto,
 	MovementRegisterRowDto,
@@ -1422,7 +1428,7 @@ export const schemas = {
 	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
-	sort__13,
+	sort__14,
 	WorkItemDto,
 	ListWorkItemsResponse,
 	DashboardResponse,
@@ -1444,7 +1450,7 @@ export const schemas = {
 	QuotationLineRequest,
 	CreateQuotationRequest,
 	CreateQuotationResponse,
-	sort__14,
+	sort__15,
 	OrderLineItemDto,
 	QuotationDiscount,
 	QuotationDto,
@@ -1473,7 +1479,7 @@ export const schemas = {
 	ReceivableDetailDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
-	sort__15,
+	sort__16,
 	InvoiceRowDto,
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
@@ -1483,14 +1489,14 @@ export const schemas = {
 	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
-	sort__16,
+	sort__17,
 	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListDepositSlipsResponse,
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
-	sort__17,
+	sort__18,
 	CustomerAccountRowDto,
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
@@ -1530,7 +1536,7 @@ export const schemas = {
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
-	sort__18,
+	sort__19,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -5488,7 +5494,7 @@ There is no &#x60;search_too_broad&#x60; on this list.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__10
+				schema: sort__11
 			},
 			{
 				name: 'stage',
@@ -7759,7 +7765,7 @@ honours &#x60;X-Tenant-Id&#x60; (reads only), so it can also answer the scope er
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__13
+				schema: sort__14
 			},
 			{
 				name: 'due',
@@ -8421,7 +8427,7 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__10
+				schema: sort__11
 			},
 			{
 				name: 'order_id',
@@ -11003,7 +11009,7 @@ true. Gate &#x60;inventory.stock.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__11
+				schema: sort__12
 			},
 			{
 				name: 'product_id',
@@ -11768,7 +11774,7 @@ while &#x60;has_more&#x60; is true. Gate &#x60;inventory.stock.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__12
+				schema: sort__13
 			},
 			{
 				name: 'type',
@@ -12090,7 +12096,7 @@ inactive or all); &#x60;invalid_missing_filter&#x60; (a &#x60;missing&#x60; valu
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__10
+				schema: sort__11
 			},
 			{
 				name: 'cursor',
@@ -13473,7 +13479,7 @@ An operator&#x27;s &#x60;X-Tenant-Id&#x60; reads the scoped company&#x27;s.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__8
+				schema: sort__9
 			},
 			{
 				name: 'kind',
@@ -13664,7 +13670,7 @@ company&#x27;s view.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__6
+				schema: sort__7
 			},
 			{
 				name: 'state',
@@ -13926,7 +13932,7 @@ has no lead). An operator&#x27;s &#x60;X-Tenant-Id&#x60; reads the scoped compan
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__7
+				schema: sort__8
 			},
 			{
 				name: 'state',
@@ -14774,7 +14780,7 @@ days of the company&#x27;s business day on which it was asked, &#x60;YYYY-MM-DD&
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__2
+				schema: sort__3
 			},
 			{
 				name: 'requester',
@@ -15403,7 +15409,7 @@ else is 400 &#x60;invalid_filter&#x60; or &#x60;search_query_too_long&#x60;).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__18
+				schema: sort__19
 			},
 			{
 				name: 'cheque_from',
@@ -17055,7 +17061,7 @@ read (&#x60;GET /orders/customer-accounts/{leadId}&#x60;). Gate &#x60;orders.pay
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__17
+				schema: sort__18
 			},
 			{
 				name: 'owner',
@@ -17752,7 +17758,7 @@ is 400 &#x60;invalid_filter&#x60;).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__16
+				schema: sort__17
 			},
 			{
 				name: 'bank_account',
@@ -18531,7 +18537,7 @@ Gate &#x60;orders.invoices.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__15
+				schema: sort__16
 			},
 			{
 				name: 'number',
@@ -19367,7 +19373,7 @@ A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__14
+				schema: sort__15
 			},
 			{
 				name: 'status',
@@ -21199,7 +21205,7 @@ integer 400 &#x60;invalid_page_size&#x60;. Each item is the same shape as &#x60;
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__14
+				schema: sort__15
 			},
 			{
 				name: 'status',
@@ -22026,7 +22032,7 @@ Gate &#x60;orders.payments.read&#x60;.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__16
+				schema: sort__17
 			},
 			{
 				name: 'status',
@@ -22766,7 +22772,7 @@ is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;orders.payments.read&#x60;
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__13
+				schema: sort__14
 			},
 			{
 				name: 'owner',
@@ -23088,7 +23094,7 @@ below the Admin tier sees only the requests of members who report to them.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__2
+				schema: sort__3
 			},
 			{
 				name: 'requester',
@@ -23608,7 +23614,7 @@ lead&#x27;s place and products, 2 to 100 characters).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__6
+				schema: sort__7
 			},
 			{
 				name: 'listing_state',
@@ -24266,7 +24272,7 @@ state. LIST SCAN BUDGET: one request reads one page by keyset; the cursor is opa
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__3
+				schema: sort__4
 			},
 			{
 				name: 'cursor',
@@ -24963,7 +24969,7 @@ name, 2 to 100 characters). Companies with no end date sort last under &#x60;end
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__9
+				schema: sort__10
 			},
 			{
 				name: 'mode',
@@ -26118,7 +26124,7 @@ belongs to the sort that issued it (400 &#x60;invalid_cursor&#x60; otherwise).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__4
+				schema: sort__5
 			},
 			{
 				name: 'state',
@@ -26468,7 +26474,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__5
+				schema: sort__6
 			},
 			{
 				name: 'cursor',
@@ -31643,7 +31649,7 @@ account, &#x60;unapplied&#x60; &#x3D; all of it on account, &#x60;partly_applied
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__16
+				schema: sort__17
 			},
 			{
 				name: 'status',
@@ -35090,7 +35096,7 @@ keep loading.
 			{
 				name: 'sort',
 				type: 'Query',
-				schema: sort__13
+				schema: sort__14
 			},
 			{
 				name: 'lead_id',
@@ -37483,6 +37489,10 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 
 &#x60;?status&#x3D;active|inactive|left|all&#x60; (default &#x60;active&#x60;, so existing callers are unchanged) picks the listing; anything else is 400 &#x60;invalid_status_filter&#x60;. A membership has three states (ADR 0079): &#x60;active&#x60;, &#x60;inactive&#x60; (switched off, still with the company) and &#x60;left&#x60; (an ex-employee). A member who left is listed with &#x60;?status&#x3D;left&#x60; and can be reactivated from there; a switched-off member with &#x60;?status&#x3D;inactive&#x60;. The FIRST page (no &#x60;cursor&#x60;) also carries &#x60;status_counts&#x60; (&#x60;active&#x60;, &#x60;inactive&#x60; and &#x60;left&#x60;, the whole tenant whatever &#x60;status&#x60; is) for the status chips; later pages omit it.
 
+&#x60;sort&#x60; is &#x60;added:desc&#x60; (default), &#x60;added:asc&#x60;, &#x60;name:asc&#x60;, &#x60;name:desc&#x60;, &#x60;joined_on:desc&#x60; or &#x60;joined_on:asc&#x60; (members with no joining date come last either way). &#x60;cursor&#x60; belongs to its sort.
+
+Refusals (400): &#x60;invalid_status_filter&#x60;; &#x60;invalid_filter&#x60; (&#x60;reports_to&#x60;, &#x60;role&#x60;, &#x60;manager&#x60;, &#x60;import_id&#x60; or &#x60;employment_type&#x60;); &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60; (&#x60;q&#x60;); &#x60;invalid_sort&#x60;; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60;.
+
 Each &#x60;left&#x60; row carries its latest &#x60;handover&#x60; (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (&#x60;handover.status&#x60; &#x60;needs_owner&#x60;); a member who never had a handover, and every active or inactive row, has none.
 `,
 		requestFormat: 'json',
@@ -37531,13 +37541,38 @@ Each &#x60;left&#x60; row carries its latest &#x60;handover&#x60; (ADR 0077), re
 				name: 'q',
 				type: 'Query',
 				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__2
+			},
+			{
+				name: 'department',
+				type: 'Query',
+				schema: z.string().max(120).optional()
+			},
+			{
+				name: 'employment_type',
+				type: 'Query',
+				schema: z.enum(['full_time', 'part_time', 'contract', 'intern']).optional()
 			}
 		],
 		response: ListUsersResponse,
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive, left or all; &#x60;invalid_filter&#x60; — &#x60;reports_to&#x60; or &#x60;role&#x60; is not a UUID, or &#x60;manager&#x60; is not &#x60;none&#x60; or &#x60;left&#x60;; &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60; — &#x60;q&#x60;; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -37947,6 +37982,100 @@ person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): 
 			{
 				status: 422,
 				description: `&#x60;email_same&#x60;: the new address is the current one`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/users/:userId/employment-details',
+		alias: 'putApiv1usersUserIdemploymentDetails',
+		description: `Requires &#x60;identity.users.employment.manage&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068). Editing ANOTHER member also needs the caller to strictly outrank them (&#x60;insufficient_rank&#x60;), decided under the tenant&#x27;s authority lock. Both fields are sent; &#x60;&quot;&quot;&#x60; clears one.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetEmploymentRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'userId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: UserDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is one of: &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in
+the effective tenant, or is not a valid actor), &#x60;tenant_scope_forbidden&#x60; (see
+TenantScopeForbidden), &#x60;self_modification_forbidden&#x60; (the caller targeted themself),
+&#x60;insufficient_rank&#x60; (the caller does not strictly outrank the target member or role,
+ADR 0069), &#x60;grant_exceeds_authority&#x60; (the change confers or removes a permission the
+caller does not hold, or &#x60;tenant.admin&#x60; as a non-owner), &#x60;admin_tier_required&#x60; (the change would give
+&#x60;identity.users.create&#x60; to a role or a member below the Administrator tier: a role below the tier cannot
+contain it, it cannot be an override of a member below the tier, and it cannot be requested or approved
+below the tier; owner ruling 2026-11-21), &#x60;ownership_authority_required&#x60;
+(a platform operator acting under &#x60;X-Tenant-Id&#x60; tried to change who OWNS the tenant:
+assign or revoke Company Owner, confer or remove &#x60;tenant.admin&#x60; by role or override, or
+deactivate or reactivate an owner, without &#x60;platform.tenants.ownership&#x60;; super users are unaffected).
+Editing a role acts on its active holders (&#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;); lifting a
+member&#x27;s explicit revoke (an overrides change, or approving a request for a revoked name) needs the Admin
+tier or above (&#x60;grant_exceeds_authority&#x60;).
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
 				schema: ErrorResponse
 			},
 			{

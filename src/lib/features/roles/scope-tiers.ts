@@ -1,6 +1,6 @@
 /**
  * Pure transforms for the scope tiers of record visibility (ADR 0076): what a role's read permissions let its
- * holders see of leads, quotations, orders and tasks. `read` is the holder's own records, `read_team` adds
+ * holders see of leads, quotations, orders, tasks and people records. `read` is the holder's own records, `read_team` adds
  * everyone under them in the reporting line, `read_all` is the whole company. No async, no DOM.
  */
 import { PERMISSION_CATALOGUE } from './permissions-catalogue';
@@ -33,7 +33,11 @@ const RESOURCE_LABEL: Readonly<Record<string, string>> = {
 	leads: 'Leads',
 	quotations: 'Quotations',
 	orders: 'Orders',
-	work_items: 'Tasks'
+	work_items: 'Tasks',
+	attendance: 'Attendance',
+	leave: 'Leave',
+	reports: 'Daily reports',
+	reviews: 'Monthly reviews'
 };
 
 /**

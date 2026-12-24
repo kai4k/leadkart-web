@@ -46,19 +46,34 @@ describe('scopeReach: how far a role sees in one family', () => {
 });
 
 describe('scopeSummary: one row per scoped family, named for people', () => {
-	it('lists Leads, Tasks, Quotations and Orders in the catalogue order', () => {
+	it('lists every scoped family in the catalogue order', () => {
 		const rows = scopeSummary(['crm.leads.read_team', 'orders.orders.read']);
-		expect(rows.map((r) => r.label)).toEqual(['Leads', 'Tasks', 'Quotations', 'Orders']);
-		expect(rows.map((r) => r.reach)).toEqual(['team', 'none', 'none', 'own']);
+		expect(rows.map((r) => r.label)).toEqual([
+			'Leads',
+			'Tasks',
+			'Quotations',
+			'Orders',
+			'Attendance',
+			'Leave',
+			'Daily reports',
+			'Monthly reviews'
+		]);
+		expect(rows.map((r) => r.reach)).toEqual([
+			'team',
+			'none',
+			'none',
+			'own',
+			'none',
+			'none',
+			'none',
+			'none'
+		]);
 	});
 	it("a LeadKart platform role holding platform.tenants.view sees everything, as Go's lead scope says (RW3-M9)", () => {
 		const held = ['platform.tenants.view'];
-		expect(scopeSummary(held, { platformCompany: true }).map((r) => r.reach)).toEqual([
-			'all',
-			'all',
-			'all',
-			'all'
-		]);
+		expect(scopeSummary(held, { platformCompany: true }).map((r) => r.reach)).toEqual(
+			Array(8).fill('all')
+		);
 		// a company's role cannot reach that far by it (the name is platform-reserved there)
 		expect(scopeSummary(held).every((r) => r.reach === 'none')).toBe(true);
 	});

@@ -47,6 +47,7 @@ import type {
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
+	SetEmploymentRequest,
 	UpdateMemberProfileRequest,
 	UserDto,
 	UserFilters,
@@ -81,7 +82,10 @@ async function readUsersPage(
 			reports_to: filters.reports_to,
 			manager: filters.manager,
 			role: filters.role,
-			import_id: filters.import_id
+			import_id: filters.import_id,
+			department: filters.department,
+			employment_type: filters.employment_type,
+			sort: filters.sort
 		},
 		signal,
 		via
@@ -243,6 +247,14 @@ export function updateMemberProfile(
 	body: UpdateMemberProfileRequest
 ): Promise<UserDto | null> {
 	return api.patchResource(`/v1/users/${seg(membershipId)}/profile`, body, userDtoSchema);
+}
+
+/** The member's joining date and employment type, replaced whole. */
+export function setMemberEmployment(
+	membershipId: string,
+	body: SetEmploymentRequest
+): Promise<UserDto | null> {
+	return api.putResource(`/v1/users/${seg(membershipId)}/employment-details`, body, userDtoSchema);
 }
 
 /**

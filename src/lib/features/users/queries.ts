@@ -33,6 +33,7 @@ import type {
 	MarkUserLeftRequest,
 	ActivateUsersRequest,
 	MemberProfile,
+	SetEmploymentRequest,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -491,6 +492,18 @@ export function setMemberMobileMutation() {
 		writes: ({ member }, answer) => [[usersKeys.detail(member.membership_id), answer]],
 		invalidate: () => [usersKeys.list()],
 		successToast: 'Mobile saved',
+		inlineErrors: true
+	});
+}
+
+/** A member's joining date and employment type. The dialog says a refusal itself. */
+export function setMemberEmploymentMutation() {
+	return createResourceMutation({
+		fn: ({ id, body }: { id: string; body: SetEmploymentRequest }) =>
+			api.setMemberEmployment(id, body),
+		writes: ({ id }, answer) => [[usersKeys.detail(id), answer]],
+		invalidate: () => [usersKeys.list()],
+		successToast: 'Employment saved',
 		inlineErrors: true
 	});
 }
