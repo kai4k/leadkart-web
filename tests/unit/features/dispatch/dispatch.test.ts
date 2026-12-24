@@ -9,7 +9,8 @@ import {
 	markDelivered,
 	markDispatched,
 	markFailed,
-	markInTransit
+	markInTransit,
+	recordEwayBill
 } from '#lib/features/dispatch/api.ts';
 import {
 	markDispatchedSchema,
@@ -97,6 +98,16 @@ describe('gateway', () => {
 		expect(call(f).init?.method).toBe('POST');
 		expect(JSON.parse(String(call(f).init?.body))).toEqual(body);
 		expect(out?.status).toBe('dispatched');
+	});
+
+	it('an e-way bill is PUT on the note', async () => {
+		const f = vi.fn().mockResolvedValue(json(note()));
+		vi.stubGlobal('fetch', f);
+		const body = { number: '123456789012', date: '2026-12-24', valid_until: '2026-12-25' };
+		await recordEwayBill(U(1), body);
+		expect(call(f).url.pathname).toBe(`/api/v1/dispatch/consignment-notes/${U(1)}/eway-bills`);
+		expect(call(f).init?.method).toBe('PUT');
+		expect(JSON.parse(String(call(f).init?.body))).toEqual(body);
 	});
 
 	it('a 204 (the caller cannot read the note) is null, not a crash', async () => {
