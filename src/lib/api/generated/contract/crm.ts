@@ -33,6 +33,8 @@ export { ChangeStageRequest } from './schema/ChangeStageRequest';
 export { ChangeTemperatureRequest } from './schema/ChangeTemperatureRequest';
 export { LeadAssignmentDto } from './schema/LeadAssignmentDto';
 export { ListLeadAssignmentsResponse } from './schema/ListLeadAssignmentsResponse';
+export { LeadHistoryEventDto } from './schema/LeadHistoryEventDto';
+export { ListLeadHistoryResponse } from './schema/ListLeadHistoryResponse';
 export { LeadReminderAssignmentDto } from './schema/LeadReminderAssignmentDto';
 export { ListLeadReminderAssignmentsResponse } from './schema/ListLeadReminderAssignmentsResponse';
 export { ReminderDto } from './schema/ReminderDto';

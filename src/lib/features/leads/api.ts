@@ -9,6 +9,7 @@ import { api, type LoadTransport } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
+import { toActivity } from '#lib/features/audit/schemas.ts';
 import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
 import {
 	addNoteResponseSchema,
@@ -20,6 +21,7 @@ import {
 	crmLeadDtoSchema,
 	listCallLogsResponseSchema,
 	listLeadAssignmentsResponseSchema,
+	listLeadHistoryResponseSchema,
 	listLeadNotesResponseSchema,
 	listLeadReminderAssignmentsResponseSchema,
 	listLeadsResponseSchema,
@@ -304,6 +306,20 @@ export async function listLeadAssignments(
 		}),
 		'items'
 	);
+}
+
+/** One keyset page of the writes that named a lead (Go's audit trail), newest first. */
+export async function listLeadRecordHistory(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+) {
+	const page = await api.get(
+		`/v1/crm/leads/${seg(leadId)}/history`,
+		listLeadHistoryResponseSchema,
+		{ query: cursorQuery(params), signal }
+	);
+	return toPage({ ...page, events: page.events.map(toActivity) }, 'events');
 }
 
 /** One keyset page of who a lead's reminders were moved between, newest first. */

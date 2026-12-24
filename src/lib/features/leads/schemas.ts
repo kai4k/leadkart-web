@@ -26,6 +26,7 @@ import {
 	ListLeadNotesResponse,
 	type LeadReminderAssignmentDto,
 	ListLeadAssignmentsResponse,
+	ListLeadHistoryResponse,
 	ListLeadCallsResponse,
 	ListLeadReminderAssignmentsResponse,
 	ListLeadsResponse,
@@ -332,5 +333,6 @@ export const createReminderResponseSchema = CreateReminderResponse;
 
 export type LeadAssignment = z.output<typeof LeadAssignmentDto>;
 export const listLeadAssignmentsResponseSchema = ListLeadAssignmentsResponse;
+export const listLeadHistoryResponseSchema = ListLeadHistoryResponse;
 export const listLeadReminderAssignmentsResponseSchema = ListLeadReminderAssignmentsResponse;
 export type LeadReminderAssignment = z.output<typeof LeadReminderAssignmentDto>;
