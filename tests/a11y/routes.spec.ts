@@ -55,6 +55,7 @@ import {
 	UnverifiedContactDto
 } from '../../src/lib/api/generated/contract/platform';
 import { DistributionRulesDto } from '../../src/lib/api/generated/contract/crm';
+import { StockChangeDto } from '../../src/lib/api/generated/contract/schema/StockChangeDto';
 import {
 	FAKE_NOW,
 	fake,
@@ -3295,6 +3296,32 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/approvals/queue/email-changes/${ID}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('approvals — a stock change to decide', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			const request = fake(StockChangeDto, {
+				id: ID,
+				state: 'pending',
+				requested_by_me: false
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/adjustment-requests',
+					status: 200,
+					body: { items: [request], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/inventory/adjustment-requests/${ID}`,
+					status: 200,
+					body: request
+				}
+			]);
+			await page.goto(`/approvals/queue/stock-changes/${ID}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

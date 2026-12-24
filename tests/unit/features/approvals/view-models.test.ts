@@ -22,7 +22,8 @@ describe('the Approvals app sections (APR-M10)', () => {
 			'mine/permissions',
 			'mine/discounts',
 			'mine/write-offs',
-			'mine/email-changes'
+			'mine/email-changes',
+			'mine/stock-changes'
 		]);
 		expect(labels(['discounts'])).toEqual([
 			'queue/permissions',
@@ -30,9 +31,10 @@ describe('the Approvals app sections (APR-M10)', () => {
 			'mine/permissions',
 			'mine/discounts',
 			'mine/write-offs',
-			'mine/email-changes'
+			'mine/email-changes',
+			'mine/stock-changes'
 		]);
-		expect(labels(['discounts', 'write-offs'])).toHaveLength(7);
+		expect(labels(['discounts', 'write-offs'])).toHaveLength(8);
 		expect(labels(['email-changes'])).toContain('queue/email-changes');
 	});
 });

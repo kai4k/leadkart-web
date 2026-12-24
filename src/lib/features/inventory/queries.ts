@@ -29,6 +29,7 @@ import type {
 	FillBatchBody,
 	ListProductsParams,
 	LogMovementBody,
+	StockChangeBody,
 	Movement,
 	Product,
 	ProductMovement,
@@ -306,6 +307,15 @@ export function correctBatchMutation() {
 			api.correctBatch(v.batchId, v.body, v.commandId),
 		invalidate: (v) => [keys.product(v.productId), keys.lists()],
 		successToast: 'Batch corrected',
+		inlineErrors: true
+	});
+}
+
+export function requestStockChangeMutation() {
+	return createResourceMutation({
+		fn: (v: { body: StockChangeBody }) => api.requestStockChange(v.body),
+		invalidate: () => [queryRoots.stockChanges],
+		successToast: 'Sent for approval',
 		inlineErrors: true
 	});
 }

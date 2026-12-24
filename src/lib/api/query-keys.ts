@@ -23,6 +23,8 @@ export const queryRoots = {
 	purchase: ['purchase'],
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
+	/** Write-off and adjustment requests waiting on a second person (the Approvals app's Stock changes). */
+	stockChanges: ['stock-changes'],
 	permissionRequests: ['permission-requests'],
 	/** The operator's open impersonation sessions (the banner's reason and expiry of the held one). */
 	impersonation: ['impersonation'],

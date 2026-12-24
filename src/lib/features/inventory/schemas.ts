@@ -27,6 +27,7 @@ import {
 	type CorrectBatchRequest,
 	type CorrectProductRequest,
 	type LogMovementRequest,
+	type RequestStockChangeRequest,
 	type UpdateProductRequest,
 	BulkProductsResponse,
 	ListBatchRegisterResponse,
@@ -328,3 +329,4 @@ export const logMovementFormSchema = z
 	.refine(hasDirectionWhenAdjusting, { path: ['direction'], message: 'form.required' });
 export type LogMovementForm = z.output<typeof logMovementFormSchema>;
 export type LogMovementBody = z.input<typeof LogMovementRequest>;
+export type StockChangeBody = z.input<typeof RequestStockChangeRequest>;

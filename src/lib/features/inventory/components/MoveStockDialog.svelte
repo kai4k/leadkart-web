@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Change the stock of one batch: stock in or out, correct the count up or down, hold some back, release it, write it off, or return it to the
-	 * maker. Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
+	 * maker. A write-off and a count correction are only asked for here: a second person approves them in Approvals.
+	 * Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
 	 * offered follow what the batch holds; Go still decides (409 when the batch changed under the screen).
 	 */
 	import {
@@ -15,16 +16,26 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import OpeningStockPending from './OpeningStockPending.svelte';
-	import { logMovementMutation } from '../queries';
+	import { logMovementMutation, requestStockChangeMutation } from '../queries';
 	import { logMovementFormSchema, type Batch } from '../schemas';
-	import { batchName, logMovementBody, movementOptions } from '../view-models';
+	import {
+		batchName,
+		logMovementBody,
+		movementOptions,
+		needsApproval,
+		stockChangeBody
+	} from '../view-models';
 
 	type Props = { open: boolean; onOpenChange: (open: boolean) => void; batch: Batch };
 	let { open = $bindable(false), onOpenChange, batch }: Props = $props();
 
 	const log = logMovementMutation();
-	useResetOnChange(() => open, log);
+	const ask = requestStockChangeMutation();
 	const options = $derived(movementOptions(batch));
+	// the kind picked, for the footer's button: the form lives inside the dialog
+	let picked = $state('');
+	useResetOnChange(() => open, log, ask, { reset: () => (picked = '') });
+	const asks = $derived(needsApproval(picked || (options[0]?.value ?? '')));
 	const DIRECTION_OPTIONS = [
 		{ value: 'up', label: 'Up: more than the system shows' },
 		{ value: 'down', label: 'Down: fewer than the system shows' }
@@ -36,7 +47,7 @@
 	{onOpenChange}
 	title="Change the stock of batch {batchName(batch)}"
 	description="Each change is kept in the batch's ledger with its reason. It cannot be edited afterwards."
-	submitLabel="Save change"
+	submitLabel={asks ? 'Ask for approval' : 'Save change'}
 	schema={logMovementFormSchema}
 	initial={() => ({
 		type: options[0]?.value ?? 'inbound',
@@ -46,6 +57,10 @@
 		source_reference: ''
 	})}
 	onSubmit={async (values) => {
+		if (needsApproval(values.type)) {
+			await ask.mutateAsync({ body: stockChangeBody(batch.id, values.type, values) });
+			return;
+		}
 		await log.mutateAsync({
 			productId: batch.product_id,
 			batchId: batch.id,
@@ -62,14 +77,20 @@
 		<OpeningStockPending value={batch.opening_stock_pending} />
 		<!-- stock out of a batch without its number is refused (422 missing_field): the note names what to fill -->
 		<MissingFieldNote
-			error={log.error}
+			error={log.error ?? ask.error}
 			caps={session.capabilities}
 			inTenantContext={session.inTenantContext}
 		/>
 		<Select
 			label="What happened"
 			name="type"
-			bind:value={form.values.type as string}
+			bind:value={
+				() => form.values.type as string,
+				(v) => {
+					form.values.type = v as typeof form.values.type;
+					picked = v;
+				}
+			}
 			{options}
 			error={form.errors.type}
 			required
@@ -104,13 +125,19 @@
 			error={form.errors.reason}
 			required
 		/>
-		<TextField
-			label="Reference"
-			name="source_reference"
-			bind:value={form.values.source_reference}
-			error={form.errors.source_reference}
-			maxlength={200}
-			hint="A GRN or challan number. Optional."
-		/>
+		{#if asks}
+			<p class="body-sm text-muted-foreground">
+				A second person approves this in Approvals. The stock changes then.
+			</p>
+		{:else}
+			<TextField
+				label="Reference"
+				name="source_reference"
+				bind:value={form.values.source_reference}
+				error={form.errors.source_reference}
+				maxlength={200}
+				hint="A GRN or challan number. Optional."
+			/>
+		{/if}
 	{/snippet}
 </FormDialog>
