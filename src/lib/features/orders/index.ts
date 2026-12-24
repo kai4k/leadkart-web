@@ -7,3 +7,14 @@ export { customerAccountQuery, customerAccountsList, setCustomerAccountMutation 
 export type { CustomerAccountRow } from './schemas';
 export { CREDIT_STATE_LABEL } from './credit-copy';
 /** The Payments app records a payment on an invoice's order with the same dialog the order detail uses. */
+
+/** The Invoices screen is a view of the Orders app, and shows an invoice's lines and tax as the order does. */
+export { orderSectionViews } from './section-views';
+export {
+	LINE_TABLE_COLUMNS,
+	lineTableFooter,
+	lineTableRows,
+	placeOfSupplyText,
+	TAX_SUMMARY_COLUMNS,
+	taxSummaryRows
+} from './view-models';

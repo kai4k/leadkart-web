@@ -4,6 +4,7 @@
  * an invoice list never collides with an order list or an order's own invoice.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -20,16 +21,20 @@ const invoiceKeys = {
 	invoice: (id: string) => [...invoiceKeys.invoices(), id] as const
 };
 
+/** The list's key and page read (the list, and the first screen a load reads). */
+export const invoicesListRead = (params: ListInvoicesParams, via?: LoadTransport) => ({
+	queryKey: invoiceKeys.list(params),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listInvoices({ ...params, cursor }, signal, via)
+});
+
 /** `enabled` holds the request back while another view of the app is the open one. */
 export function invoicesList(
 	getParams: () => ListInvoicesParams,
 	enabled: () => boolean = () => true
 ): InfiniteList<InvoiceRow, { sort?: string }> {
 	return createInfiniteList<InvoiceRow, { sort?: string }>({
-		read: () => ({
-			queryKey: invoiceKeys.list(getParams()),
-			queryFn: ({ cursor, signal }) => api.listInvoices({ ...getParams(), cursor }, signal)
-		}),
+		read: () => invoicesListRead(getParams()),
 		enabled
 	});
 }

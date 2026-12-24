@@ -7,8 +7,15 @@ import type { CalendarDate } from '@internationalized/date';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { fromDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, plural } from '#lib/utils/format.ts';
-import { INVOICE_STATUSES, invoiceSearch, type InvoiceStatus } from './filters';
-import type { InvoiceRow } from './schemas';
+import {
+	INVOICE_STATUSES,
+	invoiceSearch,
+	toQuery,
+	type InvoiceSort,
+	type InvoiceStatus,
+	type InvoiceUrlFilters
+} from './filters';
+import type { InvoiceRow, ListInvoicesParams } from './schemas';
 
 /** The pill of each status: how Go's word reads beside the money. */
 export const INVOICE_STATUS_PILL: Readonly<
@@ -103,4 +110,18 @@ export function invoiceEmpty(narrowed: boolean, typed = ''): typeof INVOICE_NO_M
 			: undefined;
 	if (searched) return { ...INVOICE_NO_MATCH, description: searched };
 	return narrowed ? INVOICE_NO_MATCH : INVOICE_NONE_YET;
+}
+
+/** What the list asks Go: the URL's filters and sort, and the typed search (page state, never in the URL). */
+export function invoiceListParams(
+	url: InvoiceUrlFilters,
+	typed: string,
+	sort: string
+): ListInvoicesParams {
+	return toQuery({
+		...invoiceSearch(typed),
+		issued: { from: url.issued_from, to: url.issued_to },
+		status: url.status as InvoiceStatus | undefined,
+		sort: sort as InvoiceSort
+	});
 }

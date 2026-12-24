@@ -33,6 +33,7 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { ORDERS_LIST, QUOTATIONS_LIST } from '../list-config';
+	import { orderSectionViews } from '../section-views';
 	import { ordersList, quotationsList } from '../queries';
 	import {
 		customerLink,
@@ -60,18 +61,10 @@
 		memberField: Component<MemberFieldProps>;
 	} = $props();
 
-	const kinds = $derived(
-		[
-			{ kind: 'orders' as const, label: 'Orders', allowed: session.canAny(P.ordersOrdersRead) },
-			{
-				kind: 'quotations' as const,
-				label: 'Quotations',
-				allowed: session.canAny(P.ordersQuotationsRead)
-			}
-		].filter((k) => k.allowed)
-	);
 	// a kind this person may not read (a typed link) is the same answer as one that does not exist
-	const available = $derived(kinds.some((k) => k.kind === kind));
+	const available = $derived(
+		session.canAny(kind === 'orders' ? P.ordersOrdersRead : P.ordersQuotationsRead)
+	);
 	const canQuote = $derived(session.canAny(...ACTION.quotationManage));
 
 	// the route remounts the app per kind, so each list keeps its own config
@@ -219,10 +212,7 @@
 			detailTitle={kind === 'orders' ? 'Order' : 'Quotation'}
 		>
 			{#snippet nav()}
-				<SectionNav
-					items={kinds.map((k) => ({ href: pathOf(k.kind), label: k.label }))}
-					label="Orders views"
-				/>
+				<SectionNav items={orderSectionViews()} label="Orders views" />
 			{/snippet}
 
 			{#snippet list()}

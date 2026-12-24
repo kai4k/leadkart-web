@@ -87,7 +87,8 @@ import {
 	fakeQuotation,
 	fakeReceivable,
 	fakeRole,
-	fakeCustomerCredits
+	fakeCustomerCredits,
+	fakeInvoiceRow
 } from '../support/fake/playwright';
 
 /** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
@@ -2367,6 +2368,42 @@ function defineRoutes() {
 			]);
 			await page.goto(`/orders/quotations/${QUOTATION.id}`);
 			await expect(page.getByTestId('quotation-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('invoices — the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/invoices',
+					status: 200,
+					body: { items: [fakeInvoiceRow()], has_more: false, sort: 'issued_at:desc' }
+				}
+			]);
+			await page.goto('/invoices');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('invoices — one open beside the list', async ({ page }) => {
+			const invoice = fakeInvoice();
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/invoices',
+					status: 200,
+					body: {
+						items: [fakeInvoiceRow({ id: invoice.id })],
+						has_more: false,
+						sort: 'issued_at:desc'
+					}
+				},
+				{ method: 'GET', path: `/api/v1/orders/invoices/${invoice.id}`, status: 200, body: invoice }
+			]);
+			await page.goto(`/invoices/${invoice.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

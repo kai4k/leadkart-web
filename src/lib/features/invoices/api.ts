@@ -6,7 +6,7 @@
  * beside the page. An invoice outside the caller's lead scope is 404, and a write of the ORDERS module's own
  * (invoicing an order, a credit note) is not this feature's.
  */
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -20,12 +20,14 @@ import {
 /** `GET /orders/invoices`: newest issued first unless the sort says otherwise. */
 export async function listInvoices(
 	params: ListInvoicesParams & CursorParams = {},
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<InvoiceRow, { sort?: string }>> {
 	const { cursor, page_size, ...filters } = params;
 	const res = await api.get('/v1/orders/invoices', listInvoicesResponseSchema, {
 		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
-		signal
+		signal,
+		via
 	});
 	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
