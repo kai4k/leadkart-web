@@ -53,7 +53,8 @@ export const leadsKeys = {
 	tasks: (id: string) => [...leadsKeys.all, 'tasks', id] as const,
 	/** Who held the lead / who its reminders were moved between. */
 	history: (id: string) => [...leadsKeys.all, 'history', id] as const,
-	reminderHistory: (id: string) => [...leadsKeys.all, 'reminder-history', id] as const
+	reminderHistory: (id: string) => [...leadsKeys.all, 'reminder-history', id] as const,
+	record: (id: string) => [...leadsKeys.all, 'record', id] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -112,6 +113,7 @@ const LEAD_LISTS = {
 	notes: { key: leadsKeys.notes, read: api.listLeadNotes },
 	assignments: { key: leadsKeys.history, read: api.listLeadAssignments },
 	reminderAssignments: { key: leadsKeys.reminderHistory, read: api.listLeadReminderAssignments },
+	record: { key: leadsKeys.record, read: api.listLeadRecordHistory },
 	/** The pending reminders (Go's `GET /crm/reminders?lead_id=`). */
 	reminders: { key: leadsKeys.reminders, read: api.listLeadReminders },
 	/** The sent and cancelled reminders (`GET /crm/leads/{id}/closed-reminders`). */
@@ -162,7 +164,7 @@ function leadWrite<V extends { id: string }>(
 	return createResourceMutation({
 		fn,
 		writes: (vars: V, lead) => [[leadsKeys.detail(vars.id), lead]],
-		invalidate: lists,
+		invalidate: (v: V) => [...lists(), leadsKeys.record(v.id)],
 		successToast,
 		inlineErrors
 	});
@@ -196,6 +198,10 @@ export function loseLeadMutation() {
 	);
 }
 
+export function reopenLeadMutation() {
+	return leadWrite((v: { id: string }) => api.reopenLead(v.id), 'Lead reopened', false);
+}
+
 /** `PATCH /crm/leads/{id}`: the lead as `GET` returns it, or `204`. */
 export function updateLeadMutation() {
 	return leadWrite(
@@ -223,6 +229,7 @@ export function reassignLeadMutation() {
 		invalidate: (v) => [
 			leadsKeys.detail(v.id),
 			leadsKeys.history(v.id),
+			leadsKeys.record(v.id),
 			leadsKeys.remindersRoot(),
 			leadsKeys.reminderHistory(v.id),
 			leadsKeys.tasks(v.id),

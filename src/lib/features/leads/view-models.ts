@@ -35,6 +35,7 @@ import {
 	type LeadNote,
 	type LeadStage,
 	type LeadTemperature,
+	type LostReasonCode,
 	type ListLeadsParams,
 	type ReminderDto,
 	type UpdateLeadRequest
@@ -68,6 +69,19 @@ const JOURNEY: readonly LeadStage[] = [
 	'converted'
 ];
 const OPEN_STAGES = ['new', 'contacted', 'interested', 'negotiation'] as const;
+
+/** Why a lead was lost: Go's closed list, in the words the dialog and the record use. */
+export const LOST_REASON_LABEL: Record<LostReasonCode, string> = {
+	price: 'Price',
+	competitor: 'Went with a competitor',
+	no_requirement: 'No requirement',
+	not_reachable: 'Could not reach',
+	wrong_contact: 'Wrong contact',
+	credit_terms: 'Credit terms',
+	product_not_available: 'Product not available',
+	duplicate: 'Duplicate',
+	other: 'Other'
+};
 
 /** The stones of the stage stepper. A lost lead shows every stone pending and one more, Lost, in error. */
 export const stageStones = (stage: LeadStage): Stone<LeadStage>[] =>

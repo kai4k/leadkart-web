@@ -14,6 +14,7 @@ import {
 import {
 	BulkReassignWorkItemsResponse,
 	LeadAssignmentDto,
+	LeadHistoryEventDto,
 	TasksHandoverSummaryResponse
 } from '../../src/lib/api/generated/openapi-zod';
 
@@ -225,6 +226,25 @@ test.describe('G4e: a lead’s histories', () => {
 			},
 			{
 				method: 'GET',
+				path: `/api/v1/crm/leads/${LEAD_ID}/history`,
+				status: 200,
+				body: {
+					events: [
+						fake(LeadHistoryEventDto, {
+							id: U(95),
+							action: 'api.write',
+							actor_name: 'Bina Boss',
+							changed_by_support: false,
+							succeeded: true,
+							payload: { method: 'POST', route: 'POST /api/v1/crm/leads/{leadId}/reopen' }
+						})
+					],
+					has_more: false,
+					next_cursor: ''
+				}
+			},
+			{
+				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
 				body: {
@@ -256,8 +276,8 @@ test.describe('G4e: a lead’s histories', () => {
 					c.path === `/api/v1/crm/leads/${LEAD_ID}/assignments` && c.query.includes('cursor=c2')
 			)
 		).toBe(true);
-		// no raw id is ever shown, and the legacy /history path is never asked
-		expect(calls.some((c) => c.path.endsWith('/history'))).toBe(false);
+		// the changes made to the lead are listed under its owners
+		await expect(page.getByText('Reopened a lost lead')).toBeVisible();
 		expect(calls.filter((c) => c.path === '/api/v1/users/names').length).toBeLessThanOrEqual(2);
 	});
 

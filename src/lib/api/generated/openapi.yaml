@@ -6789,6 +6789,182 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: "`request_not_pending`, `insufficient_stock`, `insufficient_quarantined` or a concurrency conflict; the request stays as it was", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`validation_failed`, or `missing_field` as for a movement", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /api/v1/inventory/stock-counts:
+    post:
+      tags: [inventory]
+      summary: Start a physical stock count
+      description: |
+        Requires `inventory.stock.manage`. Adds a line for every batch with stock on hand (at most 5000). One count at a time.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '201':
+          description: The new count's id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedStockCountResponse' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_in_progress`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: nothing has stock, or more than 5000 batches do", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    get:
+      tags: [inventory]
+      summary: List stock counts (cursor-paginated)
+      description: |
+        Newest first, without lines. Requires `inventory.stock.read`, `inventory.stock.manage` or `inventory.stock.approve`.
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [open, submitted, posted, cancelled] } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: Page of counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListStockCountsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+  /api/v1/inventory/stock-counts/{countId}:
+    get:
+      tags: [inventory]
+      summary: Read one stock count with its lines
+      description: |
+        Requires `inventory.stock.read`, `inventory.stock.manage` or `inventory.stock.approve`.
+      parameters:
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/lines:
+    put:
+      tags: [inventory]
+      summary: Enter counted quantities
+      description: |
+        Requires `inventory.stock.manage`. 1 to 500 lines; the books' on hand is recorded as `system_qty` at this moment. Only on an open count.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnterStockCountRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/submissions:
+    post:
+      tags: [inventory]
+      summary: Send a count for approval
+      description: |
+        Requires `inventory.stock.manage`. Needs at least one entered line.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: nothing entered", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/reject:
+    post:
+      tags: [inventory]
+      summary: Send a submitted count back to open
+      description: |
+        Requires `inventory.stock.approve`; not the submitter.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnStockCountRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { description: "`forbidden` or `own_request`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/approve:
+    post:
+      tags: [inventory]
+      summary: Post a submitted count
+      description: |
+        Requires `inventory.stock.approve`; not the submitter. Applies `counted - system_qty` as adjustments for every differing line in one transaction; nothing is posted if any batch refuses.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { description: "`forbidden` or `own_request`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`count_wrong_state`, `insufficient_stock` (the message names the batch) or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/cancel:
+    post:
+      tags: [inventory]
+      summary: Cancel an open or submitted count
+      description: |
+        Requires `inventory.stock.manage`. No stock moves.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   # ===== CRM ============================================================
   /api/v1/crm/leads:
     post:
@@ -7364,6 +7540,41 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ListLeadAssignmentsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/crm/leads/{leadId}/history:
+    get:
+      tags: [crm]
+      summary: The lead's record history (every audited write that named it)
+      description: |
+        Read from the company's audit trail, narrowed to this lead, newest first, cursor-paginated
+        (ADR 0038). `payload` keeps only what names the request (`method`, `route`, `code`,
+        `stage`, `suppressed`), never another record's id. A refused write is listed with
+        `succeeded: false`. Gate `crm.leads.read`; the lead must be inside the caller's lead scope,
+        else 404 `lead_not_found` exactly like a missing lead. A `page_size` that is not a positive
+        integer is 400 `invalid_page_size`.
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+        - name: page_size
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: One page of history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListLeadHistoryResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
@@ -13311,6 +13522,115 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
+  /api/v1/people/attendance-days/me:
+    get:
+      tags: [people]
+      summary: The caller's business day
+      description: Any attendance permission or `people.configure`. `403 membership_required` for a session without a membership.
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TodayDto' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/attendance-day-starts:
+    post:
+      tags: [people]
+      summary: Start my day
+      description: Requires `people.attendance.record`. Answers today. `409 day_already_started` on a second start.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DayNoteRequest' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TodayDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/attendance-day-ends:
+    post:
+      tags: [people]
+      summary: End my day
+      description: Requires `people.attendance.record`. Answers today. Before 06:00 it closes yesterday's open day. `409 day_not_started` or `day_already_ended`.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DayNoteRequest' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TodayDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/attendance-days:
+    get:
+      tags: [people]
+      summary: One member's days (cursor-paginated)
+      x-list-key: people.attendance_days
+      description: |
+        `member` defaults to the caller. Another member needs `people.attendance.read_team` (the caller's
+        reporting subtree) or `read_all`; out of reach is `404 attendance_day_not_found`.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ListSort'
+              - enum: ['date:desc', 'date:asc']
+            default: 'date:desc'
+        - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: date_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: date_to, in: query, required: false, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListAttendanceDaysResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/attendance-days/{dayId}:
+    get:
+      tags: [people]
+      summary: One day
+      description: Own, or in the caller's team or company read scope; otherwise `404 attendance_day_not_found`.
+      parameters:
+        - { name: dayId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttendanceDayDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
   /api/v1/people/holidays:
     get:
       tags: [people]
@@ -16422,6 +16742,45 @@ components:
         kind: { type: string, enum: [public, optional] }
         active: { type: boolean }
         deactivation_reason: { type: string }
+    DayNoteRequest:
+      type: object
+      properties:
+        note: { type: string, maxLength: 500 }
+    TodayDto:
+      type: object
+      required: [business_date, state, late, late_minutes, worked_minutes, work_start_minute, weekly_off]
+      properties:
+        state: { type: string, enum: [not_started, working, ended] }
+        business_date: { type: string, format: date }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        late: { type: boolean }
+        late_minutes: { type: integer }
+        worked_minutes: { type: integer }
+        work_start_minute: { type: integer }
+        holiday: { type: string }
+        weekly_off: { type: boolean }
+    AttendanceDayDto:
+      type: object
+      required: [id, membership_id, business_date, started_at, late, late_minutes, worked_minutes, start_note, end_note]
+      properties:
+        id: { type: string, format: uuid }
+        membership_id: { type: string, format: uuid }
+        business_date: { type: string, format: date }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        late: { type: boolean }
+        late_minutes: { type: integer }
+        worked_minutes: { type: integer }
+        start_note: { type: string }
+        end_note: { type: string }
+    ListAttendanceDaysResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AttendanceDayDto' } }
+        has_more: { type: boolean }
+        next_cursor: { type: string }
     ListHolidaysResponse:
       type: object
       required: [items, has_more]
@@ -19408,6 +19767,27 @@ components:
         batch_id:                        { type: string, format: uuid, description: Set when a bulk transfer wrote the row }
         assigned_at:                     { type: string, format: date-time }
 
+    LeadHistoryEventDto:
+      type: object
+      required: [id, action, actor_membership_id, actor_name, changed_by_support, correlation_id, occurred_at, duration_ms, succeeded, payload]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        actor_membership_id: { type: string }
+        actor_name: { type: string }
+        changed_by_support: { type: boolean }
+        correlation_id: { type: string }
+        occurred_at: { type: string, format: date-time }
+        duration_ms: { type: integer, format: int64 }
+        succeeded: { type: boolean }
+        payload: { type: object, additionalProperties: true }
+    ListLeadHistoryResponse:
+      type: object
+      required: [events, has_more, next_cursor]
+      properties:
+        events: { type: array, items: { $ref: '#/components/schemas/LeadHistoryEventDto' } }
+        has_more: { type: boolean }
+        next_cursor: { type: string }
     ListLeadAssignmentsResponse:
       type: object
       required: [items, has_more]
@@ -20727,6 +21107,91 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/StockChangeDto' }
+        has_more:    { type: boolean }
+        next_cursor: { type: string }
+
+    EnterStockCountRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [batch_id, counted]
+            properties:
+              batch_id: { type: string, format: uuid }
+              counted:  { type: integer, format: int64, minimum: 0 }
+
+    ReturnStockCountRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    CreatedStockCountResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    StockCountLineDto:
+      type: object
+      required: [batch, product, on_hand, moved]
+      properties:
+        batch:
+          type: object
+          required: [id, number]
+          properties:
+            id:          { type: string, format: uuid }
+            number:      { type: string }
+            expiry_date: { type: string, format: date }
+        product:
+          type: object
+          required: [id, name, sku]
+          properties:
+            id:   { type: string, format: uuid }
+            name: { type: string }
+            sku:  { type: string }
+        on_hand:    { type: integer, format: int64 }
+        system_qty: { type: integer, format: int64 }
+        counted:    { type: integer, format: int64 }
+        difference: { type: integer, format: int64 }
+        moved:      { type: boolean }
+
+    StockCountDto:
+      type: object
+      required: [id, state, line_count, counted_count, difference_count, started_by_name, started_at, submitted_by_me]
+      properties:
+        id:                { type: string, format: uuid }
+        state:             { type: string, enum: [open, submitted, posted, cancelled] }
+        line_count:        { type: integer, format: int64 }
+        counted_count:     { type: integer, format: int64 }
+        difference_count:  { type: integer, format: int64 }
+        started_by_name:   { type: string }
+        started_at:        { type: string, format: date-time }
+        submitted_by_name: { type: string }
+        submitted_by_me:   { type: boolean }
+        submitted_at:      { type: string, format: date-time }
+        posted_by_name:    { type: string }
+        posted_at:         { type: string, format: date-time }
+        cancelled_by_name: { type: string }
+        cancelled_at:      { type: string, format: date-time }
+        return_reason:     { type: string }
+        lines:
+          type: array
+          description: Absent from the list.
+          items: { $ref: '#/components/schemas/StockCountLineDto' }
+
+    ListStockCountsResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StockCountDto' }
         has_more:    { type: boolean }
         next_cursor: { type: string }
 

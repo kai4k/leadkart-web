@@ -8,7 +8,7 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
-	import { loadMissingFieldsTray, loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ContactActions from '#lib/components/data/ContactActions.svelte';
@@ -35,7 +35,7 @@
 		changeTemperatureMutation,
 		convertLeadMutation,
 		leadDetailQuery,
-		loseLeadMutation
+		reopenLeadMutation
 	} from '../queries';
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
@@ -43,6 +43,7 @@
 		isTerminal,
 		leadStateText,
 		locationLabel,
+		LOST_REASON_LABEL,
 		profileLabels,
 		stageStones,
 		STAGE_LABEL,
@@ -59,6 +60,7 @@
 	const loadLogCallDialog = () => import('./LogCallDialog.svelte');
 	const loadReassignDialog = () => import('./ReassignDialog.svelte');
 	const loadReminderDialog = () => import('./ReminderDialog.svelte');
+	const loadLoseDialog = () => import('./LoseDialog.svelte');
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 	const uid = $props.id();
@@ -76,7 +78,7 @@
 	const stage = changeStageMutation();
 	const temperature = changeTemperatureMutation();
 	const convert = convertLeadMutation();
-	const lose = loseLeadMutation();
+	const reopen = reopenLeadMutation();
 
 	let logCall = $state(false);
 	// after a call link is tapped and the person is back, the pane offers to log it (once)
@@ -150,6 +152,10 @@
 			...(lead.lost_at
 				? [
 						{ label: 'Lost', value: formatDateTime(lead.lost_at) },
+						{
+							label: 'Lost reason',
+							value: lead.lost_reason_code && LOST_REASON_LABEL[lead.lost_reason_code]
+						},
 						{ label: 'Why', value: lead.lost_reason, span: 2 as const, multiline: true }
 					]
 				: [])
@@ -179,12 +185,6 @@
 				: [])
 		];
 	}
-
-	const refused = {
-		failed: 'The lead could not be updated. Try again.',
-		forbidden: 'You cannot change this lead.',
-		notFound: 'This lead is no longer available to you.'
-	};
 </script>
 
 <QueryState query={detail} noun="lead" notFound="This lead is no longer available to you.">
@@ -192,7 +192,7 @@
 		{@const stones = stageStones(lead.stage)}
 		<DetailPane
 			testId="lead-detail"
-			footer={canManage && !isTerminal(lead.stage) ? leadActions : undefined}
+			footer={canManage && lead.stage !== 'converted' ? leadActions : undefined}
 			keys={recordKeys(lead)}
 		>
 			{#snippet title()}<span data-testid="lead-name">{lead.contact_name}</span>{/snippet}
@@ -318,19 +318,29 @@
 		</DetailPane>
 
 		{#snippet leadActions()}
-			{#if !lead.phone_e164}
-				<p id="{uid}-no-phone" class="caption text-muted-foreground">
-					Add a mobile to call or WhatsApp.
-				</p>
+			{#if lead.stage === 'lost'}
+				<Button
+					variant="secondary"
+					loading={reopen.isPending}
+					onclick={() => reopen.mutate({ id: lead.id })}
+				>
+					Reopen
+				</Button>
+			{:else}
+				{#if !lead.phone_e164}
+					<p id="{uid}-no-phone" class="caption text-muted-foreground">
+						Add a mobile to call or WhatsApp.
+					</p>
+				{/if}
+				<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
+				<Button
+					onclick={() => (logCall = true)}
+					disabled={!lead.phone_e164}
+					aria-describedby={lead.phone_e164 ? undefined : `${uid}-no-phone`}
+				>
+					<Icon icon={Phone} size="sm" /> Log call
+				</Button>
 			{/if}
-			<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
-			<Button
-				onclick={() => (logCall = true)}
-				disabled={!lead.phone_e164}
-				aria-describedby={lead.phone_e164 ? undefined : `${uid}-no-phone`}
-			>
-				<Icon icon={Phone} size="sm" /> Log call
-			</Button>
 		{/snippet}
 
 		<LazyComponent
@@ -358,22 +368,14 @@
 			props={{ lead, open: edit, onOpenChange: (o: boolean) => (edit = o) }}
 		/>
 		<LazyComponent
-			load={loadReasonConfirmDialog}
+			load={loadLoseDialog}
 			when={losing}
 			onerror={() => (losing = false)}
 			props={{
+				leadId: lead.id,
+				name: lead.contact_name,
 				open: losing,
-				onOpenChange: (o: boolean) => (losing = o),
-				title: `Mark ${lead.contact_name} as lost`,
-				description:
-					'The lead leaves the pipeline. It stays on record and can still be reassigned.',
-				confirmLabel: 'Mark lost',
-				variant: 'danger',
-				reasonLabel: 'Why was it lost?',
-				messages: refused,
-				onConfirm: async (reason: string) => {
-					await lose.mutateAsync({ id: lead.id, req: { reason } });
-				}
+				onOpenChange: (o: boolean) => (losing = o)
 			}}
 		/>
 		<ConfirmDialog

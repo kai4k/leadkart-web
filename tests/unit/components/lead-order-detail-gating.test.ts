@@ -59,6 +59,7 @@ vi.mock('#lib/features/leads/queries.ts', () => ({
 	changeTemperatureMutation: mutation,
 	convertLeadMutation: mutation,
 	loseLeadMutation: mutation,
+	reopenLeadMutation: mutation,
 	reminderMutation: mutation,
 	logCallMutation: mutation,
 	reassignLeadMutation: mutation,
