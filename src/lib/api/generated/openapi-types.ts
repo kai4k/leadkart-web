@@ -4092,6 +4092,7 @@ export interface paths {
 						| 'crm'
 						| 'dispatch'
 						| 'documents'
+						| 'exports'
 						| 'identity'
 						| 'imports'
 						| 'inventory'
@@ -21020,11 +21021,14 @@ export interface paths {
 		 *     caller's own tasks; pass `?include_team=true` to count the caller's scope
 		 *     (requires `tasks.work_items.read_team` or `tasks.work_items.read_all`): the
 		 *     reporting subtree for a team caller, the whole company for an all-scope caller.
+		 *     `?mine=true` counts only the tasks assigned to the caller (what the list shows for
+		 *     `assignee=` the caller) and wins over `include_team`.
 		 */
 		get: {
 			parameters: {
 				query?: {
 					include_team?: boolean;
+					mine?: boolean;
 				};
 				header?: {
 					/**
@@ -49881,6 +49885,189 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/exports/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read the state of an export you asked for
+		 * @description Only the member who asked sees it; for anyone else it does not exist.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path: {
+					id: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** @enum {string} */
+							status: 'pending' | 'ready' | 'failed';
+							/** @enum {string} */
+							format: 'csv' | 'xlsx' | 'json';
+							/** @description Present once ready */
+							file_name?: string;
+							rows: number;
+							/** Format: date-time */
+							ready_at?: string;
+							/**
+							 * Format: date-time
+							 * @description The file is served until then
+							 */
+							expires_at?: string;
+						};
+					};
+				};
+				/** @description invalid_id */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description unauthenticated */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_not_found */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/exports/{id}/file': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Download a ready export
+		 * @description The requester only, while the file lives (24 hours) and they still hold the export's
+		 *     permissions. Each download leaves one `api.export` audit row; impersonation is refused.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path: {
+					id: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The file, as an attachment */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'text/csv': string;
+						'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
+						'application/json': string;
+					};
+				};
+				/** @description invalid_id */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description unauthenticated */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description forbidden or impersonation_not_allowed */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_not_found */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_not_ready */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_expired */
+				410: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/documents/{kindId}/{sourceId}': {
 		parameters: {
 			query?: never;
@@ -55152,6 +55339,7 @@ export interface components {
 			overdue: number;
 			completed_today: number;
 			total_pending: number;
+			total_in_progress: number;
 		};
 		ListConsignmentNotesResponse: {
 			items: components['schemas']['ConsignmentNoteDto'][];

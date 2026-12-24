@@ -9961,6 +9961,107 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/exports/:id',
+		alias: 'getApiv1exportsId',
+		description: `Only the member who asked sees it; for anyone else it does not exist.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'id',
+				type: 'Path',
+				schema: z.string().uuid()
+			}
+		],
+		response: z
+			.object({
+				status: z.enum(['pending', 'ready', 'failed']),
+				format: z.enum(['csv', 'xlsx', 'json']),
+				file_name: z.string().optional(),
+				rows: z.number().int(),
+				ready_at: z.string().datetime({ offset: true }).optional(),
+				expires_at: z.string().datetime({ offset: true }).optional()
+			})
+			.passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `invalid_id`,
+				schema: z.void()
+			},
+			{
+				status: 401,
+				description: `unauthenticated`,
+				schema: z.void()
+			},
+			{
+				status: 404,
+				description: `export_not_found`,
+				schema: z.void()
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/exports/:id/file',
+		alias: 'getApiv1exportsIdfile',
+		description: `The requester only, while the file lives (24 hours) and they still hold the export&#x27;s
+permissions. Each download leaves one &#x60;api.export&#x60; audit row; impersonation is refused.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'id',
+				type: 'Path',
+				schema: z.string().uuid()
+			}
+		],
+		response: z.instanceof(File),
+		errors: [
+			{
+				status: 400,
+				description: `invalid_id`,
+				schema: z.void()
+			},
+			{
+				status: 401,
+				description: `unauthenticated`,
+				schema: z.void()
+			},
+			{
+				status: 403,
+				description: `forbidden or impersonation_not_allowed`,
+				schema: z.void()
+			},
+			{
+				status: 404,
+				description: `export_not_found`,
+				schema: z.void()
+			},
+			{
+				status: 409,
+				description: `export_not_ready`,
+				schema: z.void()
+			},
+			{
+				status: 410,
+				description: `export_expired`,
+				schema: z.void()
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/files',
 		alias: 'postApiv1files',
@@ -35291,11 +35392,18 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 caller&#x27;s own tasks; pass &#x60;?include_team&#x3D;true&#x60; to count the caller&#x27;s scope
 (requires &#x60;tasks.work_items.read_team&#x60; or &#x60;tasks.work_items.read_all&#x60;): the
 reporting subtree for a team caller, the whole company for an all-scope caller.
+&#x60;?mine&#x3D;true&#x60; counts only the tasks assigned to the caller (what the list shows for
+&#x60;assignee&#x3D;&#x60; the caller) and wins over &#x60;include_team&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'include_team',
+				type: 'Query',
+				schema: z.boolean().optional().default(false)
+			},
+			{
+				name: 'mine',
 				type: 'Query',
 				schema: z.boolean().optional().default(false)
 			},
@@ -35942,6 +36050,7 @@ Optional filters (ADR 0076 A3), combined with AND: &#x60;actor&#x60; is a member
 							'crm',
 							'dispatch',
 							'documents',
+							'exports',
 							'identity',
 							'imports',
 							'inventory',

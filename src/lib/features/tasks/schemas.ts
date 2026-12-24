@@ -9,6 +9,7 @@ import {
 	BulkReassignWorkItemsResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
+	DashboardResponse,
 	type ReassignWorkItemRequest,
 	WorkItemDto as workItemDtoSchema,
 	ListWorkItemAssignmentsResponse,
@@ -50,6 +51,12 @@ export type TasksHandoverSummary = z.output<typeof handoverSummarySchema>;
 
 export const workItemAssignmentsResponseSchema = ListWorkItemAssignmentsResponse;
 export type WorkItemAssignment = z.output<typeof WorkItemAssignmentDto>;
+
+/** `GET /v1/tasks/work-items/dashboard`: the counts of the tasks a view shows. */
+export const taskCountsResponseSchema = DashboardResponse;
+export type TaskCounts = z.output<typeof taskCountsResponseSchema>;
+/** `mine`: assigned to me only. `include_team`: the caller's whole scope. Neither: mine and the ones I assigned. */
+export type TaskCountsParams = { mine?: true; include_team?: true };
 
 // ── The list screen ─────────────────────────────────────────────────
 

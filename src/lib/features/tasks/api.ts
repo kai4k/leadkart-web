@@ -12,6 +12,9 @@ import {
 	handoverSummarySchema,
 	listWorkItemsResponseSchema,
 	workItemAssignmentsResponseSchema,
+	taskCountsResponseSchema,
+	type TaskCounts,
+	type TaskCountsParams,
 	type BulkReassignRequest,
 	type BulkReassignResult,
 	type CreateTaskRequest,
@@ -88,6 +91,13 @@ export async function listWorkItems(
 		signal
 	});
 	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
+}
+
+export function taskCounts(params: TaskCountsParams, signal?: AbortSignal): Promise<TaskCounts> {
+	return api.get('/v1/tasks/work-items/dashboard', taskCountsResponseSchema, {
+		query: params,
+		signal
+	});
 }
 
 export function getWorkItem(id: string, signal?: AbortSignal): Promise<WorkItem> {

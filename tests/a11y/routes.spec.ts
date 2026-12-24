@@ -70,6 +70,7 @@ import {
 	fakeReceipt,
 	fakeReceiptRow,
 	fakeWorkItem,
+	fakeTaskCounts,
 	fakeDepositSlip,
 	fakeGstRate,
 	fakeInboxRow,
@@ -1828,6 +1829,12 @@ function defineRoutes() {
 					body: { items: [task], has_more: false, sort: 'due:asc' }
 				},
 				{ method: 'GET', path: `/api/v1/tasks/work-items/${task.id}`, status: 200, body: task },
+				{
+					method: 'GET',
+					path: '/api/v1/tasks/work-items/dashboard',
+					status: 200,
+					body: fakeTaskCounts({ overdue: 2 })
+				},
 				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
 			]);
 			await page.goto(`/tasks/${task.id}`);

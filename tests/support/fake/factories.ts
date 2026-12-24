@@ -78,6 +78,7 @@ import {
 	TenantDto,
 	UserDto,
 	UserHandoverDto,
+	DashboardResponse,
 	WorkItemDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { FAKE_NOW, dayOf, later, pastInstant } from './clock.ts';
@@ -798,6 +799,8 @@ export const fakeNotification = factory(NotificationDto, {
 		ends: { dismissed: { at: 'dismissed_at', after: 'unread' } }
 	})
 });
+
+export const fakeTaskCounts = factory(DashboardResponse);
 
 export const fakeWorkItem = factory(WorkItemDto, {
 	refine: both(

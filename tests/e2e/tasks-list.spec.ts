@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { fakeMemberHit, fakeWorkItem } from '../support/fake/playwright';
+import { fakeMemberHit, fakeTaskCounts, fakeWorkItem } from '../support/fake/playwright';
 
 /**
  * The Tasks list: Go's filters and sort reach Go from the URL, a row opens beside the list, and the moves a task's
@@ -51,11 +51,33 @@ test.beforeEach(async () => {
 		},
 		{ method: 'GET', path: `${LIST}/${TASK_ID}`, status: 200, body: task },
 		{ method: 'POST', path: `${LIST}/${TASK_ID}/start`, status: 204 },
-		{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+		{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } },
+		{
+			method: 'GET',
+			path: `${LIST}/dashboard`,
+			status: 200,
+			body: fakeTaskCounts({ overdue: 2 })
+		}
 	]);
 });
 
 test.describe('Tasks list', () => {
+	test('a team reader switches to their own tasks, and the counts follow', async ({ page }) => {
+		await open(page, '/tasks', [...PERMISSIONS, 'tasks.work_items.read_team']);
+		await expect(page.getByText('Overdue 2')).toBeVisible();
+		await page.getByRole('radio', { name: 'My tasks' }).click();
+		await expect(page).toHaveURL(/view=my/);
+		await expect
+			.poll(async () => (await calls('GET', LIST)).some((c) => c.query.includes('assignee=')))
+			.toBe(true);
+		await expect
+			.poll(async () =>
+				(await calls('GET', `${LIST}/dashboard`)).some((c) => c.query.includes('mine=true'))
+			)
+			.toBe(true);
+		expect(page.url()).not.toContain('assignee');
+	});
+
 	test('a row opens its task, and starting it is sent to Go', async ({ page }) => {
 		await open(page, '/tasks');
 		await page.getByTestId('tasks-list').getByText('Call Gupta Pharma').click();

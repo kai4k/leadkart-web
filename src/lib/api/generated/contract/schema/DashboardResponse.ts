@@ -12,6 +12,7 @@ export const DashboardResponse = /*#__PURE__*/ z
 		upcoming: /*#__PURE__*/ z.number().int().gte(0),
 		overdue: /*#__PURE__*/ z.number().int().gte(0),
 		completed_today: /*#__PURE__*/ z.number().int().gte(0),
-		total_pending: /*#__PURE__*/ z.number().int().gte(0)
+		total_pending: /*#__PURE__*/ z.number().int().gte(0),
+		total_in_progress: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

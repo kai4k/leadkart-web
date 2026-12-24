@@ -3,11 +3,16 @@
 	 * The Tasks app: the tasks in the caller's scope (own, their team's or the company's, by permission; Go decides),
 	 * soonest due first, with the open task beside the list. The route is `/tasks/{id?}`. The filters and sort are Go's
 	 * and live in the URL; the assignee and team are page state (a member's id never goes in the URL). Open tasks show
-	 * by default; the All chip includes finished and cancelled ones.
+	 * by default; the All chip includes finished and cancelled ones. A person who reads a team starts on Team tasks and
+	 * may switch to My tasks (`?view=my`).
 	 */
 	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import type { ResolvedPathname } from '$app/types';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { ListPane, ListRow, ListToolbar, StatusChips } from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -28,10 +33,12 @@
 		nameMemberFilters
 	} from '#lib/features/users/index.ts';
 	import { TASKS_LIST, taskListFields } from '../list-config';
-	import { tasksList } from '../queries';
+	import { taskCountsQuery, tasksList } from '../queries';
 	import {
 		openChoicePatch,
 		openOnly,
+		taskCountBadges,
+		taskCountsParams,
 		taskListEmpty,
 		taskListParams,
 		taskRow
@@ -51,14 +58,24 @@
 	const listState = createListState(TASKS_LIST);
 	let filtersOpen = $state(false);
 
+	// only a person who reads beyond their own tasks has a team to switch from
+	const teamOffered = $derived(session.canAny(P.tasksReadTeam, P.tasksReadAll));
+	const mine = $derived(teamOffered && page.url.searchParams.get('view') === 'my');
+	const counts = taskCountsQuery(() => taskCountsParams(teamOffered, mine));
+
 	// Go searches a task's members only for a person who may reassign, so the people fields need that right
-	const peopleOffered = $derived(session.canAny(...ACTION.taskReassign));
+	const peopleOffered = $derived(!mine && session.canAny(...ACTION.taskReassign));
 	const people = $derived(peopleOffered ? listState.page : undefined);
 	nameMemberFilters(() => people);
 	const fields = $derived(taskListFields(peopleOffered ? memberField : undefined));
 
 	const tasks = tasksList(() =>
-		taskListParams(listState.filters.filters, people?.values, listState.sort.value)
+		taskListParams(
+			listState.filters.filters,
+			// my own id goes to Go only, never into the page's URL
+			mine ? { assignee: [session.principal?.membershipId ?? ''] } : people?.values,
+			listState.sort.value
+		)
 	);
 	listState.readBack(() => tasks);
 	const open = $derived(openOnly(listState.filters.filters));
@@ -77,6 +94,19 @@
 	const openPath = (taskId?: string) =>
 		`${resolve('/(app)/tasks/[[id=uuid]]', { id: taskId })}${listQuery()}`;
 	const selection = createPaneSelection('task', { id: () => id, path: openPath });
+
+	function showView(view: string | null) {
+		const search = new SvelteURLSearchParams(page.url.searchParams.toString());
+		if (view) search.set('view', view);
+		else search.delete('view');
+		const path = resolve('/(app)/tasks/[[id=uuid]]', { id });
+		// not-a-guard: switches which tasks the list shows
+		void goto(`${path}${listQuery(`?${search}`)}` as ResolvedPathname, {
+			reset: false,
+			replace: true,
+			state: page.state
+		});
+	}
 </script>
 
 {#snippet savedViews()}
@@ -84,7 +114,13 @@
 {/snippet}
 
 <svelte:head><title>{$_('pages.tasks.title')} · LeadKart</title></svelte:head>
-<PageHeader title={$_('pages.tasks.title')} />
+<PageHeader title={$_('pages.tasks.title')}>
+	{#snippet meta()}
+		{#each counts.data ? taskCountBadges(counts.data) : [] as c (c.key)}
+			<Badge variant={c.key === 'overdue' ? 'danger' : 'secondary'} size="sm">{c.label}</Badge>
+		{/each}
+	{/snippet}
+</PageHeader>
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={$_('pages.task.title')}>
@@ -112,6 +148,15 @@
 						bind:filtersOpen
 					>
 						{#snippet status()}
+							{#if teamOffered}
+								<StatusChips
+									label="Whose tasks"
+									allLabel="Team tasks"
+									options={[{ value: 'my', label: 'My tasks' }]}
+									value={mine ? 'my' : null}
+									onChange={showView}
+								/>
+							{/if}
 							<StatusChips
 								label="Which tasks"
 								options={[{ value: 'open', label: 'Open' }]}

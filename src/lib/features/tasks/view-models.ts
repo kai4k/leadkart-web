@@ -12,6 +12,8 @@ import {
 	type TaskState,
 	type TaskType,
 	type OpenState,
+	type TaskCounts,
+	type TaskCountsParams,
 	type TasksHandoverSummary,
 	type WorkItem
 } from './schemas';
@@ -178,6 +180,20 @@ export function taskListParams(
 	};
 	return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
 }
+
+/** The counts that match the list shown: My tasks, the team's, or (no team to read) the caller's own. */
+export const taskCountsParams = (teamOffered: boolean, mine: boolean): TaskCountsParams =>
+	mine ? { mine: true } : teamOffered ? { include_team: true } : {};
+
+/** The counts by status as badges; every state shows, so a zero is read as a zero. */
+export const taskCountBadges = (counts: TaskCounts): Array<{ key: OpenState; label: string }> =>
+	(
+		[
+			['pending', counts.total_pending],
+			['in_progress', counts.total_in_progress],
+			['overdue', counts.overdue]
+		] as const
+	).map(([key, n]) => ({ key, label: `${STATE_LABEL[key]} ${n}` }));
 
 export function taskRow(task: WorkItem, holder: string) {
 	return {
