@@ -14587,7 +14587,8 @@ export interface paths {
 		 *     (no `cursor`) also carries `status_counts`.
 		 *     On the shared list grammar (ADR 0089): `sort` (default `created:desc`, newest first), then id. The
 		 *     other orders are `name:asc` (case and outer spaces ignored), `on_hand:desc`, `on_hand:asc`,
-		 *     `nearest_expiry:asc` (medicines with nothing to expire last) and `stock_value:desc`. The stock orders
+		 *     `nearest_expiry:asc` (medicines with nothing to expire last) and `stock_value:desc`. `stock_value:desc` orders by
+		 *     what the company paid, so it also needs `purchase.bills.read` (403 `forbidden` without it). The stock orders
 		 *     read a projection of the batches that follows a stock change by a moment; the figures on each row are
 		 *     live. A read that spends the list scan budget before the page fills answers a short page with
 		 *     `has_more` and a `next_cursor`. The
@@ -17461,6 +17462,8 @@ export interface paths {
 		 *     (`FillBatchRequest`), the batch number included: fill-only, a value is never changed or cleared.
 		 *     Once the batch has its number and an expiry it may be reserved and sold (and, with an MRP, FEFO
 		 *     offers it).
+		 *     Without `purchase.bills.read`, sending `purchase_price_paise` for a batch that already has one is
+		 *     `field_already_set` even when equal.
 		 */
 		patch: {
 			parameters: {
@@ -54704,8 +54707,11 @@ export interface components {
 			 * @description Maximum Retail Price in paise (1 INR = 100 paise; Stripe canon). Null when an import left it missing (0 is a real MRP).
 			 */
 			mrp_paise: number | null;
-			/** Format: int64 */
-			purchase_price_paise: number | null;
+			/**
+			 * Format: int64
+			 * @description What the company paid per unit, in paise. Only for a caller who holds `purchase.bills.read`; absent for anyone else, and when the batch has none.
+			 */
+			purchase_price_paise?: number;
 			/**
 			 * Format: uuid
 			 * @description The purchase supplier an import resolved the manufacturer to; null when none.

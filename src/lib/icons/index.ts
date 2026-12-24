@@ -75,6 +75,7 @@ export {
 	Receipt,
 	Send,
 	Smartphone,
+	StickyNote,
 	Inbox,
 	Info,
 	LayoutDashboard,

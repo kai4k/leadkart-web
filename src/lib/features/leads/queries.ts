@@ -15,6 +15,7 @@ import * as api from './api';
 import { bulkChangeToast, bulkRequestKey } from './view-models';
 import type { CommandIds } from '#lib/utils/command-ids.ts';
 import type {
+	AddNoteRequest,
 	BulkChangeResult,
 	BulkRemindersRequest,
 	BulkStageRequest,
@@ -40,6 +41,7 @@ export const leadsKeys = {
 	list: (params: ListLeadsParams) => [...leadsKeys.lists(), params] as const,
 	detail: (id: string) => [...leadsKeys.all, 'detail', id] as const,
 	calls: (id: string) => [...leadsKeys.all, 'calls', id] as const,
+	notes: (id: string) => [...leadsKeys.all, 'notes', id] as const,
 	/** Every reminder read (one lead's pending or closed, or Home's "mine"): one prefix to refresh after a reminder changes. */
 	remindersRoot: () => [...leadsKeys.all, 'reminders'] as const,
 	/** The follow-ups worklist's pages, one entry per set of params. */
@@ -107,6 +109,7 @@ export function leadDetailQuery(getId: () => string) {
 /** A lead's keyset-paged reads: one entry each (query key, gateway call). */
 const LEAD_LISTS = {
 	calls: { key: leadsKeys.calls, read: api.listLeadCalls },
+	notes: { key: leadsKeys.notes, read: api.listLeadNotes },
 	assignments: { key: leadsKeys.history, read: api.listLeadAssignments },
 	reminderAssignments: { key: leadsKeys.reminderHistory, read: api.listLeadReminderAssignments },
 	/** The pending reminders (Go's `GET /crm/reminders?lead_id=`). */
@@ -237,6 +240,15 @@ export function logCallMutation() {
 		fn: (v: { id: string; req: LogCallRequest }) => api.logCall(v.id, v.req),
 		invalidate: (v) => [leadsKeys.calls(v.id), leadsKeys.detail(v.id)],
 		successToast: 'Call logged',
+		inlineErrors: true
+	});
+}
+
+export function addNoteMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: AddNoteRequest }) => api.addNote(v.id, v.req),
+		invalidate: (v) => [leadsKeys.notes(v.id)],
+		successToast: 'Note added',
 		inlineErrors: true
 	});
 }

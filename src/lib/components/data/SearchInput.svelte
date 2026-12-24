@@ -64,23 +64,25 @@
 	}
 </script>
 
-<div class="relative">
-	<span class="pointer-events-none absolute inset-y-0 start-3 flex items-center">
-		<Icon icon={Search} size="sm" class="text-subtle-foreground" />
-	</span>
-	<Input
-		type="search"
-		aria-label={label}
-		{placeholder}
-		{maxlength}
-		enterkeyhint="search"
-		autocomplete="off"
-		aria-describedby={hint ? hintId : undefined}
-		bind:value={draft}
-		{oninput}
-		{onkeydown}
-		class="ps-9"
-	/>
+<div>
+	<div class="relative">
+		<span class="pointer-events-none absolute inset-y-0 start-3 flex items-center">
+			<Icon icon={Search} size="sm" class="text-subtle-foreground" />
+		</span>
+		<Input
+			type="search"
+			aria-label={label}
+			{placeholder}
+			{maxlength}
+			enterkeyhint="search"
+			autocomplete="off"
+			aria-describedby={hint ? hintId : undefined}
+			bind:value={draft}
+			{oninput}
+			{onkeydown}
+			class="ps-9"
+		/>
+	</div>
 	{#if hint}
 		<p id={hintId} class="caption text-muted-foreground px-1 pt-1">{hint}</p>
 	{/if}

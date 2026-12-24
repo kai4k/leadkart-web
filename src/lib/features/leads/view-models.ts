@@ -7,7 +7,7 @@ import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { relativeTime } from '#lib/utils/format.ts';
+import { formatDateTime, relativeTime } from '#lib/utils/format.ts';
 import {
 	BUSINESS_TYPE_LABEL,
 	BUY_TIMELINE_LABEL,
@@ -32,6 +32,7 @@ import {
 	type CallOutcome,
 	type CreateLeadRequest,
 	type CrmLeadDto,
+	type LeadNote,
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
@@ -435,6 +436,17 @@ const CALL_OUTCOME_ACCENT: Record<CallOutcome, TimelineItemAccent> = {
 	converted: 'success',
 	other: 'neutral'
 };
+
+/** A note on the lead's timeline; an imported note keeps the author's name as its workbook wrote it. */
+export function noteEntry(note: LeadNote, nameOf: (membershipId: string) => string): TimelineEntry {
+	return {
+		id: note.id,
+		title: note.by_name || nameOf(note.created_by_membership_id),
+		time: formatDateTime(note.created_at),
+		datetime: note.created_at,
+		lines: [note.body]
+	};
+}
 
 /** A call row on the lead's timeline; `nameOf` resolves who logged it. */
 export function callEntry(

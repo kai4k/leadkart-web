@@ -35,7 +35,12 @@
 					datetime={e.datetime}
 				>
 					{#each e.lines as line, i (i)}
-						<p class={i === 0 ? 'body-sm text-muted-foreground' : 'caption text-subtle-foreground'}>
+						<p
+							class={[
+								'wrap-break-word whitespace-pre-line',
+								i === 0 ? 'body-sm text-muted-foreground' : 'caption text-subtle-foreground'
+							]}
+						>
 							{line}
 						</p>
 					{/each}

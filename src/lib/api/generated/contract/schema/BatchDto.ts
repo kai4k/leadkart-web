@@ -22,7 +22,7 @@ export const BatchDto = /*#__PURE__*/ z
 			/*#__PURE__*/ z.null()
 		]),
 		mrp_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
-		purchase_price_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		purchase_price_paise: /*#__PURE__*/ z.number().int().gte(0).optional(),
 		supplier_id: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		source_key: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		opening_stock_pending: /*#__PURE__*/ z.union([

@@ -3,9 +3,10 @@
  * stock view keeps its own forced narrowing on top of the chosen filters.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { productFilterFields } from '#lib/features/inventory/filter-fields.ts';
+import { session } from '#lib/features/auth/index.ts';
 import { MEDICINES_LIST } from '#lib/features/inventory/list-config.ts';
 import { productListParams } from '#lib/features/inventory/view-models.ts';
 import { EXPIRING_SOON_DAYS, type StockView } from '#lib/features/inventory/views.ts';
@@ -100,6 +101,11 @@ describe('medicine filters that were web-only now send Go params', () => {
 	});
 });
 
+const offeredSorts = () =>
+	(MEDICINES_LIST.sort as unknown as () => { options: { value: string }[] })().options.map(
+		(o) => o.value
+	);
+
 describe('each stock view offers its x-view-sorts', () => {
 	const op = doc.paths['/api/v1/inventory/products'].get;
 	const sort = op.parameters.find((p) => p.name === 'sort')!.schema;
@@ -107,9 +113,13 @@ describe('each stock view offers its x-view-sorts', () => {
 	it('Go narrows no view of this list, so every view offers its whole enum', () => {
 		expect(op['x-view-sorts']).toBeUndefined();
 		const enumOf = JSON.stringify(sort).match(/"enum":\[([^\]]+)\]/)![1];
-		const offered = (MEDICINES_LIST.sort as unknown as { options: { value: string }[] }).options;
-		expect(offered.map((o) => o.value).sort()).toEqual(
-			(JSON.parse(`[${enumOf}]`) as string[]).sort()
-		);
+		vi.spyOn(session, 'canAny').mockReturnValueOnce(true);
+		expect(offeredSorts().sort()).toEqual((JSON.parse(`[${enumOf}]`) as string[]).sort());
+	});
+
+	it('offers no stock value order without purchase.bills.read', () => {
+		vi.spyOn(session, 'canAny').mockReturnValueOnce(false);
+		expect(offeredSorts()).not.toContain('stock_value:desc');
+		expect(offeredSorts()).toContain('created:desc');
 	});
 });

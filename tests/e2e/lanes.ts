@@ -45,6 +45,7 @@ export const JOURNEY_SPECS = [
 	'hierarchy',
 	'import-inbox',
 	'inventory',
+	'invoices',
 	'leads',
 	'leads-bulk',
 	'leads-import',
