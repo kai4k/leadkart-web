@@ -67,6 +67,7 @@ export const JOURNEY_SPECS = [
 	'permission-requests',
 	'purchase',
 	'purchase-writes',
+	'record-search',
 	'scope-cross-tab',
 	'signin-captcha',
 	'stock-list',

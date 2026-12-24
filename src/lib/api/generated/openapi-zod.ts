@@ -132,6 +132,9 @@ import { ListImpersonationSessionsResponse } from './contract/schema/ListImperso
 import { SearchPersonHit } from './contract/schema/SearchPersonHit';
 import { SearchTenantHit } from './contract/schema/SearchTenantHit';
 import { SearchResponse } from './contract/schema/SearchResponse';
+import { RecordSearchHit } from './contract/schema/RecordSearchHit';
+import { RecordSearchGroup } from './contract/schema/RecordSearchGroup';
+import { RecordSearchResponse } from './contract/schema/RecordSearchResponse';
 import { CreatePermissionRequestRequest } from './contract/schema/CreatePermissionRequestRequest';
 import { CreatePermissionRequestResponse } from './contract/schema/CreatePermissionRequestResponse';
 import { sort__2 } from './contract/schema/sort__2';
@@ -699,6 +702,9 @@ export {
 	SearchPersonHit,
 	SearchTenantHit,
 	SearchResponse,
+	RecordSearchHit,
+	RecordSearchGroup,
+	RecordSearchResponse,
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse,
 	sort__2,
@@ -1267,6 +1273,9 @@ export const schemas = {
 	SearchPersonHit,
 	SearchTenantHit,
 	SearchResponse,
+	RecordSearchHit,
+	RecordSearchGroup,
+	RecordSearchResponse,
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse,
 	sort__2,
@@ -34442,6 +34451,81 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/search/records',
+		alias: 'getApiv1searchrecords',
+		description: `Finds the caller&#x27;s company records by typing part of them, grouped by kind in the order leads,
+customers, orders, quotations, invoices, products, batches, suppliers, cheques. Each kind is the
+first rows of that record&#x27;s own list, so it is narrowed by the caller&#x27;s permissions and scope the
+same way; a kind the caller may not see is absent, and a caller who may see no kind is 403
+&#x60;forbidden&#x60;. A phone number asks leads and customers, a document number asks orders,
+quotations and invoices, a GSTIN asks leads and customers, text asks every name. A kind that
+fails or takes over 200 ms is left out and &#x60;has_partial&#x60; is true. Suppliers match by name only.
+A platform operator needs a company scope.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100)
+			},
+			{
+				name: 'limit',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(10).optional().default(5)
+			}
+		],
+		response: RecordSearchResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60;, &#x60;invalid_page_size&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60;, &#x60;company_scope_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]

@@ -11,6 +11,8 @@
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
 	import type { SearchPersonHit, SearchTenantHit } from '#lib/features/search/schemas.ts';
 	import { pageEntries, type PageEntry } from '#lib/features/search/view-models.ts';
+	import { RECORD_PERMISSIONS } from '#lib/features/search/record-openers.ts';
+	import RecordResults from './RecordResults.svelte';
 
 	/**
 	 * CommandPalette — Cmd/Ctrl+K palette (Linear / Vercel canon) for every
@@ -18,7 +20,8 @@
 	 * filtered by what the caller may see — the same list as the dock.
 	 * Operators who hold platform.users.view OR platform.tenants.view also get
 	 * the `/v1/search` tenants / people groups (pg_trgm fanout); for everyone
-	 * else that endpoint is never called.
+	 * else that endpoint is never called. A company user who may read any record gets
+	 * the record search (`RecordResults`, `/v1/search/records`).
 	 *
 	 * Keyboard:
 	 *   Cmd/Ctrl+K  → toggle open
@@ -35,6 +38,9 @@
 
 	let q = $state('');
 	const canSearchDirectory = $derived(session.canAny(P.platformTenantsView, P.platformUsersView));
+	const canSearchRecords = $derived(
+		session.capabilities?.is_platform === false && session.canAny(...RECORD_PERMISSIONS)
+	);
 	// '' keeps the omni-search query disabled (it needs 2+ characters).
 	const query = omniSearchQuery(() => (canSearchDirectory ? q : ''));
 
@@ -78,12 +84,20 @@
 	{onOpenChange}
 	shouldFilter={false}
 	title="Search"
-	description={canSearchDirectory ? 'Search pages, tenants and people' : 'Search pages'}
+	description={canSearchDirectory
+		? 'Search pages, tenants and people'
+		: canSearchRecords
+			? 'Search pages and records'
+			: 'Search pages'}
 	class="sm:max-w-[36rem]"
 >
 	<Command.Input
 		bind:value={q}
-		placeholder={canSearchDirectory ? 'Search pages, tenants, people…' : 'Search pages…'}
+		placeholder={canSearchDirectory
+			? 'Search pages, tenants, people…'
+			: canSearchRecords
+				? 'Search pages and records…'
+				: 'Search pages…'}
 		autocomplete="off"
 		aria-label="Search"
 	/>
@@ -102,10 +116,13 @@
 				{/each}
 			</Command.Group>
 		{/if}
-		{#if canSearchDirectory}
-			{#if !searchReady(q)}
-				<p class="caption text-muted-foreground p-4">Type at least 2 characters.</p>
-			{:else if query.isPending}
+		{#if (canSearchDirectory || canSearchRecords) && !searchReady(q)}
+			<p class="caption text-muted-foreground p-4">Type at least 2 characters.</p>
+		{/if}
+		{#if canSearchRecords}
+			<RecordResults {q} onSelect={() => onOpenChange(false)} />
+		{:else if canSearchDirectory && searchReady(q)}
+			{#if query.isPending}
 				<p class="caption text-muted-foreground p-4">Searching…</p>
 			{:else if query.isError}
 				<!-- a search that did not run found nothing out: saying "No matches" would be an answer nobody gave -->
@@ -151,7 +168,7 @@
 					</Command.Group>
 				{/if}
 			{/if}
-		{:else if pages.length === 0}
+		{:else if !canSearchDirectory && pages.length === 0}
 			<Command.Empty>No matches.</Command.Empty>
 		{/if}
 	</Command.List>
