@@ -49,6 +49,7 @@ import {
 	CatalogueLeadDetailDto,
 	ContactDetailDto,
 	ContactUploadDto,
+	DiscountRuleDto,
 	EntitlementDto,
 	TierDto,
 	UnverifiedContactDto
@@ -3128,8 +3129,11 @@ function defineRoutes() {
 
 			test('supply tiers', async ({ page }) => {
 				await staff(page, ['platform.marketplace_catalogue.manage']);
-				await registerMocks([get('platform/catalogue/tiers', tiers)]);
-				await scan(page, '/supply/tiers', 'Applies to leads published from now on.');
+				await registerMocks([
+					get('platform/catalogue/tiers', tiers),
+					get('platform/catalogue/discount-rules', fake(DiscountRuleDto))
+				]);
+				await scan(page, '/supply/tiers', 'Edit discount');
 			});
 
 			test('supply upload — the file step', async ({ page }) => {

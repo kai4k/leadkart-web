@@ -78,3 +78,5 @@ export { StaffReasonRequest } from './schema/StaffReasonRequest';
 export { ReverifyRequest } from './schema/ReverifyRequest';
 export { TierDto } from './schema/TierDto';
 export { SetTierRequest } from './schema/SetTierRequest';
+export { DiscountRuleDto } from './schema/DiscountRuleDto';
+export { SetDiscountRuleRequest } from './schema/SetDiscountRuleRequest';

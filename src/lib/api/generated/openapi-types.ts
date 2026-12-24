@@ -14850,6 +14850,98 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/platform/catalogue/discount-rules': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read the volume discount rule (staff)
+		 * @description Requires `platform.marketplace_catalogue.manage`. The discount off a lead's price for each company that already holds it, and
+		 *     the most that discount reaches, in basis points.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description OK */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['DiscountRuleDto'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		/**
+		 * Set the volume discount rule (staff)
+		 * @description Requires `platform.marketplace_catalogue.manage`. A lead's price follows the rule from its next purchase or listing change.
+		 *     422 `validation_failed` with `errors{<field>: [<rule>]}` for `per_share_bps` and `cap_bps` (`out_of_range`, 0 to 5000) and `reason`.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SetDiscountRuleRequest'];
+				};
+			};
+			responses: {
+				/** @description OK */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['DiscountRuleDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				422: components['responses']['ValidationError'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/inventory/products': {
 		parameters: {
 			query?: never;
@@ -55413,6 +55505,19 @@ export interface components {
 			default_sale_limit: number;
 			/** Format: int64 */
 			base_price_paisa: number;
+			reason: string;
+		};
+		DiscountRuleDto: {
+			per_share_bps: number;
+			cap_bps: number;
+			/** Format: date-time */
+			updated_at: string;
+			/** Format: uuid */
+			updated_by: string | null;
+		};
+		SetDiscountRuleRequest: {
+			per_share_bps: number;
+			cap_bps: number;
 			reason: string;
 		};
 		ListEntitlementsResponse: {

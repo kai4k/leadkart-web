@@ -932,6 +932,7 @@
 		"invalidCharacters": "Remove line breaks, tabs and invisible characters.",
 		"errors": {
 			"consentRequired": "The buyer must say yes before you can verify.",
+			"discountRange": "Enter a percentage from 0 to 50.",
 			"endAfterStart": "The end must be after the start.",
 			"reasonRequired": "Reason is required.",
 			"chequeNumber": "The cheque number is 6 digits.",
@@ -1518,6 +1519,7 @@
 			"post:/platform/catalogue/leads/{}/relist": "Relisted a catalogue lead",
 			"post:/platform/catalogue/leads/{}/reverifications": "Re-verified a catalogue lead",
 			"put:/platform/catalogue/tiers/{}": "Edited a catalogue tier",
+			"put:/platform/catalogue/discount-rules": "Changed the lead discount rule",
 			"post:/marketplace/purchases": "Bought a marketplace lead",
 			"post:/marketplace/checkouts": "Checked out a marketplace cart",
 			"post:/marketplace/purchases/{}/retry": "Tried a marketplace purchase again",
