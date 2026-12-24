@@ -607,6 +607,20 @@ describe('a batch an import left incomplete: filled once (PATCH /inventory/batch
 		});
 	});
 
+	it('asks for the purchase price only when the batch misses it, not when the caller may not see it', () => {
+		const hidden = batchSchema.parse(
+			batch({ purchase_price_paise: undefined, missing_fields: [] })
+		);
+		expect(batchAsks(hidden).purchase_price).toBe(false);
+		const missing = batchSchema.parse(
+			batch({
+				purchase_price_paise: undefined,
+				missing_fields: [{ field: 'purchase_price', blocks: [] }]
+			})
+		);
+		expect(batchAsks(missing).purchase_price).toBe(true);
+	});
+
 	it('sends what was filled in, as Go fields; a blank one is not sent', () => {
 		const values = fillBatchFormSchema.parse({
 			expiry_month: '09/2027',

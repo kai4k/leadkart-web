@@ -11039,6 +11039,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 (&#x60;FillBatchRequest&#x60;), the batch number included: fill-only, a value is never changed or cleared.
 Once the batch has its number and an expiry it may be reserved and sold (and, with an MRP, FEFO
 offers it).
+Without &#x60;purchase.bills.read&#x60;, sending &#x60;purchase_price_paise&#x60; for a batch that already has one is
+&#x60;field_already_set&#x60; even when equal.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -11897,7 +11899,8 @@ inactive ones and &#x60;?status&#x3D;all&#x60; for both (products are never dele
 (no &#x60;cursor&#x60;) also carries &#x60;status_counts&#x60;.
 On the shared list grammar (ADR 0089): &#x60;sort&#x60; (default &#x60;created:desc&#x60;, newest first), then id. The
 other orders are &#x60;name:asc&#x60; (case and outer spaces ignored), &#x60;on_hand:desc&#x60;, &#x60;on_hand:asc&#x60;,
-&#x60;nearest_expiry:asc&#x60; (medicines with nothing to expire last) and &#x60;stock_value:desc&#x60;. The stock orders
+&#x60;nearest_expiry:asc&#x60; (medicines with nothing to expire last) and &#x60;stock_value:desc&#x60;. &#x60;stock_value:desc&#x60; orders by
+what the company paid, so it also needs &#x60;purchase.bills.read&#x60; (403 &#x60;forbidden&#x60; without it). The stock orders
 read a projection of the batches that follows a stock change by a moment; the figures on each row are
 live. A read that spends the list scan budget before the page fills answers a short page with
 &#x60;has_more&#x60; and a &#x60;next_cursor&#x60;. The

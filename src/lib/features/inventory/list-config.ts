@@ -3,6 +3,7 @@
  * are Go's, said back to it as query parameters; Go narrows no view of this list, so every stock view offers them all.
  */
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
+import { P, session } from '#lib/features/auth/index.ts';
 import type { RegisterColumn } from '#lib/components/data/register.ts';
 import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { formatDate } from '#lib/utils/format.ts';
@@ -20,6 +21,12 @@ const SORT: ListSortSpec = {
 		{ value: 'stock_value:desc', label: 'Stock value high to low' }
 	]
 };
+
+/** Stock value is quantity times purchase price: Go refuses the order without `purchase.bills.read`. */
+const sortFor = (): ListSortSpec =>
+	session.canAny(P.purchaseBillsRead)
+		? SORT
+		: { options: SORT.options.filter((o) => o.value !== 'stock_value:desc') };
 
 const URL_FILTERS: UrlFiltersSchema<ProductUrlFilters> = {
 	category: { type: 'string[]', label: 'Category' },
@@ -73,6 +80,6 @@ export const MEDICINES_LIST: ListConfig<ProductUrlFilters, Record<never, never>,
 			'expiring_within_days'
 		]
 	},
-	sort: SORT,
+	sort: sortFor,
 	register: REGISTER
 };
