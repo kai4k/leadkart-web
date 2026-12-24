@@ -396,6 +396,13 @@ const receiptDto = fakeReceipt({
 	cancel: { order_choices: [] }
 } as never);
 const customerReads = [
+	// the receipt's share sheet pre-fills the customer's phone
+	{
+		method: 'GET' as const,
+		path: `/api/v1/crm/leads/${LEAD}`,
+		status: 200,
+		body: fakeLead({ id: LEAD })
+	},
 	{ method: 'GET' as const, path: `${O}/receipts`, status: 200, body: receiptsOf(receiptRow) },
 	{ method: 'GET' as const, path: `${O}/receipts/${RECEIPT}`, status: 200, body: receiptDto },
 	{ method: 'GET' as const, path: `${O}/credit-applications`, status: 200, body: listOf() }

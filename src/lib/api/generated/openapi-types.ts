@@ -50335,7 +50335,15 @@ export interface paths {
 				};
 				path: {
 					/** @description The document kind */
-					kindId: 'purchase-order' | 'debit-note' | 'job-work-challan' | 'deposit-slip';
+					kindId:
+						| 'purchase-order'
+						| 'debit-note'
+						| 'job-work-challan'
+						| 'deposit-slip'
+						| 'invoice'
+						| 'credit-note'
+						| 'receipt'
+						| 'packing-slip';
 					sourceId: string;
 				};
 				cookie?: never;
@@ -50537,7 +50545,15 @@ export interface paths {
 					'X-Tenant-Id'?: components['parameters']['XTenantId'];
 				};
 				path: {
-					kindId: 'purchase-order' | 'debit-note' | 'job-work-challan' | 'deposit-slip';
+					kindId:
+						| 'purchase-order'
+						| 'debit-note'
+						| 'job-work-challan'
+						| 'deposit-slip'
+						| 'invoice'
+						| 'credit-note'
+						| 'receipt'
+						| 'packing-slip';
 					sourceId: string;
 				};
 				cookie?: never;
@@ -50658,7 +50674,15 @@ export interface paths {
 					'X-Command-Id'?: components['parameters']['XCommandId'];
 				};
 				path: {
-					kindId: 'purchase-order' | 'debit-note' | 'job-work-challan' | 'deposit-slip';
+					kindId:
+						| 'purchase-order'
+						| 'debit-note'
+						| 'job-work-challan'
+						| 'deposit-slip'
+						| 'invoice'
+						| 'credit-note'
+						| 'receipt'
+						| 'packing-slip';
 					sourceId: string;
 				};
 				cookie?: never;
@@ -50835,7 +50859,15 @@ export interface paths {
 					'X-Command-Id'?: components['parameters']['XCommandId'];
 				};
 				path: {
-					kindId: 'purchase-order' | 'debit-note' | 'job-work-challan' | 'deposit-slip';
+					kindId:
+						| 'purchase-order'
+						| 'debit-note'
+						| 'job-work-challan'
+						| 'deposit-slip'
+						| 'invoice'
+						| 'credit-note'
+						| 'receipt'
+						| 'packing-slip';
 					sourceId: string;
 					linkId: string;
 				};

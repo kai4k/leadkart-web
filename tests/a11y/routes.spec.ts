@@ -2366,6 +2366,12 @@ function defineRoutes() {
 				{ method: 'GET', path: `/api/v1/orders/receipts/${row.id}`, status: 200, body: receipt },
 				{
 					method: 'GET',
+					path: `/api/v1/crm/leads/${receipt.customer_lead_id}`,
+					status: 200,
+					body: fakeLead({ id: receipt.customer_lead_id })
+				},
+				{
+					method: 'GET',
 					path: '/api/v1/orders/credit-applications',
 					status: 200,
 					body: { items: [], has_more: false }
@@ -2479,6 +2485,12 @@ function defineRoutes() {
 					path: `/api/v1/dispatch/consignment-notes/${NOTE.id}`,
 					status: 200,
 					body: NOTE
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${NOTE.order_id}`,
+					status: 200,
+					body: fakeOrder({ id: NOTE.order_id })
 				}
 			]);
 			await page.goto(`/dispatch/${NOTE.id}`);

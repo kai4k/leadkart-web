@@ -3,6 +3,7 @@ import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	fakeLead,
 	fakeCancellation,
 	fakeEffectDismissal,
 	fakeHeldMoney,
@@ -107,6 +108,13 @@ const orderReads = (o: unknown) => [
 	}
 ];
 const receiptReads = (r: unknown) => [
+	// the share sheet pre-fills the customer's phone
+	{
+		method: 'GET' as const,
+		path: `/api/v1/crm/leads/${(r as { customer_lead_id: string }).customer_lead_id}`,
+		status: 200,
+		body: fakeLead({ id: (r as { customer_lead_id: string }).customer_lead_id })
+	},
 	{
 		method: 'GET' as const,
 		path: `${O}/receipts`,

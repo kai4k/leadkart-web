@@ -3,7 +3,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { SCREEN_SAMPLES } from './helpers/screens';
-import { fakeConsignmentNote, type Overrides } from '../support/fake/playwright';
+import { fakeConsignmentNote, fakeOrder, type Overrides } from '../support/fake/playwright';
 import type { ConsignmentNoteDto } from '../../src/lib/api/generated/openapi-zod';
 
 /**
@@ -39,11 +39,20 @@ const note = (over: Overrides<typeof ConsignmentNoteDto> = {}) =>
 
 const MANAGE = ['dispatch.consignment_notes.read', 'dispatch.consignment_notes.manage'];
 
+// an invoiced order: the note's pane offers its packing slip
+const invoicedOrder = {
+	method: 'GET' as const,
+	path: `/api/v1/orders/orders/${ORDER_ID}`,
+	status: 200,
+	body: fakeOrder({ id: ORDER_ID, invoice_id: TENANT_ID })
+};
+
 /** The list (one note, or many for the fit test) and the open note. */
 async function serve(open: Record<string, unknown> = note(), items: unknown[] = [open]) {
 	await registerMocks([
 		{ method: 'GET', path: LIST, status: 200, body: { items, has_more: false } },
-		{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: open }
+		{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: open },
+		invoicedOrder
 	]);
 }
 
@@ -154,6 +163,7 @@ test.describe('Dispatch', () => {
 		});
 		await registerMocks([
 			{ method: 'GET', path: LIST, status: 200, body: { items: [note()], has_more: false } },
+			invoicedOrder,
 			// the note as GET returns it: pending on the first read, then what the saga settled it to
 			{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: settled },
 			{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: note(), times: 1 },
@@ -172,7 +182,7 @@ test.describe('Dispatch', () => {
 		await expect(detail.getByText('Dispatching').first()).toBeVisible();
 		await expect(page.getByTestId('dispatch-progress')).toBeVisible();
 		// no footer step while Go settles it
-		await expect(footer(page)).toHaveCount(0);
+		await expect(footer(page).getByRole('button', { name: /^(Mark|Try) / })).toHaveCount(0);
 		// the open note is read again until it settles
 		await expect(page.getByTestId('dispatch-progress')).toHaveCount(0, { timeout: 15_000 });
 		await expect(detail.getByText('Dispatched').first()).toBeVisible();
@@ -248,6 +258,8 @@ test.describe('Dispatch', () => {
 		await page.goto(`/dispatch/all/${NOTE_ID}`);
 		await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
 		await expect(page.getByRole('button', { name: /^Mark / })).toHaveCount(0);
+		// the packing slip is a read: it stays
+		await expect(page.getByTestId('document-actions')).toBeVisible();
 	});
 });
 
