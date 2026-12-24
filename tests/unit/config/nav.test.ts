@@ -54,6 +54,8 @@ const OWN_ALL_TENANT_PAGES = [
 	'/marketplace',
 	'/settings/tenant',
 	'/settings/users',
+	'/team/holidays',
+	'/team/settings',
 	'/settings/roles',
 	'/leads',
 	// each app's Import inbox (the workbook importer's held rows), by its import permission
@@ -185,6 +187,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/operator/audit',
 				'/settings/tenant',
 				'/settings/users',
+				'/team/holidays',
+				'/team/settings',
 				'/settings/roles',
 				'/leads',
 				'/leads/import-inbox',

@@ -60,6 +60,15 @@ export const P = {
 	identityUsersUpdatePermissions: 'identity.users.update_permissions',
 	identityUsersEmploymentManage: 'identity.users.employment.manage',
 
+	// People: workdays and attendance.
+	peopleAttendanceRecord: 'people.attendance.record',
+	peopleAttendanceReadTeam: 'people.attendance.read_team',
+	peopleAttendanceReadAll: 'people.attendance.read_all',
+	peopleAttendanceManage: 'people.attendance.manage',
+	peopleAttendanceManageAll: 'people.attendance.manage_all',
+	peopleAttendanceExport: 'people.attendance.export',
+	peopleConfigure: 'people.configure',
+
 	// Roles.
 	identityRolesView: 'identity.roles.view',
 	identityRolesCreate: 'identity.roles.create',
