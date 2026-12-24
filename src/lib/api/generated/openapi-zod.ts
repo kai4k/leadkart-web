@@ -16964,7 +16964,8 @@ scope that sees no lead is an empty page) who owes something on an open invoice 
 set (terms, limit or hold), or who holds credit to apply (a receipt on account, an opening credit, an
 overpaid invoice). Ordered longest overdue first: by the oldest open due date, then the
 customers who owe nothing, then by lead id (keyset; pass &#x60;next_cursor&#x60; back as &#x60;cursor&#x60;).
-That is the one &#x60;sort&#x60; (ADR 0089), &#x60;oldest_due:asc&#x60;, and the answer names it.
+That is &#x60;sort&#x3D;oldest_due:asc&#x60; (the default, ADR 0089); &#x60;sort&#x3D;outstanding:desc&#x60; orders by the net
+&#x60;outstanding_paise&#x60;, largest first, then lead id. The answer names the sort.
 
 Filters (all optional): &#x60;owner&#x60; (member ids, repeatable) and &#x60;team&#x60; narrow to those members&#x27;
 customers inside the caller&#x27;s scope; &#x60;hold&#x60; is the stored hold (&#x60;auto&#x60;, &#x60;on&#x60; or &#x60;off&#x60;);
@@ -26990,7 +26991,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/bills',
 		alias: 'getApiv1purchasebills',
-		description: `Newest first (keyset). &#x60;status&#x60; narrows to &#x60;live&#x60; or &#x60;cancelled&#x60; bills (400 &#x60;invalid_filter&#x60; otherwise). Gate &#x60;purchase.bills.read&#x60;. &#x60;q&#x60; is a bill number (&#x60;PB-0012&#x60;) or the start of the supplier&#x27;s name.`,
+		description: `Newest first (keyset). &#x60;status&#x60; narrows to &#x60;live&#x60; or &#x60;cancelled&#x60; bills (400 &#x60;invalid_filter&#x60; otherwise). Gate &#x60;purchase.bills.read&#x60;. &#x60;q&#x60; is a bill number (&#x60;PB-0012&#x60;), the start of the supplier&#x27;s invoice number, or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -27007,6 +27008,16 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'supplier_id',
 				type: 'Query',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'bill_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'bill_to',
+				type: 'Query',
+				schema: z.string().optional()
 			},
 			{
 				name: 'cursor',
@@ -28184,7 +28195,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/goods-receipts',
 		alias: 'getApiv1purchasegoodsReceipts',
-		description: `Newest first (keyset). &#x60;to_bill&#x3D;true&#x60; lists the receipts a bill has not fully taken. &#x60;status&#x60; narrows to one status (400 &#x60;invalid_filter&#x60; otherwise); with &#x60;to_bill&#x3D;true&#x60; any status but &#x60;received&#x60; is an empty page. Gate &#x60;purchase.orders.read&#x60;. &#x60;q&#x60; is a receipt number (&#x60;GRN-0012&#x60;) or the start of the supplier&#x27;s name.`,
+		description: `Newest first (keyset). &#x60;to_bill&#x3D;true&#x60; lists the receipts a bill has not fully taken. &#x60;status&#x60; narrows to one status (400 &#x60;invalid_filter&#x60; otherwise); with &#x60;to_bill&#x3D;true&#x60; any status but &#x60;received&#x60; is an empty page. Gate &#x60;purchase.orders.read&#x60;. &#x60;q&#x60; is a receipt number (&#x60;GRN-0012&#x60;), the start of the supplier&#x27;s invoice or challan number, or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -28206,6 +28217,16 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'supplier_id',
 				type: 'Query',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
 			},
 			{
 				name: 'cursor',
@@ -30463,6 +30484,16 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'supplier_id',
 				type: 'Query',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
 			},
 			{
 				name: 'cursor',

@@ -25,6 +25,7 @@ import { slabFromText } from '#lib/utils/gst-slabs.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import {
 	returnTakesStock,
 	SUPPLIER_KINDS,
@@ -274,7 +275,9 @@ type FilterDef =
 			options: readonly { value: string; label: string }[];
 	  }
 	| { key: string; label: string; kind: 'flag' }
-	| { key: string; label: string; kind: 'supplier' };
+	| { key: string; label: string; kind: 'supplier' }
+	/** a day range, sent as `{key}_from` and `{key}_to` */
+	| { key: string; label: string; kind: 'days' };
 
 const ACTIVE_OPTIONS = [
 	{ value: 'active', label: 'Active' },
@@ -303,7 +306,8 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 				{ value: 'cancelled', label: 'Cancelled' }
 			]
 		},
-		supplierFilter
+		supplierFilter,
+		{ key: 'date', label: 'Raised', kind: 'days' }
 	],
 	receipts: [
 		{ key: 'to_bill', label: 'Waiting to be billed', kind: 'flag' },
@@ -317,7 +321,8 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 				{ value: 'failed', label: 'Failed' }
 			]
 		},
-		supplierFilter
+		supplierFilter,
+		{ key: 'date', label: 'Received', kind: 'days' }
 	],
 	bills: [
 		{
@@ -329,7 +334,8 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 				{ value: 'cancelled', label: 'Cancelled' }
 			]
 		},
-		supplierFilter
+		supplierFilter,
+		{ key: 'bill', label: 'Bill date', kind: 'days' }
 	],
 	payables: [
 		{
@@ -386,6 +392,8 @@ export function filterFields(
 ): FilterBarField[] {
 	return SECTION_FILTERS[section].map((d): FilterBarField => {
 		if (d.kind === 'flag') return { key: d.key, label: d.label, type: 'boolean' };
+		if (d.kind === 'days')
+			return { key: d.key, label: d.label, type: 'date-range', presets: DAY_PRESETS };
 		if (d.kind === 'supplier')
 			return {
 				key: d.key,
@@ -398,14 +406,14 @@ export function filterFields(
 }
 
 /**
- * The lists Go searches by text (`q`): a document number of the list's kind (`PO-0012`, `12`) or the start of the
- * supplier's name. What is typed is the page's, never the URL's (a name is not an address); the other lists (payables,
+ * The lists Go searches by text (`q`): a document number of the list's kind (`PO-0012`, `12`), the supplier's
+ * invoice number on bills and goods received, or the start of the supplier's name. What is typed is the page's, never the URL's (a name is not an address); the other lists (payables,
  * packing material, reorder) have no search.
  */
 export const SECTION_SEARCH: Readonly<Partial<Record<PurchaseSection, { label: string }>>> = {
 	orders: { label: 'Search by order number or supplier' },
-	receipts: { label: 'Search by receipt number or supplier' },
-	bills: { label: 'Search by bill number or supplier' },
+	receipts: { label: 'Search by receipt number, supplier invoice or supplier' },
+	bills: { label: 'Search by bill number, supplier invoice or supplier' },
 	returns: { label: 'Search by return number or supplier' },
 	payments: { label: 'Search by payment number, reference or supplier' },
 	suppliers: { label: 'Search by supplier name' },
@@ -423,12 +431,23 @@ export const searchToQuery = (
 export const supplierFilterKeys = (section: PurchaseSection): string[] =>
 	SECTION_FILTERS[section].filter((d) => d.kind === 'supplier').map((d) => d.key);
 
+/** The URL keys a section's filters write, each with its chip's label: a day range writes two. */
+export const filterUrlKeys = (section: PurchaseSection): { key: string; label: string }[] =>
+	SECTION_FILTERS[section].flatMap((d) =>
+		d.kind === 'days'
+			? [
+					{ key: `${d.key}_from`, label: `${d.label} from` },
+					{ key: `${d.key}_to`, label: `${d.label} to` }
+				]
+			: [{ key: d.key, label: d.label }]
+	);
+
 /** The filters of a section, as the query Go takes (a flag is `true`, an absent one is not sent). */
 export const filtersToQuery = (
 	section: PurchaseSection,
 	f: Record<string, string | undefined>
 ): Record<string, string | undefined> =>
-	Object.fromEntries(SECTION_FILTERS[section].map((d) => [d.key, f[d.key] || undefined]));
+	Object.fromEntries(filterUrlKeys(section).map(({ key }) => [key, f[key] || undefined]));
 
 // ── States ──────────────────────────────────────────────────────────
 

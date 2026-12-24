@@ -87,7 +87,7 @@ export interface ListCustomerAccountsParams {
 	customer?: string;
 	phone?: string;
 	gstin?: string;
-	sort?: 'oldest_due:asc';
+	sort?: 'oldest_due:asc' | 'outstanding:desc';
 }
 export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 
