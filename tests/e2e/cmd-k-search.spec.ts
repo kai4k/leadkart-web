@@ -1,3 +1,5 @@
+import { RecordSearchResponse } from '../../src/lib/api/generated/openapi-zod';
+import { fake } from '../support/fake/playwright.ts';
 import { expect, test } from './helpers/test';
 import { registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
@@ -24,7 +26,7 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 		await expect(page.locator('button[aria-label="Search ⌘K"]')).toBeVisible();
 	});
 
-	test('palette is available to a tenant user: Pages only, no directory search', async ({
+	test('palette is available to a tenant user: pages and records, no directory search', async ({
 		page
 	}) => {
 		await signInAsTier(page, {
@@ -37,10 +39,16 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 			status: 200,
 			body: { requests: [], has_more: false, sort: 'created:asc' }
 		});
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/search/records',
+			status: 200,
+			body: fake(RecordSearchResponse, { groups: [], has_partial: false })
+		});
 		await page.goto('/home');
 		await page.locator('button[aria-label="Search ⌘K"]').click();
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.getByPlaceholder('Search pages…')).toBeVisible();
+		await expect(dialog.getByPlaceholder('Search pages and records…')).toBeVisible();
 		await expect(dialog.getByRole('option', { name: 'Leads' })).toBeVisible();
 		await expect(dialog.getByRole('option', { name: 'Tenants' })).toHaveCount(0);
 		await dialog.getByRole('combobox', { name: 'Search' }).fill('appr');

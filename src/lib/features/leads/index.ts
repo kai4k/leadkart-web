@@ -5,3 +5,4 @@
  * Everything else is imported by its path.
  */
 export { createLeadPicker } from './lead-picker.svelte.ts';
+export { leadSearchParams } from './search.ts';

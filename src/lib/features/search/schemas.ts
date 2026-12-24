@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import {
+	RecordSearchResponse as RecordSearchResponseContract,
 	SearchPersonHit as SearchPersonHitContract,
 	SearchResponse as SearchResponseContract,
 	SearchTenantHit as SearchTenantHitContract
@@ -18,3 +19,8 @@ export const searchResponseSchema = SearchResponseContract.extend({
 export type SearchPersonHit = z.output<typeof searchPersonHitSchema>;
 export type SearchTenantHit = z.output<typeof searchTenantHitSchema>;
 export type SearchResponse = z.output<typeof searchResponseSchema>;
+
+// GET /v1/search/records, the company's record search.
+export const recordSearchResponseSchema = RecordSearchResponseContract;
+export type RecordSearchResponse = z.output<typeof recordSearchResponseSchema>;
+export type RecordSearchHit = RecordSearchResponse['groups'][number]['hits'][number];

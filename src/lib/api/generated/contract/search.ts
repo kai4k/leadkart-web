@@ -9,3 +9,6 @@ export { ErrorResponse } from './schema/ErrorResponse';
 export { SearchPersonHit } from './schema/SearchPersonHit';
 export { SearchTenantHit } from './schema/SearchTenantHit';
 export { SearchResponse } from './schema/SearchResponse';
+export { RecordSearchHit } from './schema/RecordSearchHit';
+export { RecordSearchGroup } from './schema/RecordSearchGroup';
+export { RecordSearchResponse } from './schema/RecordSearchResponse';

@@ -23,3 +23,17 @@ export function omniSearchQuery(getQuery: () => string) {
 		};
 	});
 }
+
+/** The record search: asked with the text Go takes (`serverSearchText`), never with a shorter one. */
+export function recordSearchQuery(getText: () => string | undefined) {
+	return createQuery(() => {
+		const text = getText();
+		return {
+			queryKey: ['search', 'records', text],
+			queryFn: ({ signal }) => api.searchRecords(text ?? '', signal),
+			enabled: text !== undefined,
+			placeholderData: keepPreviousData,
+			staleTime: 30_000
+		};
+	});
+}
