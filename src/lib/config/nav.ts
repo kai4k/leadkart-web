@@ -351,6 +351,14 @@ export const NAV_ROUTES = {
 		access: anyOf(P.ordersQuotationsRead),
 		hidden: true
 	},
+	// Go: GET /orders/invoices and GET /orders/invoices/{id} need orders.invoices.read.
+	invoices: {
+		href: '/invoices',
+		label: 'Invoices',
+		section: 'crm',
+		context: 'both',
+		access: anyOf(P.ordersInvoicesRead)
+	},
 	// Go: GET /orders/receivables and GET /orders/cheques need orders.payments.read; the orders scope tiers narrow
 	// WHICH rows (ADR 0075). The page is the Due list: cheques are another section of the same app.
 	payments: {
@@ -783,7 +791,7 @@ export const APPS: readonly App[] = [
 		key: 'orders',
 		label: 'Orders',
 		context: 'both',
-		routes: ['orders', 'quotations'],
+		routes: ['orders', 'quotations', 'invoices'],
 		phonePriority: 80,
 		create: [
 			{

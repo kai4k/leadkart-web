@@ -571,6 +571,7 @@
 			"scope": "Tenant context",
 			"roleNew": "New role",
 			"quotations": "Quotations",
+			"invoices": "Invoices",
 			"reportsTargets": "Targets",
 			"reportsTargetsSet": "Set targets",
 			"payments": "Payments",
