@@ -100,6 +100,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		readers: [
 			'src/lib/features/credit/**',
 			'src/lib/features/orders/**',
+			'src/lib/features/payments/**',
 			'src/lib/features/purchase/**',
 			'src/lib/features/targets/**',
 			DEV
@@ -113,6 +114,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'form/TypeaheadField.svelte',
 		readers: [
 			'src/lib/features/orders/**',
+			'src/lib/features/payments/**',
 			'src/lib/features/purchase/**',
 			'src/lib/features/schemes/**',
 			DEV

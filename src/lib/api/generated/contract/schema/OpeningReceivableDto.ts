@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { CreditNoteDto } from './CreditNoteDto';
 import { MissingFieldGap } from './MissingFieldGap';
 
 export const OpeningReceivableDto = /*#__PURE__*/ z
@@ -35,6 +36,7 @@ export const OpeningReceivableDto = /*#__PURE__*/ z
 		bucket: /*#__PURE__*/ z.enum(['not_due', '1-30', '31-60', '61-90', '90+']).optional(),
 		import_id: /*#__PURE__*/ z.string().uuid(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap)
+		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap),
+		credit_notes: /*#__PURE__*/ z.array(CreditNoteDto)
 	})
 	.passthrough();

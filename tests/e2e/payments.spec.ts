@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { SCREEN_SAMPLES } from './helpers/screens';
+import { STOCK_READ, stockBatch, stockId, stockProduct } from './helpers/stock-fixtures';
 import {
 	fake,
 	fakeCheque,
@@ -20,6 +21,7 @@ import {
 	type ChequeDto,
 	type ReceivableDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
+import { MintCreditNoteResponse } from '../../src/lib/api/generated/contract/orders';
 
 /**
  * Payments (/payments/{due|to-deposit|post-dated|in-clearing|bounced|cleared}/{id?}): what customers owe, with the due
@@ -236,6 +238,8 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		number: 'OB-12',
 		status: 'overdue',
 		outstanding_paise: 50_000,
+		kind: 'bill',
+		credit_notes: [],
 		payments: []
 	});
 	const serveOpening = () =>
@@ -272,6 +276,68 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 			.click();
 		await expect(page).toHaveURL(new RegExp(`/payments/due/opening/${OPENING}$`));
 		await expect(page.getByTestId('opening-detail')).toContainText('OB-12');
+	});
+
+	test('"Record a return" sends the batch, the packs and their value in paise', async ({
+		page
+	}) => {
+		await serveOpening();
+		const at = `/api/v1/orders/opening-receivables/${OPENING}`;
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/inventory/products',
+				status: 200,
+				body: { items: [stockProduct(1)], has_more: false, sort: 'name:asc' }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/inventory/products/${stockId(1)}/batches`,
+				status: 200,
+				body: {
+					items: [stockBatch(11, 1, { batch_number: 'AB12' })],
+					has_more: false,
+					sort: 'expiry:asc'
+				}
+			},
+			{
+				method: 'POST',
+				path: `${at}/credit-notes`,
+				status: 201,
+				body: fake(MintCreditNoteResponse, { credit_note_id: U(90) })
+			}
+		]);
+		await open(page, `/payments/due/opening/${OPENING}`, [
+			...WRITE,
+			'orders.orders.manage',
+			...STOCK_READ
+		]);
+		await page.getByRole('button', { name: 'Record a return' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Return against bill OB-12' });
+		await sheet.getByRole('combobox', { name: 'Medicine returned' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
+		await page.getByRole('option', { name: /Paracip/ }).click();
+		await sheet.getByLabel(/^Batch of/).selectOption(stockId(11));
+		await sheet.getByLabel('Packs returned').fill('3');
+		await sheet.getByLabel('Value of one pack, before GST').fill('12.50');
+		await sheet.getByLabel('Reason').fill('Unsold');
+		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
+		await expect(sheet).toBeHidden();
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path.endsWith('/credit-notes')
+		);
+		expect(JSON.parse(sent!.body)).toEqual({
+			reason: 'Unsold',
+			lines: [
+				{
+					product_id: stockId(1),
+					batch_id: stockId(11),
+					qty: 3,
+					condition: 'saleable',
+					unit_taxable_paise: 1250
+				}
+			]
+		});
 	});
 });
 

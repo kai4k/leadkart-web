@@ -21,7 +21,7 @@
 		loadRecordReceiptSheet
 	} from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
-	import { formatDate } from '#lib/utils/format.ts';
+	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { fillOpeningBillNumberMutation, openingReceivableQuery } from '../queries';
 	import { dueDistance, openingFacts, openingStatusView } from '../view-models';
 
@@ -33,6 +33,8 @@
 	const canFill = $derived(session.canAny(P.ordersCustomersImport));
 	const fill = fillOpeningBillNumberMutation();
 	let paying = $state(false);
+	const canReturn = $derived(session.canAny(P.ordersOrdersManage));
+	const returning = createDialogState();
 	const apply = createDialogState();
 	const canReadPayments = $derived(session.canAny(P.ordersPaymentsRead));
 </script>
@@ -50,9 +52,11 @@
 		{@const isCredit = r.kind === 'on_account' || r.open_paise < 0}
 		{@const credit = isCredit && r.outstanding_paise < 0 ? -r.outstanding_paise : 0}
 		{@const canApply = canRecord && credit > 0}
+		<!-- goods come back against a numbered bill only (Go refuses the rest) -->
+		{@const returnable = canReturn && r.kind === 'bill' && r.number !== ''}
 		<DetailPane
 			testId="opening-detail"
-			footer={(canRecord && owed) || canApply ? openingFooter : undefined}
+			footer={(canRecord && owed) || canApply || returnable ? openingFooter : undefined}
 		>
 			{#snippet title()}{r.customer_name || 'Customer'}{/snippet}
 			{#snippet meta()}<p>{openingLine(r, 'received')}</p>{/snippet}
@@ -90,6 +94,18 @@
 					: []}
 			/>
 
+			{#if r.credit_notes.length > 0}
+				<section class="stack stack-tight" data-testid="opening-credit-notes">
+					<h3 class="h6">Credit notes</h3>
+					<DescriptionList
+						items={r.credit_notes.map((n) => ({
+							label: n.number_display,
+							value: `${formatMoney(n.amount_paise)} · ${formatDate(n.issued_at)} · ${n.reason}`
+						}))}
+					/>
+				</section>
+			{/if}
+
 			{#if canReadPayments}
 				<LazyComponent
 					load={loadCreditApplications}
@@ -113,9 +129,12 @@
 		</DetailPane>
 
 		{#snippet openingFooter()}
-			{#if owed}
+			{#if returnable}
+				<Button variant="secondary" onclick={() => returning.show()}>Record a return</Button>
+			{/if}
+			{#if canRecord && owed}
 				<Button onclick={() => (paying = true)}>Record receipt</Button>
-			{:else}
+			{:else if canApply}
 				<Button onclick={() => apply.show()}>Apply credit</Button>
 			{/if}
 		{/snippet}
@@ -131,6 +150,20 @@
 					onOpenChange: apply.onOpenChange,
 					party: { id: r.customer_lead_id, name: r.customer_name },
 					source: { kind: 'opening', id: r.id, number: r.number, availablePaise: credit }
+				}}
+			/>
+		{/if}
+
+		{#if returnable}
+			<LazyComponent
+				load={() => import('./OpeningReturnSheet.svelte')}
+				when={returning.open}
+				onerror={() => (returning.open = false)}
+				props={{
+					id: r.id,
+					billNumber: r.number,
+					open: returning.open,
+					onOpenChange: returning.onOpenChange
 				}}
 			/>
 		{/if}

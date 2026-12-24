@@ -10,6 +10,7 @@ import { onField, onLines } from '#lib/api/on-field.ts';
 import {
 	creditLineChoices,
 	creditLineForm,
+	creditSentRow,
 	creditNoteFooter,
 	creditNoteRows,
 	lineTableFooter,
@@ -160,11 +161,23 @@ describe('the invoice HSN summary', () => {
 describe('a credit note by line and head (GOR-I6)', () => {
 	const items = [
 		fakeOrderLine(
-			{ sku: 'AMX-500', description: 'Amoxil 500', quantity: 10, unit_sale_paise: 12_500 },
+			{
+				sku: 'AMX-500',
+				description: 'Amoxil 500',
+				quantity: 10,
+				unit_sale_paise: 12_500,
+				batches: []
+			},
 			{ seed: 'credit-line-0' }
 		),
 		fakeOrderLine(
-			{ sku: 'PCM-650', description: 'Paracip 650', quantity: 4, unit_sale_paise: 5_000 },
+			{
+				sku: 'PCM-650',
+				description: 'Paracip 650',
+				quantity: 4,
+				unit_sale_paise: 5_000,
+				batches: []
+			},
 			{ seed: 'credit-line-1' }
 		)
 	];
@@ -177,7 +190,8 @@ describe('a credit note by line and head (GOR-I6)', () => {
 			taxable_value_paise: taxable,
 			cgst_paise: heads[0],
 			sgst_paise: heads[1],
-			igst_paise: heads[2]
+			igst_paise: heads[2],
+			returns: []
 		});
 
 	it('offers each invoice line with what it still stands for after the notes already issued', () => {
@@ -192,11 +206,47 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		expect(creditLineChoices(invoice, [full]).map((c) => c.value)).toEqual(['0']);
 	});
 
+	it('offers a return of each shipped batch, and sends one line with the value and the batches returned', () => {
+		const batch = {
+			batch_id: 'b1',
+			batch_number: 'AB12',
+			expiry_month: '2027-10',
+			mrp_paise: 15_000,
+			quantity: 6
+		};
+		const shipped = { items: [{ ...items[0]!, batches: [batch] }] };
+		const [value, back] = creditLineChoices(shipped, []);
+		expect([back!.value, back!.label, back!.qty]).toEqual([
+			'0:b1',
+			'Amoxil 500 · return batch AB12 (6 shipped)',
+			6
+		]);
+		const form = {
+			reason: 'Returned',
+			lines: [
+				{ ...creditLineForm(value!), value_rupees: 10 },
+				{ ...creditLineForm(back!), packs: 2, value_rupees: 250 },
+				{ ...creditLineForm(back!), packs: 1, condition: 'damaged' as const, value_rupees: 125 }
+			]
+		};
+		expect(toCreditNoteBody(form).lines).toEqual([
+			{
+				line: 0,
+				taxable_value_paise: 38_500,
+				returns: [
+					{ batch_id: 'b1', qty: 2, condition: 'saleable' },
+					{ batch_id: 'b1', qty: 1, condition: 'damaged' }
+				]
+			}
+		]);
+		expect(creditSentRow(form, 0)).toBe(0);
+	});
+
 	it('sends each picked line and its value in paise, never a rate, a head or an amount', () => {
 		const [first] = creditLineChoices(invoice, []);
 		const body = toCreditNoteBody({
 			reason: 'Two strips returned',
-			lines: [{ ...creditLineForm(first!), packs: 2, value_rupees: 250 }]
+			lines: [{ ...creditLineForm(first!), value_rupees: 250 }]
 		});
 		expect(body).toEqual({
 			reason: 'Two strips returned',

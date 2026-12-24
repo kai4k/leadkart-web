@@ -19,6 +19,7 @@ import {
 	listDepositSlipsResponseSchema,
 	listOrdersResponseSchema,
 	listReceivablesResponseSchema,
+	openingCreditNoteResponseSchema,
 	openingReceivableSchema,
 	receivableDetailSchema,
 	receivableSchema,
@@ -33,6 +34,7 @@ import {
 	type ListReceivablesParams,
 	type LogReminderBody,
 	type OpeningReceivable,
+	type OpeningReturnBody,
 	type OrderOfCustomer,
 	type ReceivableDetail,
 	type ReceivableDto,
@@ -87,6 +89,14 @@ export const fillOpeningReceivableBillNumber = (
 	req: FillOpeningBillNumberBody
 ): Promise<OpeningReceivable | null> =>
 	api.patchResource(`/v1/orders/opening-receivables/${seg(id)}`, req, openingReceivableSchema);
+
+/** Goods returned against an opening bill (PBI-20): a credit note that takes the packs back into Stock. */
+export const mintOpeningCreditNote = (id: string, req: OpeningReturnBody) =>
+	api.postResource(
+		`/v1/orders/opening-receivables/${seg(id)}/credit-notes`,
+		req,
+		openingCreditNoteResponseSchema
+	);
 
 /** Moves the CURRENT due date (the printed one never changes); answers the receivable, or null on a 204. */
 export const changeDueDate = (

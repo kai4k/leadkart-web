@@ -10,8 +10,8 @@ import { CreditNoteLineDto } from './CreditNoteLineDto';
 export const CreditNoteDto = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
-		order_id: /*#__PURE__*/ z.string().uuid(),
-		invoice_id: /*#__PURE__*/ z.string().uuid(),
+		order_id: /*#__PURE__*/ z.string().uuid().optional(),
+		invoice_id: /*#__PURE__*/ z.string().uuid().optional(),
 		number_display: /*#__PURE__*/ z.string(),
 		kind: /*#__PURE__*/ z.enum(['credit_note', 'cancellation_note']),
 		reason: /*#__PURE__*/ z.string(),

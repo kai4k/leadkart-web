@@ -348,6 +348,11 @@ import { ReceivableDto } from './contract/schema/ReceivableDto';
 import { ListReceivablesResponse } from './contract/schema/ListReceivablesResponse';
 import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
 import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
+import { MintOpeningCreditNoteRequest } from './contract/schema/MintOpeningCreditNoteRequest';
+import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
+import { CreditNoteReturnDto } from './contract/schema/CreditNoteReturnDto';
+import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
+import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
 import { FillOpeningBillNumberRequest } from './contract/schema/FillOpeningBillNumberRequest';
 import { sort__16 } from './contract/schema/sort__16';
@@ -355,8 +360,6 @@ import { InvoiceRowDto } from './contract/schema/InvoiceRowDto';
 import { ListInvoicesResponse } from './contract/schema/ListInvoicesResponse';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
-import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
-import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { CreditNoteDetailDto } from './contract/schema/CreditNoteDetailDto';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
@@ -446,7 +449,6 @@ import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
 import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
 import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
 import { MintCreditNoteRequest } from './contract/schema/MintCreditNoteRequest';
-import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
 import { SalesTargetProduct } from './contract/schema/SalesTargetProduct';
 import { SalesTargetNode } from './contract/schema/SalesTargetNode';
 import { SalesTargetsResponse } from './contract/schema/SalesTargetsResponse';
@@ -960,6 +962,11 @@ export {
 	ListReceivablesResponse,
 	PaymentReminderDto,
 	ReceivableDetailDto,
+	MintOpeningCreditNoteRequest,
+	MintCreditNoteResponse,
+	CreditNoteReturnDto,
+	CreditNoteLineDto,
+	CreditNoteDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
 	sort__16,
@@ -967,8 +974,6 @@ export {
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
-	CreditNoteLineDto,
-	CreditNoteDto,
 	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
@@ -1058,7 +1063,6 @@ export {
 	RecordPaymentResponse,
 	ListCreditNotesResponse,
 	MintCreditNoteRequest,
-	MintCreditNoteResponse,
 	SalesTargetProduct,
 	SalesTargetNode,
 	SalesTargetsResponse,
@@ -1573,6 +1577,11 @@ export const schemas = {
 	ListReceivablesResponse,
 	PaymentReminderDto,
 	ReceivableDetailDto,
+	MintOpeningCreditNoteRequest,
+	MintCreditNoteResponse,
+	CreditNoteReturnDto,
+	CreditNoteLineDto,
+	CreditNoteDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
 	sort__16,
@@ -1580,8 +1589,6 @@ export const schemas = {
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
-	CreditNoteLineDto,
-	CreditNoteDto,
 	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
@@ -1671,7 +1678,6 @@ export const schemas = {
 	RecordPaymentResponse,
 	ListCreditNotesResponse,
 	MintCreditNoteRequest,
-	MintCreditNoteResponse,
 	SalesTargetProduct,
 	SalesTargetNode,
 	SalesTargetsResponse,
@@ -12393,7 +12399,9 @@ Append-only ledger ordered (occurred_at, id) DESC. Optional
 						'return_to_maker',
 						'purchase_reversal',
 						'rebatch_out',
-						'rebatch_in'
+						'rebatch_in',
+						'customer_return',
+						'customer_return_quarantine'
 					])
 					.optional()
 			},
@@ -12645,7 +12653,9 @@ while &#x60;has_more&#x60; is true. Gate &#x60;inventory.stock.read&#x60;.
 							'return_to_maker',
 							'purchase_reversal',
 							'rebatch_out',
-							'rebatch_in'
+							'rebatch_in',
+							'customer_return',
+							'customer_return_quarantine'
 						])
 					)
 					.optional()
@@ -13766,7 +13776,9 @@ Gate &#x60;inventory.stock.read&#x60; or &#x60;.manage&#x60;, as the per-batch l
 						'return_to_maker',
 						'purchase_reversal',
 						'rebatch_out',
-						'rebatch_in'
+						'rebatch_in',
+						'customer_return',
+						'customer_return_quarantine'
 					])
 					.optional()
 			},
@@ -20666,6 +20678,108 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/opening-receivables/:openingReceivableId/credit-notes',
+		alias: 'postApiv1ordersopeningReceivablesOpeningReceivableIdcreditNotes',
+		description: `Goods billed before the books began here came back. An opening bill has no invoice lines, so each
+line names the product, its batch, the units, their condition and the taxable value credited per
+unit. The line is taxed on the product&#x27;s HSN and GST rate and the states recorded now; the note
+takes a number in the credit-note series. The notes on one bill never add up to more than its
+&#x60;bill_amount_paise&#x60;, or &#x60;open_paise&#x60; when the old books had no bill amount. The goods go back to
+stock: saleable units to their batch, expired or damaged ones (and any past the printed expiry) to
+quarantine. The note reduces what the bill still owes and is listed on the opening receivable
+(&#x60;credit_notes&#x60;); it has no printed document and &#x60;GET /orders/credit-notes/{id}&#x60; answers 404.
+Outside the caller&#x27;s lead scope: 404 &#x60;opening_receivable_not_found&#x60;. Gate &#x60;orders.orders.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: MintOpeningCreditNoteRequest
+			},
+			{
+				name: 'openingReceivableId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: MintCreditNoteResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;opening_receivable_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;opening_not_bill&#x60; — a difference, on-account receipt or credit; &#x60;opening_number_missing&#x60; — fill the bill number first (PATCH); &#x60;number_series_full&#x60;; &#x60;tenant_not_active&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;credit_note_exceeds_invoice&#x60; — the notes on the bill would pass its amount; &#x60;credit_note_limit_reached&#x60;; &#x60;credit_note_invalid&#x60; — &#x60;errors: {&quot;lines[i].&lt;field&gt;&quot;: [code]}&#x60; for an unknown product, no HSN or GST rate, a batch of another product, a bad condition, quantity or unit value; &#x60;missing_field&#x60; — the company or customer state is not recorded; &#x60;reason_too_long&#x60;; &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/opening-receivables/bulk',
 		alias: 'postApiv1ordersopeningReceivablesbulk',
 		description: `Workbook importer (ADR 0081), the Open bills sheet&#x27;s customer rows, chunked and answered as the Customers
@@ -21692,6 +21806,14 @@ it is &#x60;422 credit_note_exceeds_invoice&#x60; with &#x60;errors: {&quot;line
 line the invoice does not have, named twice, or with no value is &#x60;422
 credit_note_invalid&#x60; on the same field. The check counts the notes already issued
 and runs under a lock, so two concurrent notes cannot both fit.
+
+Goods coming back: a line may carry &#x60;returns&#x60; (batch, units, condition), one entry per batch and
+condition. The order must be dispatched (&#x60;409 goods_not_dispatched&#x60;). The units of a batch returned
+on a line, earlier notes included, never pass the units shipped from it (&#x60;422
+return_exceeds_shipped&#x60;); a batch the line did not ship from is &#x60;422 batch_not_on_line&#x60;. Both point
+at &#x60;lines[i].returns[j].&lt;field&gt;&#x60;. Omit &#x60;taxable_value_paise&#x60; to credit the returned units&#x27; share of
+the line (billed and free units together). Saleable units go back to their batch; expired or damaged
+ones, and any past the printed expiry, go to quarantine, a moment after the note (by event).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -21746,12 +21868,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;tenant_not_active&#x60; — the company is suspended (see TenantNotActive); &#x60;number_series_full&#x60; — the company&#x27;s credit-note series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is minted; a shorter &#x60;doc.credit_note_prefix&#x60; leaves room for more.`,
+				description: `&#x60;goods_not_dispatched&#x60; — the note returns goods of an order not yet dispatched; &#x60;tenant_not_active&#x60; — the company is suspended (see TenantNotActive); &#x60;number_series_full&#x60; — the company&#x27;s credit-note series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is minted; a shorter &#x60;doc.credit_note_prefix&#x60; leaves room for more.`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;credit_note_exceeds_invoice&#x60; — the notes on the invoice, this one included, would pass its grand total; &#x60;credit_note_limit_reached&#x60; — the invoice already carries 50 credit notes (the most allowed); &#x60;reason_too_long&#x60; — over 1000 characters; &#x60;credit_note_invalid&#x60; — a field is invalid; &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000)`,
+				description: `&#x60;credit_note_exceeds_invoice&#x60; — the notes on the invoice, this one included, would pass its grand total; &#x60;return_exceeds_shipped&#x60; / &#x60;batch_not_on_line&#x60; — see above; &#x60;credit_note_limit_reached&#x60; — the invoice already carries 50 credit notes (the most allowed); &#x60;reason_too_long&#x60; — over 1000 characters; &#x60;credit_note_invalid&#x60; — a field is invalid; &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000)`,
 				schema: ErrorResponse
 			},
 			{

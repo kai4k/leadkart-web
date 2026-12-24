@@ -24,7 +24,9 @@ export const MovementDto = /*#__PURE__*/ z
 			'return_to_maker',
 			'purchase_reversal',
 			'rebatch_out',
-			'rebatch_in'
+			'rebatch_in',
+			'customer_return',
+			'customer_return_quarantine'
 		]),
 		quantity: /*#__PURE__*/ z.number().int(),
 		quantity_on_hand_after: /*#__PURE__*/ z.number().int().gte(0),

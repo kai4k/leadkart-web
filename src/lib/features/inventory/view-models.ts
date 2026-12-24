@@ -303,7 +303,9 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 	return_to_maker: { label: 'Returned to maker', variant: 'neutral' },
 	purchase_reversal: { label: 'Goods receipt cancelled', variant: 'neutral' },
 	rebatch_out: { label: 'Moved to another batch', variant: 'neutral' },
-	rebatch_in: { label: 'Moved from another batch', variant: 'neutral' }
+	rebatch_in: { label: 'Moved from another batch', variant: 'neutral' },
+	customer_return: { label: 'Returned by a customer', variant: 'success' },
+	customer_return_quarantine: { label: 'Returned, held back', variant: 'warning' }
 };
 
 /** Every movement type as a filter option, in the order of the table above. */

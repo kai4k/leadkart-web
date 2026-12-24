@@ -79,6 +79,8 @@ const CODE_KEYS: Record<string, string> = {
 	// a credit note's line past what it still stands for, or not a line of the invoice
 	credit_note_exceeds_invoice: 'form.errors.creditNoteExceedsLine',
 	credit_note_invalid: 'form.errors.creditNoteLineInvalid',
+	return_exceeds_shipped: 'form.errors.returnExceedsShipped',
+	batch_not_on_line: 'form.errors.batchNotOnLine',
 	invalid_batch: 'form.errors.invalidBatch',
 	// Go's refusal of a credit line (`errors["applications[i].amount_paise"]`), the money's date and a choice that does not apply
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',

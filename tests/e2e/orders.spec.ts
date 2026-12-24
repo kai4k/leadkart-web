@@ -73,7 +73,16 @@ const item = fakeOrderLine(
 		list_rate_paise: 12_500,
 		discount_bps: 0,
 		rate_overridden: false,
-		gst_rate_bps: 1800
+		gst_rate_bps: 1800,
+		batches: [
+			{
+				batch_id: U(60),
+				batch_number: 'AB12',
+				expiry_month: '2027-10',
+				mrp_paise: 15_000,
+				quantity: 10
+			}
+		]
 	},
 	{ seed: 'orders.spec: the one line' }
 );
@@ -669,8 +678,8 @@ test.describe('Orders: the money writes', () => {
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Credit note' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
-		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		const sheet = page.getByRole('dialog', { name: 'Credit note or return' });
+		await sheet.getByLabel('Add a line of the invoice').selectOption(`0:${U(60)}`);
 		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		const row = sheet.getByTestId('credit-lines-row');
 		// two packs back at the line's ₹125.00 sale rate: ₹250.00 before GST, Go works out the heads
@@ -682,7 +691,13 @@ test.describe('Orders: the money writes', () => {
 		await expect(page.getByText('Credit note CN-0007 issued')).toBeVisible();
 		expect(await sentTo('/credit-notes')).toEqual({
 			reason: 'Two packs returned',
-			lines: [{ line: 0, taxable_value_paise: 25_000 }]
+			lines: [
+				{
+					line: 0,
+					taxable_value_paise: 25_000,
+					returns: [{ batch_id: U(60), qty: 2, condition: 'saleable' }]
+				}
+			]
 		});
 	});
 

@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { CreditNoteReturnDto } from './CreditNoteReturnDto';
 
 export const MintCreditNoteRequest = /*#__PURE__*/ z
 	.object({
@@ -14,7 +15,8 @@ export const MintCreditNoteRequest = /*#__PURE__*/ z
 				/*#__PURE__*/ z
 					.object({
 						line: /*#__PURE__*/ z.number().int().gte(0),
-						taxable_value_paise: /*#__PURE__*/ z.number().int().gte(1)
+						taxable_value_paise: /*#__PURE__*/ z.number().int().gte(1).optional(),
+						returns: /*#__PURE__*/ z.array(CreditNoteReturnDto).optional()
 					})
 					.passthrough()
 			)
