@@ -22633,6 +22633,8 @@ export interface paths {
 					dispatched_to?: string;
 					team?: string;
 					docket?: string;
+					/** @description `missing` — over ₹50,000 with no e-way bill; `recorded` — has one */
+					eway?: 'missing' | 'recorded';
 					customer?: string;
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
@@ -22980,6 +22982,153 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/dispatch/consignment-notes/{consignmentNoteId}/eway-bills': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/**
+		 * Record or replace a consignment note's e-way bill
+		 * @description The number, dates and vehicle of the e-way bill generated on the government portal. Needs `dispatch.consignment_notes.manage`. Allowed until the note is delivered, failed or withdrawn.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					consignmentNoteId: components['parameters']['ConsignmentNoteId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RecordEwayBillRequest'];
+				};
+			};
+			responses: {
+				/** @description The consignment note as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ConsignmentNoteDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `note_closed` — the note is delivered, failed or withdrawn. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `invalid_consignment_note` — the number, dates, vehicle or transporter are not valid */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/dispatch/consignment-notes/dispatches': {
 		parameters: {
 			query?: never;
@@ -23233,7 +23382,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered`, `failed` or `withdrawn` (its order went back to quotation; the next pack makes it `pending`). The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`). */
+				/** @description `dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered`, `failed` or `withdrawn` (its order went back to quotation; the next pack makes it `pending`). The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`). When the company setting `eway.enforcement` is `block`, this call also answers `eway_bill_required` (goods over ₹50,000 with no e-way bill) and `invoice_pending` (the invoice is not issued yet). */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -56385,6 +56534,51 @@ export interface components {
 			created_at: string;
 			/** Format: uuid */
 			created_by_membership_id: string;
+			/** @description The order's invoice; absent until it is issued (and on notes of orders invoiced before this field) */
+			invoice_number?: string;
+			/**
+			 * Format: int64
+			 * @description The invoice's value of goods for the e-way rule (CGST rule 138): over 5000000 needs an e-way bill. Absent until the invoice is issued
+			 */
+			eway_value_paise?: number;
+			/** @description The recorded e-way bill; absent when none */
+			eway_bill?: components['schemas']['EwayBillDto'];
+			/** @description Over the threshold and no e-way bill recorded */
+			eway_needed: boolean;
+			/**
+			 * @description The company setting `eway.enforcement`, on a single note's answer only (not on list rows): `block` refuses dispatch with `eway_bill_required` or `invoice_pending`
+			 * @enum {string}
+			 */
+			eway_enforcement?: 'warn' | 'block';
+		};
+		EwayBillDto: {
+			/** @example 123456789012 */
+			number: string;
+			/** Format: date */
+			date: string;
+			/** Format: date */
+			valid_until: string;
+			vehicle_number?: string;
+			transporter_id?: string;
+			transporter_name?: string;
+			/** Format: date-time */
+			recorded_at: string;
+		};
+		RecordEwayBillRequest: {
+			/** @description 12 digits; spaces are dropped */
+			number: string;
+			/** Format: date */
+			date: string;
+			/**
+			 * Format: date
+			 * @description Not before `date`
+			 */
+			valid_until: string;
+			/** @description 4 to 15 letters and digits */
+			vehicle_number?: string;
+			/** @description 15 letters and digits (GSTIN or TRANSIN) */
+			transporter_id?: string;
+			transporter_name?: string;
 		};
 		CreateConsignmentNoteRequest: {
 			/** Format: uuid */
@@ -56419,6 +56613,8 @@ export interface components {
 					| 'consignment_note_not_found'
 					| 'invalid_status_transition'
 					| 'dispatch_in_progress'
+					| 'eway_bill_required'
+					| 'invoice_pending'
 					| 'missing_field'
 					| 'docket_number_too_long'
 					| 'docket_number_invalid_characters'

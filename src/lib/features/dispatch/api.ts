@@ -13,7 +13,8 @@ import {
 	type BulkDispatchResult,
 	type BulkDispatchRow,
 	type ConsignmentNote,
-	type ListNotesParams
+	type ListNotesParams,
+	type RecordEwayBillBody
 } from './schemas';
 
 /**
@@ -53,6 +54,18 @@ export function markDispatched(id: string, docketNumber: string): Promise<Consig
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/dispatch`,
 		{ docket_number: docketNumber },
+		consignmentNoteSchema
+	);
+}
+
+/** Records or replaces the note's e-way bill; Go answers 409 `note_closed` on a finished note. */
+export function recordEwayBill(
+	id: string,
+	body: RecordEwayBillBody
+): Promise<ConsignmentNote | null> {
+	return api.putResource(
+		`/v1/dispatch/consignment-notes/${seg(id)}/eway-bills`,
+		body,
 		consignmentNoteSchema
 	);
 }

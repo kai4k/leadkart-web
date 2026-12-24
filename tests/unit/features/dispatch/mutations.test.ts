@@ -20,7 +20,8 @@ const gw = vi.hoisted(() => ({
 	markDispatched: vi.fn(),
 	markInTransit: vi.fn(),
 	markDelivered: vi.fn(),
-	markFailed: vi.fn()
+	markFailed: vi.fn(),
+	recordEwayBill: vi.fn()
 }));
 vi.mock('#lib/features/dispatch/api.ts', () => gw);
 vi.mock('#lib/features/dispatch/api', () => gw);
@@ -30,7 +31,8 @@ import {
 	markDeliveredMutation,
 	markDispatchedMutation,
 	markFailedMutation,
-	markInTransitMutation
+	markInTransitMutation,
+	recordEwayBillMutation
 } from '#lib/features/dispatch/queries.ts';
 
 let invalidated: unknown[][];
@@ -114,6 +116,30 @@ describe('a step pressed on a note withdrawn meanwhile (409 invalid_status_trans
 		await (make() as unknown as MutationObserver<unknown, Error, never>)
 			.mutate(vars as never)
 			.catch(() => undefined);
+		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
+	});
+});
+
+describe('saving an e-way bill', () => {
+	const vars = { id: 'n1', body: { number: '123456789012' } };
+	const run = () =>
+		(recordEwayBillMutation() as unknown as MutationObserver<unknown, Error, never>).mutate(
+			vars as never
+		);
+
+	it('fills the detail and re-reads the lists, not the order', async () => {
+		const note = { id: 'n1', order_id: 'o1' };
+		gw.recordEwayBill.mockResolvedValue(note);
+		await run();
+		expect(gw.recordEwayBill).toHaveBeenCalledWith('n1', vars.body);
+		expect(h.qc.getQueryData(['dispatch', 'detail', 'n1'])).toEqual(note);
+		expect(invalidated).toContainEqual(['dispatch', 'list']);
+		expect(invalidated.filter((k) => k[0] === 'orders')).toEqual([]);
+	});
+
+	it('reads the note again when Go refuses (it was closed meanwhile)', async () => {
+		gw.recordEwayBill.mockRejectedValue(new ConflictError(undefined, undefined, 'note_closed'));
+		await run().catch(() => undefined);
 		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
 	});
 });

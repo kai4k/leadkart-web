@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { EwayBillDto } from './EwayBillDto';
 
 export const ConsignmentNoteDto = /*#__PURE__*/ z
 	.object({
@@ -62,6 +63,11 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 			.passthrough()
 			.optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		created_by_membership_id: /*#__PURE__*/ z.string().uuid()
+		created_by_membership_id: /*#__PURE__*/ z.string().uuid(),
+		invoice_number: /*#__PURE__*/ z.string().optional(),
+		eway_value_paise: /*#__PURE__*/ z.number().int().optional(),
+		eway_bill: /*#__PURE__*/ EwayBillDto.optional(),
+		eway_needed: /*#__PURE__*/ z.boolean(),
+		eway_enforcement: /*#__PURE__*/ z.enum(['warn', 'block']).optional()
 	})
 	.passthrough();

@@ -542,10 +542,14 @@ const dispatchSaga: Refine<Rec> = (v, c) => {
 	else drop(v, c, 'dispatch_failure');
 };
 
+/** A note is below the e-way threshold unless a test says otherwise. */
+const belowEway: Refine<Rec> = (v, c) => set(v, c, 'eway_needed', false);
+
 export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
 	include: ['docket_number', 'expected_delivery_at'],
 	refine: both(
 		docket,
+		belowEway,
 		dispatchSaga,
 		lifecycle({
 			state: 'status',

@@ -5,13 +5,14 @@
  */
 import { z } from 'zod';
 import type { CursorParams } from '#lib/api/pagination.ts';
-import { requiredText } from '#lib/api/request-schema.ts';
+import { optionalText, requiredText } from '#lib/api/request-schema.ts';
 import {
 	BulkDispatchResponse,
 	ConsignmentNoteDto,
 	ListConsignmentNotesResponse,
 	MarkDispatchedRequest,
-	MarkFailedRequest
+	MarkFailedRequest,
+	RecordEwayBillRequest
 } from '#lib/api/generated/contract/dispatch.ts';
 
 export const consignmentNoteSchema = ConsignmentNoteDto;
@@ -36,6 +37,23 @@ export const markDispatchedSchema = MarkDispatchedRequest.extend({
 
 /** `reason` is required to fail a note; Go refuses over 1000 characters (`reason_too_long`). */
 export const markFailedSchema = MarkFailedRequest.extend({ reason: requiredText(1000) });
+
+// Go drops spaces and upper-cases the codes before it checks them, so the form accepts them as typed
+const ewayCode = (shape: RegExp) => (v: string) => shape.test(v.replace(/\s/g, '').toUpperCase());
+
+/** The e-way bill as generated on the government portal: vehicle and transporter may be left blank. */
+export const recordEwayBillSchema = RecordEwayBillRequest.extend({
+	number: z.string().refine(ewayCode(/^\d{12}$/), 'form.errors.ewayNumber'),
+	date: z.string().min(1, 'form.required'),
+	valid_until: z.string().min(1, 'form.required'),
+	vehicle_number: z.string().refine(ewayCode(/^([A-Z0-9]{4,15})?$/), 'form.errors.vehicleNumber'),
+	transporter_id: z.string().refine(ewayCode(/^([0-9A-Z]{15})?$/), 'form.errors.transporterId'),
+	transporter_name: optionalText(120)
+}).refine((v) => !v.valid_until || v.valid_until >= v.date, {
+	path: ['valid_until'],
+	message: 'form.errors.validBeforeDate'
+});
+export type RecordEwayBillBody = z.input<typeof RecordEwayBillRequest>;
 
 /**
  * `GET /dispatch/consignment-notes?status=&cursor=&page_size=`: the keyset page of the notes the caller may work.
@@ -71,4 +89,5 @@ export interface ListNotesParams extends CursorParams {
 	team?: string;
 	docket?: string;
 	customer?: string;
+	eway?: 'missing' | 'recorded';
 }

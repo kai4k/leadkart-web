@@ -12,7 +12,12 @@ import type { CommandIds } from '#lib/utils/command-ids.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { BulkDispatchSkipCode, ConsignmentNote, ListNotesParams } from './schemas';
+import type {
+	BulkDispatchSkipCode,
+	ConsignmentNote,
+	ListNotesParams,
+	RecordEwayBillBody
+} from './schemas';
 
 const dispatchKeys = {
 	all: queryRoots.dispatch,
@@ -123,6 +128,17 @@ export function markFailedMutation() {
 	});
 }
 
+export function recordEwayBillMutation() {
+	return createResourceMutation({
+		fn: ({ id, body }: { id: string; body: RecordEwayBillBody }) => api.recordEwayBill(id, body),
+		writes: ({ id }, note) => transitionCache.writes(id, note),
+		invalidate: () => [dispatchKeys.lists()],
+		successToast: 'E-way bill saved',
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
+		inlineErrors: true
+	});
+}
+
 const BULK_SKIP_REASON: Readonly<Record<BulkDispatchSkipCode, string>> = {
 	consignment_note_not_found: 'Not found',
 	invalid_status_transition: 'No longer waiting to go',
@@ -131,6 +147,8 @@ const BULK_SKIP_REASON: Readonly<Record<BulkDispatchSkipCode, string>> = {
 	docket_number_too_long: 'Docket number too long',
 	docket_number_invalid_characters: 'Docket number has characters that cannot be used',
 	invalid_consignment_note: 'Could not be dispatched',
+	eway_bill_required: 'Needs an e-way bill',
+	invoice_pending: 'Invoice not issued yet',
 	internal_error: 'Failed, try again'
 };
 

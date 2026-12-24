@@ -188,9 +188,10 @@
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{formatDate(r.createdAt)}{/snippet}
-						{#snippet amount()}<Badge variant={r.statusVariant} size="sm">
-								{r.statusLabel}
-							</Badge>{/snippet}
+						{#snippet amount()}<span class="flex gap-1">
+								{#if r.flag}<Badge variant="warning" size="sm">{r.flag}</Badge>{/if}
+								<Badge variant={r.statusVariant} size="sm">{r.statusLabel}</Badge>
+							</span>{/snippet}
 					</ListRow>
 				{/snippet}
 			</ListPane>

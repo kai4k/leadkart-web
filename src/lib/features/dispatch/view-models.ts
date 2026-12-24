@@ -5,7 +5,7 @@
  * note and come with their own copy from the code table.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import { formatDate, formatDateTime } from '#lib/utils/format.ts';
+import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import type { ConsignmentNote, ConsignmentStatus, ListNotesParams } from './schemas';
 
@@ -159,7 +159,32 @@ export const canRetryDispatch = (
 	note: Pick<ConsignmentNote, 'status' | 'stalled' | 'docket_number'>
 ): boolean => note.status === 'dispatching' && note.stalled === true && Boolean(note.docket_number);
 
+/** Goods over the e-way threshold that left with no bill recorded. */
+const LEFT: readonly ConsignmentStatus[] = ['dispatched', 'in_transit', 'delivered'];
+/** A finished or withdrawn note takes no e-way bill (Go: 409 `note_closed`). */
+const CLOSED: readonly ConsignmentStatus[] = ['delivered', 'failed', 'withdrawn'];
+
+export const takesEwayBill = (note: Pick<ConsignmentNote, 'status'>): boolean =>
+	!CLOSED.includes(note.status);
+
+/** What an open note over the threshold says until its bill is recorded; a blocking company gets `danger`. */
+export function ewayTray(
+	note: Pick<ConsignmentNote, 'status' | 'eway_needed' | 'eway_enforcement'>
+): { tone: 'warning' | 'danger'; line: string } | null {
+	if (!note.eway_needed || !takesEwayBill(note)) return null;
+	const line = 'Over ₹50,000: add the e-way bill';
+	return note.eway_enforcement === 'block' && !LEFT.includes(note.status)
+		? { tone: 'danger', line: `${line} before dispatch.` }
+		: { tone: 'warning', line: `${line}.` };
+}
+
+export const dispatchBlockedByEway = (
+	note: Pick<ConsignmentNote, 'eway_needed' | 'eway_enforcement'>
+): boolean => note.eway_needed && note.eway_enforcement === 'block';
+
 export interface NoteRowVm {
+	/** the pill of a note that left without its e-way bill */
+	flag?: string;
 	id: string;
 	title: string;
 	sub: string;
@@ -189,8 +214,13 @@ export function noteRow(n: ConsignmentNote): NoteRowVm {
 			n.carrier_name,
 			n.docket_number ?? 'No docket yet',
 			`${n.box_count} ${n.box_count === 1 ? 'box' : 'boxes'}`,
-			formatWeight(n.weight_grams)
-		].join(' · '),
+			formatWeight(n.weight_grams),
+			n.invoice_number,
+			n.eway_value_paise === undefined ? undefined : formatMoney(n.eway_value_paise)
+		]
+			.filter(Boolean)
+			.join(' · '),
+		flag: n.eway_needed && LEFT.includes(n.status) ? 'Left without e-way bill' : undefined,
 		createdAt: n.created_at,
 		statusLabel: s.label,
 		statusVariant: s.variant
@@ -261,6 +291,7 @@ export type DispatchUrlFilters = {
 	created_to?: string;
 	dispatched_from?: string;
 	dispatched_to?: string;
+	eway?: string;
 };
 
 /** Page state: the order's lead owner and team, never the URL. */
@@ -299,6 +330,7 @@ export function dispatchListParams(
 		dispatched_to: url.dispatched_to,
 		owner: entries(owner),
 		team: team || undefined,
+		eway: url.eway === 'missing' || url.eway === 'recorded' ? url.eway : undefined,
 		...noteSearchParams(typed),
 		sort
 	};

@@ -219,6 +219,11 @@ const CODES = [
 	// Dispatch is a saga (X4E-4): a note or an order mid-dispatch refuses another step
 	'dispatch_in_progress',
 	'order_dispatch_in_progress',
+	// the e-way bill gate (PBI-24)
+	'eway_bill_required',
+	'invoice_pending',
+	'note_closed',
+	'invalid_consignment_note',
 	// a retry of a purchase document Inventory has already answered (X4E-5)
 	'not_pending',
 	// a bill on a receipt not yet received, a credit note on a failed return, and the codes of a refused receipt line or

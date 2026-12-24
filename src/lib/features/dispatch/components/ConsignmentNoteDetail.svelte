@@ -27,11 +27,12 @@
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
+	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { Check, Truck } from '#lib/icons/index.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { _ } from 'svelte-i18n';
+	import { ApiError } from '#lib/api/errors.ts';
 	import {
 		consignmentNoteQuery,
 		markDeliveredMutation,
@@ -39,10 +40,14 @@
 		markFailedMutation,
 		markInTransitMutation
 	} from '../queries';
+	import EwayBillSheet from './EwayBillSheet.svelte';
 	import { markDispatchedSchema, type ConsignmentNote } from '../schemas';
 	import {
 		canRetryDispatch,
 		consignmentStatus,
+		dispatchBlockedByEway,
+		ewayTray,
+		takesEwayBill,
 		dispatchFailure,
 		formatWeight,
 		noteActions,
@@ -69,6 +74,7 @@
 
 	const docketDialog = createDialogState();
 	const failDialog = createDialogState();
+	const ewayDialog = createDialogState();
 
 	// Try again: the same press, the docket the note holds (no dialog). The mutation answers its failure inline, so the
 	// tray below says it while no dialog is open.
@@ -117,6 +123,13 @@
 			{ label: 'Docket number', value: note.docket_number ?? '—', mono: true },
 			{ label: 'Boxes', value: String(note.box_count) },
 			{ label: 'Weight', value: formatWeight(note.weight_grams) },
+			...(note.invoice_number
+				? [{ label: 'Invoice', value: note.invoice_number, mono: true }]
+				: []),
+			...(note.eway_value_paise === undefined
+				? []
+				: [{ label: 'Value for e-way bill', value: formatMoney(note.eway_value_paise) }]),
+			...(note.eway_bill ? ewayFacts(note.eway_bill) : []),
 			...(note.expected_delivery_at
 				? [{ label: 'Expected delivery', value: formatDateTime(note.expected_delivery_at) }]
 				: []),
@@ -130,6 +143,19 @@
 						}
 					]
 				: [])
+		];
+	}
+
+	function ewayFacts(bill: NonNullable<ConsignmentNote['eway_bill']>): DescriptionItem[] {
+		const transporter = [bill.transporter_name, bill.transporter_id].filter(Boolean).join(' · ');
+		return [
+			{ label: 'E-way bill', value: bill.number, mono: true },
+			{ label: 'E-way bill date', value: formatDate(bill.date) },
+			{ label: 'Valid until', value: formatDate(bill.valid_until) },
+			...(bill.vehicle_number
+				? [{ label: 'Vehicle', value: bill.vehicle_number, mono: true }]
+				: []),
+			...(transporter ? [{ label: 'Transporter', value: transporter }] : [])
 		];
 	}
 
@@ -161,6 +187,7 @@
 		{@const retry = canRetryDispatch(note)}
 		{@const withdrawn = withdrawnTray(note)}
 		{@const repack = repackLine(note)}
+		{@const eway = ewayTray(note)}
 		{@const slip = !withdrawn && (!readsOrders || Boolean(order.data?.invoice_id))}
 		<DetailPane
 			testId="consignment-note-detail"
@@ -189,7 +216,17 @@
 				<Alert variant="tray" tone="info" data-testid="dispatch-withdrawn">{withdrawn}</Alert>
 			{/if}
 
+			{#if eway}
+				<Alert variant="tray" tone={eway.tone} data-testid="dispatch-eway">{eway.line}</Alert>
+			{/if}
+
 			<DescriptionList items={facts(note)} />
+
+			{#if mayManage && takesEwayBill(note)}
+				<Button variant="secondary" class="self-start" onclick={() => ewayDialog.show()}>
+					{note.eway_bill ? 'Change e-way bill' : 'Add e-way bill'}
+				</Button>
+			{/if}
 
 			{#if repack}
 				<p class="text-muted-foreground text-sm" data-testid="dispatch-repack">{repack}</p>
@@ -237,7 +274,12 @@
 						<Button variant="secondary" onclick={OPEN_DIALOG[step]}>{transitionLabel(step)}</Button>
 					{/each}
 					{#if steps.main}
-						<Button onclick={OPEN_DIALOG[steps.main]}>{transitionLabel(steps.main)}</Button>
+						<Button
+							disabled={steps.main === 'dispatch' && dispatchBlockedByEway(note)}
+							onclick={OPEN_DIALOG[steps.main]}
+						>
+							{transitionLabel(steps.main)}
+						</Button>
 					{/if}
 				</span>
 			{/if}
@@ -254,7 +296,14 @@
 	schema={markDispatchedSchema}
 	initial={() => ({ docket_number: query.data?.docket_number ?? '' })}
 	onSubmit={async (values) => {
-		await dispatched.mutateAsync({ id, docket: values.docket_number });
+		try {
+			await dispatched.mutateAsync({ id, docket: values.docket_number });
+		} catch (e) {
+			// the order's invoice arrived after the screen was read: ask for the bill instead
+			if (!(e instanceof ApiError) || e.code !== 'eway_bill_required') throw e;
+			docketDialog.onOpenChange(false);
+			ewayDialog.show();
+		}
 	}}
 	says={saidByNote}
 	formId="consignment-dispatch-form"
@@ -280,6 +329,13 @@
 		/>
 	{/snippet}
 </FormDialog>
+
+<EwayBillSheet
+	{id}
+	note={query.data}
+	bind:open={ewayDialog.open}
+	onOpenChange={ewayDialog.onOpenChange}
+/>
 
 <ConfirmDialog
 	bind:open={transitDialog.open}

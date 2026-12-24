@@ -290,8 +290,10 @@ import { CancelWorkItemRequest } from './contract/schema/CancelWorkItemRequest';
 import { ReassignWorkItemRequest } from './contract/schema/ReassignWorkItemRequest';
 import { CreateConsignmentNoteRequest } from './contract/schema/CreateConsignmentNoteRequest';
 import { CreateConsignmentNoteResponse } from './contract/schema/CreateConsignmentNoteResponse';
+import { EwayBillDto } from './contract/schema/EwayBillDto';
 import { ConsignmentNoteDto } from './contract/schema/ConsignmentNoteDto';
 import { ListConsignmentNotesResponse } from './contract/schema/ListConsignmentNotesResponse';
+import { RecordEwayBillRequest } from './contract/schema/RecordEwayBillRequest';
 import { BulkDispatchRequest } from './contract/schema/BulkDispatchRequest';
 import { BulkDispatchResponse } from './contract/schema/BulkDispatchResponse';
 import { MarkDispatchedRequest } from './contract/schema/MarkDispatchedRequest';
@@ -868,8 +870,10 @@ export {
 	ReassignWorkItemRequest,
 	CreateConsignmentNoteRequest,
 	CreateConsignmentNoteResponse,
+	EwayBillDto,
 	ConsignmentNoteDto,
 	ListConsignmentNotesResponse,
+	RecordEwayBillRequest,
 	BulkDispatchRequest,
 	BulkDispatchResponse,
 	MarkDispatchedRequest,
@@ -1447,8 +1451,10 @@ export const schemas = {
 	ReassignWorkItemRequest,
 	CreateConsignmentNoteRequest,
 	CreateConsignmentNoteResponse,
+	EwayBillDto,
 	ConsignmentNoteDto,
 	ListConsignmentNotesResponse,
+	RecordEwayBillRequest,
 	BulkDispatchRequest,
 	BulkDispatchResponse,
 	MarkDispatchedRequest,
@@ -8504,6 +8510,11 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 				schema: z.string().min(3).max(100).optional()
 			},
 			{
+				name: 'eway',
+				type: 'Query',
+				schema: z.enum(['missing', 'recorded']).optional()
+			},
+			{
 				name: 'customer',
 				type: 'Query',
 				schema: z.string().min(3).max(100).optional()
@@ -8813,12 +8824,105 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. &#x60;invalid_status_transition&#x60; — the note is &#x60;in_transit&#x60;, &#x60;delivered&#x60;, &#x60;failed&#x60; or &#x60;withdrawn&#x60; (its order went back to quotation; the next pack makes it &#x60;pending&#x60;). The refusals of the order and the goods (&#x60;order_not_invoiced&#x60;, &#x60;order_not_dispatchable&#x60;, &#x60;order_stock_not_held&#x60;, &#x60;order_stock_mismatch&#x60;, &#x60;order_stock_expired&#x60;) are no longer answers of this call: they arrive as &#x60;dispatch_failure.code&#x60; on a &#x60;dispatch_failed&#x60; note, and nothing moved (the order is back in &#x60;invoiced&#x60;).`,
+				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. &#x60;invalid_status_transition&#x60; — the note is &#x60;in_transit&#x60;, &#x60;delivered&#x60;, &#x60;failed&#x60; or &#x60;withdrawn&#x60; (its order went back to quotation; the next pack makes it &#x60;pending&#x60;). The refusals of the order and the goods (&#x60;order_not_invoiced&#x60;, &#x60;order_not_dispatchable&#x60;, &#x60;order_stock_not_held&#x60;, &#x60;order_stock_mismatch&#x60;, &#x60;order_stock_expired&#x60;) are no longer answers of this call: they arrive as &#x60;dispatch_failure.code&#x60; on a &#x60;dispatch_failed&#x60; note, and nothing moved (the order is back in &#x60;invoiced&#x60;). When the company setting &#x60;eway.enforcement&#x60; is &#x60;block&#x60;, this call also answers &#x60;eway_bill_required&#x60; (goods over ₹50,000 with no e-way bill) and &#x60;invoice_pending&#x60; (the invoice is not issued yet).`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
 				description: `&#x60;docket_number_too_long&#x60; — over 100 characters; otherwise &#x60;invalid_body&#x60;, which is also the answer for another docket on a note already &#x60;dispatched&#x60; (the docket is fixed once the goods left); &#x60;docket_number_invalid_characters&#x60; — the docket number holds the NUL character (U+0000); &#x60;missing_field&#x60; — the customer has no address (&#x60;missing{kind: customer, field: address}&#x60;) or, with one, no pincode (&#x60;customer&#x60; &#x60;pincode&#x60;): the body names the customer (&#x60;missing{kind, record_id, record_name, field, action: dispatch}&#x60;), fill it first; the note stays as it was and nothing changes`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/dispatch/consignment-notes/:consignmentNoteId/eway-bills',
+		alias: 'putApiv1dispatchconsignmentNotesConsignmentNoteIdewayBills',
+		description: `The number, dates and vehicle of the e-way bill generated on the government portal. Needs &#x60;dispatch.consignment_notes.manage&#x60;. Allowed until the note is delivered, failed or withdrawn.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: RecordEwayBillRequest
+			},
+			{
+				name: 'consignmentNoteId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: ConsignmentNoteDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;note_closed&#x60; — the note is delivered, failed or withdrawn.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_consignment_note&#x60; — the number, dates, vehicle or transporter are not valid`,
 				schema: ErrorResponse
 			},
 			{
