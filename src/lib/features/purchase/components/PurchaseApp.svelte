@@ -6,6 +6,8 @@
 	 * person who may do it; a section with a summary (Payables, Job work) shows it in the record pane until a record is
 	 * opened. How a section's list and record work is its entry in `sections.ts`; this component is the frame over them.
 	 */
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
@@ -23,7 +25,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
+	import { EXPORT_ACCESS, NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		createContactText,
@@ -45,7 +47,7 @@
 	import { planReorder, type ReorderPlan } from '../bulk-reorder';
 	import type { PaymentsMeta } from '../schemas';
 	import { SUPPLIER_PAYMENTS_LIST, paymentListParams, supplierPaymentFields } from '../list-config';
-	import { sectionRows, supplierOptionsQuery } from '../queries';
+	import { exportPayables, sectionRows, supplierOptionsQuery } from '../queries';
 	import {
 		filterFields,
 		filterUrlKeys,
@@ -116,8 +118,7 @@
 	const search = listState?.search ?? createListSearch();
 	// svelte-ignore state_referenced_locally
 	const searchable = SECTION_SEARCH[section];
-	// svelte-ignore state_referenced_locally
-	const rows = sectionRows[section](() =>
+	const listParams = $derived(
 		listState
 			? { ...paymentListParams(listState.filters.filters, search.value, listState.sort.value) }
 			: {
@@ -125,6 +126,8 @@
 					...searchToQuery(section, search.value)
 				}
 	);
+	// svelte-ignore state_referenced_locally
+	const rows = sectionRows[section](() => listParams);
 	// shortages can be ticked and ordered together; the command ids outlive the dialog, so a reopened retry reuses them
 	const picked = createBulkSelection<PurchaseRowVm>(
 		() => section,
@@ -237,6 +240,15 @@
 	{/if}
 {/snippet}
 
+{#snippet exportPayableList()}
+	<ExportAction
+		access={EXPORT_ACCESS.purchasePayments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportPayables(listParams, format))}
+	/>
+{/snippet}
+
 {#snippet recordRow(r: PurchaseRowVm)}
 	<ListRow href={recordPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 		{#snippet title()}<span class={r.struck && 'line-through'}>{r.title}</span>{/snippet}
@@ -309,6 +321,7 @@
 								{fields}
 								{urlFilters}
 								sort={listState?.sort}
+								export={section === 'payables' ? exportPayableList : undefined}
 								bind:filtersOpen
 							/>
 						{/if}

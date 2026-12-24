@@ -6,7 +6,7 @@
 import type { LucideIcon } from '#lib/icons/index.ts';
 import { businessDay, BUSINESS_ZONE } from '#lib/utils/business-time.ts';
 import { BUSINESS_LOCALE } from '#lib/utils/format.ts';
-import { categoryEntry, type NoticeGroup, type NoticePane } from './categories.ts';
+import { categoryEntry, targetExport, type NoticeGroup, type NoticePane } from './categories.ts';
 import type { NotificationDto } from './schemas.ts';
 
 export interface InboxRow {
@@ -24,6 +24,8 @@ export interface InboxRow {
 	href: string | null;
 	/** The record `href`'s app opens as page state (a member in Team), never in the URL; null when none. */
 	pane: NoticePane | null;
+	/** The file it downloads when chosen (an export notice), else null. */
+	exportId: string | null;
 }
 
 export interface InboxGroup {
@@ -54,7 +56,8 @@ function toRow(n: NotificationDto): InboxRow {
 		time: timeFmt.format(new Date(n.created_at)),
 		unread: n.state === 'unread',
 		href: entry.href(n),
-		pane: entry.pane(n)
+		pane: entry.pane(n),
+		exportId: targetExport(n)
 	};
 }
 

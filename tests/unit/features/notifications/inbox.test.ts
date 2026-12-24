@@ -19,7 +19,8 @@ const h = vi.hoisted(() => ({
 	refetch: vi.fn(),
 	markRead: vi.fn(),
 	dismiss: vi.fn(),
-	markAllRead: vi.fn()
+	markAllRead: vi.fn(),
+	onExport: vi.fn()
 }));
 vi.mock('#lib/features/notifications/queries.ts', () => ({
 	inboxList: () => ({
@@ -65,7 +66,7 @@ afterEach(() => {
 
 function render(props: { unread: number; canManage?: boolean }) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Inbox, { target, props });
+	component = mount(Inbox, { target, props: { onExport: h.onExport, ...props } });
 	flushSync();
 }
 const button = (text: string) =>
@@ -76,6 +77,20 @@ const rowButton = (title: string) =>
 	)!;
 
 describe('Inbox', () => {
+	it('choosing an export notice hands its id to the host to download', () => {
+		const id = '3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607';
+		h.items = [
+			{
+				...fakeNotification({ state: 'read', title: 'File ready' }),
+				category: 'export',
+				target: { kind: 'export', id }
+			}
+		];
+		render({ unread: 0 });
+		rowButton('File ready').click();
+		expect(h.onExport).toHaveBeenCalledExactlyOnceWith(id);
+	});
+
 	// owner decision 4: the member opens in Team as history state, never with their id in the URL
 	it('opens a member notice in Team with the member as page state; a modified click is the browser one', async () => {
 		const ID = '3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607';

@@ -1,12 +1,16 @@
 <script lang="ts">
 	/** Every batch of every medicine (`/inventory/batches`): a row opens its medicine with that batch in view. */
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { EXPORT_ACCESS } from '#lib/config/nav.ts';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { page } from '$app/state';
 	import { ListRow } from '#lib/components/data/index.ts';
 	import { Badge } from '#lib/components/ui/index.ts';
 	import { createListState } from '#lib/hooks/index.ts';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import { formatCount } from '#lib/utils/format.ts';
-	import { batchRegisterList } from '../queries';
+	import { batchRegisterList, exportBatches } from '../queries';
 	import { BATCHES_LIST } from '../register-config';
 	import { batchRegisterParams } from '../register-view-models';
 	import type { BatchRegisterRow } from '../schemas';
@@ -16,9 +20,10 @@
 	let { id }: { id?: string } = $props();
 
 	const listState = createListState(BATCHES_LIST);
-	const batches = batchRegisterList(() =>
+	const batchParams = $derived(
 		batchRegisterParams(listState.filters.filters, listState.search.value, listState.sort.value)
 	);
+	const batches = batchRegisterList(() => batchParams);
 	listState.readBack(() => batches);
 
 	// a link may name one medicine (`?product_id=`): no bar field holds it, so it shows as a chip
@@ -38,6 +43,15 @@
 	const open = (batch: BatchRegisterRow) =>
 		batch.product_id === id && page.url.searchParams.get('batch') === batch.id;
 </script>
+
+{#snippet exportAction()}
+	<ExportAction
+		access={EXPORT_ACCESS.stock}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportBatches(batchParams, format))}
+	/>
+{/snippet}
 
 {#snippet rowContent(batch: BatchRegisterRow, href: (b: BatchRegisterRow) => string)}
 	{@const status = batchStatus(batch, now)}
@@ -68,4 +82,5 @@
 	rowQuery={(batch) => ({ tab: 'all', batch: batch.id })}
 	{chips}
 	{rowContent}
+	{exportAction}
 />

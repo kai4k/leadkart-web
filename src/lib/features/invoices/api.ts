@@ -7,6 +7,7 @@
  * (invoicing an order, a credit note) is not this feature's.
  */
 import { api, type LoadTransport } from '#lib/api/client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -35,3 +36,7 @@ export async function listInvoices(
 /** `GET /orders/invoices/{id}`: the invoice as its own screen reads it. */
 export const getInvoice = (id: string, signal?: AbortSignal): Promise<Invoice> =>
 	api.get(`/v1/orders/invoices/${seg(id)}`, invoiceSchema, { signal });
+
+/** The list's filters and sort, as a file (W1 exports). */
+export const exportInvoices = (params: ListInvoicesParams, format: ExportFormat) =>
+	requestExport('/v1/orders/invoices/export', { ...params, format });

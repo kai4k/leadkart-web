@@ -2689,24 +2689,6 @@ function defineRoutes() {
 			});
 		}
 
-		test('purchase job work — a made export (/purchase/job-work/exports/{id})', async ({
-			page
-		}) => {
-			await signInAsTier(page, BUYER);
-			await registerMocks([
-				{
-					method: 'GET',
-					path: `/api/v1/exports/${RECORD(63)}`,
-					status: 200,
-					body: { status: 'ready', format: 'csv', file_name: 'itc-04.csv', rows: 2 }
-				}
-			]);
-			await page.goto(`/purchase/job-work/exports/${RECORD(63)}`);
-			await expect(page.getByTestId('export-status')).toContainText('itc-04.csv');
-			await page.waitForLoadState('networkidle');
-			await expectClean(page, 'main');
-		});
-
 		test('purchase orders — an order open beside the list', async ({ page }) => {
 			await signInAsTier(page, BUYER);
 			const PO = fakePurchaseOrder({

@@ -7,6 +7,8 @@
 	 * bar, so they are page state (the members with named chips). The page owns the list's state (`createListState`, its
 	 * snapshot brings Back's search and members back).
 	 */
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import type { Component, Snippet } from 'svelte';
@@ -20,7 +22,7 @@
 	} from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
-	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { EXPORT_ACCESS, NAV_ROUTES } from '#lib/config/nav.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState, toast } from '#lib/components/ui/index.ts';
@@ -55,7 +57,7 @@
 	import type { HandoverLead } from '../handover/schemas';
 	import type { BulkChangeResult } from '../schemas';
 	import { LEADS_NAV_LABEL, leadSectionViews, leadViewsFor } from '../views';
-	import { leadsList } from '../queries';
+	import { exportLeads, leadsList } from '../queries';
 	import {
 		bookHolders,
 		BULK_CHANGE_LIMIT,
@@ -160,15 +162,18 @@
 		}>;
 	}> => import('#lib/components/data/HandoverDialog.svelte');
 
+	// the list and its export read the same params
+	const leadParams = $derived(
+		leadListParams(
+			view,
+			filters.filters,
+			me,
+			{ owner: owners.owner, team: owners.team, ...leadSearchParams(search.value) },
+			listState.sort.value
+		)
+	);
 	const leads = leadsList(
-		() =>
-			leadListParams(
-				view,
-				filters.filters,
-				me,
-				{ owner: owners.owner, team: owners.team, ...leadSearchParams(search.value) },
-				listState.sort.value
-			),
+		() => leadParams,
 		() => available
 	);
 	// the ticked leads (cleared when the filters or the search change) and the bulk change being asked for
@@ -239,6 +244,15 @@
 		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${listQuery()}`)
 	});
 </script>
+
+{#snippet exportLeadList()}
+	<ExportAction
+		access={EXPORT_ACCESS.leads}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportLeads(leadParams, format))}
+	/>
+{/snippet}
 
 {#snippet savedViews()}
 	<SavedViewsMenu list={listState} />
@@ -319,6 +333,7 @@
 							urlFilters={filters}
 							pageFilters={ownerOffered ? pageFilters : undefined}
 							sort={listState.sort}
+							export={exportLeadList}
 							chips={bookChip}
 							bind:filtersOpen
 						/>

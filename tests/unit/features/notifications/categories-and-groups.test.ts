@@ -10,7 +10,7 @@ vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 
-import { CATEGORIES, categoryEntry } from '#lib/features/notifications/categories.ts';
+import { CATEGORIES, categoryEntry, targetExport } from '#lib/features/notifications/categories.ts';
 import { notificationSchema, type NotificationDto } from '#lib/features/notifications/schemas.ts';
 import {
 	groupByDay,
@@ -106,10 +106,21 @@ describe('the category table', () => {
 		expect(categoryEntry('purchase_job_work_return_due').group).toBe('stock');
 	});
 
-	it('opens the finished export on its own screen', () => {
-		expect(open('export', 'export', ID)).toBe(`/purchase/job-work/exports/${ID}`);
-		expect(open('export', 'export', '../../x')).toBe('/purchase/job-work');
+	it('an export notice carries its export id and opens no page', () => {
+		const n = notice({ category: 'export', target: { kind: 'export', id: ID } } as never);
+		expect(targetExport(n)).toBe(ID);
+		expect(categoryEntry('export').href(n)).toBeNull();
 		expect(categoryEntry('export').group).toBe('work');
+	});
+
+	it('a target without a UUID opens nothing', () => {
+		const aimed = (id?: string) =>
+			({
+				...notice(),
+				target: id === undefined ? { kind: 'export' } : { kind: 'export', id }
+			}) as never;
+		expect(targetExport(aimed('../../x'))).toBeNull();
+		expect(targetExport(aimed())).toBeNull();
 	});
 
 	it('opens Account → Security for an email-change notice (no id: the member reads their own request there)', () => {

@@ -415,3 +415,5 @@ export const noticeChequeMutation = () =>
 			api.sendChequeNotice(v.id, v.req),
 		'Notice recorded'
 	);
+
+export { exportReceivables } from './api';

@@ -367,6 +367,7 @@ const OUTFLOW: ReadonlySet<MovementType> = new Set([
 	'purchase_reversal',
 	'rebatch_out'
 ]);
+const INFLOW: ReadonlySet<MovementType> = new Set(['inbound', 'rebatch_in', 'customer_return']);
 const MINUS = '−';
 
 export interface MovementLineVm {
@@ -390,14 +391,13 @@ export function movementLine(
 	nameOf: (membershipId: string) => string
 ): MovementLineVm {
 	const size = formatCount(Math.abs(m.quantity));
-	const change =
-		m.type === 'inbound' || m.type === 'rebatch_in'
-			? `+${size}`
-			: OUTFLOW.has(m.type)
-				? `${MINUS}${size}`
-				: m.type === 'adjustment'
-					? `${m.direction === 'down' ? MINUS : '+'}${size}`
-					: size;
+	const change = INFLOW.has(m.type)
+		? `+${size}`
+		: OUTFLOW.has(m.type)
+			? `${MINUS}${size}`
+			: m.type === 'adjustment'
+				? `${m.direction === 'down' ? MINUS : '+'}${size}`
+				: size;
 	return {
 		id: m.id,
 		batchNumber: m.batch_number,

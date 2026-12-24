@@ -7,7 +7,7 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { requestExport } from '#lib/api/export.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/utils/command-id.ts';
@@ -274,6 +274,11 @@ export const cancelPayment = (
 	);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
+/** The list's filters, as a file (W1 exports). */
+export const exportPayables = (
+	filters: Parameters<typeof requestExport>[1],
+	format: ExportFormat
+) => requestExport('/v1/purchase/payables/export', { ...filters, format });
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>
 	api.get('/v1/purchase/payables/ageing-buckets', ageingSchema, { signal });
 /** A payables row of the old books (`kind: opening_bill`) is its own resource, never a bill. */

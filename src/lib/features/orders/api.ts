@@ -16,6 +16,7 @@ import {
 	type CursorParams,
 	type Page
 } from '#lib/api/pagination.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { orAlreadyDone } from '#lib/api/not-pending.ts';
 import { commandHeader } from '#lib/utils/command-id.ts';
@@ -314,3 +315,11 @@ export const retryStockReservation = (id: string, commandId: string): Promise<Or
 			headers: commandHeader(commandId)
 		})
 	);
+
+// ── Exports (W1): the list's filters and sort, as a file ────────────
+
+export const exportOrders = (params: ListOrdersParams, format: ExportFormat) =>
+	requestExport('/v1/orders/orders/export', { ...params, format });
+
+export const exportCustomerAccounts = (params: ListCustomerAccountsParams, format: ExportFormat) =>
+	requestExport('/v1/orders/customer-accounts/export', { ...params, format });

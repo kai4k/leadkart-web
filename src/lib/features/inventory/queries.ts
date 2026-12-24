@@ -331,3 +331,5 @@ export function logMovementMutation() {
 		inlineErrors: true
 	});
 }
+
+export { exportProducts, exportBatches } from './api';

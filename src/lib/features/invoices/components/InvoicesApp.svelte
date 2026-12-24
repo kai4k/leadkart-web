@@ -4,6 +4,10 @@
 	 * invoice beside it. The route is `/invoices/{id?}`. An invoice is made by invoicing an order, so there is no
 	 * create action. Status, issued days and sort live in the URL; the typed search is page state.
 	 */
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { EXPORT_ACCESS } from '#lib/config/nav.ts';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -20,7 +24,7 @@
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { INVOICE_SEARCH_HINT } from '../filters';
 	import { INVOICES_LIST } from '../list-config';
-	import { invoicesList } from '../queries';
+	import { exportInvoices, invoicesList } from '../queries';
 	import { invoiceEmpty, invoiceListParams, invoiceRow } from '../view-models';
 	import InvoiceDetail from './InvoiceDetail.svelte';
 
@@ -28,9 +32,10 @@
 
 	const listState = createListState(INVOICES_LIST);
 	const { filters, search } = listState;
-	const invoices = invoicesList(() =>
+	const invoiceParams = $derived(
 		invoiceListParams(filters.filters, search.value, listState.sort.value)
 	);
+	const invoices = invoicesList(() => invoiceParams);
 	listState.readBack(() => invoices);
 	const narrowed = $derived(filters.hasActive || search.value !== '');
 	let filtersOpen = $state(false);
@@ -41,6 +46,15 @@
 		`${resolve('/(app)/invoices/[[id=uuid]]', { id: invoiceId })}${listQuery()}`;
 	const selection = createPaneSelection('invoice', { id: () => id, path: openPath });
 </script>
+
+{#snippet exportInvoiceList()}
+	<ExportAction
+		access={EXPORT_ACCESS.invoices}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportInvoices(invoiceParams, format))}
+	/>
+{/snippet}
 
 {#snippet savedViews()}
 	<SavedViewsMenu list={listState} />
@@ -79,6 +93,7 @@
 						fields={INVOICES_LIST.fields}
 						urlFilters={filters}
 						sort={listState.sort}
+						export={exportInvoiceList}
 						bind:filtersOpen
 					/>
 				{/snippet}

@@ -675,3 +675,5 @@ export function billPreviewQuery(
 		};
 	}, client);
 }
+
+export { exportPayables } from './api';
