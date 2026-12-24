@@ -439,6 +439,7 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 	'api/client-errors/+server.ts': {},
 	'open/[...path]/+server.ts': {
 		'src/lib/features/documents/types.ts': 'The list of document kinds: pure data.',
+		'src/lib/utils/date-only.ts': 'isDateOnly, the shape of a statement range: pure.',
 		'src/lib/utils/uuid.ts': 'isUuid, the one record id shape: pure.'
 	},
 	// no local value import: everything it uses is under src/lib/server and pinned above
@@ -756,7 +757,10 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
 	// Captcha review F1 (2026-12-20): the Sec-Fetch-Site test moved to same-origin.ts sameOriginSite, same rule
 	// (absent passes; same-origin or none pass). Same single GET, no cookie change. Read in full; scratch sha256.
-	'open/[...path]/+server.ts': '3286ba0bb6381aef9135fa2d',
+	// Customer statement (PBI-15, 2026-12-24), read in full: a document address may also carry `from` and `to`,
+	// forwarded to the same single GET only when isDateOnly (else 404 without a call). No cookie read or written
+	// anew, no new header. Hash by scratch sha256 script (CRLF normalised).
+	'open/[...path]/+server.ts': '72860c1dfd0c754826dcfb0d',
 	// New (W1 documents, public share link): GET only; the token shape is checked before any call; the call to
 	// Go through go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; no-store, noindex, no-referrer.
 	// Read in full after prettier.

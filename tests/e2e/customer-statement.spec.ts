@@ -1,7 +1,8 @@
 import { expect, test } from './helpers/test';
 import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { fakeInvoice } from '../support/fake/playwright';
+import { fake, fakeInvoice } from '../support/fake/playwright';
+import { CustomerStatementDto, StatementEntryDto } from '../../src/lib/api/generated/openapi-zod';
 
 /** A customer's statement, opened from one of their invoices: the running balance, and the range on its document links. */
 
@@ -26,7 +27,7 @@ test('the statement shows the balance and prints the same range', async ({ page 
 			method: 'GET',
 			path: `/api/v1/orders/customers/${LEAD}/statements`,
 			status: 200,
-			body: {
+			body: fake(CustomerStatementDto, {
 				customer_lead_id: LEAD,
 				customer_name: 'Sharma Medicals',
 				from: '2026-04-01',
@@ -36,7 +37,7 @@ test('the statement shows the balance and prints the same range', async ({ page 
 				total_credit_paise: 40000,
 				closing_balance_paise: 60000,
 				entries: [
-					{
+					fake(StatementEntryDto, {
 						date: '2026-05-02',
 						kind: 'invoice',
 						document_kind: 'invoice',
@@ -46,8 +47,8 @@ test('the statement shows the balance and prints the same range', async ({ page 
 						debit_paise: 100000,
 						credit_paise: 0,
 						balance_paise: 100000
-					},
-					{
+					}),
+					fake(StatementEntryDto, {
 						date: '2026-05-09',
 						kind: 'receipt',
 						document_kind: 'receipt',
@@ -57,11 +58,11 @@ test('the statement shows the balance and prints the same range', async ({ page 
 						debit_paise: 0,
 						credit_paise: 40000,
 						balance_paise: 60000
-					}
+					})
 				],
 				open_bills: [],
 				as_of: '2026-12-24T06:00:00Z'
-			}
+			})
 		}
 	]);
 	await page.goto(`/invoices/${ID}`);
