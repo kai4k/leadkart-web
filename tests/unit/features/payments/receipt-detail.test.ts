@@ -45,6 +45,16 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 	loadReceiptRefunds: () => import('../../stubs/PropsJson.svelte'),
 	loadRecordRefundSheet: () => import('../../stubs/PropsJson.svelte')
 }));
+vi.mock('#lib/features/documents/index.ts', () => ({
+	loadDocumentActions: () => import('../../stubs/PropsJson.svelte')
+}));
+vi.mock('#lib/features/leads/index.ts', () => ({
+	leadDetailQuery: (id: () => string) => ({
+		get data() {
+			return id() ? { phone_e164: '+919876543210' } : undefined;
+		}
+	})
+}));
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
@@ -121,11 +131,23 @@ describe('a receipt with money on account', () => {
 		expect(button('Apply credit')).toBeDefined();
 		expect(button('Refund')).toBeDefined();
 		button('Apply credit')!.click();
-		await until(() => expect(probes().find((p) => p.source)).toBeTruthy());
-		expect(probes().find((p) => p.source)).toMatchObject({
+		await until(() => expect(probes().find((p) => p.side && p.source)).toBeTruthy());
+		expect(probes().find((p) => p.side && p.source)).toMatchObject({
 			side: 'customer',
 			source: { kind: 'receipt', id: ID, number: 'RCT-1001', availablePaise: 100_000 }
 		});
+	});
+
+	it('offers print and share, with the phone only for a caller who reads leads', async () => {
+		held.set = new Set([P.ordersPaymentsRead]);
+		render();
+		const slip = () => probes().find((p) => p.source?.kind === 'receipt');
+		await until(() => expect(slip()).toMatchObject({ number: 'RCT-1001', canShare: true }));
+		expect(slip().recipientPhone).toBeUndefined();
+		unmount(component!);
+		held.set = new Set([P.ordersPaymentsRead, P.crmLeadsRead]);
+		render();
+		await until(() => expect(slip()?.recipientPhone).toBe('+919876543210'));
 	});
 
 	it('offers neither to a caller who may not record payments', () => {

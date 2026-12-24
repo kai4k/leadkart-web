@@ -248,6 +248,8 @@ test.describe('Dispatch', () => {
 		await page.goto(`/dispatch/all/${NOTE_ID}`);
 		await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
 		await expect(page.getByRole('button', { name: /^Mark / })).toHaveCount(0);
+		// the packing slip is a read: it stays
+		await expect(page.getByTestId('document-actions')).toBeVisible();
 	});
 });
 

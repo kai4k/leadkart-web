@@ -3,7 +3,11 @@ export const DOCUMENT_KINDS = [
 	'purchase-order',
 	'debit-note',
 	'job-work-challan',
-	'deposit-slip'
+	'deposit-slip',
+	'invoice',
+	'credit-note',
+	'receipt',
+	'packing-slip'
 ] as const;
 
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];

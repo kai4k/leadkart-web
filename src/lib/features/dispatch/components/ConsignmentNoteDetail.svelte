@@ -9,6 +9,9 @@
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
+	import { orderQuery } from '#lib/features/orders/index.ts';
 	import {
 		Alert,
 		Badge,
@@ -55,6 +58,9 @@
 
 	const query = consignmentNoteQuery(() => id);
 	const mayManage = $derived(session.canAny(...ACTION.dispatchManage));
+	// the packing slip waits for the order's invoice; a caller who cannot read orders is offered it, and Go refuses early
+	const readsOrders = $derived(session.canAny(P.ordersOrdersRead));
+	const order = orderQuery(() => (readsOrders ? (query.data?.order_id ?? '') : ''));
 
 	const dispatched = markDispatchedMutation();
 	const inTransit = markInTransitMutation();
@@ -155,9 +161,10 @@
 		{@const retry = canRetryDispatch(note)}
 		{@const withdrawn = withdrawnTray(note)}
 		{@const repack = repackLine(note)}
+		{@const slip = !withdrawn && (!readsOrders || Boolean(order.data?.invoice_id))}
 		<DetailPane
 			testId="consignment-note-detail"
-			footer={mayManage && (steps.main || steps.fail || retry) ? noteFooter : undefined}
+			footer={slip || (mayManage && (steps.main || steps.fail || retry)) ? noteFooter : undefined}
 		>
 			{#snippet title()}{noteTitle(note)}{/snippet}
 			{#snippet meta()}<p>
@@ -207,13 +214,24 @@
 		</DetailPane>
 
 		{#snippet noteFooter()}
-			{#if retry}
+			{#if slip}
+				<LazyComponent
+					load={loadDocumentActions}
+					props={{
+						source: { kind: 'packing-slip' as const, id: note.id },
+						title: 'Packing slip',
+						number: note.order_number_display,
+						canShare: true
+					}}
+				/>
+			{/if}
+			{#if mayManage && retry}
 				<Button loading={dispatched.isPending} onclick={() => tryAgain(note)}>Try again</Button>
 			{/if}
-			{#if steps.fail}
+			{#if mayManage && steps.fail}
 				<Button variant="ghost" onclick={OPEN_DIALOG.failed}>{transitionLabel('failed')}</Button>
 			{/if}
-			{#if steps.main || steps.others.length > 0}
+			{#if mayManage && (steps.main || steps.others.length > 0)}
 				<span class="flex gap-2">
 					{#each steps.others as step (step)}
 						<Button variant="secondary" onclick={OPEN_DIALOG[step]}>{transitionLabel(step)}</Button>

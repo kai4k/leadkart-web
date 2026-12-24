@@ -19,6 +19,7 @@
 		retryReceiptMutation
 	} from '#lib/features/credit/index.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import {
@@ -444,6 +445,16 @@
 									{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
 									{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
 								</ListRow>
+								<LazyComponent
+									load={loadDocumentActions}
+									props={{
+										source: { kind: 'invoice' as const, id: inv.id },
+										title: 'Tax invoice',
+										number: inv.number_display,
+										recipientPhone: inv.buyer.phone_e164,
+										canShare: true
+									}}
+								/>
 								<!-- the GSTR-1 HSN summary, as Go stored it with the invoice: one row per HSN and rate -->
 								<LinesTable
 									heading="Tax by HSN"
@@ -464,6 +475,16 @@
 									{#snippet sub()}{note.reason}{/snippet}
 									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
 								</ListRow>
+								<LazyComponent
+									load={loadDocumentActions}
+									props={{
+										source: { kind: 'credit-note' as const, id: note.id },
+										title: 'Credit note',
+										number: note.number_display,
+										recipientPhone: invoice.data?.buyer.phone_e164,
+										canShare: true
+									}}
+								/>
 								<!-- the note by line and head, as Go worked it out on the invoice's place of supply -->
 								<LinesTable
 									heading="Lines of credit note {note.number_display}"

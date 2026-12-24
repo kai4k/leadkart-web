@@ -8,6 +8,7 @@
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
@@ -18,6 +19,7 @@
 		TAX_SUMMARY_COLUMNS,
 		taxSummaryRows
 	} from '#lib/features/orders/index.ts';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { invoiceQuery } from '../queries';
 	import type { Invoice } from '../schemas';
@@ -44,7 +46,7 @@
 
 <QueryState {query} noun="invoice" notFound="This invoice doesn't exist or you don't have access.">
 	{#snippet children(invoice)}
-		<DetailPane testId="invoice-detail">
+		<DetailPane testId="invoice-detail" footer={invoiceFooter}>
 			{#snippet title()}{invoice.number_display}{/snippet}
 			{#snippet meta()}<p>Invoice · {formatDate(invoice.issued_at)}</p>{/snippet}
 
@@ -71,5 +73,18 @@
 			/>
 			<LinkedRecords label="Related records" items={related(invoice)} />
 		</DetailPane>
+
+		{#snippet invoiceFooter()}
+			<LazyComponent
+				load={loadDocumentActions}
+				props={{
+					source: { kind: 'invoice' as const, id: invoice.id },
+					title: 'Tax invoice',
+					number: invoice.number_display,
+					recipientPhone: invoice.buyer.phone_e164,
+					canShare: true
+				}}
+			/>
+		{/snippet}
 	{/snippet}
 </QueryState>

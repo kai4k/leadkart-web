@@ -4,7 +4,7 @@
 	 * what it is or was the token of, what was set against it, and the records it links to. A token waits for its order by
 	 * event: the pane says so, and offers Try again once Go calls it stalled. "Apply credit" is the one action while money
 	 * is on account and the receipt is neither cancelled nor a token; "Refund" sits beside it, and "Cancel receipt" asks what its order does (Go's choices) or
-	 * says why it cannot be cancelled now. A cancelled receipt stays, with its number, and offers nothing; what its order did
+	 * says why it cannot be cancelled now. A cancelled receipt stays, with its number, and offers only its document; what its order did
 	 * about it is said, and a step that failed can be dismissed with a reason. What the caller may do comes from their permissions; Go has the last word.
 	 */
 	import { resolve } from '$app/paths';
@@ -28,6 +28,8 @@
 		retryReceiptCancellationMutation,
 		retryReceiptMutation
 	} from '#lib/features/credit/index.ts';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
+	import { leadDetailQuery } from '#lib/features/leads/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { attributedTo } from '#lib/utils/attribution.ts';
@@ -38,6 +40,10 @@
 	let { id }: { id: string } = $props();
 
 	const query = receiptQuery(() => id);
+	// the customer's mobile, for Share, when the caller may read the lead
+	const customer = leadDetailQuery(() =>
+		session.canAny(P.crmLeadsRead) ? (query.data?.customer_lead_id ?? '') : ''
+	);
 	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
 	const apply = createDialogState();
 	const refund = createDialogState();
@@ -83,10 +89,7 @@
 		{@const canCancel =
 			canRecord && !cancelled && r.cancel !== undefined && refusal !== 'already_cancelled'}
 		{@const retrying = canRecord && r.stalled && (waiting || r.order_effect?.status === 'pending')}
-		<DetailPane
-			testId="receipt-detail"
-			footer={hasMoney || retrying || canCancel ? receiptFooter : undefined}
-		>
+		<DetailPane testId="receipt-detail" footer={receiptFooter}>
 			{#snippet title()}<span class={cancelled ? 'line-through' : undefined}>
 					{r.number} · {r.customer_name || 'Customer'}
 				</span>{/snippet}
@@ -253,6 +256,16 @@
 		</DetailPane>
 
 		{#snippet receiptFooter()}
+			<LazyComponent
+				load={loadDocumentActions}
+				props={{
+					source: { kind: 'receipt' as const, id: r.id },
+					title: 'Receipt',
+					number: r.number,
+					recipientPhone: customer.data?.phone_e164,
+					canShare: true
+				}}
+			/>
 			{#if retrying}
 				<Button
 					loading={again.isPending || againCancel.isPending}

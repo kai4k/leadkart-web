@@ -64,6 +64,7 @@ test.describe('Invoices', () => {
 		const detail = page.getByTestId('invoice-detail');
 		await expect(detail.getByText('INV-0412')).toBeVisible();
 		await expect(detail.getByTestId('invoice-tax-lines')).toBeVisible();
+		await expect(detail.getByTestId('document-actions')).toBeVisible();
 	});
 
 	test('is refused without orders.invoices.read', async ({ page }) => {
