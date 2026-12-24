@@ -41,6 +41,8 @@ const ordersKeys = {
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
 	pricingRules: () => [...root, 'pricing-rules'] as const,
+	applicableSchemes: (customer: string, products: readonly string[]) =>
+		[...root, 'applicable-schemes', customer, ...products] as const,
 	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
 	// the Payments > Customers list: under the orders root, so every money move re-reads it
 	customerAccountLists: () => [...root, 'customer-account-list'] as const,
@@ -207,6 +209,19 @@ export function pricingRulesQuery(enabled: () => boolean) {
 		enabled: enabled(),
 		staleTime: 60_000
 	}));
+}
+
+/** Asks nothing until the quote has a customer and a line. */
+export function applicableSchemesQuery(customer: () => string, products: () => readonly string[]) {
+	return createQuery(() => {
+		const ids = [...products()].sort();
+		return {
+			queryKey: ordersKeys.applicableSchemes(customer(), ids),
+			queryFn: ({ signal }) => api.listApplicableSchemes(customer(), ids, signal),
+			enabled: customer() !== '' && ids.length > 0,
+			staleTime: 60_000
+		};
+	});
 }
 
 // ── Writes ──────────────────────────────────────────────────────────

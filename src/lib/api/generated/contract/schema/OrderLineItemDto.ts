@@ -23,6 +23,10 @@ export const OrderLineItemDto = /*#__PURE__*/ z
 			/*#__PURE__*/ z.literal(4000)
 		]),
 		hsn: /*#__PURE__*/ z.string().optional(),
+		scheme_id: /*#__PURE__*/ z.string().uuid().optional(),
+		free_quantity: /*#__PURE__*/ z.number().int().optional(),
+		display_quantity: /*#__PURE__*/ z.number().int().optional(),
+		scheme_discount_paise: /*#__PURE__*/ z.number().int().optional(),
 		rate_overridden: /*#__PURE__*/ z.boolean().optional(),
 		batches: /*#__PURE__*/ z
 			.array(

@@ -421,6 +421,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Download the orders you can view as a file',
 		group: 'orders'
 	},
+	{
+		name: 'orders.schemes.manage',
+		description: 'Create and change free quantity schemes',
+		group: 'orders'
+	},
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.payments.export', description: 'Download payments as a file', group: 'orders' },

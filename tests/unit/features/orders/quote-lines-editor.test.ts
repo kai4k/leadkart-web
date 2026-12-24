@@ -18,6 +18,11 @@ vi.mock('#lib/features/inventory/index.ts', () => ({
 	})
 }));
 
+// no QueryClient here: the editor's scheme offers are empty
+vi.mock('#lib/features/orders/queries.ts', () => ({
+	applicableSchemesQuery: () => ({ data: undefined })
+}));
+
 import QuoteLinesEditor from '#lib/features/orders/components/QuoteLinesEditor.svelte';
 import type { QuotationLineForm } from '#lib/features/orders/schemas.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';

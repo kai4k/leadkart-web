@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { OrdersApp } from '#lib/features/orders/app.ts';
+	import { SchemesApp } from '#lib/features/schemes/index.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import type { PageProps } from './$types';
 
@@ -7,5 +8,9 @@
 </script>
 
 {#key params.kind}
-	<OrdersApp kind={params.kind} id={params.id} memberField={MemberFilterField} />
+	{#if params.kind === 'schemes'}
+		<SchemesApp id={params.id} />
+	{:else}
+		<OrdersApp kind={params.kind} id={params.id} memberField={MemberFilterField} />
+	{/if}
 {/key}

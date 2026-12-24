@@ -16,6 +16,7 @@
 	import { formatBps, formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees } from '#lib/utils/money.ts';
 	import type { QuotationLineForm } from '../schemas';
+	import { applicableSchemesQuery } from '../queries';
 	import { lineDiscountBps, lineFormPreview, lineTotals } from '../view-models';
 
 	type Props = {
@@ -26,8 +27,16 @@
 		limitBps?: number;
 		/** the caller may type a line's rate instead of a discount */
 		mayTypeRate?: boolean;
+		/** the quote's customer ('' until one is picked): their schemes are offered on the lines */
+		customerLeadId?: string;
 	};
-	let { lines = $bindable(), errors, limitBps, mayTypeRate = false }: Props = $props();
+	let {
+		lines = $bindable(),
+		errors,
+		limitBps,
+		mayTypeRate = false,
+		customerLeadId = ''
+	}: Props = $props();
 
 	const picker = createProductPicker({ saleRate: true });
 	const totals = $derived(lineTotals(lines.map(lineFormPreview)));
@@ -52,9 +61,22 @@
 		picker.setQuery('');
 	}
 
+	const applicable = applicableSchemesQuery(
+		() => customerLeadId,
+		() => lines.map((l) => l.product_id)
+	);
+	const schemesOf = (l: QuotationLineForm) =>
+		applicable.data?.items.find((i) => i.product_id === l.product_id)?.schemes ?? [];
+	const freeUnits = (l: QuotationLineForm) => {
+		const s = schemesOf(l).find((x) => x.id === l.scheme_id);
+		return s ? Math.floor(l.quantity / s.buy_quantity) * s.free_quantity : 0;
+	};
+
 	const OVER_LIMIT = 'Above your limit: the order needs an approval';
 	const overLimit = (l: QuotationLineForm) =>
 		limitBps !== undefined && lineDiscountBps(l) > limitBps;
+	const offerText = (s: { buy_quantity: number; free_quantity: number }) =>
+		`${s.buy_quantity} + ${s.free_quantity} free`;
 	const typedRate = (l: QuotationLineForm) => l.rate_rupees > 0;
 
 	const columns: LineColumn<QuotationLineForm>[] = $derived([
@@ -86,7 +108,22 @@
 						}
 					} satisfies LineColumn<QuotationLineForm>
 				]
-			: [])
+			: []),
+		{
+			key: 'scheme_id',
+			label: 'Scheme',
+			kind: 'select',
+			optional: true,
+			// a chosen scheme that stopped applying stays on show, so it can be taken off
+			when: (l) => schemesOf(l).length > 0 || (Boolean(l.scheme_id) && l.scheme_id !== 'none'),
+			options: (l) => [
+				{ value: 'none', label: 'No scheme' },
+				...schemesOf(l).map((s) => ({ value: s.id, label: `${s.name} (${offerText(s)})` })),
+				...(l.scheme_id && l.scheme_id !== 'none' && !schemesOf(l).some((s) => s.id === l.scheme_id)
+					? [{ value: l.scheme_id, label: 'No longer applies' }]
+					: [])
+			]
+		}
 	]);
 
 	/** The SKU and the list rate, and what the line sells at once it has a discount. */
@@ -97,7 +134,8 @@
 			line.list_rate_paise > 0 && bps > 0
 				? ` · sells at ${formatMoney(lineFormPreview(line).unit_sale_paise)} (${formatBps(bps)} off)`
 				: '';
-		return `${line.sku} · list ${list}${sells}`;
+		const free = freeUnits(line);
+		return `${line.sku} · list ${list}${sells}${free > 0 ? ` · +${free} free` : ''}`;
 	}
 </script>
 

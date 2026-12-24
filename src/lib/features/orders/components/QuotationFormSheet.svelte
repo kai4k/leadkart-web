@@ -166,6 +166,7 @@
 			</p>
 		{/if}
 		<QuoteLinesEditor
+			{customerLeadId}
 			bind:lines={form.values.items}
 			errors={form.errors}
 			{limitBps}

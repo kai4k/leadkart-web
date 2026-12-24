@@ -4,8 +4,10 @@
 		label: string;
 		/** `percent`: a figure in percent with two decimals (a quote line's discount) */
 		kind: 'integer' | 'money' | 'percent' | 'text' | 'date' | 'select';
-		/** a select's choices */
-		options?: Array<{ value: string; label: string }>;
+		/** a select's choices; a function when they depend on the line */
+		options?:
+			| Array<{ value: string; label: string }>
+			| ((line: Line) => Array<{ value: string; label: string }>);
 		min?: number;
 		/** the most the field takes; a function when it depends on the line (the units a batch holds) */
 		max?: number | ((line: Line) => number | undefined);
@@ -215,7 +217,7 @@
 							hint={col.hint}
 							error={errorOf(col, line, i)}
 							required={!col.optional}
-							options={col.options ?? []}
+							options={(typeof col.options === 'function' ? col.options(line) : col.options) ?? []}
 							bind:value={() => (line[col.key] as string | undefined) ?? '', (v) => set(i, col, v)}
 						/>
 					{:else if col.kind === 'date'}
