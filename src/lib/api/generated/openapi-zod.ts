@@ -14260,7 +14260,8 @@ INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed
 						'member_signed_in_elsewhere',
 						'account_security',
 						'marketplace_allowance',
-						'purchase_job_work_return_due'
+						'purchase_job_work_return_due',
+						'export'
 					])
 					.optional()
 			}
@@ -29165,20 +29166,25 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
-		method: 'get',
+		method: 'post',
 		path: '/api/v1/purchase/job-work-returns/export',
-		alias: 'getApiv1purchasejobWorkReturnsexport',
-		description: `One table of the ITC-04 return of &#x60;from&#x60; to &#x60;to&#x60; (at most 366 days), one table per file, in the
-offline tool&#x27;s columns: rupees with two decimals, dd-mm-yyyy dates, the state only for an
-unregistered job worker, every text cell neutralised against formula injection. Gates
-&#x60;purchase.jobwork.read&#x60; and &#x60;purchase.jobwork.export&#x60;. The caller&#x27;s own company only
-(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation session
+		alias: 'postApiv1purchasejobWorkReturnsexport',
+		description: `Asks for one table of the ITC-04 return of &#x60;from&#x60; to &#x60;to&#x60; (at most 366 days) as a file built by
+a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;. One
+table per file, in the offline tool&#x27;s columns: rupees with two decimals, dd-mm-yyyy dates, the
+state only for an unregistered job worker, every text cell neutralised against formula
+injection. Gates &#x60;purchase.jobwork.read&#x60; and &#x60;purchase.jobwork.export&#x60;. The caller&#x27;s own company
+only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation session
 (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
-One export at a time per member, two per company, four per process. A client that reads
-nothing for 30 seconds is cut off. &#x60;HEAD&#x60; answers &#x60;405&#x60;.
+The same ask while it is pending answers the pending id.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
 			{
 				name: 'from',
 				type: 'Query',
@@ -29195,7 +29201,7 @@ nothing for 30 seconds is cut off. &#x60;HEAD&#x60; answers &#x60;405&#x60;.
 				schema: z.enum(['4', '5A'])
 			}
 		],
-		response: z.void(),
+		response: z.object({ id: z.string().uuid() }).passthrough(),
 		errors: [
 			{
 				status: 400,
@@ -29220,12 +29226,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			},
 			{
 				status: 422,
-				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;), &#x60;period_too_large&#x60; or &#x60;missing_field&#x60; (the company&#x27;s GSTIN)`,
+				description: `&#x60;period_too_large&#x60;`,
 				schema: ErrorResponse
 			},
 			{
 				status: 429,
-				description: `&#x60;export_busy&#x60; (the member&#x27;s, the company&#x27;s or the process&#x27;s export slots are taken, as &#x60;message&#x60; says; &#x60;Retry-After&#x60;) or the rate limit`,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{

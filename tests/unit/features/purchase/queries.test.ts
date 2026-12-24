@@ -55,7 +55,9 @@ const gw = vi.hoisted(() => ({
 	supplierOptions: vi.fn(),
 	materialOptions: vi.fn(),
 	itc04: vi.fn(),
-	itc04Csv: vi.fn()
+	askItc04Export: vi.fn(),
+	getExport: vi.fn(),
+	getExportFile: vi.fn()
 }));
 vi.mock('#lib/features/purchase/api.ts', () => gw);
 vi.mock('#lib/features/purchase/api', () => gw);
@@ -68,7 +70,7 @@ import {
 	billsOfSupplierQuery,
 	challanQuery,
 	debitNoteQuery,
-	downloadItc04,
+	downloadExport,
 	openingPayableQuery,
 	itc04Query,
 	materialMovements,
@@ -315,11 +317,11 @@ describe('derived views and pickers', () => {
 		await lastQuery().queryFn({ signal });
 		expect(gw.itc04).toHaveBeenCalledWith('2026-04-01', '2026-06-30', signal);
 	});
-	it('the ITC-04 file is the gateway’s CSV of the named table for the period', async () => {
+	it('a made export’s file is the gateway’s, by the export’s id', async () => {
 		const file = { blob: new Blob(['a']), name: 'itc-04.csv' };
-		gw.itc04Csv.mockResolvedValue(file);
+		gw.getExportFile.mockResolvedValue(file);
 		const { signal } = new AbortController();
-		expect(await downloadItc04('2026-04-01', '2026-06-30', '4', signal)).toBe(file);
-		expect(gw.itc04Csv).toHaveBeenCalledWith('2026-04-01', '2026-06-30', '4', signal);
+		expect(await downloadExport('e1', signal)).toBe(file);
+		expect(gw.getExportFile).toHaveBeenCalledWith('e1', signal);
 	});
 });

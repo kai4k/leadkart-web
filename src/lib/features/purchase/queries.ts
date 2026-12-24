@@ -25,6 +25,7 @@ import type {
 	ChallanReceiptBody,
 	Created,
 	CreditNoteBody,
+	ExportJob,
 	FillOpeningBillNumberBody,
 	Itc04Table,
 	LedgerEntry,
@@ -423,13 +424,27 @@ export const itc04Query = (getRange: () => { from: string; to: string } | null) 
 		};
 	});
 
-/** One table of the ITC-04 return of a period as the CSV file Go makes (4 or 5A), for the person to save. */
-export const downloadItc04 = (
-	from: string,
-	to: string,
-	table: Itc04Table,
-	signal?: AbortSignal
-): Promise<DownloadedFile> => api.itc04Csv(from, to, table, signal);
+/** Asks for one table of the ITC-04 return of a period as a file; `exportQuery` follows it until it is made. */
+export const askItc04Mutation = () =>
+	createResourceMutation({
+		fn: (v: { from: string; to: string; table: Itc04Table }) =>
+			api.askItc04Export(v.from, v.to, v.table),
+		// an ask writes no record a screen shows
+		invalidate: () => []
+	});
+
+export const exportQuery = (getId: () => string) =>
+	createSettlingQuery<ExportJob>({
+		getId,
+		queryKey: (id) => [...purchaseKeys.all, 'export', id],
+		read: api.getExport,
+		statusOf: (e) => e.status,
+		isMoving: (e) => e?.status === 'pending',
+		onSettle: () => {}
+	});
+
+export const downloadExport = (id: string, signal?: AbortSignal): Promise<DownloadedFile> =>
+	api.getExportFile(id, signal);
 
 // ── Writes ──────────────────────────────────────────────────────────
 

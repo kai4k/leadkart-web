@@ -321,7 +321,6 @@
 	},
 	"export": {
 		"label": "Export",
-		"busy": "Other downloads are running: try again in {seconds} s",
 		"cutOff": "The download was cut off: try again"
 	},
 	"list": {
@@ -494,6 +493,7 @@
 			"purchase_order_overdue": "Purchase order late",
 			"purchase_bill_due": "Supplier bill due",
 			"purchase_job_work_return_due": "Job work due back",
+			"export": "Export",
 			"email_change": "Sign-in email",
 			"members_added": "New people in your team",
 			"member_signed_in_elsewhere": "Signed in elsewhere",
@@ -731,7 +731,10 @@
 			"grant_exceeds_authority": "You can't grant a permission or role above your own.",
 			"self_modification_forbidden": "You can't make this change to your own account.",
 			"export_too_large": "More than {max_rows} rows: narrow the filters and try again.",
-			"export_busy": "Other downloads are running. Try again in a few seconds.",
+			"export_pending_limit": "10 of your files are still being made. Wait for one to finish, then ask again.",
+			"export_not_ready": "The file is not ready yet.",
+			"export_expired": "This file is no longer kept. Ask for it again.",
+			"export_not_found": "This file is no longer available.",
 			"report_too_large": "This report has more than {max_rows} rows: choose a shorter period.",
 			"invalid_period": "Check the dates: the start must be on or before the end.",
 			"period_too_long": "That period is too long. Choose a shorter one.",
@@ -1675,6 +1678,7 @@
 			"post:/purchase/debit-notes/{}/credit-notes": "Recorded a supplier's credit note on a debit note",
 			"post:/purchase/debit-notes/{}/retry": "Retried a debit note",
 			"post:/purchase/job-work-challans": "Sent packing material to a job worker",
+			"post:/purchase/job-work-returns/export": "Asked for the ITC-04 return as a file",
 			"post:/purchase/job-work-challans/{}/receipts": "Recorded a receipt from a job worker",
 			"patch:/imports/inbox/{}": "Edited an import inbox row",
 			"post:/imports/inbox/{}/dismiss": "Dismissed an import inbox row",

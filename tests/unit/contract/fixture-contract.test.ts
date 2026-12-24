@@ -29,6 +29,8 @@ const fx = (
 	f: Partial<MockFixture> & Pick<MockFixture, 'method' | 'path' | 'status'>
 ): MockFixture => f;
 
+const FILE_ROUTE = '/api/v1/exports/00000000-0000-4000-8000-000000000001/file';
+
 describe('validateFixture', () => {
 	it('accepts a body that parses with the Go schema', () => {
 		expect(
@@ -48,7 +50,7 @@ describe('validateFixture', () => {
 			validateFixture(
 				fx({
 					method: 'GET',
-					path: '/api/v1/purchase/job-work-returns/export',
+					path: FILE_ROUTE,
 					status: 200,
 					text: 'a',
 					headers: { 'content-type': type },
@@ -240,7 +242,7 @@ describe('validateFixture: a file answer is only what Go declares for that statu
 		validateFixture(
 			fx({
 				method: 'GET',
-				path: '/api/v1/purchase/job-work-returns/export',
+				path: FILE_ROUTE,
 				status: 200,
 				text: 'a',
 				headers: { 'content-type': 'text/csv; charset=utf-8' },
@@ -254,8 +256,7 @@ describe('validateFixture: a file answer is only what Go declares for that statu
 	});
 
 	it('refuses a non-JSON type the route does not declare', () => {
-		const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-		expect(csv({ headers: { 'content-type': xlsx } })).toMatch(/does not declare/);
+		expect(csv({ headers: { 'content-type': 'application/pdf' } })).toMatch(/does not declare/);
 	});
 
 	it('refuses a file on a JSON-only route', () => {

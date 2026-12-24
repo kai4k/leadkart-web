@@ -96,8 +96,9 @@ const write = (name: string) => () => ({
 	get error() {
 		return world.errors[name] ?? null;
 	},
-	mutate: (v: unknown) => {
+	mutate: (v: unknown, o?: { onSuccess?: (answer: unknown) => void }) => {
 		record(name, v);
+		if (name in world.answers) o?.onSuccess?.(world.answers[name]);
 	},
 	mutateAsync: (v: unknown) => {
 		record(name, v);
@@ -140,7 +141,9 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		ageingQuery: read('ageing'),
 		balancesQuery: read('balances'),
 		itc04Query: read('itc04'),
-		downloadItc04: () => Promise.resolve(new Blob(['a'])),
+		downloadExport: () => Promise.resolve({ blob: new Blob(['a']), name: 'itc-04.csv' }),
+		exportQuery: () => read('export')(),
+		askItc04Mutation: () => write('askItc04')(),
 		supplierOptionsQuery: read('supplierOptions'),
 		materialOptionsQuery: read('materialOptions'),
 		awaitingOrdersQuery: read('awaitingOrders'),

@@ -6,7 +6,7 @@ import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { toast } from 'svelte-sonner';
 import type { DownloadedFile } from '#lib/api/client.ts';
-import { describeError, DownloadCutOffError, RateLimitError } from '#lib/api/errors.ts';
+import { describeError, DownloadCutOffError } from '#lib/api/errors.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
 export type { DownloadedFile };
 
@@ -21,13 +21,6 @@ export interface Download {
 }
 
 function refusal(err: unknown): string {
-	// only Go's export limiter: any other 429 keeps its own words
-	if (
-		err instanceof RateLimitError &&
-		err.code === 'export_busy' &&
-		err.retryAfterSeconds !== undefined
-	)
-		return get(_)('export.busy', { values: { seconds: err.retryAfterSeconds } });
 	if (err instanceof DownloadCutOffError) return get(_)('export.cutOff');
 	return describeError(err);
 }

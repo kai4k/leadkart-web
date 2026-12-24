@@ -71,23 +71,6 @@ describe('createDownload', () => {
 		dispose();
 	});
 
-	it('a RateLimitError toasts the retry seconds', async () => {
-		const { value, dispose } = make();
-		const busy = answered(429, 'export_busy', {}, { 'retry-after': '5' });
-		await value.start('csv', failing(busy), 'own.csv');
-		expect(toastMock.error).toHaveBeenCalledWith('Other downloads are running: try again in 5 s');
-		dispose();
-	});
-
-	it('only the export limit says other downloads are running', async () => {
-		const { value, dispose } = make();
-		const limited = answered(429, 'rate_limited', {}, { 'retry-after': '5' });
-		await value.start('csv', failing(limited), 'own.csv');
-		expect(toastMock.error).toHaveBeenCalledExactlyOnceWith(describeError(limited));
-		expect(describeError(limited)).not.toMatch(/Other downloads/);
-		dispose();
-	});
-
 	it('says "cut off" only for a file that had started', async () => {
 		const { value, dispose } = make();
 		await value.start('csv', failing(new DownloadCutOffError(new TypeError('cut'))), 'own.csv');

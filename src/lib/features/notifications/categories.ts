@@ -25,6 +25,7 @@ import {
 	Calendar,
 	CircleCheck,
 	Clock,
+	Download,
 	FileText,
 	Inbox,
 	ListTodo,
@@ -166,6 +167,13 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		},
 		// goods sent for job work that are due back: the challan
 		job_work_challan: (t) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: recordId(t) }),
+		// a file the member asked for is made, or could not be
+		export: (t) => {
+			const id = recordId(t);
+			return id
+				? resolve('/(app)/purchase/job-work/exports/[id=uuid]', { id })
+				: resolve('/(app)/purchase/job-work/[[id=uuid]]', {});
+		},
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),
@@ -240,6 +248,7 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 		'notifications.category.purchase_job_work_return_due',
 		'stock'
 	),
+	export: entry(Download, 'notifications.category.export', 'work'),
 	members_added: entry(Users, 'notifications.category.members_added', 'account'),
 	marketplace_allowance: entry(Wallet, 'notifications.category.marketplace_allowance', 'sales'),
 	member_signed_in_elsewhere: entry(

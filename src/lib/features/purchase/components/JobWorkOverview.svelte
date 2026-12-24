@@ -2,17 +2,17 @@
 	/**
 	 * Job work at a glance, in the pane beside the challans while none is open: what each worker still holds (sent less
 	 * returned less consumed, with the oldest challan date so a worker nearing the one-year limit is seen), and the ITC-04
-	 * return for a period, to read here or (with the export permission) take as a CSV file. Filing the return stays on the GST portal.
+	 * return for a period, to read here or (with the export permission) ask for as a CSV file. Filing the return stays on the GST portal.
 	 */
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { DateRangePicker } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { formatBps, formatDate } from '#lib/utils/format.ts';
-	import { createDownload } from '#lib/hooks/index.ts';
-	import { balancesQuery, downloadItc04, itc04Query } from '../queries';
+	import { askItc04Mutation, balancesQuery, itc04Query } from '../queries';
 	import type { Itc04Table } from '../schemas';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
+	import ExportStatus from './ExportStatus.svelte';
 
 	// Go gates the file apart from the screen (the export route needs its own permission)
 	const mayExport = $derived(session.canAny(P.purchaseJobworkExport));
@@ -20,18 +20,21 @@
 	let period = $state({ start: '', end: '' });
 	let range = $state<{ from: string; to: string } | null>(null);
 	const itc = itc04Query(() => range);
-	// Go writes one table to a file, so each has its own button; one download runs at a time
-	const file = createDownload();
+	// Go writes one table to a file, so each has its own button; Go makes the file in a job
+	const ask = askItc04Mutation();
+	let asked = $state<string[]>([]);
 	// ISO dates compare as text; the picker refuses an end before the start, and this holds the buttons back too
 	const ready = $derived(Boolean(period.start && period.end && period.start <= period.end));
+	const asking = $derived(ask.isPending ? ask.variables?.table : undefined);
 
-	function download(table: Itc04Table) {
-		if (!ready) return;
-		const { start: from, end: to } = period;
-		void file.start(
-			table,
-			(signal) => downloadItc04(from, to, table, signal),
-			`itc-04-table-${table}-${from}-to-${to}.csv`
+	function exportTable(table: Itc04Table) {
+		if (!ready || ask.isPending) return;
+		ask.mutate(
+			{ from: period.start, to: period.end, table },
+			{
+				// the same ask while it is pending answers the same id
+				onSuccess: ({ id }) => (asked = [id, ...asked.filter((x) => x !== id)])
+			}
 		);
 	}
 </script>
@@ -86,26 +89,22 @@
 				Show the return
 			</Button>
 			{#if mayExport}
-				<Button
-					variant="secondary"
-					disabled={!ready || (file.busy !== null && file.busy !== '4')}
-					loading={file.busy === '4'}
-					focusableWhileLoading
-					onclick={() => download('4')}
-				>
-					Download table 4 (CSV)
-				</Button>
-				<Button
-					variant="secondary"
-					disabled={!ready || (file.busy !== null && file.busy !== '5A')}
-					loading={file.busy === '5A'}
-					focusableWhileLoading
-					onclick={() => download('5A')}
-				>
-					Download table 5A (CSV)
-				</Button>
+				{#each ['4', '5A'] as const as table (table)}
+					<Button
+						variant="secondary"
+						disabled={!ready || (asking !== undefined && asking !== table)}
+						loading={asking === table}
+						focusableWhileLoading
+						onclick={() => exportTable(table)}
+					>
+						Export table {table} (CSV)
+					</Button>
+				{/each}
 			{/if}
 		</div>
+		{#each asked as id (id)}
+			<ExportStatus {id} />
+		{/each}
 		{#if range}
 			<QueryState query={itc} noun="ITC-04 return">
 				{#snippet children(r)}

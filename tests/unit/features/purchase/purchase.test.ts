@@ -12,7 +12,7 @@ import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 import {
 	acceptVariance,
 	createOrder,
-	itc04Csv,
+	askItc04Export,
 	listOrders,
 	listPayables,
 	listReceipts,
@@ -151,21 +151,22 @@ describe('gateway', () => {
 		expect(call(f, 2).url.pathname).toBe(`/api/v1/purchase/bills/${U(7)}/variance-acceptances`);
 	});
 
-	it('the ITC-04 file is asked as CSV for the period, one table to a file', async () => {
-		const f = vi
-			.fn()
-			.mockImplementation(() =>
-				Promise.resolve(new Response('table,x\n', { headers: { 'content-type': 'text/csv' } }))
-			);
+	it('the ITC-04 file is asked for the period, one table to a job', async () => {
+		const f = vi.fn().mockImplementation(() =>
+			Promise.resolve(
+				new Response(JSON.stringify({ id: U(8) }), {
+					status: 202,
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+		);
 		vi.stubGlobal('fetch', f);
-		const file = await itc04Csv('2026-04-01', '2026-06-30', '5A');
+		await askItc04Export('2026-04-01', '2026-06-30', '5A');
 		const { url } = call(f);
 		expect(url.pathname).toBe('/api/v1/purchase/job-work-returns/export');
-		expect(url.searchParams.has('format')).toBe(false);
 		expect(url.searchParams.get('from')).toBe('2026-04-01');
 		expect(url.searchParams.get('table')).toBe('5A');
-		expect(file.blob.type).toBe('text/csv');
-		await itc04Csv('2026-04-01', '2026-06-30', '4');
+		await askItc04Export('2026-04-01', '2026-06-30', '4');
 		expect(call(f, 1).url.searchParams.get('table')).toBe('4');
 	});
 });
