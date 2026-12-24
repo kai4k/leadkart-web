@@ -7,5 +7,18 @@
 import { z } from 'zod';
 
 export const LoseLeadRequest = /*#__PURE__*/ z
-	.object({ reason: /*#__PURE__*/ z.string() })
+	.object({
+		reason_code: /*#__PURE__*/ z.enum([
+			'price',
+			'competitor',
+			'no_requirement',
+			'not_reachable',
+			'wrong_contact',
+			'credit_terms',
+			'product_not_available',
+			'duplicate',
+			'other'
+		]),
+		reason: /*#__PURE__*/ z.string().optional()
+	})
 	.passthrough();

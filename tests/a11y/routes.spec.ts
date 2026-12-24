@@ -56,6 +56,7 @@ import {
 } from '../../src/lib/api/generated/contract/platform';
 import { DistributionRulesDto } from '../../src/lib/api/generated/contract/crm';
 import { StockChangeDto } from '../../src/lib/api/generated/contract/schema/StockChangeDto';
+import { HolidayDto, WorkdayPolicyDto } from '../../src/lib/api/generated/contract/people';
 import {
 	FAKE_NOW,
 	fake,
@@ -1115,6 +1116,51 @@ function defineRoutes() {
 			]);
 			await page.goto('/settings/roles');
 			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('team holidays and workday rules', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['people.configure']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/people/holidays',
+					status: 200,
+					body: {
+						items: [
+							fake(HolidayDto, {
+								on_date: '2026-01-26',
+								name: 'Republic Day',
+								kind: 'public',
+								active: true
+							})
+						],
+						has_more: false
+					}
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/people/workday-rules',
+					status: 200,
+					body: fake(WorkdayPolicyDto, {
+						work_start_minute: 570,
+						late_grace_minutes: 15,
+						half_day_min_minutes: 240,
+						full_day_min_minutes: 480,
+						weekly_off_weekdays: [0],
+						saturday_off_weeks: [2, 4],
+						version: 0
+					})
+				}
+			]);
+			await page.goto('/team/holidays');
+			await expect(page.getByText('Republic Day')).toBeVisible();
+			await expectClean(page, 'main');
+			await page.goto('/team/settings');
+			await expect(page.getByRole('heading', { name: 'Workday rules' }).first()).toBeVisible();
 			await expectClean(page, 'main');
 		});
 
