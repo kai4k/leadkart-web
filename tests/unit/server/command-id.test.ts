@@ -2,7 +2,7 @@
  * The one browser header the proxy ever forwards: `X-Command-Id`, the idempotency key of a bulk import chunk or of a
  * money write. Go replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` or
  * `/bulk/retry`, one of the leads' bulk changes (`/crm/leads/stage-changes`, `/temperature-changes`,
- * `/reminder-additions`), the medicines' bulk `/deactivations` and `/reactivations`, or one of the money writes (receipts, supplier payments, credit applications), and only when it
+ * `/reminder-additions`), the medicines' bulk `/deactivations` and `/reactivations`, a purchase order's create, or one of the money writes (receipts, supplier payments, credit applications), and only when it
  * is a UUID; every other route keeps dropping it (a replayed answer elsewhere could show a temporary password twice).
  */
 import { describe, expect, it } from 'vitest';
@@ -40,6 +40,9 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/purchase/payments', UUID, UUID],
 		['POST', 'v1/orders/credit-applications', UUID, UUID],
 		['POST', 'v1/purchase/credit-applications', UUID, UUID],
+		['POST', 'v1/purchase/orders', UUID, UUID],
+		['POST', 'v1/orders/orders', UUID, null],
+		['PUT', 'v1/purchase/orders', UUID, null],
 		['POST', 'v1/orders/receipts', 'attacker', null],
 		['PUT', 'v1/orders/receipts', UUID, null],
 		['POST', 'v1/orders/receipts/r1/refunds', UUID, null],

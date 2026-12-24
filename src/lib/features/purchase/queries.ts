@@ -14,7 +14,10 @@ import type { DownloadedFile } from '#lib/api/client.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import type { CommandIds } from '#lib/utils/command-ids.ts';
+import { plural } from '#lib/utils/format.ts';
 import * as api from './api';
+import { orderEach, type SupplierOrder } from './bulk-reorder';
 import type {
 	AdjustBody,
 	BillPreviewBody,
@@ -522,6 +525,19 @@ export const adjustMaterialMutation = () =>
 
 export const createOrderMutation = () =>
 	creating('order', api.createOrder, named('Purchase order'));
+/** The reorder screen's ticked shortages, one order per supplier; failures come back in the answer, never thrown. */
+export const bulkReorderMutation = () =>
+	createResourceMutation({
+		fn: (v: { orders: SupplierOrder[]; commandIds: CommandIds }) =>
+			orderEach(v.orders, v.commandIds, api.createOrderOnce),
+		invalidate: () => touches('order'),
+		successToast: (_v, r) =>
+			r.made.length > 0
+				? `${plural(r.made.length, 'purchase order', 'purchase orders')} saved`
+				: '',
+		successToastVariant: (_v, r) => (r.failed.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
 export const editOrderMutation = () =>
 	changing(
 		'order',
