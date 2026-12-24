@@ -5,14 +5,14 @@
 	 */
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import { createDownload } from '#lib/hooks/index.ts';
+	import { createExport } from '#lib/hooks/index.ts';
 	import { formatDateTime, plural } from '#lib/utils/format.ts';
-	import { downloadExport, exportQuery } from '../queries';
+	import { exportQuery } from '../queries';
 
 	let { id }: { id: string } = $props();
 
 	const job = exportQuery(() => id);
-	const file = createDownload();
+	const file = createExport();
 </script>
 
 <div role="status" data-testid="export-status">
@@ -34,8 +34,7 @@
 							variant="secondary"
 							loading={file.busy !== null}
 							focusableWhileLoading
-							onclick={() =>
-								file.start(id, (signal) => downloadExport(id, signal), e.file_name ?? 'itc-04.csv')}
+							onclick={() => file.open(id)}
 						>
 							Download file
 						</Button>

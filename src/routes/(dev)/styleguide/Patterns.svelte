@@ -92,7 +92,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
-	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { EXPORT_ACCESS, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { P } from '#lib/features/auth/index.ts';
 	import ContactActions from '#lib/components/data/ContactActions.svelte';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
@@ -104,15 +104,13 @@
 	let pillValue = $state('pending');
 	// a viewer who may import suppliers and the team, so ImportAction shows (it guards itself)
 	const importerCaps = catalogueCaps([P.purchaseSuppliersImport, P.identityUsersImport]);
-	// ExportAction guards itself too: a viewer who holds the fake permission, and a fetch that answers at once
-	const exporterCaps = catalogueCaps([P.purchaseJobworkRead]);
-	const exportAccess = { kind: 'all', permissions: [P.purchaseJobworkRead] } as const;
+	// ExportAction guards itself too: a viewer who may export, and a request that never answers
+	const exporterCaps = catalogueCaps([P.purchaseJobworkExport]);
 	const sampleFile = (format: 'csv' | 'xlsx', label: string) => ({
 		key: format,
 		label,
 		format,
-		fallbackName: `sample.${format}`,
-		load: () => Promise.resolve({ blob: new Blob(['Name\n']), name: undefined })
+		request: () => new Promise<{ id: string }>(() => {})
 	});
 	// a row of views too long for its box: the scroll cue
 	const cueDemo = createOverflowScroll();
@@ -800,13 +798,13 @@
 	)}
 	<div class="flex flex-wrap gap-2">
 		<ExportAction
-			access={exportAccess}
+			access={EXPORT_ACCESS.jobwork}
 			caps={exporterCaps}
 			inTenantContext={false}
 			files={[sampleFile('csv', 'CSV')]}
 		/>
 		<ExportAction
-			access={exportAccess}
+			access={EXPORT_ACCESS.jobwork}
 			caps={exporterCaps}
 			inTenantContext={false}
 			files={[sampleFile('csv', 'CSV'), sampleFile('xlsx', 'Excel')]}

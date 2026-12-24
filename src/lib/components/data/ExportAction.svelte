@@ -6,7 +6,7 @@
 	 * capabilities: a shared component never reads the auth feature.
 	 */
 	import { _ } from 'svelte-i18n';
-	import { createDownload, type DownloadedFile } from '#lib/hooks/use-download.svelte.ts';
+	import { createExport } from '#lib/hooks/use-export.svelte.ts';
 	import type { ExportFormat } from '#lib/api/export.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Dropdown, Spinner } from '#lib/components/ui/index.ts';
@@ -17,8 +17,8 @@
 		key: string;
 		label: string;
 		format: ExportFormat;
-		fallbackName: string;
-		load: (signal: AbortSignal) => Promise<DownloadedFile>;
+		/** Asks Go for the file and answers the export's id. */
+		request: () => Promise<{ id: string }>;
 	};
 	type Props = {
 		access: AccessRule;
@@ -30,7 +30,7 @@
 	};
 	let { access, caps, inTenantContext, files, label }: Props = $props();
 
-	const download = createDownload();
+	const download = createExport();
 	const shown = $derived(
 		files.length > 0 &&
 			!inTenantContext &&
@@ -38,7 +38,7 @@
 			meetsAccess(caps, { access }, inTenantContext)
 	);
 	const only = $derived(files.length === 1 ? files[0] : undefined);
-	const take = (file: ExportFileOption) => download.start(file.key, file.load, file.fallbackName);
+	const take = (file: ExportFileOption) => download.start(file.key, file.request);
 </script>
 
 {#snippet face()}

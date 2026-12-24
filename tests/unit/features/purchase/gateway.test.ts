@@ -378,13 +378,6 @@ describe('the ITC-04 file', () => {
 		expect(last().url.searchParams.has('format')).toBe(false);
 		expect(last().url.searchParams.get('table')).toBe('5A');
 	});
-
-	it('is read from the export once the job made it, a blob', async () => {
-		const last = stub(() => new Response('a,b\n', { headers: { 'content-type': 'text/csv' } }));
-		const file = await gw.getExportFile(ID);
-		expect(last().url.pathname).toBe(`/api/v1/exports/${ID}/file`);
-		expect(await file.blob.text()).toBe('a,b\n');
-	});
 });
 
 describe('working a bill out before it is saved', () => {

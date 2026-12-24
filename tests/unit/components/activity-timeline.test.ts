@@ -176,6 +176,24 @@ describe('ActivityTimeline: request rows (ADR 0087)', () => {
 		expect(new Set(icons).size).toBe(2);
 	});
 
+	it('an export row words the list, its rows and its format', () => {
+		render(
+			loaded([
+				request({
+					event_type: 'api.export',
+					payload: {
+						method: 'GET',
+						route: 'GET /api/v1/exports/{id}/file',
+						export_route: 'POST /api/v1/purchase/job-work-returns/export',
+						rows: 12,
+						format: 'json'
+					}
+				})
+			])
+		);
+		expect(text()).toContain('Exported the ITC-04 return: 12 rows, Portal JSON');
+	});
+
 	const refused = (id: string, payload: Record<string, unknown>) =>
 		request({
 			id,

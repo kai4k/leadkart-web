@@ -321,7 +321,9 @@
 	},
 	"export": {
 		"label": "Export",
-		"cutOff": "The download was cut off: try again"
+		"cutOff": "The download was cut off: try again",
+		"preparing": "We're preparing your file. We'll notify you when it's ready.",
+		"failed": "We couldn't build your file. Export again."
 	},
 	"list": {
 		"sort": "Sort",
@@ -1429,6 +1431,17 @@
 			"platform": "LeadKart platform",
 			"purchase": "Purchase",
 			"tasks": "Tasks"
+		},
+		"export": {
+			"asked": "Requested an export of {list}",
+			"askedAs": "Requested an export of {list}, {format}",
+			"built": "Exported {list}: {rows}",
+			"builtAs": "Exported {list}: {rows}, {format}",
+			"refused": "Tried to export {list} (refused)",
+			"name": {
+				"post:/purchase/job-work-returns/export": "the ITC-04 return",
+				"fallback": "a list"
+			}
 		},
 		"request": {
 			"post:/auth/login": "Signed in",

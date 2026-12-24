@@ -17,6 +17,9 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		canAny: (...p: string[]) =>
 			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
 		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		get capabilities() {
+			return (globalThis as never as { __caps?: object }).__caps;
+		},
 		get principal() {
 			return { membershipId: (globalThis as never as { __me: string }).__me };
 		}
@@ -1260,6 +1263,13 @@ describe('job work overview', () => {
 		expect(button(root, 'Export table 5A (CSV)')!.disabled).toBe(true);
 	});
 
+	it('offers no file in an impersonation session: Go refuses it', () => {
+		world.data.balances = [];
+		vi.stubGlobal('__caps', { impersonation: { session_id: 's' } });
+		expect(button(mountIn(JobWorkOverview), 'Export table 4 (CSV)')).toBeFalsy();
+		vi.unstubAllGlobals();
+	});
+
 	it('shows the ITC-04 tables once a period is chosen and the return asked for', () => {
 		world.data.balances = [];
 		const itc = fake(PurchaseItc04);
@@ -1313,6 +1323,16 @@ describe('job work overview', () => {
 		) {
 			saved.push(this.download);
 		});
+		// the button reads the job again, then takes its file
+		vi.stubGlobal('fetch', (url: string) =>
+			Promise.resolve(
+				url.endsWith('/file')
+					? new Response('a,b', {
+							headers: { 'content-disposition': 'attachment; filename="itc-04-4.csv"' }
+						})
+					: Response.json({ status: 'ready', format: 'csv', rows: 2 })
+			)
+		);
 		const root = mountIn(JobWorkOverview);
 		const [start, end] = dateGroups(root);
 		enterDate(start!, '01042026');
@@ -1320,7 +1340,7 @@ describe('job work overview', () => {
 		button(root, 'Export table 4 (CSV)')!.click();
 		flushSync();
 		button(root, 'Download file')!.click();
-		await until(() => expect(saved).toEqual(['itc-04.csv']));
+		await until(() => expect(saved).toEqual(['itc-04-4.csv']));
 		click.mockRestore();
 		vi.unstubAllGlobals();
 

@@ -102,6 +102,55 @@ describe('refusals', () => {
 	});
 });
 
+describe('exports', () => {
+	const asked = 'POST /api/v1/purchase/job-work-returns/export';
+	const file = 'GET /api/v1/exports/{id}/file';
+	const row = (route: string, payload: Record<string, unknown>, succeeded = true) =>
+		activityOf({ event_type: 'api.export', succeeded, payload: { route, ...payload } });
+	/** The sentence as the timeline words it: the list's name, then the values. */
+	const read = (ev: ActivityDto) => {
+		const { key, export: file } = activityRow(ev).request!;
+		const values: Record<string, string> = {
+			...file!.values,
+			list: copy(file!.listKey) ?? copy('audit.export.name.fallback')!
+		};
+		return copy(key)!.replace(/\{(\w+)\}/g, (_, name: string) => values[name]!);
+	};
+
+	it('says what was asked for, and the format when the route takes one', () => {
+		expect(read(row(asked, { method: 'POST' }))).toBe('Requested an export of the ITC-04 return');
+		expect(read(row(asked, { method: 'POST', format: 'xlsx' }))).toBe(
+			'Requested an export of the ITC-04 return, Excel'
+		);
+	});
+
+	it('a download names the list by the route that asked, with its rows and format', () => {
+		const got = (p: Record<string, unknown>) =>
+			read(row(file, { method: 'GET', export_route: asked, ...p }));
+		expect(got({ rows: 1234, format: 'json' })).toBe(
+			'Exported the ITC-04 return: 1,234 rows, Portal JSON'
+		);
+		expect(got({ rows: 1, format: 'csv' })).toBe('Exported the ITC-04 return: 1 row, CSV');
+		expect(got({ rows: 0 })).toBe('Exported the ITC-04 return: 0 rows');
+	});
+
+	it('a refused export says refused, never rows', () => {
+		expect(read(row(asked, { method: 'POST', format: 'csv', code: 'x_y' }, false))).toBe(
+			'Tried to export the ITC-04 return (refused)'
+		);
+		expect(read(row(file, { method: 'GET', rows: 5 }, false))).toBe(
+			'Tried to export a list (refused)'
+		);
+		expect(activityRow(row(asked, { code: 'x_y' }, false)).request!.code).toBe('x_y');
+	});
+
+	it('a route with no name reads as a list, never the raw route', () => {
+		expect(read(row('POST /api/v1/gone/export', { method: 'POST' }))).toBe(
+			'Requested an export of a list'
+		);
+	});
+});
+
 describe('who did it', () => {
 	it('names the actor when Go does, LeadKart support when it marks one, else nobody', () => {
 		expect(activityRow(activityOf({ actor_name: 'Asha Rao', by_support: true }))).toMatchObject({
@@ -142,6 +191,15 @@ describe('the copy table tracks the spec, both ways', () => {
 			.map(([m, p]) => [`${m} ${p}`, copy(requestKey(m, p)) ?? ''] as const)
 			.filter(([, t]) => /[{}/⟨⟩]|Platform-only|canon/i.test(t) || !/^[A-Z]/.test(t));
 		expect(bad).toEqual([]);
+	});
+
+	const exportNames = writes
+		.filter(([m, p]) => m === 'POST' && p.endsWith('/export'))
+		.map(([m, p]) => requestKey(m, p).replace('audit.request.', ''));
+
+	it('every export route has a plain name, and no name is an orphan', () => {
+		expect(exportNames.length).toBeGreaterThan(0);
+		expect(Object.keys(en.audit.export.name).filter((k) => k !== 'fallback')).toEqual(exportNames);
 	});
 
 	it('has no orphan key: every audit.request key is a spec operation or a fallback', () => {

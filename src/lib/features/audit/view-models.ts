@@ -1,6 +1,6 @@
 /** Pure transforms for the activity feeds: what the filters ask of Go. No async, no DOM, no side effects. */
 import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
-import { formatDate } from '#lib/utils/format.ts';
+import { formatCount, formatDate } from '#lib/utils/format.ts';
 import type { ActivityDto } from './schemas';
 import { z } from 'zod';
 import type { ActivityParams, AuditModule } from './types';
@@ -48,6 +48,7 @@ export function whenChip(range: DayRange): WhenChip | null {
  */
 const REQUEST_ACTIONS: ReadonlySet<string> = new Set([
 	'api.write',
+	'api.export',
 	'platform.scope.write',
 	'platform.scope.read'
 ]);
@@ -89,6 +90,8 @@ interface RequestRow {
 	early: boolean;
 	/** The further refusals in the same window that got no row of their own (a summary row), else 0. */
 	suppressed: number;
+	/** An export row's words: `list` is the i18n key of the list's name, `values` fill the rest of `key`. */
+	export?: { listKey: string; values: Record<string, string> };
 }
 
 const text = (payload: Record<string, unknown>, key: string): string | undefined => {
@@ -96,7 +99,40 @@ const text = (payload: Record<string, unknown>, key: string): string | undefined
 	return typeof v === 'string' && v !== '' ? v : undefined;
 };
 
-function requestRow(payload: Record<string, unknown>, succeeded: boolean): RequestRow {
+const EXPORT_FORMATS: Readonly<Record<string, string>> = {
+	csv: 'CSV',
+	xlsx: 'Excel',
+	json: 'Portal JSON'
+};
+
+/** Each sentence without and with its format. */
+const EXPORT_SENTENCES = {
+	asked: ['audit.export.asked', 'audit.export.askedAs'],
+	built: ['audit.export.built', 'audit.export.builtAs']
+} as const;
+
+/** The sentence of an `api.export` row (ADR 0092, ADR 0094): the ask, the file that left, or a refusal of either. */
+function exportWords(payload: Record<string, unknown>, succeeded: boolean) {
+	const download = text(payload, 'method')?.toUpperCase() === 'GET';
+	// A download's route is /exports/{id}/file: the list is named by the route that asked for the file.
+	const asked = text(payload, download ? 'export_route' : 'route') ?? '';
+	const format = EXPORT_FORMATS[text(payload, 'format') ?? ''];
+	const rows = typeof payload.rows === 'number' ? payload.rows : 0;
+	const [plain, formatted] = EXPORT_SENTENCES[download ? 'built' : 'asked'];
+	return {
+		key: succeeded ? (format ? formatted : plain) : 'audit.export.refused',
+		export: {
+			listKey: requestKey('post', asked).replace('audit.request.', 'audit.export.name.'),
+			values: {
+				rows: `${formatCount(rows)} ${rows === 1 ? 'row' : 'rows'}`,
+				...(format && { format })
+			}
+		}
+	};
+}
+
+function requestRow(ev: ActivityDto): RequestRow {
+	const { payload, succeeded } = ev;
 	const method = text(payload, 'method')?.toUpperCase();
 	const route = text(payload, 'route');
 	const suppressed = payload.suppressed;
@@ -105,7 +141,8 @@ function requestRow(payload: Record<string, unknown>, succeeded: boolean): Reque
 		fallbackKey: (method && FALLBACK_KEYS[method]) || OTHER_FALLBACK_KEY,
 		code: succeeded ? undefined : text(payload, 'code'),
 		early: text(payload, 'stage') === 'before_routing',
-		suppressed: typeof suppressed === 'number' && suppressed > 0 ? suppressed : 0
+		suppressed: typeof suppressed === 'number' && suppressed > 0 ? suppressed : 0,
+		...(ev.event_type === 'api.export' && exportWords(payload, succeeded))
 	};
 }
 
@@ -122,7 +159,7 @@ export interface ActivityRow {
 }
 
 export function activityRow(ev: ActivityDto): ActivityRow {
-	const request = isRequestRow(ev) ? requestRow(ev.payload, ev.succeeded) : undefined;
+	const request = isRequestRow(ev) ? requestRow(ev) : undefined;
 	return {
 		kind: request ? 'request' : 'event',
 		title: request ? '' : ev.event_type.replace(/_/g, ' '),

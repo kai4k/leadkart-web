@@ -67,7 +67,13 @@
 
 	/** A request row's sentence; a route with no copy reads as its method's generic line. */
 	const requestTitle = (request: NonNullable<ActivityRow['request']>): string =>
-		$_(request.key, { default: $_(request.fallbackKey) });
+		$_(request.key, {
+			default: $_(request.fallbackKey),
+			values: request.export && {
+				...request.export.values,
+				list: $_(request.export.listKey, { default: $_('audit.export.name.fallback') })
+			}
+		});
 </script>
 
 <QueryState

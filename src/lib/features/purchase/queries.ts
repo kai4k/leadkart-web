@@ -10,7 +10,7 @@ import { createQuery, skipToken, type QueryClient, type QueryKey } from '@tansta
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
-import type { DownloadedFile } from '#lib/api/client.ts';
+import { getExport, type ExportJob } from '#lib/api/export.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -25,7 +25,6 @@ import type {
 	ChallanReceiptBody,
 	Created,
 	CreditNoteBody,
-	ExportJob,
 	FillOpeningBillNumberBody,
 	Itc04Table,
 	LedgerEntry,
@@ -437,14 +436,11 @@ export const exportQuery = (getId: () => string) =>
 	createSettlingQuery<ExportJob>({
 		getId,
 		queryKey: (id) => [...purchaseKeys.all, 'export', id],
-		read: api.getExport,
+		read: getExport,
 		statusOf: (e) => e.status,
 		isMoving: (e) => e?.status === 'pending',
 		onSettle: () => {}
 	});
-
-export const downloadExport = (id: string, signal?: AbortSignal): Promise<DownloadedFile> =>
-	api.getExportFile(id, signal);
 
 // ── Writes ──────────────────────────────────────────────────────────
 
