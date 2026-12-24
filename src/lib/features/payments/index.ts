@@ -7,3 +7,5 @@
  * Leads page fetches it with the open lead (`LazyPage`): a list with no lead open carries none of it.
  */
 export const loadCustomerAccountTray = () => import('./components/CustomerAccountTray.svelte');
+/** A customer's statement of account, opened from the customer or one of their invoices. */
+export const loadStatementSheet = () => import('./components/StatementSheet.svelte');

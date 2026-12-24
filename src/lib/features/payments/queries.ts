@@ -5,7 +5,7 @@
  * the cheque's own cache entry (`writes`), re-reads it on a 204, and invalidates the lists that show it. A clearance also
  * writes payments on the orders it paid, so it invalidates the orders and the receivables too.
  */
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, skipToken } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
@@ -45,7 +45,9 @@ const paymentsKeys = {
 	tokenOrders: (leadId: string) => [...root, 'token-orders', leadId] as const,
 	slipLists: () => [...root, 'slip-list'] as const,
 	slipList: (p: ListDepositSlipsParams) => [...paymentsKeys.slipLists(), p] as const,
-	slip: (id: string) => [...root, 'slip', id] as const
+	slip: (id: string) => [...root, 'slip', id] as const,
+	statement: (leadId: string, from: string, to: string) =>
+		[...root, 'statement', leadId, from, to] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -74,6 +76,24 @@ export function chequesList(
 			queryFn: ({ cursor, signal }) => api.listCheques({ ...getParams(), cursor }, signal)
 		}),
 		enabled
+	});
+}
+
+/** A null period holds the request back. Always re-read: a statement is money as of now. */
+export function statementQuery(
+	getLeadId: () => string,
+	getPeriod: () => { from: string; to: string } | null
+) {
+	return createQuery(() => {
+		const leadId = getLeadId();
+		const period = getPeriod();
+		return {
+			queryKey: paymentsKeys.statement(leadId, period?.from ?? '', period?.to ?? ''),
+			queryFn: period
+				? ({ signal }: { signal: AbortSignal }) => api.getCustomerStatement(leadId, period, signal)
+				: skipToken,
+			staleTime: 0
+		};
 	});
 }
 

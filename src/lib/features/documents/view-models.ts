@@ -14,7 +14,7 @@ export function documentHref(
 	opts: { variant: 'print' | 'share'; disposition?: 'attachment' },
 	scopeContext: string
 ): string {
-	const query = new URLSearchParams({ variant: opts.variant });
+	const query = new URLSearchParams({ variant: opts.variant, ...source.period });
 	if (opts.disposition) query.set('disposition', opts.disposition);
 	query.set('ctx', scopeContext);
 	return `/open/documents/${source.kind}/${seg(source.id)}?${query}`;

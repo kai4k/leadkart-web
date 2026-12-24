@@ -30155,6 +30155,145 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/customers/{customerLeadId}/statements': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * A customer's statement of account
+		 * @description PBI-15. What the customer owes and why, over `[from, to]` (company business days): the opening balance brought
+		 *     forward, then every invoice, opening balance, credit or cancellation note, cheque payment, refund, returned
+		 *     cheque, bounce charge, write-off, receipt, advance refund and credit application in order, each with the running
+		 *     balance. A positive balance is owed by the customer, a negative one is held for them. An application moves credit
+		 *     between the customer's documents: it has `applied_paise` and no debit or credit. The closing balance of a range
+		 *     ending today is the customer account's outstanding less its money on account (a cancelled, pending or held
+		 *     receipt is left out). `open_bills` are the bills unpaid now (at most 500, oldest due first). `to` defaults to
+		 *     today, `from` to 1 April of its financial year; a range holds at most 366 days. 422 `validation_failed`
+		 *     (`errors.from`: `invalid_format`, `after_to`; `errors.to`: `invalid_format`, `range_too_long`); 422
+		 *     `statement_too_long` for more than 5000 entries; 400 `invalid_id`; 404 `lead_not_found` (ADR 0075). Gate
+		 *     `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					from?: string;
+					to?: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					customerLeadId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The statement */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CustomerStatementDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `lead_not_found` (not there, or outside the caller's lead scope) */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` or `statement_too_long` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/imports/{importId}/credit-application-proposals': {
 		parameters: {
 			query?: never;
@@ -50644,7 +50783,8 @@ export interface paths {
 						| 'invoice'
 						| 'credit-note'
 						| 'receipt'
-						| 'packing-slip';
+						| 'packing-slip'
+						| 'customer-statement';
 					sourceId: string;
 				};
 				cookie?: never;
@@ -50854,7 +50994,8 @@ export interface paths {
 						| 'invoice'
 						| 'credit-note'
 						| 'receipt'
-						| 'packing-slip';
+						| 'packing-slip'
+						| 'customer-statement';
 					sourceId: string;
 				};
 				cookie?: never;
@@ -50983,7 +51124,8 @@ export interface paths {
 						| 'invoice'
 						| 'credit-note'
 						| 'receipt'
-						| 'packing-slip';
+						| 'packing-slip'
+						| 'customer-statement';
 					sourceId: string;
 				};
 				cookie?: never;
@@ -51168,7 +51310,8 @@ export interface paths {
 						| 'invoice'
 						| 'credit-note'
 						| 'receipt'
-						| 'packing-slip';
+						| 'packing-slip'
+						| 'customer-statement';
 					sourceId: string;
 					linkId: string;
 				};
@@ -57441,6 +57584,88 @@ export interface components {
 				/** @description An invoice credit of a cancelled order with no settlement yet: frozen, it cannot be a source (applying it is 409 `order_settling`). False for a receipt or an opening, and again once the order is settled. */
 				settling: boolean;
 			}[];
+		};
+		CustomerStatementDto: {
+			/** Format: uuid */
+			customer_lead_id: string;
+			customer_name: string;
+			customer_phone_e164?: string;
+			/** Format: date */
+			from: string;
+			/** Format: date */
+			to: string;
+			/**
+			 * Format: int64
+			 * @description Brought forward to `from`; positive is owed by the customer.
+			 */
+			opening_balance_paise: number;
+			/** Format: int64 */
+			total_debit_paise: number;
+			/** Format: int64 */
+			total_credit_paise: number;
+			/** Format: int64 */
+			closing_balance_paise: number;
+			entries: components['schemas']['StatementEntryDto'][];
+			open_bills: components['schemas']['StatementBillDto'][];
+			/** Format: date-time */
+			as_of: string;
+		};
+		StatementEntryDto: {
+			/** Format: date */
+			date: string;
+			/** @enum {string} */
+			kind:
+				| 'invoice'
+				| 'opening'
+				| 'credit_note'
+				| 'cancellation_note'
+				| 'cheque_payment'
+				| 'refund'
+				| 'cheque_return'
+				| 'bounce_charge'
+				| 'write_off'
+				| 'receipt'
+				| 'advance_refund'
+				| 'advance_refund_reversed'
+				| 'application'
+				| 'application_reversed';
+			/** @enum {string} */
+			document_kind: 'invoice' | 'opening' | 'credit_note' | 'receipt';
+			/** Format: uuid */
+			document_id: string;
+			/** @description The line's own number as people know it; maybe empty. */
+			number: string;
+			narration: string;
+			/** Format: int64 */
+			debit_paise: number;
+			/** Format: int64 */
+			credit_paise: number;
+			/**
+			 * Format: int64
+			 * @description Only on an application or its reversal.
+			 */
+			applied_paise?: number;
+			/**
+			 * Format: int64
+			 * @description The running balance after this line.
+			 */
+			balance_paise: number;
+		};
+		StatementBillDto: {
+			/** @enum {string} */
+			document_kind: 'invoice' | 'opening';
+			/** Format: uuid */
+			document_id: string;
+			number: string;
+			/** Format: date */
+			date: string;
+			/** Format: date */
+			due_on: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/** Format: int64 */
+			outstanding_paise: number;
+			days_overdue: number;
 		};
 		ImportCreditPreviewDto: {
 			/** @description The state the proposal read (`v1.` and base64url). Send it back unchanged to the confirm. */

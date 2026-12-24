@@ -7,10 +7,15 @@ export const DOCUMENT_KINDS = [
 	'invoice',
 	'credit-note',
 	'receipt',
-	'packing-slip'
+	'packing-slip',
+	'customer-statement'
 ] as const;
 
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
-/** One printable record. */
-export type DocumentRef = { kind: DocumentKind; id: string };
+/** One printable record. `period` is for a document drawn over a range of days (a customer's statement). */
+export type DocumentRef = {
+	kind: DocumentKind;
+	id: string;
+	period?: { from: string; to: string };
+};

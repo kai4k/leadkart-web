@@ -375,6 +375,9 @@ import { ApplyCreditRequest } from './contract/schema/ApplyCreditRequest';
 import { CreditApplicationDto } from './contract/schema/CreditApplicationDto';
 import { ListCreditApplicationsResponse } from './contract/schema/ListCreditApplicationsResponse';
 import { CustomerCreditsDto } from './contract/schema/CustomerCreditsDto';
+import { StatementEntryDto } from './contract/schema/StatementEntryDto';
+import { StatementBillDto } from './contract/schema/StatementBillDto';
+import { CustomerStatementDto } from './contract/schema/CustomerStatementDto';
 import { ImportCreditPreviewDto } from './contract/schema/ImportCreditPreviewDto';
 import { ApplyImportCreditsRequest } from './contract/schema/ApplyImportCreditsRequest';
 import { ApplyImportCreditsResponse } from './contract/schema/ApplyImportCreditsResponse';
@@ -946,6 +949,9 @@ export {
 	CreditApplicationDto,
 	ListCreditApplicationsResponse,
 	CustomerCreditsDto,
+	StatementEntryDto,
+	StatementBillDto,
+	CustomerStatementDto,
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
@@ -1518,6 +1524,9 @@ export const schemas = {
 	CreditApplicationDto,
 	ListCreditApplicationsResponse,
 	CustomerCreditsDto,
+	StatementEntryDto,
+	StatementBillDto,
+	CustomerStatementDto,
 	ImportCreditPreviewDto,
 	ApplyImportCreditsRequest,
 	ApplyImportCreditsResponse,
@@ -9116,7 +9125,8 @@ answers &#x60;document_not_found&#x60; for a document outside the caller&#x27;s 
 					'invoice',
 					'credit-note',
 					'receipt',
-					'packing-slip'
+					'packing-slip',
+					'customer-statement'
 				])
 			},
 			{
@@ -9250,7 +9260,8 @@ own read permission and, for a kind that follows leads, the document in the call
 					'invoice',
 					'credit-note',
 					'receipt',
-					'packing-slip'
+					'packing-slip',
+					'customer-statement'
 				])
 			},
 			{
@@ -9361,7 +9372,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 					'invoice',
 					'credit-note',
 					'receipt',
-					'packing-slip'
+					'packing-slip',
+					'customer-statement'
 				])
 			},
 			{
@@ -9456,7 +9468,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 					'invoice',
 					'credit-note',
 					'receipt',
-					'packing-slip'
+					'packing-slip',
+					'customer-statement'
 				])
 			},
 			{
@@ -17572,6 +17585,109 @@ be used to probe which tenants exist.
 			{
 				status: 404,
 				description: `&#x60;lead_not_found&#x60; (not there, or outside the caller&#x27;s lead scope)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/customers/:customerLeadId/statements',
+		alias: 'getApiv1orderscustomersCustomerLeadIdstatements',
+		description: `PBI-15. What the customer owes and why, over &#x60;[from, to]&#x60; (company business days): the opening balance brought
+forward, then every invoice, opening balance, credit or cancellation note, cheque payment, refund, returned
+cheque, bounce charge, write-off, receipt, advance refund and credit application in order, each with the running
+balance. A positive balance is owed by the customer, a negative one is held for them. An application moves credit
+between the customer&#x27;s documents: it has &#x60;applied_paise&#x60; and no debit or credit. The closing balance of a range
+ending today is the customer account&#x27;s outstanding less its money on account (a cancelled, pending or held
+receipt is left out). &#x60;open_bills&#x60; are the bills unpaid now (at most 500, oldest due first). &#x60;to&#x60; defaults to
+today, &#x60;from&#x60; to 1 April of its financial year; a range holds at most 366 days. 422 &#x60;validation_failed&#x60;
+(&#x60;errors.from&#x60;: &#x60;invalid_format&#x60;, &#x60;after_to&#x60;; &#x60;errors.to&#x60;: &#x60;invalid_format&#x60;, &#x60;range_too_long&#x60;); 422
+&#x60;statement_too_long&#x60; for more than 5000 entries; 400 &#x60;invalid_id&#x60;; 404 &#x60;lead_not_found&#x60; (ADR 0075). Gate
+&#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'customerLeadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CustomerStatementDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;lead_not_found&#x60; (not there, or outside the caller&#x27;s lead scope)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; or &#x60;statement_too_long&#x60;`,
 				schema: ErrorResponse
 			},
 			{

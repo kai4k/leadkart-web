@@ -69,6 +69,7 @@ import {
 	PurchaseItc04,
 	PurchaseDebitNoteLine,
 	PurchaseLinkedDoc,
+	PurchaseLedgerPage,
 	PurchaseOrderLine,
 	PurchaseReceiptLine
 } from '#lib/api/generated/index.ts';
@@ -101,6 +102,7 @@ afterEach(cleanup);
 const ID = '00000000-0000-4000-8000-000000000001';
 const ME = '00000000-0000-4000-8000-0000000000ee';
 const OTHER = '00000000-0000-4000-8000-0000000000dd';
+const PurchaseLedgerEntry = PurchaseLedgerPage.shape.items.element;
 const orderLine = (over: Record<string, unknown> = {}) => fake(PurchaseOrderLine, over as never);
 
 describe('purchase order', () => {
@@ -931,22 +933,22 @@ describe('supplier', () => {
 		expect(root.textContent).toContain('Nothing yet');
 		cleanup();
 		world.data.ledger = [
-			{
+			fake(PurchaseLedgerEntry, {
 				kind: 'bill',
-				document_id: 'd1',
+				document_id: '00000000-0000-4000-8000-0000000000d1',
 				number: 'PB-1',
 				date: '2026-12-01',
 				debit_paise: 0,
 				credit_paise: 5000
-			},
-			{
+			}),
+			fake(PurchaseLedgerEntry, {
 				kind: 'payment',
-				document_id: 'd2',
+				document_id: '00000000-0000-4000-8000-0000000000d2',
 				number: 'SP-1',
 				date: '2026-12-02',
 				debit_paise: 3000,
 				credit_paise: 0
-			}
+			})
 		];
 		root = mountIn(SupplierDetail, { id: ID });
 		expect(root.textContent).toContain('Bill PB-1');
@@ -959,22 +961,22 @@ describe('supplier', () => {
 		world.data.supplier = fakePurchaseSupplier({});
 		hold(P.purchaseBillsRead);
 		world.data.ledger = [
-			{
+			fake(PurchaseLedgerEntry, {
 				kind: 'opening_bill',
-				document_id: 'd3',
+				document_id: '00000000-0000-4000-8000-0000000000d3',
 				number: 'OB-1',
 				date: '2026-03-31',
 				debit_paise: 0,
 				credit_paise: 5000
-			},
-			{
+			}),
+			fake(PurchaseLedgerEntry, {
 				kind: 'opening_on_account',
-				document_id: 'd4',
+				document_id: '00000000-0000-4000-8000-0000000000d4',
 				number: '',
 				date: '2026-03-31',
 				debit_paise: 2000,
 				credit_paise: 0
-			}
+			})
 		];
 		const root = mountIn(SupplierDetail, { id: ID });
 		expect(root.textContent).toContain('Opening bill OB-1');

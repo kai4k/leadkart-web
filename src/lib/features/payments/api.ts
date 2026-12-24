@@ -13,6 +13,7 @@ import {
 	type ListDepositSlipsParams,
 	chequeSchema,
 	createdIdSchema,
+	customerStatementSchema,
 	depositSlipSchema,
 	listChequesResponseSchema,
 	listDepositSlipsResponseSchema,
@@ -42,6 +43,16 @@ import {
 	type SetSlipChequesBody,
 	type SlipDayBody
 } from './schemas';
+
+export const getCustomerStatement = (
+	customerLeadId: string,
+	period: { from: string; to: string },
+	signal?: AbortSignal
+) =>
+	api.get(`/v1/orders/customers/${seg(customerLeadId)}/statements`, customerStatementSchema, {
+		query: period,
+		signal
+	});
 
 // ── Receivables ─────────────────────────────────────────────────────
 

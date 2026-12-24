@@ -82,6 +82,18 @@ describe('GET /open/…', () => {
 		expect(server.goFetch).not.toHaveBeenCalled();
 	});
 
+	it('passes a period on to Go, and refuses one that is not two days', async () => {
+		await call(`documents/customer-statement/${id}`, {
+			query: 'variant=print&from=2026-04-01&to=2026-12-24&ctx=c1'
+		});
+		expect(server.goFetch.mock.calls[0]?.[1]).toBe(
+			`/v1/documents/customer-statement/${id}?variant=print&from=2026-04-01&to=2026-12-24`
+		);
+		const res = await call(`documents/customer-statement/${id}`, { query: 'from=x&ctx=c1' });
+		expect(res.status).toBe(404);
+		expect(server.goFetch).toHaveBeenCalledTimes(1);
+	});
+
 	it('sends a visitor without a session to sign in', async () => {
 		await expect(call(`files/${id}/content`, { session: false })).rejects.toMatchObject({
 			status: 303,
