@@ -196,6 +196,10 @@ export function loseLeadMutation() {
 	);
 }
 
+export function reopenLeadMutation() {
+	return leadWrite((v: { id: string }) => api.reopenLead(v.id), 'Lead reopened', false);
+}
+
 /** `PATCH /crm/leads/{id}`: the lead as `GET` returns it, or `204`. */
 export function updateLeadMutation() {
 	return leadWrite(

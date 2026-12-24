@@ -102,7 +102,7 @@ export function convertLead(id: string): Promise<CrmLeadDto | null> {
 	return api.postResource(`/v1/crm/leads/${seg(id)}/convert`, {}, crmLeadDtoSchema);
 }
 
-/** Lost, with the reason: a terminal stage. */
+/** Lost, for a coded reason. */
 export function loseLead(id: string, req: LoseLeadRequest): Promise<CrmLeadDto | null> {
 	return api.postResource(`/v1/crm/leads/${seg(id)}/lose`, req, crmLeadDtoSchema);
 }
@@ -232,6 +232,11 @@ export async function listLeadReminders(
 	signal?: AbortSignal
 ): Promise<Page<ReminderDto>> {
 	return toPage(await listReminders({ lead_id: leadId, ...params }, signal), 'items');
+}
+
+/** A lost lead back to contacted (`POST /reopen`). */
+export function reopenLead(id: string): Promise<CrmLeadDto | null> {
+	return api.postResource(`/v1/crm/leads/${seg(id)}/reopen`, {}, crmLeadDtoSchema);
 }
 
 /** The sent and cancelled reminders of a lead, newest closed first (`GET /crm/leads/{id}/closed-reminders`). */

@@ -120,8 +120,35 @@ export type ChangeStageRequest = {
 	reason?: string;
 };
 
-/** The reason is asked by `ReasonConfirmDialog` (required, audited). */
-export type LoseLeadRequest = { reason: string };
+export type LostReasonCode = NonNullable<CrmLeadDto['lost_reason_code']>;
+/** The words are required only when the code is `other` (Go refuses it otherwise). */
+export type LoseLeadRequest = { reason_code: LostReasonCode; reason?: string };
+
+export const loseLeadSchema = z
+	.object({
+		// starts empty in the dialog: a reason nobody chose is not sent
+		reason_code: z
+			.string()
+			.min(1, 'form.required')
+			.pipe(
+				z.enum([
+					'price',
+					'competitor',
+					'no_requirement',
+					'not_reachable',
+					'wrong_contact',
+					'credit_terms',
+					'product_not_available',
+					'duplicate',
+					'other'
+				])
+			),
+		reason: z.string().trim().max(500)
+	})
+	.refine((v) => v.reason_code !== 'other' || v.reason !== '', {
+		path: ['reason'],
+		message: 'form.required'
+	});
 
 // ── Bulk changes (Go 5at) ───────────────────────────────────────────
 
