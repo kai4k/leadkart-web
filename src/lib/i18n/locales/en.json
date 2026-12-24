@@ -161,7 +161,7 @@
 				"submit": "Update password",
 				"errors": {
 					"incorrectCurrent": "That doesn't match your current password.",
-					"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
+					"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email). Choose a different one.",
 					"same": "New password must differ from the current one.",
 					"weak": "Password doesn't meet the strength requirements.",
 					"mismatch": "Passwords don't match.",
@@ -624,11 +624,11 @@
 			"too_many_approvals": "Approve 50 or fewer at a time.",
 			"invalid_approval_id": "One of the selected requests can't be read. Reload and select again.",
 			"approval_not_found": "This request is no longer there.",
-			"csrf_mismatch": "Your session token is out of date — reload the page and try again.",
+			"csrf_mismatch": "Your page is out of date. Reload the page and try again.",
 			"scope_changed": "Your tenant context changed in another tab. Reloading.",
 			"file_too_large": "This file is too large to upload.",
 			"upload_not_replayed": "Your session renewed. Upload the file again.",
-			"scope_invalid": "Operator scope expired — select the tenant again",
+			"scope_invalid": "Operator scope expired. Select the tenant again.",
 			"role_hierarchy_cycle": "That reporting line would make a role report to itself, directly or through others.",
 			"role_hierarchy_self_reference": "A role can't report to itself.",
 			"role_hierarchy_edge_already_exists": "That reporting line already exists.",
@@ -783,7 +783,6 @@
 			"payment_duplicate_reference": "This reference is already recorded on another payment.",
 			"reference_too_long": "The reference is too long. Keep it to 100 characters.",
 			"reference_invalid_characters": "The reference has a character that is not allowed.",
-			"notes_too_long": "The notes are too long.",
 			"bill_not_found": "That bill was not found.",
 			"opening_payable_not_found": "That opening balance was not found.",
 			"payment_not_found": "That payment was not found.",
@@ -838,7 +837,6 @@
 			"manager_reason_too_long": "The reason is too long. Keep it to 500 characters.",
 			"manager_reason_invalid_characters": "The reason has characters that can't be saved. Use plain text.",
 			"lead_not_found": "This lead isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
-			"duplicate_phone": "Another lead of your company already has this phone number.",
 			"reminder_not_found": "This reminder isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"reminder_not_pending": "This follow-up is already done or cancelled, so it can't be moved. The list is up to date now.",
 			"lead_terminal": "This lead is lost, so it takes no new follow-up.",
@@ -893,7 +891,7 @@
 			"product_sku_taken_by_inactive": "A deleted product used this SKU. Pick another.",
 			"role_system_default": "Built-in roles can't be changed or deleted.",
 			"role_parent_not_eligible": "The parent role must be more senior.",
-			"role_level_breaks_reporting": "That level would break a reporting line — a manager must stay above the people who report to them.",
+			"role_level_breaks_reporting": "That level would break a reporting line. A manager must stay above the people who report to them.",
 			"permission_unknown": "That permission does not exist. Pick one from the list.",
 			"permission_not_requestable": "This permission can't be requested.",
 			"permission_request_requester_inactive": "The person who asked is no longer active, so this request can not be approved.",
@@ -1573,21 +1571,8 @@
 			"post:/orders/orders/{}/pack": "Packed an order",
 			"post:/orders/orders/{}/invoice": "Invoiced an order",
 			"post:/orders/orders/{}/cancel": "Cancelled an order",
-			"post:/orders/orders/{}/stock-reservations": "Asked for an order's stock again",
 			"post:/orders/orders/{}/complete": "Completed an order",
 			"post:/orders/orders/{}/payments": "Recorded a refund on an order",
-			"post:/orders/receipts": "Recorded a customer receipt",
-			"post:/orders/receipts/{}/cancellations": "Cancelled a customer receipt",
-			"post:/orders/receipts/{}/retry": "Tried a receipt's advance again",
-			"post:/orders/receipts/{}/cancellations/retry": "Tried a receipt cancellation again",
-			"post:/orders/receipts/{}/effect-dismissals": "Dismissed a failed order step of a receipt",
-			"post:/orders/orders/{}/cancellations/retry": "Tried an order cancellation again",
-			"post:/orders/orders/{}/stock-releases/retry": "Tried an order's stock release again",
-			"post:/orders/receipts/{}/refunds": "Refunded a customer's advance",
-			"post:/orders/advance-refunds/{}/reversals": "Undid a refund of an advance",
-			"post:/orders/imports/{}/credit-applications": "Applied an import's customer credits",
-			"post:/orders/credit-applications": "Set a customer's credit against bills",
-			"post:/orders/credit-applications/{}/reversals": "Undid a customer's credit set against a bill",
 			"post:/orders/orders/{}/credit-notes": "Issued a credit note for an order",
 			"put:/sales-targets": "Saved sales targets for several months",
 			"put:/sales-targets/{}": "Saved a month's sales targets",
@@ -1613,10 +1598,6 @@
 			"post:/orders/imports/{}/credit-applications": "Applied imported credits",
 			"post:/orders/credit-applications/{}/reversals": "Reversed a credit application",
 			"post:/crm/reminders/{}/reschedule": "Rescheduled a follow-up",
-			"post:/purchase/payments/{}/cancellations": "Cancelled a supplier payment",
-			"post:/purchase/imports/{}/credit-applications": "Applied imported supplier credits",
-			"post:/purchase/credit-applications": "Applied a supplier's credit",
-			"post:/purchase/credit-applications/{}/reversals": "Reversed a supplier credit application",
 			"post:/crm/leads/{}/lose": "Marked a lead as lost",
 			"post:/crm/leads/{}/reminders": "Added a reminder to a lead",
 			"post:/crm/customers/bulk": "Imported customers",
@@ -1772,12 +1753,12 @@
 				"description": "Some people may be missing from this list. Try again, or type more of the email address or the name."
 			},
 			"title": "Platform users",
-			"description": "Cross-tenant person identity management."
+			"description": "Manage people across all companies."
 		},
 		"hierarchy": {
 			"title": "Reporting hierarchy",
 			"crumb": "Hierarchy",
-			"description": "Who reports to whom. Each member can have at most one manager — the line of authority used for task visibility and management chains."
+			"description": "Who reports to whom. Each member can have at most one manager. Task visibility and management chains follow this line."
 		},
 		"handover": {
 			"title": "Hand over work",
@@ -1788,7 +1769,7 @@
 		"roleNew": {
 			"title": "Create role",
 			"submit": "Create role",
-			"description": "Roles bundle permissions for assignment to members. After creating the role, you'll be redirected to its detail page where you can assign permissions and set its place in the reporting hierarchy."
+			"description": "A role is a set of permissions you give to members. After creating it, set its permissions and its place in the reporting hierarchy on the role's page."
 		},
 		"role": {
 			"fallbackTitle": "Role"

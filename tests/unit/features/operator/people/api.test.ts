@@ -40,7 +40,7 @@ describe('operator people gateway: typed reads', () => {
 	});
 
 	it("reads a person's memberships from /memberships", async () => {
-		const fetchMock = answer({ memberships: [] });
+		const fetchMock = answer({ memberships: [], has_more: false });
 		const res = await listPersonMemberships(PERSON_ID);
 		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/platform/persons/${PERSON_ID}/memberships`);
 		expect(res.memberships).toEqual([]);

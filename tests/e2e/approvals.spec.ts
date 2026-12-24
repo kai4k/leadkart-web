@@ -264,7 +264,7 @@ test.describe('Approvals: writing off a balance', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(30)}/payments`,
 				status: 200,
-				body: { payments: [] }
+				body: { has_more: false, payments: [] }
 			},
 			{
 				method: 'GET',
@@ -276,7 +276,7 @@ test.describe('Approvals: writing off a balance', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(30)}/credit-notes`,
 				status: 200,
-				body: { credit_notes: [] }
+				body: { has_more: false, credit_notes: [] }
 			},
 			// an order holds its receipts: none to show here
 			{

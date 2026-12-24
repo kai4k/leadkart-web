@@ -101,6 +101,8 @@ test.describe('?new=1 inside the app it opens', () => {
 });
 
 test.describe("?new=1 on the create's own page is shallow", () => {
+	// as above: the page's own list and picker reads are not what this spec is about, and the test asserts
+	// the list is asked for nothing at all — a 404 would be one more call to count
 	test.use({ allowUnregistered: true });
 
 	test('Leads: n adds no history entry and reads no first screen again', async ({ page }) => {

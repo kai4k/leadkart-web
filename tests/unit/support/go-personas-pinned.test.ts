@@ -6,11 +6,11 @@
  * skipped with a notice.
  *
  *   internal/identity/app/seed/role_catalog.go          DefaultRoleCatalog   -> SEEDED
- *   internal/identity/domain/permission/implication.go  platformReserved     -> PLATFORM_RESERVED
+ *   internal/common/permission/implication.go  platformReserved     -> PLATFORM_RESERVED
  *                                                       platformEquivalents  -> PLATFORM_EQUIVALENTS
  *                                                       IsPlatformManagedRole -> PLATFORM_MANAGED_ROLE
- *   internal/identity/ports/authn/authorize.go          superUserHolds, tenantPlaneMayHold, IsPlatformOperator (clauses)
- *   internal/identity/domain/permission/permission.go   field path -> name   (to read the two above)
+ *   internal/common/authn/authorize.go          superUserHolds, tenantPlaneMayHold, IsPlatformOperator (clauses)
+ *   internal/common/permission/permission.go   field path -> name   (to read the two above)
  *   internal/identity/domain/role/{role,system_roles}.go  levels and role names
  */
 import { spawnSync } from 'node:child_process';
@@ -107,7 +107,7 @@ const sorted = (xs: Iterable<string>) => [...new Set(xs)].sort();
 
 describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', () => {
 	const paths = haveGo
-		? permissionPaths(goFile('internal/identity/domain/permission/permission.go'))
+		? permissionPaths(goFile('internal/common/permission/permission.go'))
 		: new Map<string, string>();
 
 	it('reads the permission literal (the parse found every name)', () => {
@@ -174,7 +174,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 	});
 
 	it('platformReserved equals PLATFORM_RESERVED', () => {
-		const src = stripComments(goFile('internal/identity/domain/permission/implication.go'));
+		const src = stripComments(goFile('internal/common/permission/implication.go'));
 		const block =
 			/var platformReserved = func\(\)[\s\S]*?names := \[\]string\{([\s\S]*?)\n\t\}/.exec(src);
 		expect(block).not.toBeNull();
@@ -182,7 +182,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 	});
 
 	it('platformEquivalents equals PLATFORM_EQUIVALENTS', () => {
-		const src = stripComments(goFile('internal/identity/domain/permission/implication.go'));
+		const src = stripComments(goFile('internal/common/permission/implication.go'));
 		const start = src.indexOf('var platformEquivalents');
 		const text = src.slice(start, src.indexOf('\n}()', start));
 		const go = new Map<string, string[]>();
@@ -201,7 +201,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 	});
 
 	it('IsPlatformManagedRole equals PLATFORM_MANAGED_ROLE', () => {
-		const src = stripComments(goFile('internal/identity/domain/permission/implication.go'));
+		const src = stripComments(goFile('internal/common/permission/implication.go'));
 		const fn = /func IsPlatformManagedRole\(name string\) bool \{([\s\S]*?)\n\}/.exec(src);
 		expect(fn).not.toBeNull();
 		const used = [...fn![1]!.matchAll(/name == p\.([A-Za-z.]+)/g)].map((m) => {
@@ -214,7 +214,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 	});
 
 	it('IsRequestable is "implied by tenant.admin and not platform-managed", and the web list agrees name by name', () => {
-		const src = stripComments(goFile('internal/identity/domain/permission/implication.go'));
+		const src = stripComments(goFile('internal/common/permission/implication.go'));
 		expect(src.replace(/\s+/g, ' ')).toContain(
 			'func IsRequestable(name string) bool { return ImpliedByTenantAdmin(name) && !IsPlatformManagedRole(name) }'
 		);
@@ -229,7 +229,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 	});
 
 	it('the authorize.go clauses the persona rule models are still the ones Go has', () => {
-		const src = stripComments(goFile('internal/identity/ports/authn/authorize.go'));
+		const src = stripComments(goFile('internal/common/authn/authorize.go'));
 		const squash = (s: string) => s.replace(/\s+/g, ' ');
 		const text = squash(src);
 		// a company super user does not hold the role-management names (only the platform tenant's)
@@ -238,7 +238,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 		);
 		// only an impersonation session or a platform operator holds them through the tenant plane
 		expect(text).toMatch(
-			/func tenantPlaneMayHold\(c \*jwt\.Claims, required string\) bool \{ if permission\.IsPlatformManagedRole\(required\) \{ return c\.IsImpersonation\(\) \|\| IsPlatformOperator\(c\) \}/
+			/func tenantPlaneMayHold\(c \*tokenclaims\.Claims, required string\) bool \{ if permission\.IsPlatformManagedRole\(required\) \{ return c\.IsImpersonation\(\) \|\| IsPlatformOperator\(c\) \}/
 		);
 		// an impersonation token is not a platform operator
 		expect(text).toContain(
@@ -263,7 +263,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 		const src = stripComments(goFile('internal/identity/domain/authority/policy.go'));
 		const text = src.replace(/\s+/g, ' ');
 		expect(text).toContain(
-			'func (a Actor) inPlatformTenant(tid tenant.ID) bool { return sameTenant(tid, a.platformTenantID) }'
+			'func (a Actor) inPlatformTenant(tid tenancy.ID) bool { return sameTenant(tid, a.platformTenantID) }'
 		);
 	});
 });

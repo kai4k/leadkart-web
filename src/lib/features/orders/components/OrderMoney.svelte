@@ -85,7 +85,7 @@
 		<h3 class="h6 flex-1">Payments</h3>
 		{#if waiting}
 			<span class="text-muted-foreground text-meta" data-testid="order-paid-waiting">
-				Figures update when the order has caught up
+				Payment figures are still updating
 			</span>
 		{:else if payments.data && paid !== undefined}
 			<span class="text-muted-foreground text-meta" data-testid="order-paid">

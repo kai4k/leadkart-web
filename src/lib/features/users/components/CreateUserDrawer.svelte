@@ -68,7 +68,7 @@
 	bind:open
 	{onOpenChange}
 	title="Add team member"
-	description="Sends a sign-in to the email below. Roles can be assigned after creation."
+	description="They sign in with this email and the initial password you set. Roles can be assigned after creation."
 	submitLabel="Create user"
 	schema={createUserRequestSchema}
 	initial={() => ({

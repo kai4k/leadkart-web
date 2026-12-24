@@ -1,7 +1,6 @@
 /**
  * A legal page as typed data (spec call 12): the owner edits the text here, nothing renders markdown or HTML. A text
- * the owner must still supply is written `[[owner: what goes here]]`; a production build refuses to ship while one
- * is left (`tests/unit/built/legal-placeholders.test.ts`).
+ * the owner must still supply is written `[[owner: what goes here]]`. Nothing blocks a release while one is left.
  */
 export type LegalDocumentKey = 'privacy' | 'terms' | 'grievance';
 

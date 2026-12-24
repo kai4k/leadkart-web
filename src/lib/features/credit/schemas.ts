@@ -29,7 +29,7 @@ import {
 	PurchaseSupplierCredits
 } from '#lib/api/generated/contract/purchase.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
-import { MAX_APPLICATIONS } from '#lib/utils/settle.ts';
+import { MAX_APPLICATIONS, checkApplications } from '#lib/utils/settle.ts';
 
 /** `POST /orders/receipts`: money received from a customer. */
 export type RecordReceiptBody = z.input<typeof RecordReceiptRequest>;
@@ -196,22 +196,7 @@ export const receiptFormSchema = z
 			})
 		)
 	})
-	.superRefine((v, ctx) => {
-		const taking = v.applications.filter((a) => a.amount_rupees > 0);
-		const put = taking.reduce((sum, a) => sum + rupeesToPaise(a.amount_rupees), 0);
-		if (put > rupeesToPaise(v.amount_rupees))
-			ctx.addIssue({
-				code: 'custom',
-				path: ['applications'],
-				message: 'purchase.errors.beyondAmount'
-			});
-		else if (taking.length > MAX_APPLICATIONS)
-			ctx.addIssue({
-				code: 'custom',
-				path: ['applications'],
-				message: 'purchase.errors.tooManyBills'
-			});
-	});
+	.superRefine(checkApplications);
 
 // ── An import's credits, applied oldest first for every party ────────
 

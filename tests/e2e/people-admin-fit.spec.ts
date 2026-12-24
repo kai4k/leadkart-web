@@ -46,7 +46,7 @@ const rolesList = {
 	method: 'GET' as const,
 	path: '/api/v1/roles',
 	status: 200,
-	body: { roles: ROLES, status_counts: { active: ROLES.length, inactive: 0 } }
+	body: { has_more: false, roles: ROLES, status_counts: { active: ROLES.length, inactive: 0 } }
 };
 const openMember = (m: ReturnType<typeof member>) => [
 	{ method: 'GET' as const, path: `/api/v1/users/${m.membership_id}`, status: 200, body: m },
@@ -138,13 +138,13 @@ for (const screen of SCREEN_SAMPLES) {
 					method: 'GET',
 					path: `/api/v1/platform/persons/${person.id}/memberships`,
 					status: 200,
-					body: { memberships: [] }
+					body: { has_more: false, memberships: [] }
 				},
 				{
 					method: 'GET',
 					path: '/api/v1/platform/tenants',
 					status: 200,
-					body: { tenants: [], has_more: false }
+					body: { has_more: false, tenants: [] }
 				}
 			]);
 			await page.goto('/operator/persons');
@@ -160,7 +160,7 @@ for (const screen of SCREEN_SAMPLES) {
 				permissions: ['tenant.admin', 'identity.users.view', 'identity.roles.view']
 			});
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 				{
 					method: 'GET',
 					path: '/api/v1/users',

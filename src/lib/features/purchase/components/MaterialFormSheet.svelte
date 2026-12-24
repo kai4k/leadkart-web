@@ -24,7 +24,7 @@
 	bind:open
 	{onOpenChange}
 	title={material ? 'Change packing material' : 'New packing material'}
-	description="Held as stock, so a job worker's balance and what you have left are always known."
+	description="Held as stock, so you can see a job worker's balance and what you have left."
 	submitLabel={material ? 'Save material' : 'Add material'}
 	schema={materialFormSchema}
 	initial={() => materialFormInitial(material)}

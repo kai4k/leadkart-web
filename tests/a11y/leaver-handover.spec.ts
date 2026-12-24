@@ -28,7 +28,12 @@ test.beforeEach(async ({ page }) => {
 		tier: 'tenant-admin',
 		permissions: ['tenant.admin', 'identity.users.view', 'identity.users.manage']
 	});
-	await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+	await registerMock({
+		method: 'GET',
+		path: '/api/v1/roles',
+		status: 200,
+		body: { roles: [], has_more: false }
+	});
 	await registerMocks([
 		{
 			method: 'GET',

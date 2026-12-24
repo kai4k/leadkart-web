@@ -69,7 +69,7 @@ const authMocks = ({ mustChange = false }: { mustChange?: boolean } = {}) => [
 		method: 'GET' as const,
 		path: '/api/v1/auth/sessions',
 		status: 200,
-		body: { sessions: [fakeSessionDto({ tenant_id: TEST_TENANT_ID })] }
+		body: { has_more: false, sessions: [fakeSessionDto({ tenant_id: TEST_TENANT_ID })] }
 	},
 	{
 		method: 'GET' as const,
@@ -81,7 +81,10 @@ const authMocks = ({ mustChange = false }: { mustChange?: boolean } = {}) => [
 		method: 'GET' as const,
 		path: '/api/v1/tenants',
 		status: 200,
-		body: { tenants: [fakeTenantDto({ id: TEST_TENANT_ID, slug: TEST_TENANT_SLUG })] }
+		body: {
+			has_more: false,
+			tenants: [fakeTenantDto({ id: TEST_TENANT_ID, slug: TEST_TENANT_SLUG })]
+		}
 	}
 ];
 const baseAuthMocks = authMocks();

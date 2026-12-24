@@ -60,7 +60,7 @@ function isSessionEndingError(error: unknown): boolean {
 	);
 }
 
-const SCOPE_EXIT_FAILED_MESSAGE = 'Could not leave the tenant context — signing out';
+const SCOPE_EXIT_FAILED_MESSAGE = 'Could not leave the tenant context. Signing out.';
 
 export function createSessionGuard(deps: SessionGuardDeps): SessionGuard {
 	let redirecting = false;

@@ -46,7 +46,8 @@ const TENANTS_LIST_FIXTURE = {
 			legal_name: 'Sentinel Meds Distribution LLP',
 			status: 'suspended'
 		})
-	]
+	],
+	has_more: false
 };
 
 for (const vp of VIEWPORTS) {

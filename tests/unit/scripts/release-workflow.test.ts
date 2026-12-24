@@ -165,16 +165,4 @@ describe('release.yml', () => {
 			});
 		}
 	});
-
-	it('a release tag refuses a legal placeholder before any image is built (O-7)', () => {
-		const all = steps(workflow(RELEASE));
-		const check = all.findIndex((s) =>
-			s.run?.includes('vitest run --project built tests/unit/built')
-		);
-		expect(check).toBeGreaterThan(-1);
-		expect(all[check].if).toBe("startsWith(github.ref, 'refs/tags/')");
-		expect(all[check].run).toContain('npm run build');
-		const firstImage = all.findIndex((s) => s.uses?.startsWith('docker/build-push-action@'));
-		expect(check).toBeLessThan(firstImage);
-	});
 });

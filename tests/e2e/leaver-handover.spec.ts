@@ -32,7 +32,12 @@ async function signIn(page: Page) {
 			'identity.roles.view'
 		]
 	});
-	await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+	await registerMock({
+		method: 'GET',
+		path: '/api/v1/roles',
+		status: 200,
+		body: { has_more: false, roles: [] }
+	});
 }
 
 test.describe('Leaver handover', () => {

@@ -56,7 +56,7 @@ export async function loadCapabilities(
 		if (isRedirect(err) || isHttpError(err)) throw err;
 		if (err instanceof SyntaxError) throw error(502, UNREADABLE); // 2xx, but not JSON
 		// 503 (not 502) for a plain transport failure: the session is intact, a reload retries.
-		if (upstreamStatus(err) === 504) throw error(504, 'Go API did not respond in time');
+		if (upstreamStatus(err) === 504) throw error(504, 'Service temporarily unavailable');
 		throw error(503, 'Service temporarily unavailable');
 	}
 	if (body === null) return null;

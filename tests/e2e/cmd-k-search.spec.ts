@@ -5,12 +5,9 @@ import { signInAsTier } from './helpers/sign-in';
 /**
  * Cmd+K omni-search palette (frontend wiring of /v1/search).
  *
- *   Visibility gate is exercised here. Palette interactions
- *   (open + typing + hit rendering) are pending follow-up — bits-ui
- *   Dialog renders inside a portal whose selector model is finicky
- *   under Playwright's default queries. To migrate: scope to the
- *   Dialog content element via role="dialog" + the search input
- *   selector inside it.
+ *   The palette is a bits-ui Dialog, so a query has to be scoped to the dialog
+ *   element (role="dialog") rather than to the page — a page-level locator sees
+ *   the trigger and the (unrendered) portal together.
  */
 
 test.describe('Cmd+K search palette — visibility gate', () => {
@@ -52,12 +49,6 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 		await dialog.getByRole('option', { name: 'Approvals' }).click();
 		await expect(page).toHaveURL(/\/approvals\/mine\/permissions$/);
 	});
-});
-
-test.fixme('PENDING: Cmd+K palette open + type + render hits', () => {
-	// Migration: switch to scoped queries inside the BitsDialog.Content
-	// portal. Reference operator-tenant-management.spec.ts for the
-	// canonical mock-server fixture pattern.
 });
 
 test.describe('Cmd+K palette under forced colours', () => {

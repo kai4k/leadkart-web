@@ -19,7 +19,7 @@ import { inOwnContext } from './session.ts';
 /**
  * LeadKart support imports a company's workbook inside an impersonation session (ADR 0081; Go BFF_API_CHANGES 5q
  * Task 5: the workbook import permissions have no platform equivalent, so staff import only as the impersonated
- * company, and Go records the import as support's: leadkart-go internal/identity/ports/authn/import_actor.go:16-27,
+ * company, and Go records the import as support's: leadkart-go internal/common/authn/import_actor.go:16-27,
  * bulkimport.Actor.OperatorPersonID). The file's own staff person may find a company and impersonate it, nothing
  * else. The session is always ended. Serial: starting the session is its own test, so a regression there fails on its
  * own and never reads as the import's.

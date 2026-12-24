@@ -15,24 +15,24 @@ import { fakeInvoiceRow } from '../../../support/fake/vitest.ts';
 
 const today = new CalendarDate(2026, 12, 20);
 
-const row = (over: Parameters<typeof fakeInvoiceRow>[0]) =>
+const fakeRow = (over: Parameters<typeof fakeInvoiceRow>[0]) =>
 	fakeInvoiceRow({ due_on: '2026-12-20', ...over });
 
 describe('a row', () => {
 	it('is named by the customer, or by its number when Go has no name for the buyer', () => {
 		const vm = invoiceRow(
-			row({ customer_name: 'Gupta Medicals', number_display: 'INV-2041' }),
+			fakeRow({ customer_name: 'Gupta Medicals', number_display: 'INV-2041' }),
 			today
 		);
 		expect(vm.title).toBe('Gupta Medicals');
-		expect(invoiceRow(row({ customer_name: '', number_display: 'INV-2041' }), today).title).toBe(
-			'INV-2041'
-		);
+		expect(
+			invoiceRow(fakeRow({ customer_name: '', number_display: 'INV-2041' }), today).title
+		).toBe('INV-2041');
 	});
 
 	it('says its number and the day it was issued, and carries what is owed', () => {
 		const vm = invoiceRow(
-			row({
+			fakeRow({
 				number_display: 'INV-2041',
 				issued_at: '2026-12-01T06:30:00+05:30',
 				grand_total_paise: 250_000,
@@ -48,36 +48,40 @@ describe('a row', () => {
 
 describe('the due date in words', () => {
 	it('counts down while the invoice is open, and its own day is today', () => {
-		expect(invoiceRow(row({ status: 'open', due_on: '2026-12-26' }), today).dueLabel).toBe(
+		expect(invoiceRow(fakeRow({ status: 'open', due_on: '2026-12-26' }), today).dueLabel).toBe(
 			'Due in 6 days'
 		);
-		expect(invoiceRow(row({ status: 'open', due_on: '2026-12-21' }), today).dueLabel).toBe(
+		expect(invoiceRow(fakeRow({ status: 'open', due_on: '2026-12-21' }), today).dueLabel).toBe(
 			'Due in 1 day'
 		);
-		expect(invoiceRow(row({ status: 'open', due_on: '2026-12-20' }), today).dueLabel).toBe(
+		expect(invoiceRow(fakeRow({ status: 'open', due_on: '2026-12-20' }), today).dueLabel).toBe(
 			'Due today'
 		);
 	});
 
 	it('counts up while it is overdue, in Go’s own status', () => {
-		expect(invoiceRow(row({ status: 'overdue', due_on: '2026-12-08' }), today).dueLabel).toBe(
+		expect(invoiceRow(fakeRow({ status: 'overdue', due_on: '2026-12-08' }), today).dueLabel).toBe(
 			'Overdue 12 days'
 		);
-		expect(invoiceRow(row({ status: 'overdue', due_on: '2026-12-19' }), today).dueLabel).toBe(
+		expect(invoiceRow(fakeRow({ status: 'overdue', due_on: '2026-12-19' }), today).dueLabel).toBe(
 			'Overdue 1 day'
 		);
 	});
 
 	it('a day Go did not send reads as no due date rather than as a broken count', () => {
-		expect(invoiceRow(row({ status: 'open', due_on: '' }), today).dueLabel).toBe('No due date');
-		expect(invoiceRow(row({ status: 'open', due_on: '2026-02-30' }), today).dueLabel).toBe(
+		expect(invoiceRow(fakeRow({ status: 'open', due_on: '' }), today).dueLabel).toBe('No due date');
+		expect(invoiceRow(fakeRow({ status: 'open', due_on: '2026-02-30' }), today).dueLabel).toBe(
 			'No due date'
 		);
 	});
 
 	it('a settled invoice says what it is instead of a count', () => {
-		expect(invoiceRow(row({ status: 'paid', due_on: '2026-12-08' }), today).dueLabel).toBe('Paid');
-		expect(invoiceRow(row({ status: 'cancelled', due_on: '' }), today).dueLabel).toBe('Cancelled');
+		expect(invoiceRow(fakeRow({ status: 'paid', due_on: '2026-12-08' }), today).dueLabel).toBe(
+			'Paid'
+		);
+		expect(invoiceRow(fakeRow({ status: 'cancelled', due_on: '' }), today).dueLabel).toBe(
+			'Cancelled'
+		);
 	});
 });
 
@@ -90,7 +94,7 @@ describe('the status pill', () => {
 			cancelled: { label: 'Cancelled', variant: 'neutral' }
 		});
 		for (const status of ['open', 'overdue', 'paid', 'cancelled'] as const) {
-			const vm = invoiceRow(row({ status }), today);
+			const vm = invoiceRow(fakeRow({ status }), today);
 			expect(vm.stateLabel).toBe(INVOICE_STATUS_PILL[status].label);
 			expect(vm.stateVariant).toBe(INVOICE_STATUS_PILL[status].variant);
 		}

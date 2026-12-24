@@ -46,7 +46,7 @@
 	bind:open
 	{onOpenChange}
 	title="Register tenant"
-	description="Creates the tenant + a CompanyOwner membership for the seed admin. The admin signs in with the credentials below."
+	description="Creates the tenant and makes the first admin its company owner. The admin signs in with the credentials below."
 	submitLabel="Register tenant"
 	schema={registerTenantRequestSchema}
 	initial={() => ({
@@ -91,7 +91,7 @@
 			maxlength={200}
 			error={form.errors.display_name}
 		/>
-		<h3 class="mt-2 overline">Seed admin</h3>
+		<h3 class="mt-2 overline">First admin</h3>
 		<TextField
 			label="First name"
 			name="admin_first_name"
@@ -136,7 +136,7 @@
 	{#if credentials}
 		<Alert variant="success">
 			<strong>{credentials.displayName}</strong> registered (<code>{credentials.slug}</code>). Share
-			these credentials with the seed admin (one-time view — not retrievable):
+			these credentials with the first admin (one-time view, not retrievable):
 		</Alert>
 		<Card.Root class="mt-4">
 			<Card.Content class="stack stack-tight">

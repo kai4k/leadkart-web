@@ -55,13 +55,19 @@ const fixtures = [
 		}
 	],
 	['POST', `/api/v1/inventory/batches/${B}/movements`, 409, { error: 'insufficient_stock' }],
-	['GET', '/api/v1/inventory/product-categories', 200, { items: [{ category: 'Analgesic' }] }],
+	[
+		'GET',
+		'/api/v1/inventory/product-categories',
+		200,
+		{ items: [{ category: 'Analgesic' }], has_more: false }
+	],
 	[
 		'GET',
 		'/api/v1/company/gst-rates',
 		200,
 		{
 			policy_version: 3,
+			has_more: false,
 			items: [
 				{
 					id: GST_12_ID,

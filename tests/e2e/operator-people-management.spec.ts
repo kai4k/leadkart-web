@@ -116,13 +116,13 @@ test.describe('People list — positive', () => {
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}/memberships`,
 				status: 200,
-				body: { memberships: [] }
+				body: { has_more: false, memberships: [] }
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [], has_more: false }
+				body: { has_more: false, tenants: [] }
 			}
 		]);
 		await openPerson(page, /Alice Anderson/);
@@ -160,13 +160,13 @@ test.describe('Global suspend dialog on a phone', () => {
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}/memberships`,
 				status: 200,
-				body: { memberships: [] }
+				body: { has_more: false, memberships: [] }
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [], has_more: false }
+				body: { has_more: false, tenants: [] }
 			}
 		]);
 		await openPerson(page, /Alice Anderson/);
@@ -237,7 +237,7 @@ test.describe('People list — negative', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [], has_more: false }
+				body: { has_more: false, tenants: [] }
 			}
 		]);
 		await openPerson(page, /Alice Anderson/);
@@ -287,13 +287,13 @@ test.describe('People search after sign-out', () => {
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}/memberships`,
 				status: 200,
-				body: { memberships: [] }
+				body: { has_more: false, memberships: [] }
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [], has_more: false }
+				body: { has_more: false, tenants: [] }
 			},
 			{ method: 'POST', path: '/api/v1/auth/logout', status: 204 }
 		]);
@@ -350,12 +350,17 @@ test('a two-step reset outside the step-up window asks for a code, then resets',
 	await registerMocks([
 		searchHit(PERSON_AAA),
 		{ method: 'GET', path: persons, status: 200, body: enrolled },
-		{ method: 'GET', path: `${persons}/memberships`, status: 200, body: { memberships: [] } },
+		{
+			method: 'GET',
+			path: `${persons}/memberships`,
+			status: 200,
+			body: { has_more: false, memberships: [] }
+		},
 		{
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [], has_more: false }
+			body: { has_more: false, tenants: [] }
 		},
 		{ ...reset, status: 403, body: { error: 'step_up_required' } },
 		{

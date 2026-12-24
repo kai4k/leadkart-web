@@ -26,7 +26,7 @@
 	bind:open
 	{onOpenChange}
 	title="Request permission"
-	description="Time-bound elevation. Routes to your manager (or a Platform operator if you have none)."
+	description="Temporary access. The request goes to your manager (or a Platform operator if you have none)."
 	submitLabel="Submit request"
 	schema={createPermissionRequestSchema}
 	initial={() => ({ permission: '', duration_days: 30, reason: '' })}

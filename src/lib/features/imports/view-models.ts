@@ -311,10 +311,10 @@ export const READ_FAILURE_COPY: Record<ReadFailure, string> = {
 	too_many_rows: 'This file has more than 20,000 rows. Split it into smaller files.'
 };
 
-/** "The import stopped at chunk 3: <reason>. Rows before it were imported." */
+/** "The import stopped at part 3: <reason>. Rows before it were imported." */
 export function stoppedText(chunk: number, reason: string): string {
 	const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
-	return `The import stopped at chunk ${formatCount(chunk)}: ${sentence} Rows before it were imported.`;
+	return `The import stopped at part ${formatCount(chunk)}: ${sentence} Rows before it were imported.`;
 }
 
 /** The file of rows not imported: the picked file's name without its extension, then `-not-imported.csv`. */

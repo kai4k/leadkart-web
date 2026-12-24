@@ -45,7 +45,7 @@ async function openMember(page: Page, status: 'active' | 'inactive' | 'left') {
 	const dev = member(status);
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 		NO_LEAVER_REPORTS,
 		{
 			method: 'GET',

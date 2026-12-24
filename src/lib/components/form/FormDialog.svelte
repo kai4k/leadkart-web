@@ -2,7 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import DiscardConfirm from './DiscardConfirm.svelte';
 	import ActionFooter from './ActionFooter.svelte';
 	import FormSurfaceForm from './FormSurfaceForm.svelte';
 	import {
@@ -99,16 +99,4 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<!-- unsaved input: every way out asks first (an alert dialog, opaque over the dialog); "Keep editing" has focus -->
-<ConfirmDialog
-	bind:open={() => surface.asking, (v) => (v ? surface.ask() : surface.keepEditing())}
-	title={$_('form.discard.title')}
-	description={$_('form.discard.description')}
-	cancelLabel={$_('form.discard.keep')}
-	confirmLabel={$_('form.discard.confirm')}
-	variant="danger"
-	onConfirm={() => {
-		surface.discard();
-		open = false;
-	}}
-/>
+<DiscardConfirm {surface} onDiscarded={() => (open = false)} />

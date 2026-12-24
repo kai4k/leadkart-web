@@ -37,7 +37,7 @@ async function open(page: Page, prefs: Partial<Preferences>, width: number, heig
 				status: 200,
 				body: { users: [], has_more: false }
 			},
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } }
 		]
 	});
 	await setPreferencesCookie(page, prefs);
@@ -119,9 +119,14 @@ test.describe('@visual dock', () => {
 				body: { tenants: [acme], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${acme.id}`, status: 200, body: acme },
-			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [acme] } },
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				status: 200,
+				body: { tenants: [acme], has_more: false }
+			},
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } }
 		]);
 		await page.goto('/operator/tenants');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

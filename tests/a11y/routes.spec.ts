@@ -659,7 +659,7 @@ function defineRoutes() {
 						has_more: false
 					}
 				},
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } }
 			]);
 			await page.goto('/settings/users');
 			await page.waitForLoadState('networkidle');
@@ -673,7 +673,12 @@ function defineRoutes() {
 				permissions: [...(TENANT_ADMIN.permissions ?? []), 'identity.users.import']
 			});
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], has_more: false }
+				},
 				{
 					method: 'GET',
 					path: '/api/v1/imports',
@@ -933,7 +938,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/roles',
 					status: 200,
-					body: { roles: [], status_counts: { active: 0, inactive: 0 } }
+					body: { roles: [], has_more: false, status_counts: { active: 0, inactive: 0 } }
 				}
 			]);
 			await page.goto('/settings/roles/new');
@@ -1089,7 +1094,7 @@ function defineRoutes() {
 		test('roles — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } }
 			]);
 			await page.goto('/settings/roles');
 			await page.waitForLoadState('networkidle');
@@ -1116,7 +1121,12 @@ function defineRoutes() {
 					status: 200,
 					body: { changes: [], has_more: false }
 				},
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } }
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], has_more: false }
+				}
 			]);
 			await page.goto('/settings/users');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
@@ -1154,7 +1164,12 @@ function defineRoutes() {
 					status: 200,
 					body: { changes: [], has_more: false }
 				},
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], has_more: false }
+				},
 				{
 					method: 'POST',
 					path: `/api/v1/users/${ALICE.membership_id}/password-resets`,
@@ -1213,7 +1228,12 @@ function defineRoutes() {
 					status: 200,
 					body: { changes: [], has_more: false }
 				},
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], has_more: false }
+				},
 				{
 					method: 'POST',
 					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
@@ -1242,7 +1262,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/roles',
 					status: 200,
-					body: { roles: [ROLE], status_counts: { active: 1, inactive: 0 } }
+					body: { roles: [ROLE], has_more: false, status_counts: { active: 1, inactive: 0 } }
 				},
 				{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE }
 			]);
@@ -1260,7 +1280,7 @@ function defineRoutes() {
 			});
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } },
 				{
 					method: 'GET',
 					path: '/api/v1/users',
@@ -1337,7 +1357,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
 					status: 200,
-					body: { memberships: [] }
+					body: { memberships: [], has_more: false }
 				},
 				COMPANIES
 			]);
@@ -1385,7 +1405,8 @@ function defineRoutes() {
 								status: 'active',
 								tenant_display_name: 'Acme Pharma'
 							})
-						]
+						],
+						has_more: false
 					}
 				}
 			]);
@@ -1447,7 +1468,12 @@ function defineRoutes() {
 		test('company scope — team import', async ({ page }) => {
 			await enterAcme(page, {}, 1280);
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], has_more: false }
+				},
 				{
 					method: 'GET',
 					path: '/api/v1/imports',
@@ -2090,7 +2116,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/orders/orders/${ORDER.id}/payments`,
 					status: 200,
-					body: { payments: [] }
+					body: { payments: [], has_more: false }
 				},
 				{
 					method: 'GET',
@@ -2102,7 +2128,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/orders/orders/${ORDER.id}/credit-notes`,
 					status: 200,
-					body: { credit_notes: [] }
+					body: { credit_notes: [], has_more: false }
 				},
 				{
 					method: 'GET',
@@ -2196,7 +2222,7 @@ function defineRoutes() {
 						method: 'GET',
 						path: `/api/v1/orders/orders/${open.id}/payments`,
 						status: 200,
-						body: { payments: [] }
+						body: { payments: [], has_more: false }
 					}
 				]);
 				await page.goto(`/orders/orders/${open.id}`);
@@ -2241,7 +2267,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/orders/orders/${cancelled.id}/payments`,
 					status: 200,
-					body: { payments: [] }
+					body: { payments: [], has_more: false }
 				},
 				{
 					method: 'GET',
@@ -3018,7 +3044,7 @@ function defineRoutes() {
 					fakePage(() => entitlement, 1, { sort: 'company_name:asc' })
 				),
 				get(`platform/lead-entitlements/${ACME.id}`, entitlement),
-				get('tenants', { tenants: [ACME] }),
+				get('tenants', { tenants: [ACME], has_more: false }),
 				get(`tenants/${ACME.id}`, ACME)
 			];
 			const PILOTS = ['platform.tenants.view', 'platform.lead_entitlements.manage'];

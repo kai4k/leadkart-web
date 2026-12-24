@@ -24,7 +24,7 @@
 		<TextField
 			label="Legal name"
 			name="legal_name"
-			hint="The registered name on the tenant's drug-licence and tax filings."
+			hint="The registered name on your company's drug-licence and tax filings."
 			required
 			value={String(value('legal_name') ?? base.legal_name)}
 			error={fieldError('legal_name')}
@@ -33,7 +33,7 @@
 		<TextField
 			label="Display name"
 			name="display_name"
-			hint="The friendly name shown in the topbar and on emailed documents."
+			hint="The name shown in the top bar and on emailed documents."
 			required
 			value={String(value('display_name') ?? base.display_name)}
 			error={fieldError('display_name')}

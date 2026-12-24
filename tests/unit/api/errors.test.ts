@@ -485,7 +485,7 @@ describe('fromResponse robustness', () => {
 describe('403 code to copy map', () => {
 	const res = (status: number) => new Response(null, { status });
 	it.each([
-		['csrf_mismatch', 'Your session token is out of date — reload the page and try again.'],
+		['csrf_mismatch', 'Your page is out of date. Reload the page and try again.'],
 		[
 			'tenant_scope_not_supported',
 			'Not available while acting in a tenant. Exit the tenant context first.'
@@ -576,7 +576,7 @@ describe('code to copy map (Go codes with fixed user copy)', () => {
 		[
 			422,
 			'role_level_breaks_reporting',
-			'That level would break a reporting line — a manager must stay above the people who report to them.'
+			'That level would break a reporting line. A manager must stay above the people who report to them.'
 		],
 		[
 			409,

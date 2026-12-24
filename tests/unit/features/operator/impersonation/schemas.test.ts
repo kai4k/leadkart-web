@@ -228,7 +228,8 @@ describe('impersonationSessionDtoSchema', () => {
 describe('listImpersonationSessionsResponseSchema', () => {
 	it('parses a list with one session', () => {
 		const result = listImpersonationSessionsResponseSchema.safeParse({
-			sessions: [VALID_SESSION_DTO]
+			sessions: [VALID_SESSION_DTO],
+			has_more: false
 		});
 		expect(result.success).toBe(true);
 		if (result.success) {
@@ -238,7 +239,10 @@ describe('listImpersonationSessionsResponseSchema', () => {
 	});
 
 	it('parses an empty sessions list', () => {
-		const result = listImpersonationSessionsResponseSchema.safeParse({ sessions: [] });
+		const result = listImpersonationSessionsResponseSchema.safeParse({
+			sessions: [],
+			has_more: false
+		});
 		expect(result.success).toBe(true);
 	});
 

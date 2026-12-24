@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { UserDto } from './UserDto';
 
 export const ListPersonMembershipsResponse = /*#__PURE__*/ z
-	.object({ memberships: /*#__PURE__*/ z.array(UserDto) })
+	.object({ has_more: /*#__PURE__*/ z.boolean(), memberships: /*#__PURE__*/ z.array(UserDto) })
 	.passthrough();

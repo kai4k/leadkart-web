@@ -23,8 +23,8 @@
 	<Card.Header>
 		<Card.Title>Profile</Card.Title>
 		<Card.Description>
-			The legal entity name and the friendly display name shown across the LeadKart UI and on
-			outbound communications.
+			The legal entity name and the friendly display name shown in LeadKart and on outgoing
+			communications.
 		</Card.Description>
 	</Card.Header>
 	<Card.Content>

@@ -3097,6 +3097,13 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/auth/sessions',
 		alias: 'getApiv1authsessions',
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			}
+		],
 		response: ListSessionsResponse,
 		errors: [
 			{
@@ -4130,6 +4137,11 @@ list was read at.
 		requestFormat: 'json',
 		parameters: [
 			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
+			{
 				name: 'status',
 				type: 'Query',
 				schema: z.enum(['active', 'inactive', 'all']).optional().default('active')
@@ -4555,6 +4567,11 @@ at.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
 			{
 				name: 'active',
 				type: 'Query',
@@ -11709,11 +11726,16 @@ The option list of the product form: every product category of the
 platform reference table. A category carries no GST rate: the rate of a
 product is the company GST rate entry it names (&#x60;gst_rate_id&#x60;, chosen from
 &#x60;GET /company/gst-rates&#x60;). The same list for every company, in
-category-name order, not paginated. Read-only: no category is changed by
+category-name order, bounded by &#x60;page_size&#x60; (&#x60;has_more&#x60;). Read-only: no category is changed by
 this API.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
 			{
 				name: 'X-Tenant-Id',
 				type: 'Header',
@@ -19642,6 +19664,11 @@ caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;.
 		requestFormat: 'json',
 		parameters: [
 			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
+			{
 				name: 'orderId',
 				type: 'Path',
 				schema: z.string().uuid()
@@ -20099,6 +20126,11 @@ order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;orde
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
 			{
 				name: 'orderId',
 				type: 'Path',
@@ -24458,6 +24490,13 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `Requires &#x60;platform.impersonation.manage&#x60; held by a platform-tenant operator; platform-tenant membership alone, and &#x60;platform.tenants.manage&#x60;, are refused with 403 &#x60;forbidden&#x60;.
 `,
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			}
+		],
 		response: ListImpersonationSessionsResponse,
 		errors: [
 			{
@@ -25197,6 +25236,11 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'personId',
 				type: 'Path',
 				schema: z.string().uuid()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
 			}
 		],
 		response: ListPersonMembershipsResponse,
@@ -32450,6 +32494,11 @@ status, whatever &#x60;status&#x60; is. Anything else is 400 &#x60;invalid_statu
 		requestFormat: 'json',
 		parameters: [
 			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
+			{
 				name: 'status',
 				type: 'Query',
 				schema: z.enum(['active', 'inactive', 'all']).optional().default('active')
@@ -33864,6 +33913,11 @@ caller&#x27;s own); an impersonation session is refused writes.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
 			{
 				name: 'list_key',
 				type: 'Query',
@@ -35323,6 +35377,11 @@ caller&#x27;s own tenant) or &#x60;platform.tenants.view&#x60;; a caller holding
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(200)
+			},
 			{
 				name: 'slug',
 				type: 'Query',

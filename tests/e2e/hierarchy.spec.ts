@@ -36,7 +36,7 @@ test.describe('Hierarchy: the lazy tree', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: '/api/v1/users',

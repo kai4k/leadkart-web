@@ -59,13 +59,18 @@ async function setupOperator(page: Page, opts?: { canManage?: boolean }) {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [ACME, BETA], has_more: false }
+			body: { has_more: false, tenants: [ACME, BETA] }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		// Slug lookup is now `GET /v1/tenants?slug=…` returning ListTenantsResponse.
 		// The mock-server matches pathname only, so this fixture covers both
 		// the slug-filter call (BFF scope endpoint) and any bare GET /v1/tenants.
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } }
+		{
+			method: 'GET',
+			path: '/api/v1/tenants',
+			status: 200,
+			body: { has_more: false, tenants: [ACME] }
+		}
 	]);
 }
 
@@ -95,7 +100,7 @@ test.describe('Operator tenants list', () => {
 			path: '/api/v1/platform/tenants',
 			query: { q: 'acme' },
 			status: 200,
-			body: { tenants: [ACME], has_more: false }
+			body: { has_more: false, tenants: [ACME] }
 		});
 		await page.goto('/operator/tenants');
 		const box = page.getByRole('searchbox', { name: 'Filter companies' });
@@ -228,7 +233,7 @@ test.describe('Loading + feedback canon', () => {
 		// Exercise the skeleton canon on a TanStack-backed detail route and
 		// hold the browser's query open so the pending branch is observable.
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: `/api/v1/roles/${PENDING_ROLE_ID}`,
@@ -300,7 +305,7 @@ test.describe('Operator scope flow', () => {
 		await setupOperator(page);
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: `/api/v1/tenants/${ACME.id}/audit/events`,
@@ -344,7 +349,7 @@ test.describe('Operator scope flow', () => {
 			await setupOperator(page);
 			await registerMocks([
 				{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } }
 			]);
 			await page.goto('/operator/tenants');
 			await openCompany(page, 'Acme Pharma');
@@ -460,7 +465,7 @@ test.describe('Operator scope flow', () => {
 		await setupOperator(page);
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: `/api/v1/tenants/${ACME.id}/audit/events`,
@@ -618,7 +623,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM], has_more: false }
+				body: { has_more: false, tenants: [PLATFORM] }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${PLATFORM.id}`, status: 200, body: PLATFORM },
 			// Slug lookup → `GET /v1/tenants?slug=…` returning ListTenantsResponse.
@@ -626,7 +631,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM] }
+				body: { has_more: false, tenants: [PLATFORM] }
 			},
 			// the company's settings page reads its business rules beside the lifecycle (W6b operator read)
 			{
@@ -644,8 +649,8 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 		await page.getByRole('link', { name: 'Settings' }).click();
 		await page.waitForURL(/\/operator\/scope\/settings$/);
 
-		// "Lifecycle mutations are locked" message visible; action buttons hidden
-		await expect(page.getByText(/locked for the platform tenant/i)).toBeVisible();
+		// the locked message is visible and the action buttons are hidden
+		await expect(page.getByText(/platform tenant's lifecycle cannot be changed/i)).toBeVisible();
 		await expect(page.getByRole('button', { name: /^suspend$/i })).toHaveCount(0);
 	});
 
@@ -671,10 +676,15 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM, ACME], has_more: false }
+				body: { has_more: false, tenants: [PLATFORM, ACME] }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${PLATFORM.id}`, status: 200, body: PLATFORM },
-			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [PLATFORM] } }
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				status: 200,
+				body: { has_more: false, tenants: [PLATFORM] }
+			}
 		]);
 		await page.goto('/operator/tenants');
 		// the actions are the open company's (its detail beside the list), not the rows'

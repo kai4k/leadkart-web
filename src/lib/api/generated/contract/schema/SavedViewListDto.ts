@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { SavedViewDto } from './SavedViewDto';
 
 export const SavedViewListDto = /*#__PURE__*/ z
-	.object({ items: /*#__PURE__*/ z.array(SavedViewDto) })
+	.object({ has_more: /*#__PURE__*/ z.boolean(), items: /*#__PURE__*/ z.array(SavedViewDto) })
 	.passthrough();

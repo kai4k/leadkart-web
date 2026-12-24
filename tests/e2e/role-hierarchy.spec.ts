@@ -69,7 +69,7 @@ test.describe('Role hierarchy editor', () => {
 				method: 'GET',
 				path: '/api/v1/roles',
 				status: 200,
-				body: { roles: [CHILD_ROLE, PARENT_ROLE, PROTECTED_ROLE] }
+				body: { has_more: false, roles: [CHILD_ROLE, PARENT_ROLE, PROTECTED_ROLE] }
 			},
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
 		]);
@@ -106,7 +106,7 @@ test.describe('Role hierarchy editor', () => {
 				method: 'GET',
 				path: '/api/v1/roles',
 				status: 200,
-				body: { roles: [CHILD_ROLE, PARENT_ROLE] }
+				body: { has_more: false, roles: [CHILD_ROLE, PARENT_ROLE] }
 			},
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
 			{
@@ -138,7 +138,7 @@ test.describe('Role hierarchy editor', () => {
 				method: 'GET',
 				path: '/api/v1/roles',
 				status: 200,
-				body: { roles: [CHILD_ROLE, PARENT_ROLE] }
+				body: { has_more: false, roles: [CHILD_ROLE, PARENT_ROLE] }
 			},
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
 			{

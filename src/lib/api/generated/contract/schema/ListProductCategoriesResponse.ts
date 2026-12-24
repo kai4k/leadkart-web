@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { ProductCategoryDto } from './ProductCategoryDto';
 
 export const ListProductCategoriesResponse = /*#__PURE__*/ z
-	.object({ items: /*#__PURE__*/ z.array(ProductCategoryDto) })
+	.object({ has_more: /*#__PURE__*/ z.boolean(), items: /*#__PURE__*/ z.array(ProductCategoryDto) })
 	.passthrough();

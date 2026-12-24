@@ -107,8 +107,8 @@
 	size="lg"
 	title={quotation ? 'Revise quotation' : 'New quotation'}
 	description={quotation
-		? `A new revision of revision ${quotation.revision_number}. The customer keeps the earlier ones on record.`
-		: 'Quote a lead you may read. Approving the quotation makes the order.'}
+		? `Makes a new revision after revision ${quotation.revision_number}. The customer keeps the earlier ones on record.`
+		: 'Quote a lead you can see. Approving the quotation makes the order.'}
 	submitLabel={quotation ? 'Save revision' : 'Create quotation'}
 	schema={createQuotationSchema}
 	initial={() => ({

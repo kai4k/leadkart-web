@@ -115,7 +115,7 @@
 				noun="email change requests"
 				testId="staff-email-changes-list"
 				rowKey={(r) => r.id}
-				empty={{ title: 'Inbox zero', description: 'No email change is waiting.' }}
+				empty={{ title: 'No email changes', description: 'No email change is waiting.' }}
 			>
 				{#snippet toolbar()}
 					<ListToolbar>

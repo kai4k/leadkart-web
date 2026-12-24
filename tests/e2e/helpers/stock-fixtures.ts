@@ -56,7 +56,10 @@ const SCHEDULES = fake(
 	},
 	{ seed: 'schedule-policy' }
 );
-const CATEGORIES = { items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] };
+const CATEGORIES = {
+	items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }],
+	has_more: false
+};
 
 export const CATALOG_LOOKUPS: MockFixture[] = [
 	{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },

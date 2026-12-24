@@ -152,7 +152,7 @@ test.describe('Team: work waiting', () => {
 		const waiting = leaver(0, 'needs_owner');
 		const finished = leaver(1, 'done');
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			NO_LEAVER_REPORTS,
 			{
 				method: 'GET',

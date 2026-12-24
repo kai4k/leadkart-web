@@ -74,12 +74,17 @@ export async function enterAcme(
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [ACME], has_more: false }
+			body: { has_more: false, tenants: [ACME] }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/tenants',
+			status: 200,
+			body: { has_more: false, tenants: [ACME] }
+		},
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 		{
 			method: 'GET',
 			path: `/api/v1/tenants/${ACME.id}/audit/events`,

@@ -22,7 +22,7 @@
 	bind:open
 	{onOpenChange}
 	title="Globally suspend {person?.email ?? 'person'}"
-	description="The person will be unable to sign in to any tenant until the suspension is lifted. Active sessions are revoked server-side."
+	description="The person will be unable to sign in to any tenant until the suspension is lifted. Active sessions are revoked."
 	confirmLabel="Suspend globally"
 	variant="warning"
 	reasonLabel="Reason (required, audited)"

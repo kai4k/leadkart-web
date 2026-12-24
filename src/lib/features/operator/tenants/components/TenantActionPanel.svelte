@@ -36,14 +36,14 @@
 		<Card.Title>Lifecycle</Card.Title>
 		<Card.Description>
 			{canManage
-				? 'Operator-tier mutations on this tenant.'
-				: "Read-only — you cannot change this tenant's lifecycle."}
+				? 'Suspend or activate this tenant.'
+				: "Read-only: you cannot change this tenant's lifecycle."}
 		</Card.Description>
 	</Card.Header>
 	<Card.Content class="cluster">
 		{#if platformTenant}
 			<p class="caption text-muted-foreground">
-				Lifecycle mutations are locked for the platform tenant.
+				The platform tenant's lifecycle cannot be changed.
 			</p>
 		{:else}
 			{#if maySuspend && canSuspend(tenant)}

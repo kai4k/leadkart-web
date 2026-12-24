@@ -1650,6 +1650,12 @@ export interface paths {
 		get: {
 			parameters: {
 				query: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
 					list_key: string;
 				};
 				header?: never;
@@ -2038,7 +2044,14 @@ export interface paths {
 		/** List active sessions for the caller */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
+				};
 				header?: never;
 				path?: never;
 				cookie?: never;
@@ -2180,6 +2193,12 @@ export interface paths {
 		get: {
 			parameters: {
 				query: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
 					/** @description Tenant slug to look up (URL-safe; lowercase + digits + hyphens). */
 					slug: string;
 				};
@@ -7420,6 +7439,12 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
 					/** @description Which records the list returns (ADR 0073: records are made inactive, never deleted). Default `active`; anything else than `active`, `inactive` or `all` is 400 `invalid_status_filter`. */
 					status?: components['parameters']['StatusFilter'];
 				};
@@ -8926,7 +8951,14 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
+				};
 				header?: never;
 				path: {
 					personId: components['parameters']['PersonId'];
@@ -9970,7 +10002,14 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
+				};
 				header?: never;
 				path?: never;
 				cookie?: never;
@@ -16695,12 +16734,19 @@ export interface paths {
 		 *     platform reference table. A category carries no GST rate: the rate of a
 		 *     product is the company GST rate entry it names (`gst_rate_id`, chosen from
 		 *     `GET /company/gst-rates`). The same list for every company, in
-		 *     category-name order, not paginated. Read-only: no category is changed by
+		 *     category-name order, bounded by `page_size` (`has_more`). Read-only: no category is changed by
 		 *     this API.
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -33605,7 +33651,14 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -33866,7 +33919,14 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -37808,6 +37868,12 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
 					active?: boolean;
 				};
 				header?: {
@@ -39006,6 +39072,12 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+					 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+					 *     invalid value is 400 `invalid_page_size`.
+					 */
+					page_size?: components['parameters']['BoundedPageSize'];
 					/** @description Which records the list returns (ADR 0073: records are made inactive, never deleted). Default `active`; anything else than `active`, `inactive` or `all` is 400 `invalid_status_filter`. */
 					status?: components['parameters']['StatusFilter'];
 				};
@@ -51023,6 +51095,8 @@ export interface components {
 			active: boolean;
 		};
 		CompanyScheduleClassesDto: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more?: boolean;
 			/** Format: int64 */
 			policy_version: number;
 			/** @enum {string} */
@@ -51070,6 +51144,8 @@ export interface components {
 			policy_version: number;
 		};
 		ListCompanyGstRatesResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			/** Format: int64 */
 			policy_version: number;
 			items: components['schemas']['CompanyGstRateDto'][];
@@ -51406,6 +51482,8 @@ export interface components {
 			updated_at: string;
 		};
 		SavedViewListDto: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			items: components['schemas']['SavedViewDto'][];
 		};
 		CreateSavedViewRequest: {
@@ -51539,6 +51617,8 @@ export interface components {
 			is_current: boolean;
 		};
 		ListSessionsResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			sessions: components['schemas']['SessionDto'][];
 		};
 		RevokeAllSessionsRequest: {
@@ -52697,6 +52777,8 @@ export interface components {
 			parent_role_id?: string;
 		};
 		ListRolesResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			roles: components['schemas']['RoleDto'][];
 			status_counts?: components['schemas']['StatusCounts'];
 		};
@@ -52785,9 +52867,13 @@ export interface components {
 		 *     list when no match OR caller lacks access, indistinguishable).
 		 */
 		ListTenantsResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			tenants: components['schemas']['TenantDto'][];
 		};
 		ListPersonMembershipsResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			memberships: components['schemas']['UserDto'][];
 		};
 		GlobalSuspendPersonRequest: {
@@ -52860,6 +52946,8 @@ export interface components {
 			expires_at: string;
 		};
 		ListImpersonationSessionsResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			sessions: components['schemas']['ImpersonationSessionDto'][];
 		};
 		SearchResponse: {
@@ -54575,6 +54663,8 @@ export interface components {
 			category: string;
 		};
 		ListProductCategoriesResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			items: components['schemas']['ProductCategoryDto'][];
 		};
 		ListProductsResponse: {
@@ -56829,6 +56919,8 @@ export interface components {
 			received_at: string;
 		};
 		ListPaymentsResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			payments: components['schemas']['PaymentDto'][];
 		};
 		/** @description One invoice's receivable (`document_kind: invoice`, `invoice_id` and `order_id` set) or one opening receivable's (`document_kind: opening`, `opening_receivable_id` set; `invoice_number` is the old books' bill number, empty for a ledger difference). */
@@ -57671,6 +57763,8 @@ export interface components {
 			igst_paise: number;
 		};
 		ListCreditNotesResponse: {
+			/** @description `true` when the `page_size` bound cut the list */
+			has_more: boolean;
 			credit_notes: components['schemas']['CreditNoteDto'][];
 		};
 		InvoiceDto: {
@@ -59726,6 +59820,12 @@ export interface components {
 		 */
 		Cursor: string;
 		PageSize: number;
+		/**
+		 * @description A domain-bounded read answers its whole (small, closed) set up to this many rows; absent it
+		 *     answers up to 200. When more rows exist the answer is cut and `has_more` is `true`. An
+		 *     invalid value is 400 `invalid_page_size`.
+		 */
+		BoundedPageSize: number;
 		/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
 		InboxRowId: string;
 		/**

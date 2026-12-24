@@ -145,7 +145,12 @@ for (const vp of VIEWPORTS) {
 						status: 200,
 						body: { users: [], has_more: false }
 					},
-					{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+					{
+						method: 'GET',
+						path: '/api/v1/roles',
+						status: 200,
+						body: { roles: [], has_more: false }
+					}
 				]
 			});
 			await page.goto('/settings/users');
@@ -184,7 +189,12 @@ for (const vp of VIEWPORTS) {
 						}
 					},
 					NO_LEAVER_REPORTS,
-					{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+					{
+						method: 'GET',
+						path: '/api/v1/roles',
+						status: 200,
+						body: { roles: [], has_more: false }
+					}
 				]
 			});
 			await page.goto('/settings/users');
@@ -197,7 +207,14 @@ for (const vp of VIEWPORTS) {
 			await signInForVisual(page, {
 				tier: 'tenant-admin',
 				permissions: ['tenant.admin', 'identity.roles.view'],
-				mocks: [{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }]
+				mocks: [
+					{
+						method: 'GET',
+						path: '/api/v1/roles',
+						status: 200,
+						body: { roles: [], has_more: false }
+					}
+				]
 			});
 			await page.goto('/settings/roles');
 			await page.waitForLoadState('networkidle');

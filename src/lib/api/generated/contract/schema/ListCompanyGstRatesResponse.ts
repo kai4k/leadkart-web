@@ -9,6 +9,7 @@ import { CompanyGstRateDto } from './CompanyGstRateDto';
 
 export const ListCompanyGstRatesResponse = /*#__PURE__*/ z
 	.object({
+		has_more: /*#__PURE__*/ z.boolean(),
 		policy_version: /*#__PURE__*/ z.number().int(),
 		items: /*#__PURE__*/ z.array(CompanyGstRateDto)
 	})

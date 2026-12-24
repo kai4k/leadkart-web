@@ -33,7 +33,7 @@
 				]}
 			/>
 			<p class="caption text-muted-foreground">
-				Name + email are managed by your tenant administrator. To change them, ask your admin.
+				Your company admin manages your name and email. Ask them to change either.
 			</p>
 		</section>
 
@@ -60,7 +60,7 @@
 				label="Status message"
 				name="status_message"
 				value={String(value('status_message') ?? profile.status_message)}
-				placeholder="Optional — shown to teammates"
+				placeholder="Optional. Shown to teammates."
 				maxlength={280}
 				error={fieldError('status_message')}
 			/>

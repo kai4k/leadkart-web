@@ -241,7 +241,7 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
  * The owner, the team and the typed search are NOT here: a member's id, a name and a phone never go into the address
  * bar (CLAUDE.md rule 10), so they are page state, passed to `leadListParams` on their own.
  */
-export interface LeadFilterValues {
+export type LeadFilterValues = {
 	stage?: string[];
 	temperature?: string[];
 	source?: string[];
@@ -264,11 +264,11 @@ export interface LeadFilterValues {
 	has_phone?: string;
 	has_gst?: string;
 	has_drug_licence?: string;
-	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
+	/** a handover or bulk-call id ("the book X left", ADR 0077): a link, never a filter-bar field; shown as a chip */
 	handover?: string;
-	/** a customer gap ("Complete your data"); anything Go does not take is read as absent */
+	/** a customer gap an import left ("Complete your data" links here) */
 	missing?: string;
-}
+};
 
 /** Where a lead came from, as the filter offers it. */
 export const LEAD_SOURCE_LABEL: Readonly<Record<LeadSourceValue, string>> = {

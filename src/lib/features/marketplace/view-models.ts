@@ -376,32 +376,32 @@ const search = (v: string | undefined): string | undefined => {
 	return q !== undefined && q.length >= 2 ? q.slice(0, 100) : undefined;
 };
 
+/** What the URL holds for the storefront. A repeatable filter is a list (any of). */
+export type MarketplaceFilterValues = {
+	state?: string[];
+	district?: string[];
+	city?: string[];
+	pincode_prefix?: string[];
+	business_type?: string[];
+	medicine_system?: string[];
+	order_value?: string[];
+	buy_timeline?: string[];
+	tier?: string[];
+	product_ranges?: string[];
+	dosage_forms?: string[];
+	has_drug_licence?: string;
+	has_gst?: string;
+	gst_verified?: string;
+	exclusive?: string;
+	/** the list price bounds, in paisa (the bar types rupees) */
+	price_min?: string;
+	price_max?: string;
+	verified_within_days?: string;
+	slots_min?: string;
+};
+
 /** What the URL holds for the browse list (`filter-fields.ts`), as Go's params. A hand-edited value is not sent. */
-export function browseParams(
-	f: {
-		state?: string[];
-		district?: string[];
-		city?: string[];
-		pincode_prefix?: string[];
-		business_type?: string[];
-		medicine_system?: string[];
-		order_value?: string[];
-		buy_timeline?: string[];
-		tier?: string[];
-		product_ranges?: string[];
-		dosage_forms?: string[];
-		has_drug_licence?: string;
-		has_gst?: string;
-		gst_verified?: string;
-		exclusive?: string;
-		price_min?: string;
-		price_max?: string;
-		verified_within_days?: string;
-		slots_min?: string;
-	},
-	q?: string,
-	sort?: string
-): BrowseParams {
+export function browseParams(f: MarketplaceFilterValues, q?: string, sort?: string): BrowseParams {
 	const verified = positive(f.verified_within_days);
 	const params: BrowseParams = {
 		state: list(f.state),

@@ -132,7 +132,7 @@
 	title={$_('pages.users.overrides.title', {
 		values: { name: user ? displayName(user) : $_('pages.member.fallbackTitle') }
 	})}
-	description="Atomic replace: this exact set of grants and revokes overlays on top of role-default permissions. Empty lists clear the overlay."
+	description="Saving replaces all overrides with exactly these grants and revocations, applied on top of role permissions. Empty lists remove every override."
 	submitLabel="Apply overrides"
 	{schema}
 	{onSubmit}

@@ -11,3 +11,4 @@ src/lib/api/generated/openapi.yaml
 docs/design/pebble-world/reference.html
 # Go oldest-first cases, pinned beside the spec, Go bytes
 src/lib/api/generated/oldest-first-cases.json
+graphify-out/

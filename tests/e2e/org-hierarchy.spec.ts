@@ -92,7 +92,7 @@ test.describe('Platform access trail', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [ACME], has_more: false }
+				body: { has_more: false, tenants: [ACME] }
 			},
 			{
 				method: 'GET',
@@ -145,7 +145,7 @@ test.describe('A leaver who managed people', () => {
 			]
 		});
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: '/api/v1/users',
@@ -325,7 +325,7 @@ test.describe('Leaver handover', () => {
 	 */
 	async function openHandover(page: Page) {
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: '/api/v1/users',
@@ -503,7 +503,7 @@ test.describe('Leaver handover', () => {
 		await registerMocks([
 			...handoverMocks,
 			...LEAVER_READS,
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 			{
 				method: 'GET',
 				path: '/api/v1/users',
@@ -534,7 +534,7 @@ test.describe('Leaver handover', () => {
 			await resetMock();
 			await signInAsTier(page, { tier: 'tenant-user', permissions: [...grants] });
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 				{
 					method: 'GET',
 					path: '/api/v1/users',

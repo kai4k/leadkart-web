@@ -10,32 +10,11 @@ import {
 	MEDICINE_SYSTEM_LABEL,
 	ORDER_VALUE_LABEL
 } from '#lib/utils/lead-profile-labels.ts';
-import { TIER_OPTIONS } from './view-models';
+import { TIER_OPTIONS, type MarketplaceFilterValues } from './view-models';
 import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 /** What the URL holds for the storefront (`browseParams` reads it). A repeatable filter is a list (any of). */
-export type MarketplaceUrlFilters = {
-	state?: string[];
-	district?: string[];
-	city?: string[];
-	pincode_prefix?: string[];
-	business_type?: string[];
-	medicine_system?: string[];
-	order_value?: string[];
-	buy_timeline?: string[];
-	tier?: string[];
-	product_ranges?: string[];
-	dosage_forms?: string[];
-	has_drug_licence?: string;
-	has_gst?: string;
-	gst_verified?: string;
-	exclusive?: string;
-	/** the list price bounds, in paisa (the bar types rupees) */
-	price_min?: string;
-	price_max?: string;
-	verified_within_days?: string;
-	slots_min?: string;
-};
+export type MarketplaceUrlFilters = MarketplaceFilterValues;
 
 /** Go's list key (`x-list-key`): the storefront's namespace in the list registry. */
 export const MARKETPLACE_LIST_KEY = 'platform.marketplace_leads';

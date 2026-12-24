@@ -78,7 +78,7 @@ export function reviewSummary(
 ): { line: string; sending: number } {
 	const of = sheets.length;
 	const sending = sheets.filter(sendable).length;
-	const line = `${fileName}: ${formatCount(sending)} of ${formatCount(of)} ${of === 1 ? 'sheet' : 'sheets'} to import, in link order.`;
+	const line = `${fileName}: ${formatCount(sending)} of ${formatCount(of)} ${of === 1 ? 'sheet' : 'sheets'} to import, in the order they link to each other.`;
 	return { line, sending };
 }
 
@@ -111,7 +111,7 @@ export interface RunSheet {
 }
 
 const chunksText = ({ chunks, of }: SheetRun['sent']) =>
-	`${formatCount(chunks)} of ${formatCount(of)} ${of === 1 ? 'chunk' : 'chunks'}`;
+	`${formatCount(chunks)} of ${formatCount(of)} ${of === 1 ? 'part' : 'parts'}`;
 
 /** How a failure reads; the caller passes the API's `describeError`. */
 export type Describe = (error: unknown) => string;

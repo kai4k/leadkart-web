@@ -111,16 +111,21 @@ async function enterAcmeRoles(
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [T], has_more: false }
+			body: { has_more: false, tenants: [T] }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${T.id}`, status: 200, body: T },
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [T] } },
+		{
+			method: 'GET',
+			path: '/api/v1/tenants',
+			status: 200,
+			body: { has_more: false, tenants: [T] }
+		},
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
 		{
 			method: 'GET',
 			path: '/api/v1/roles',
 			status: 200,
-			body: { roles, status_counts: { active: roles.length, inactive: 0 } }
+			body: { has_more: false, roles, status_counts: { active: roles.length, inactive: 0 } }
 		},
 		{
 			method: 'GET',
@@ -184,7 +189,7 @@ test.describe('Roles: a company admin sees them read-only', () => {
 				method: 'GET',
 				path: '/api/v1/roles',
 				status: 200,
-				body: { roles: [SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE] }
+				body: { has_more: false, roles: [SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE] }
 			},
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 		]);
@@ -202,7 +207,12 @@ test.describe('Roles: a company admin sees them read-only', () => {
 
 	test('the create page is closed', async ({ page }) => {
 		await signInAsCompanyAdmin(page);
-		await registerMock({ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } });
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/roles',
+			status: 200,
+			body: { has_more: false, roles: [] }
+		});
 		await page.goto('/settings/roles/new');
 		await page.waitForURL((url) => !url.pathname.endsWith('/settings/roles/new'));
 	});
@@ -212,7 +222,12 @@ test.describe('Roles: a company admin sees them read-only', () => {
 	}) => {
 		await signInAsCompanyAdmin(page);
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [CUSTOM_ROLE] } },
+			{
+				method: 'GET',
+				path: '/api/v1/roles',
+				status: 200,
+				body: { has_more: false, roles: [CUSTOM_ROLE] }
+			},
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 		]);
 		await page.goto(permissionsPath(`/settings/roles/${CUSTOM_ROLE.id}`));
@@ -232,7 +247,12 @@ test.describe('Roles: a company admin sees them read-only', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await signInAsCompanyAdmin(page);
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [CUSTOM_ROLE] } },
+			{
+				method: 'GET',
+				path: '/api/v1/roles',
+				status: 200,
+				body: { has_more: false, roles: [CUSTOM_ROLE] }
+			},
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 		]);
 		await page.goto(`/settings/roles/${CUSTOM_ROLE.id}`);
@@ -587,7 +607,12 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 					status: 200,
 					body: { users: [], has_more: false }
 				},
-				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [CUSTOM_ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { has_more: false, roles: [CUSTOM_ROLE] }
+				},
 				{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 			]);
 			await page.goto(permissionsPath(`/settings/roles/${CUSTOM_ROLE.id}`));
@@ -767,7 +792,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 				path: '/api/v1/roles',
 				status: 200,
 				query: { status: 'inactive' },
-				body: { roles: [INACTIVE], status_counts: { active: 1, inactive: 1 } }
+				body: { has_more: false, roles: [INACTIVE], status_counts: { active: 1, inactive: 1 } }
 			},
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: INACTIVE }
 		]);

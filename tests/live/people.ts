@@ -32,7 +32,7 @@ export interface StaffRole {
 const ADMIN_LEVEL = 10;
 
 /**
- * The roles, by what they let a file do. The platform names are Go's (`internal/identity/domain/permission`); an
+ * The roles, by what they let a file do. The platform names are Go's (`internal/common/permission`); an
  * operator holding `platform.users.manage` or `platform.roles.manage` is exempt from a company's ranks (Go's authority
  * policy, `operatorExempt`), which is how LeadKart staff add and switch off a company's members and roles.
  */

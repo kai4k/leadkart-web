@@ -49,7 +49,7 @@ async function scopeMocks() {
 			method: 'GET',
 			path: '/api/v1/roles',
 			status: 200,
-			body: { roles: ROLES, status_counts: { active: ROLES.length, inactive: 0 } }
+			body: { has_more: false, roles: ROLES, status_counts: { active: ROLES.length, inactive: 0 } }
 		},
 		{
 			method: 'GET',
