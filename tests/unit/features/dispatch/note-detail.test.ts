@@ -1,0 +1,118 @@
+/** One consignment note: recording its e-way bill, and each step it offers reaching Go. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+import { until } from '../../helpers/wait.ts';
+
+const h = vi.hoisted(() => ({
+	note: undefined as unknown,
+	record: vi.fn().mockResolvedValue(null),
+	transit: vi.fn().mockResolvedValue(null),
+	delivered: vi.fn().mockResolvedValue(null)
+}));
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: {
+		canAny: () => true,
+		can: () => true,
+		principal: { membershipId: 'me' },
+		capabilities: { effective_permissions: [], is_super_user: false },
+		inTenantContext: false
+	}
+}));
+vi.mock('#lib/features/dispatch/queries', () => {
+	const mutation = (fn: ReturnType<typeof vi.fn>) => () => ({
+		mutate: fn,
+		mutateAsync: fn,
+		reset: () => {},
+		isPending: false,
+		error: null
+	});
+	return {
+		consignmentNoteQuery: () => ({
+			data: h.note,
+			isPending: false,
+			isError: false,
+			error: null,
+			refetch: () => {}
+		}),
+		recordEwayBillMutation: mutation(h.record),
+		markDispatchedMutation: mutation(vi.fn()),
+		markInTransitMutation: mutation(h.transit),
+		markDeliveredMutation: mutation(h.delivered),
+		markFailedMutation: mutation(vi.fn())
+	};
+});
+vi.mock('#lib/features/orders/index.ts', () => ({ orderQuery: () => ({ data: undefined }) }));
+vi.mock('#lib/features/documents/index.ts', () => ({
+	loadDocumentActions: () => import('../../stubs/PropsJson.svelte')
+}));
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
+}));
+
+import ConsignmentNoteDetail from '#lib/features/dispatch/components/ConsignmentNoteDetail.svelte';
+import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
+
+let component: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+});
+beforeEach(() => vi.clearAllMocks());
+
+const render = (over: Record<string, unknown>) => {
+	h.note = { ...fakeConsignmentNote(), ...over };
+	component = mount(ConsignmentNoteDetail, { target: document.body, props: { id: 'n1' } });
+	flushSync();
+};
+const button = (label: string) =>
+	[...document.querySelectorAll('button')].findLast((b) => b.textContent?.trim() === label);
+
+describe('ConsignmentNoteDetail', () => {
+	it('shows the e-way bill and saves a change of it', async () => {
+		render({
+			status: 'dispatched',
+			eway_bill: {
+				number: '123456789012',
+				date: '2026-01-01',
+				valid_until: '2026-01-03',
+				vehicle_number: 'KA01AB1234',
+				transporter_name: 'BlueLine'
+			}
+		});
+		expect(document.body.textContent).toContain('KA01AB1234');
+		expect(document.body.textContent).toContain('BlueLine');
+
+		button('Change e-way bill')!.click();
+		await until(() => Boolean(button('Save')));
+		button('Save')!.click();
+		await until(() => h.record.mock.calls.length > 0);
+		expect(h.record).toHaveBeenCalledWith({
+			id: 'n1',
+			body: expect.objectContaining({ number: '123456789012', vehicle_number: 'KA01AB1234' })
+		});
+	});
+
+	it('marks a dispatched note in transit', async () => {
+		render({ status: 'dispatched' });
+		button('Mark in transit')!.click();
+		await until(
+			() => document.querySelectorAll('[role="alertdialog"], [role="dialog"]').length > 0
+		);
+		button('Mark in transit')!.click();
+		await until(() => h.transit.mock.calls.length > 0);
+		expect(h.transit).toHaveBeenCalledWith('n1');
+	});
+
+	it('marks a note in transit delivered', async () => {
+		render({ status: 'in_transit' });
+		button('Mark delivered')!.click();
+		await until(
+			() => document.querySelectorAll('[role="alertdialog"], [role="dialog"]').length > 0
+		);
+		button('Mark delivered')!.click();
+		await until(() => h.delivered.mock.calls.length > 0);
+		expect(h.delivered).toHaveBeenCalledWith('n1');
+	});
+});
