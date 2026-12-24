@@ -5,7 +5,8 @@
 import { formatDate } from '#lib/utils/format.ts';
 import { displayName } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
-import type { RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
+import type { ListSortSpec } from '#lib/hooks/use-list-sort.svelte.ts';
+import type { EmploymentType, RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
 import { handoverWaits } from './view-models-handover';
 
 /**
@@ -22,6 +23,33 @@ export type TeamUrlFilters = {
 	role?: string;
 	/** The members one bulk import created (its id in the import log, Go's `import_id=`). */
 	import?: string;
+	/** Go's `employment_type=`. */
+	type?: string;
+	department?: string;
+	/** Go's `sort=` (`TEAM_SORT`). */
+	sort?: string;
+};
+
+export const EMPLOYMENT_TYPES: ReadonlyArray<{ value: EmploymentType; label: string }> = [
+	{ value: 'full_time', label: 'Full time' },
+	{ value: 'part_time', label: 'Part time' },
+	{ value: 'contract', label: 'Contract' },
+	{ value: 'intern', label: 'Intern' }
+];
+
+export const employmentTypeLabel = (value: string | undefined): string | null =>
+	EMPLOYMENT_TYPES.find((t) => t.value === value)?.label ?? null;
+
+/** The directory's sorts (Go's `identity.users` list). */
+export const TEAM_SORT: ListSortSpec = {
+	options: [
+		{ value: 'added:desc', label: 'Recently added' },
+		{ value: 'added:asc', label: 'First added' },
+		{ value: 'name:asc', label: 'Name A to Z' },
+		{ value: 'name:desc', label: 'Name Z to A' },
+		{ value: 'joined_on:desc', label: 'Joined latest' },
+		{ value: 'joined_on:asc', label: 'Joined earliest' }
+	]
 };
 
 /** The statuses `GET /users` lists (Go's `?status=`). */
@@ -50,7 +78,10 @@ export function teamListParams(f: TeamUrlFilters): {
 				? (f.line as TeamLine)
 				: undefined,
 			role: f.role && isUuid(f.role) ? f.role : undefined,
-			import_id: f.import && isUuid(f.import) ? f.import : undefined
+			import_id: f.import && isUuid(f.import) ? f.import : undefined,
+			employment_type: EMPLOYMENT_TYPES.find((t) => t.value === f.type)?.value,
+			department: f.department?.trim().slice(0, 120) || undefined,
+			sort: TEAM_SORT.options.find((o) => o.value === f.sort && o !== TEAM_SORT.options[0])?.value
 		}
 	};
 }

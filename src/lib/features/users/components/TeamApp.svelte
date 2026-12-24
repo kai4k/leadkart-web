@@ -30,6 +30,7 @@
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import {
 		createDialogState,
+		createListSort,
 		createPaneSelection,
 		createUrlFilters,
 		type ListSearch
@@ -53,6 +54,8 @@
 		memberRow,
 		roleNamesById,
 		teamListParams,
+		EMPLOYMENT_TYPES,
+		TEAM_SORT,
 		type TeamUrlFilters
 	} from '../view-models-team';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
@@ -94,7 +97,9 @@
 	let activateButton = $state<HTMLElement | null>(null);
 	let listHeading = $state<HTMLElement | null>(null);
 
-	const params = $derived(teamListParams(filters.filters));
+	const sort = createListSort(TEAM_SORT);
+
+	const params = $derived(teamListParams({ ...filters.filters, sort: sort.value }));
 	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
 	const q = $derived(serverSearchText(search.value));
 	const members = membersList(() => ({
@@ -119,7 +124,13 @@
 	const hasNarrowing = $derived(
 		Boolean(q) ||
 			params.status !== 'active' ||
-			Boolean(params.filters.manager || params.filters.role || params.filters.import_id)
+			Boolean(
+				params.filters.manager ||
+				params.filters.role ||
+				params.filters.import_id ||
+				params.filters.employment_type ||
+				params.filters.department
+			)
 	);
 
 	const statusOptions = $derived([
@@ -146,6 +157,13 @@
 			type: 'select',
 			options: roles.map((r) => ({ value: r.id, label: r.name }))
 		},
+		{
+			key: 'type',
+			label: 'Employment type',
+			type: 'select',
+			options: [...EMPLOYMENT_TYPES]
+		},
+		{ key: 'department', label: 'Department', type: 'text', maxLength: 120 },
 		...(may.import
 			? [
 					{
@@ -244,6 +262,7 @@
 						}}
 						{fields}
 						urlFilters={filters}
+						{sort}
 						bind:filtersOpen
 					>
 						{#snippet status()}

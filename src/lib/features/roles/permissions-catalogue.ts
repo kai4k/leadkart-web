@@ -152,6 +152,12 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'identity'
 	},
 
+	{
+		name: 'identity.users.employment.manage',
+		description: 'Set joining date and employment type',
+		group: 'identity'
+	},
+
 	{ name: 'identity.roles.view', description: 'List + view roles', group: 'identity' },
 	{ name: 'identity.roles.create', description: 'Create custom roles', group: 'identity' },
 	{
@@ -520,6 +526,60 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		name: 'home.data_completeness.view',
 		description: 'See what the company data is missing and what that blocks',
 		group: 'home'
+	},
+
+	{ name: 'people.attendance.record', description: 'Start and end their own day', group: 'people' },
+	{
+		name: 'people.attendance.read_team',
+		description: 'See their team’s attendance',
+		group: 'people'
+	},
+	{ name: 'people.attendance.read_all', description: 'See everyone’s attendance', group: 'people' },
+	{
+		name: 'people.attendance.manage',
+		description: 'Approve attendance corrections of their team',
+		group: 'people'
+	},
+	{
+		name: 'people.attendance.manage_all',
+		description: 'Correct anyone’s attendance',
+		group: 'people'
+	},
+	{ name: 'people.attendance.export', description: 'Export attendance', group: 'people' },
+	{ name: 'people.leave.apply', description: 'Apply for leave', group: 'people' },
+	{ name: 'people.leave.read_team', description: 'See their team’s leave', group: 'people' },
+	{ name: 'people.leave.read_all', description: 'See everyone’s leave', group: 'people' },
+	{ name: 'people.leave.approve', description: 'Approve their team’s leave', group: 'people' },
+	{
+		name: 'people.leave.approve_all',
+		description: 'Approve anyone’s leave and give grants',
+		group: 'people'
+	},
+	{ name: 'people.leave.export', description: 'Export leave', group: 'people' },
+	{ name: 'people.reports.submit', description: 'Submit a daily report', group: 'people' },
+	{
+		name: 'people.reports.read_team',
+		description: 'Read their team’s daily reports',
+		group: 'people'
+	},
+	{
+		name: 'people.reports.read_all',
+		description: 'Read everyone’s daily reports',
+		group: 'people'
+	},
+	{ name: 'people.reports.review', description: 'Review daily reports', group: 'people' },
+	{ name: 'people.reports.export', description: 'Export daily reports', group: 'people' },
+	{
+		name: 'people.reviews.read_team',
+		description: 'See their team’s monthly reviews',
+		group: 'people'
+	},
+	{ name: 'people.reviews.read_all', description: 'See all monthly reviews', group: 'people' },
+	{ name: 'people.reviews.write', description: 'Write monthly reviews', group: 'people' },
+	{
+		name: 'people.configure',
+		description: 'Set holidays, work days and leave types',
+		group: 'people'
 	}
 ];
 

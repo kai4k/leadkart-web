@@ -9,7 +9,7 @@ export { ErrorResponse } from './schema/ErrorResponse';
 export { ListSort } from './schema/ListSort';
 export { CreateWorkItemRequest } from './schema/CreateWorkItemRequest';
 export { CreateWorkItemResponse } from './schema/CreateWorkItemResponse';
-export { sort__13 } from './schema/sort__13';
+export { sort__14 } from './schema/sort__14';
 export { WorkItemDto } from './schema/WorkItemDto';
 export { ListWorkItemsResponse } from './schema/ListWorkItemsResponse';
 export { DashboardResponse } from './schema/DashboardResponse';

@@ -1461,6 +1461,7 @@
 			"delete:/users/{}/roles/{}": "Removed a role from a member",
 			"patch:/users/{}/permission-overrides": "Changed a member's individual permissions",
 			"put:/users/{}/manager": "Set a member's manager",
+			"put:/users/{}/employment-details": "Changed a member's employment record",
 			"delete:/users/{}/manager": "Removed a member's manager",
 			"post:/users/{}/password-resets": "Reset a member's password",
 			"put:/users/{}/email": "Changed a member's sign-in email",

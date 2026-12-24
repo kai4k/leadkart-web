@@ -16,7 +16,10 @@ export function teamFirstScreen({
 	url,
 	via
 }: FirstScreenContext<unknown, Record<string, string | undefined>>): Seed[] {
-	const params = teamListParams(readUrlFilters(TEAM_URL_FILTERS, url.searchParams));
+	const params = teamListParams({
+		...readUrlFilters(TEAM_URL_FILTERS, url.searchParams),
+		sort: url.searchParams.get('sort') ?? undefined
+	});
 	// the key the list builds with an empty search box (`q` absent)
 	const members = membersRead(
 		{ status: params.status, filters: { ...params.filters, q: undefined } },

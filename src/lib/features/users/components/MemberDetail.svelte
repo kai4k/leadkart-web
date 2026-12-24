@@ -60,6 +60,7 @@
 		userRoleBadges,
 		type MemberActionKey
 	} from '../view-models';
+	import { employmentTypeLabel } from '../view-models-team';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
 	import MarkAsLeftDialog from './MarkAsLeftDialog.svelte';
@@ -71,6 +72,7 @@
 
 	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
 	const loadMobileDialog = () => import('./MemberMobileDialog.svelte');
+	const loadEmploymentDialog = () => import('./MemberEmploymentDialog.svelte');
 
 	type Props = {
 		id: string;
@@ -177,6 +179,7 @@
 	let overridesOpen = $state(false);
 	let transferring = $state(false);
 	let editingMobile = $state(false);
+	let editingEmployment = $state(false);
 
 	// lane OW: a current member's mobile is set by the Administrator tier (the number customers are assigned by)
 	const canSetMobile = $derived(user?.status !== 'left' && may.setMobileIn(scope));
@@ -205,7 +208,12 @@
 				: []),
 			{ label: 'Designation', value: member.designation },
 			{ label: 'Department', value: member.department },
-			{ label: 'Joined', value: member.joined_at ? formatDate(member.joined_at) : null },
+			{
+				label: 'Date of joining',
+				value: member.joined_on ? formatDate(member.joined_on) : null
+			},
+			{ label: 'Employment type', value: employmentTypeLabel(member.employment_type) },
+			{ label: 'Added', value: member.joined_at ? formatDate(member.joined_at) : null },
 			...(member.left_at ? [{ label: 'Left', value: formatDate(member.left_at) }] : []),
 			...(member.status_message
 				? [{ label: 'Status message', value: member.status_message, span: 2 as const }]
@@ -312,6 +320,16 @@
 							</p>
 						{/if}
 						<DescriptionList items={facts(member)} />
+						{#if may.employment && member.status !== 'left'}
+							<Button
+								variant="ghost"
+								size="sm"
+								class="self-start"
+								onclick={() => (editingEmployment = true)}
+							>
+								<Icon icon={Edit} size="xs" /> Edit employment
+							</Button>
+						{/if}
 
 						{#if member.handover}
 							<HandoverTray
@@ -516,6 +534,16 @@
 			props={{
 				open: editingMobile,
 				onOpenChange: (o: boolean) => (editingMobile = o),
+				member
+			}}
+		/>
+		<LazyComponent
+			load={loadEmploymentDialog}
+			when={editingEmployment}
+			onerror={() => (editingEmployment = false)}
+			props={{
+				open: editingEmployment,
+				onOpenChange: (o: boolean) => (editingEmployment = o),
 				member
 			}}
 		/>

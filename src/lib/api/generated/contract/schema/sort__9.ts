@@ -9,4 +9,4 @@ import { ListSort } from './ListSort';
 
 export const sort__9 = /*#__PURE__*/ ListSort.and(/*#__PURE__*/ z.unknown())
 	.optional()
-	.default('allowance_used:desc');
+	.default('at:desc');

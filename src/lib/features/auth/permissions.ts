@@ -58,6 +58,7 @@ export const P = {
 	identityUsersReactivate: 'identity.users.reactivate',
 	identityUsersUnlock: 'identity.users.unlock',
 	identityUsersUpdatePermissions: 'identity.users.update_permissions',
+	identityUsersEmploymentManage: 'identity.users.employment.manage',
 
 	// Roles.
 	identityRolesView: 'identity.roles.view',
@@ -265,6 +266,7 @@ export const ACTION = {
 	/** The bulk team import (`POST /users/bulk`, the import log): Go's gate names the same operator equivalents as create. */
 	userImport: [P.identityUsersImport, P.platformUsersCreate, P.platformUsersManage],
 	/** Profile edit, set / remove manager. */
+	userEmployment: [P.identityUsersEmploymentManage],
 	userUpdate: [P.identityUsersUpdate, P.platformUsersManage],
 	userDeactivate: [P.identityUsersDeactivate, P.platformUsersManage],
 	userReactivate: [P.identityUsersReactivate, P.platformUsersManage],

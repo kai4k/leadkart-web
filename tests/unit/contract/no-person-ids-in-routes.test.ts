@@ -303,6 +303,9 @@ const ALLOWED_URL_FILTERS = new Set([
 	'line',
 	'role',
 	'import',
+	// Team: the employment type and department codes, never a person
+	'type',
+	'department',
 	// Supply (contacts and catalogue): codes, places, dates and flags of business records
 	'state',
 	'callback_due',

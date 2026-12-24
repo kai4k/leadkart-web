@@ -21,6 +21,10 @@ export const UserDto = /*#__PURE__*/ z
 		department: /*#__PURE__*/ z.string().optional(),
 		status_message: /*#__PURE__*/ z.string().optional(),
 		joined_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		joined_on: /*#__PURE__*/ z.string().optional(),
+		employment_type: /*#__PURE__*/ z
+			.enum(['full_time', 'part_time', 'contract', 'intern'])
+			.optional(),
 		left_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		reports_to: /*#__PURE__*/ z.string().uuid().optional(),
 		role_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()),

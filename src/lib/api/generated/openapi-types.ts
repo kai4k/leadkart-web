@@ -4211,6 +4211,10 @@ export interface paths {
 		 *
 		 *     `?status=active|inactive|left|all` (default `active`, so existing callers are unchanged) picks the listing; anything else is 400 `invalid_status_filter`. A membership has three states (ADR 0079): `active`, `inactive` (switched off, still with the company) and `left` (an ex-employee). A member who left is listed with `?status=left` and can be reactivated from there; a switched-off member with `?status=inactive`. The FIRST page (no `cursor`) also carries `status_counts` (`active`, `inactive` and `left`, the whole tenant whatever `status` is) for the status chips; later pages omit it.
 		 *
+		 *     `sort` is `added:desc` (default), `added:asc`, `name:asc`, `name:desc`, `joined_on:desc` or `joined_on:asc` (members with no joining date come last either way). `cursor` belongs to its sort.
+		 *
+		 *     Refusals (400): `invalid_status_filter`; `invalid_filter` (`reports_to`, `role`, `manager`, `import_id` or `employment_type`); `search_query_too_short`, `search_query_too_long` (`q`); `invalid_sort`; `invalid_cursor`; `invalid_page_size`.
+		 *
 		 *     Each `left` row carries its latest `handover` (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (`handover.status` `needs_owner`); a member who never had a handover, and every active or inactive row, has none.
 		 */
 		get: {
@@ -4235,6 +4239,18 @@ export interface paths {
 					import_id?: string;
 					/** @description C3-2, the directory search: members whose first and last name, email, designation or department CONTAINS this text, ignoring case (a `%` or `_` typed is a character, not a wildcard). 2 to 100 characters after trim (400 `search_query_too_short` / `search_query_too_long`). Combines with `status`, `reports_to`, `manager`, `role` and the keyset: `has_more` and `next_cursor` describe the narrowed list, `status_counts` stay the whole company's. The search is a filter over the company's own members (Postgres cannot serve a LIKE or trigram operator from an index behind row-level security: those operators are not leakproof), so its cost is bounded by the company's member count, with the person read by primary key. */
 					q?: string;
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'added:desc'
+							| 'added:asc'
+							| 'name:asc'
+							| 'name:desc'
+							| 'joined_on:desc'
+							| 'joined_on:asc'
+						);
+					/** @description Members of this department (the whole name, ignoring case). */
+					department?: string;
+					employment_type?: 'full_time' | 'part_time' | 'contract' | 'intern';
 				};
 				header?: {
 					/**
@@ -4313,15 +4329,7 @@ export interface paths {
 						'application/json': components['schemas']['ListUsersResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive, left or all; `invalid_filter` — `reports_to` or `role` is not a UUID, or `manager` is not `none` or `left`; `search_query_too_short`, `search_query_too_long` — `q`; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer */
-				400: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
+				400: components['responses']['ListQueryRefused'];
 				403: components['responses']['TenantScopeForbidden'];
 				429: components['responses']['TooManyRequests'];
 			};
@@ -5135,6 +5143,142 @@ export interface paths {
 				429: components['responses']['TooManyRequests'];
 			};
 		};
+		trace?: never;
+	};
+	'/api/v1/users/{userId}/employment-details': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/**
+		 * Record a member's joining date and employment type
+		 * @description Requires `identity.users.employment.manage` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Editing ANOTHER member also needs the caller to strictly outrank them (`insufficient_rank`), decided under the tenant's authority lock. Both fields are sent; `""` clears one.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SetEmploymentRequest'];
+				};
+			};
+			responses: {
+				/** @description The updated user, as `GET /users/{userId}` returns it to this caller */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['AuthorityForbidden'];
+				404: components['responses']['NotFound'];
+				/** @description Conflict with the current state of the resource (see the `error` code) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
 		trace?: never;
 	};
 	'/api/v1/users/{userId}/handover-previews': {
@@ -52824,6 +52968,16 @@ export interface components {
 			status_message?: string;
 			/** Format: date-time */
 			joined_at?: string;
+			/**
+			 * Format: date
+			 * @description The employment joining date; absent until recorded.
+			 */
+			joined_on?: string;
+			/**
+			 * @description Absent until recorded.
+			 * @enum {string}
+			 */
+			employment_type?: 'full_time' | 'part_time' | 'contract' | 'intern';
 			/** Format: date-time */
 			left_at?: string;
 			/** Format: uuid */
@@ -52910,6 +53064,12 @@ export interface components {
 		 *     password, whoever the person is (ADR 0079 amendment, 2026-12-09).
 		 */
 		CreateUserResponse: components['schemas']['UserDto'];
+		SetEmploymentRequest: {
+			/** @description YYYY-MM-DD, or "" to clear. */
+			joined_on: string;
+			/** @enum {string} */
+			employment_type: '' | 'full_time' | 'part_time' | 'contract' | 'intern';
+		};
 		/** @description Full replace. Every field but `mobile` is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
 		UpdateUserProfileRequest: {
 			/** @description Trimmed, then at most 120 bytes of UTF-8 (not characters); longer is 422 `user_invalid` with `errors{designation: ["too_long"]}`. A stored value over the cap, re-sent unchanged, is accepted. */
