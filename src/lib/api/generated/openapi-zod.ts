@@ -274,6 +274,8 @@ import { ChangeStageRequest } from './contract/schema/ChangeStageRequest';
 import { ChangeTemperatureRequest } from './contract/schema/ChangeTemperatureRequest';
 import { LeadAssignmentDto } from './contract/schema/LeadAssignmentDto';
 import { ListLeadAssignmentsResponse } from './contract/schema/ListLeadAssignmentsResponse';
+import { LeadHistoryEventDto } from './contract/schema/LeadHistoryEventDto';
+import { ListLeadHistoryResponse } from './contract/schema/ListLeadHistoryResponse';
 import { LeadReminderAssignmentDto } from './contract/schema/LeadReminderAssignmentDto';
 import { ListLeadReminderAssignmentsResponse } from './contract/schema/ListLeadReminderAssignmentsResponse';
 import { ReminderDto } from './contract/schema/ReminderDto';
@@ -503,6 +505,10 @@ import { PatchCompanyScheduleClassRequest } from './contract/schema/PatchCompany
 import { CompanyScheduleClassStatusRequest } from './contract/schema/CompanyScheduleClassStatusRequest';
 import { WorkdayPolicyDto } from './contract/schema/WorkdayPolicyDto';
 import { PatchWorkdayPolicyRequest } from './contract/schema/PatchWorkdayPolicyRequest';
+import { TodayDto } from './contract/schema/TodayDto';
+import { DayNoteRequest } from './contract/schema/DayNoteRequest';
+import { AttendanceDayDto } from './contract/schema/AttendanceDayDto';
+import { ListAttendanceDaysResponse } from './contract/schema/ListAttendanceDaysResponse';
 import { HolidayDto } from './contract/schema/HolidayDto';
 import { ListHolidaysResponse } from './contract/schema/ListHolidaysResponse';
 import { CreateHolidayRequest } from './contract/schema/CreateHolidayRequest';
@@ -880,6 +886,8 @@ export {
 	ChangeTemperatureRequest,
 	LeadAssignmentDto,
 	ListLeadAssignmentsResponse,
+	LeadHistoryEventDto,
+	ListLeadHistoryResponse,
 	LeadReminderAssignmentDto,
 	ListLeadReminderAssignmentsResponse,
 	ReminderDto,
@@ -1109,6 +1117,10 @@ export {
 	CompanyScheduleClassStatusRequest,
 	WorkdayPolicyDto,
 	PatchWorkdayPolicyRequest,
+	TodayDto,
+	DayNoteRequest,
+	AttendanceDayDto,
+	ListAttendanceDaysResponse,
 	HolidayDto,
 	ListHolidaysResponse,
 	CreateHolidayRequest,
@@ -1487,6 +1499,8 @@ export const schemas = {
 	ChangeTemperatureRequest,
 	LeadAssignmentDto,
 	ListLeadAssignmentsResponse,
+	LeadHistoryEventDto,
+	ListLeadHistoryResponse,
 	LeadReminderAssignmentDto,
 	ListLeadReminderAssignmentsResponse,
 	ReminderDto,
@@ -1716,6 +1730,10 @@ export const schemas = {
 	CompanyScheduleClassStatusRequest,
 	WorkdayPolicyDto,
 	PatchWorkdayPolicyRequest,
+	TodayDto,
+	DayNoteRequest,
+	AttendanceDayDto,
+	ListAttendanceDaysResponse,
 	HolidayDto,
 	ListHolidaysResponse,
 	CreateHolidayRequest,
@@ -6541,6 +6559,99 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/history',
+		alias: 'getApiv1crmleadsLeadIdhistory',
+		description: `Read from the company&#x27;s audit trail, narrowed to this lead, newest first, cursor-paginated
+(ADR 0038). &#x60;payload&#x60; keeps only what names the request (&#x60;method&#x60;, &#x60;route&#x60;, &#x60;code&#x60;,
+&#x60;stage&#x60;, &#x60;suppressed&#x60;), never another record&#x27;s id. A refused write is listed with
+&#x60;succeeded: false&#x60;. Gate &#x60;crm.leads.read&#x60;; the lead must be inside the caller&#x27;s lead scope,
+else 404 &#x60;lead_not_found&#x60; exactly like a missing lead. A &#x60;page_size&#x60; that is not a positive
+integer is 400 &#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListLeadHistoryResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -24906,6 +25017,431 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 409,
 				description: `&#x60;version_conflict&#x60;, &#x60;tenant_not_active&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/people/attendance-day-ends',
+		alias: 'postApiv1peopleattendanceDayEnds',
+		description: `Requires &#x60;people.attendance.record&#x60;. Answers today. Before 06:00 it closes yesterday&#x27;s open day. &#x60;409 day_not_started&#x60; or &#x60;day_already_ended&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z
+					.object({ note: z.string().max(500) })
+					.partial()
+					.passthrough()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: TodayDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/people/attendance-day-starts',
+		alias: 'postApiv1peopleattendanceDayStarts',
+		description: `Requires &#x60;people.attendance.record&#x60;. Answers today. &#x60;409 day_already_started&#x60; on a second start.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z
+					.object({ note: z.string().max(500) })
+					.partial()
+					.passthrough()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: TodayDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/people/attendance-days',
+		alias: 'getApiv1peopleattendanceDays',
+		description: `&#x60;member&#x60; defaults to the caller. Another member needs &#x60;people.attendance.read_team&#x60; (the caller&#x27;s
+reporting subtree) or &#x60;read_all&#x60;; out of reach is &#x60;404 attendance_day_not_found&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__17
+			},
+			{
+				name: 'member',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListAttendanceDaysResponse,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/people/attendance-days/:dayId',
+		alias: 'getApiv1peopleattendanceDaysDayId',
+		description: `Own, or in the caller&#x27;s team or company read scope; otherwise &#x60;404 attendance_day_not_found&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'dayId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: AttendanceDayDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/people/attendance-days/me',
+		alias: 'getApiv1peopleattendanceDaysme',
+		description: `Any attendance permission or &#x60;people.configure&#x60;. &#x60;403 membership_required&#x60; for a session without a membership.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: TodayDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
 				schema: ErrorResponse
 			},
 			{

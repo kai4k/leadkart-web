@@ -31,7 +31,8 @@ type Kind =
 	| 'closedReminders'
 	| 'reminderAssignments'
 	| 'tasks'
-	| 'assignments';
+	| 'assignments'
+	| 'record';
 const lists = vi.hoisted(() => ({
 	state: {} as Record<string, 'pending' | 'error' | 'empty' | 'ready'>,
 	active: {} as Record<string, () => boolean>,

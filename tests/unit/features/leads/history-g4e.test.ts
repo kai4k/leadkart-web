@@ -7,13 +7,18 @@ import {
 	cancelReminder,
 	listLeadAssignments,
 	listLeadCalls,
+	listLeadRecordHistory,
 	listLeadReminderAssignments,
 	listLeadReminders,
 	logCall,
 	markReminderSent
 } from '#lib/features/leads/api.ts';
 import { fake } from '../../../support/fake/vitest.ts';
-import { LeadAssignmentDto, LeadCallDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	LeadAssignmentDto,
+	LeadCallDto,
+	LeadHistoryEventDto
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -47,6 +52,35 @@ describe('the lead histories', () => {
 		expect(Object.fromEntries(url(f).searchParams)).toEqual({ cursor: 'c1', page_size: '25' });
 		expect(page).toMatchObject({ has_more: true, next_cursor: 'c2' });
 		expect(page.items[0]!.assignee_membership_id).toBe(U(3));
+	});
+
+	it('changes: GET /crm/leads/{id}/history reads audit events as timeline entries', async () => {
+		const f = stub(
+			json({
+				events: [
+					fake(LeadHistoryEventDto, {
+						id: U(30),
+						action: 'api.write',
+						actor_name: 'Bina Boss',
+						correlation_id: 'trace-1',
+						changed_by_support: false,
+						succeeded: true,
+						payload: { method: 'POST', route: 'POST /api/v1/crm/leads/{leadId}/reopen' }
+					})
+				],
+				has_more: true,
+				next_cursor: 'c2'
+			})
+		);
+		const page = await listLeadRecordHistory(U(1), { cursor: 'c1' });
+		expect(url(f).pathname).toBe(`/api/v1/crm/leads/${U(1)}/history`);
+		expect(url(f).searchParams.get('cursor')).toBe('c1');
+		expect(page).toMatchObject({ has_more: true, next_cursor: 'c2' });
+		expect(page.items[0]).toMatchObject({
+			event_type: 'api.write',
+			actor_name: 'Bina Boss',
+			trace_id: 'trace-1'
+		});
 	});
 
 	it('calls: GET /crm/leads/{id}/calls reads Go call rows', async () => {

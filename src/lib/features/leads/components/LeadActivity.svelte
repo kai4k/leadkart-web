@@ -51,6 +51,9 @@
 	const reminderTrail = leadList('reminderAssignments', () => leadId, on('reminders'));
 	const tasks = leadList('tasks', () => leadId, on('tasks'));
 	const assignments = leadList('assignments', () => leadId, on('history'));
+	const record = leadList('record', () => leadId, on('history'));
+	const loadTimeline = () =>
+		import('#lib/features/audit/index.ts').then((m) => ({ default: m.ActivityTimeline }));
 
 	const names = memberNamesQuery(() =>
 		[
@@ -235,15 +238,29 @@
 	{/if}
 
 	<Tabs.Content value="history">
-		<PagedTimeline
-			list={assignments}
-			toEntry={(a) => assignmentEntry(a, nameOf)}
-			icon={UserCheck}
-			noun="this lead's history"
-			emptyTitle="No reassignments"
-			emptyDescription="The lead has only had its first owner."
-			testId="assignment-history-timeline"
-		/>
+		<div class="stack">
+			<div>
+				<h3 class="h6">Owners</h3>
+				<PagedTimeline
+					list={assignments}
+					toEntry={(a) => assignmentEntry(a, nameOf)}
+					icon={UserCheck}
+					noun="this lead's history"
+					emptyTitle="No reassignments"
+					emptyDescription="The lead has only had its first owner."
+					testId="assignment-history-timeline"
+				/>
+			</div>
+			<div data-testid="lead-record-history">
+				<h3 class="h6">Changes</h3>
+				<LazyComponent
+					load={loadTimeline}
+					when={current === 'history'}
+					onerror={() => tab.set('activity')}
+					props={{ list: record }}
+				/>
+			</div>
+		</div>
 	</Tabs.Content>
 </Tabs.Root>
 

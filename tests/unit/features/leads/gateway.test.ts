@@ -70,10 +70,10 @@ describe('the lead writes', () => {
 
 	it('loses a lead with its reason', async () => {
 		const m = stub(json({ ...GO_LEAD, stage: 'lost' }));
-		await loseLead(U(1), { reason: 'Chose another company' });
+		await loseLead(U(1), { reason_code: 'competitor', reason: 'Chose another company' });
 		const c = call(m);
 		expect(c.url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/lose`);
-		expect(c.body).toEqual({ reason: 'Chose another company' });
+		expect(c.body).toEqual({ reason_code: 'competitor', reason: 'Chose another company' });
 	});
 
 	it('edits the state by its code; an emptied state is sent as "" so Go clears it (GOR-I1)', async () => {
