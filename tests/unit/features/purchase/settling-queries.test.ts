@@ -64,6 +64,16 @@ const CASES = [
 		moved: [['purchase', 'detail', 'order']]
 	},
 	{
+		name: 'cancelled receipt',
+		make: receiptQuery,
+		get: () => gw.getReceipt,
+		fake: (status: string) => fakeGoodsReceipt({ status: status as never }),
+		moving: 'cancelling',
+		done: 'cancelled',
+		key: ['purchase', 'detail', 'receipt', 'r1'],
+		moved: [['purchase', 'detail', 'order']]
+	},
+	{
 		name: 'debit note',
 		make: debitNoteQuery,
 		get: () => gw.getDebitNote,

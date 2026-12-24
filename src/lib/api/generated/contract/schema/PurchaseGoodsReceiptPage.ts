@@ -21,7 +21,13 @@ export const PurchaseGoodsReceiptPage = /*#__PURE__*/ z
 					received_on: /*#__PURE__*/ z.string(),
 					billing: /*#__PURE__*/ z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
 					created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-					status: /*#__PURE__*/ z.enum(['pending', 'received', 'failed']),
+					status: /*#__PURE__*/ z.enum([
+						'pending',
+						'received',
+						'failed',
+						'cancelling',
+						'cancelled'
+					]),
 					stalled: /*#__PURE__*/ z.boolean(),
 					failure: /*#__PURE__*/ PurchaseReceiptFailure.optional()
 				})

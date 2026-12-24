@@ -198,6 +198,20 @@ export const postReceipt = (body: ReceiptBody): Promise<Created | null> =>
 export const retryReceipt = (id: string): Promise<GoodsReceipt | null> =>
 	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/retry`, {}, receiptSchema);
 
+/**
+ * Cancels a received, unbilled receipt: it reads `cancelling` while the packing material and the stock are taken back
+ * out, then `cancelled`. 409 `receipt_billed`, `material_used`, `cancel_in_progress`, `already_cancelled`.
+ */
+export const cancelReceipt = (id: string, reason: string): Promise<GoodsReceipt | null> =>
+	api.postResource(
+		`/v1/purchase/goods-receipts/${seg(id)}/cancellations`,
+		{ reason },
+		receiptSchema
+	);
+/** Sends a stalled cancellation's step again (409 `not_cancelling` once answered). */
+export const retryReceiptCancel = (id: string): Promise<GoodsReceipt | null> =>
+	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/cancellations/retry`, {}, receiptSchema);
+
 // ── Bills ───────────────────────────────────────────────────────────
 
 export const listBills = (p: Params = {}, s?: AbortSignal): Promise<Page<BillRow>> =>

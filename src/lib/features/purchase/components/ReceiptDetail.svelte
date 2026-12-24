@@ -3,7 +3,8 @@
 	 * One goods receipt: what came in, batch by batch (with its dates and MRP), what was rejected, what has been billed,
 	 * and the bills entered against it. A receipt is a saga (X4E-5): it reads Pending until Stock takes the goods in,
 	 * then Received (a bill can be entered) or Failed (final: its reason is shown and a new receipt is booked); a stalled one
-	 * offers Try again. It is never edited: a mistake is put right by a stock adjustment or a return.
+	 * offers Try again. It is never edited: a received, unbilled one can be cancelled (Cancelling while the material and
+	 * stock are taken back out, then Cancelled), else a mistake is put right by a stock adjustment or a return.
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -21,15 +22,22 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import { receiptQuery, retryReceiptMutation } from '../queries';
+	import {
+		cancelReceiptMutation,
+		receiptQuery,
+		retryReceiptCancelMutation,
+		retryReceiptMutation
+	} from '../queries';
 	import type { GoodsReceipt } from '../schemas';
 	import {
 		billingTone,
 		canBillReceipt,
 		canRetrySettling,
+		receiptCancelView,
 		receiptFailure,
 		receiptStatus
 	} from '../view-models';
+	import ReasonAction from './ReasonAction.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
@@ -40,10 +48,18 @@
 	const mayReceive = $derived(session.canAny(P.purchaseReceiptsManage));
 	const again = retryReceiptMutation();
 
+	const cancel = cancelReceiptMutation();
+	const againCancel = retryReceiptCancelMutation();
+	const cancelling = createDialogState();
+
+	const cancelWith = async (reason: string) => {
+		await cancel.mutateAsync({ id, reason });
+	};
+
 	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
-	async function tryAgain() {
+	async function tryAgain(mutation: typeof again) {
 		try {
-			await again.mutateAsync({ id });
+			await mutation.mutateAsync({ id });
 		} catch {
 			/* said in the tray */
 		}
@@ -70,6 +86,16 @@
 		{ label: 'Supplier', value: g.supplier_name },
 		{ label: "Supplier's reference", value: g.supplier_ref },
 		{ label: 'Received on', value: formatDate(g.received_on) },
+		...(g.status === 'cancelled' && g.cancellation?.cancelled_at
+			? [
+					{
+						label: 'Cancelled',
+						value: `${formatDateTime(g.cancellation.cancelled_at)} by ${g.cancellation.requested_by_name}: ${g.cancellation.reason}`,
+						span: 2 as const,
+						multiline: true
+					}
+				]
+			: []),
 		...(g.notes ? [{ label: 'Notes', value: g.notes, span: 2 as const, multiline: true }] : [])
 	];
 
@@ -101,7 +127,13 @@
 		{@const status = receiptStatus(g.status)}
 		{@const bills = mayBill && g.status === 'received' && canBillReceipt(g.billing)}
 		{@const retry = mayReceive && canRetrySettling(g)}
-		<DetailPane testId="goods-receipt-detail" footer={bills || retry ? receiptFooter : undefined}>
+		{@const c = receiptCancelView(g, codeCopy)}
+		{@const retryCancel = mayReceive && c.moving && c.stalled}
+		{@const cancellable = mayReceive && c.canCancel}
+		<DetailPane
+			testId="goods-receipt-detail"
+			footer={bills || retry || retryCancel || cancellable ? receiptFooter : undefined}
+		>
 			{#snippet title()}{g.number} · {g.supplier_name}{/snippet}
 			{#snippet meta()}<p>Goods receipt · {formatDate(g.received_on)}</p>{/snippet}
 			{#snippet badge()}
@@ -111,12 +143,12 @@
 
 			<SettlingTray
 				testId="receipt"
-				failure={failureText(g)}
-				moving={g.status === 'pending'}
-				stalled={g.stalled}
-				canRetry={retry}
-				waiting="The stock comes in once the receipt is confirmed."
-				error={again.error}
+				failure={failureText(g) ?? c.refusal}
+				moving={g.status === 'pending' || c.moving}
+				stalled={c.moving ? c.stalled : g.stalled}
+				canRetry={retry || retryCancel}
+				waiting={c.moving ? c.waiting : 'The stock comes in once the receipt is confirmed.'}
+				error={again.error ?? againCancel.error}
 				errorFallback="The receipt could not be sent again. Try again."
 			/>
 
@@ -154,11 +186,27 @@
 
 		{#snippet receiptFooter()}
 			{#if retry}
-				<Button loading={again.isPending} onclick={tryAgain}>Try again</Button>
+				<Button loading={again.isPending} onclick={() => tryAgain(again)}>Try again</Button>
+			{:else if retryCancel}
+				<Button loading={againCancel.isPending} onclick={() => tryAgain(againCancel)}>
+					Try again
+				</Button>
 			{:else}
-				<Button onclick={() => bill.show()}>Enter the bill</Button>
+				{#if cancellable}
+					<Button variant="ghost" onclick={() => cancelling.show()}>Cancel receipt</Button>
+				{/if}
+				{#if bills}<Button onclick={() => bill.show()}>Enter the bill</Button>{/if}
 			{/if}
 		{/snippet}
+
+		<ReasonAction
+			bind:open={cancelling.open}
+			onOpenChange={cancelling.onOpenChange}
+			title="Cancel receipt {g.number}"
+			description="For goods entered wrongly. The stock and packing material it brought in are taken back out; the receipt stays on record as cancelled."
+			confirmLabel="Cancel receipt"
+			onConfirm={cancelWith}
+		/>
 
 		<LazyComponent
 			load={() => import('./BillFormSheet.svelte')}

@@ -34,6 +34,7 @@ import {
 	paymentFormInitial,
 	paymentRow,
 	receiptLinesFromOrder,
+	receiptCancelView,
 	receiptRow,
 	reviewTone,
 	supplierFilterKeys,
@@ -795,5 +796,55 @@ describe('payables ageing and bills', () => {
 	it('the tax text is IGST between states, CGST and SGST within', () => {
 		expect(taxText(0, 0, 12_345)).toContain('IGST');
 		expect(taxText(100, 100, 0)).toMatch(/^CGST .* · SGST /);
+	});
+});
+
+describe('receiptCancelView', () => {
+	const line = (billed_qty: number) => fake(PurchaseReceiptLine, { billed_qty }, { lenient: true });
+	const receipt = (over: Record<string, unknown>) =>
+		fakeGoodsReceipt({ lines: [line(0)], cancellation: undefined, ...over } as never);
+	const cancellation = (over: Record<string, unknown>) => ({
+		reason: 'wrong entry',
+		requested_at: '2026-12-24T10:00:00Z',
+		requested_by_name: 'A',
+		step: null,
+		cancelled_at: null,
+		stalled: false,
+		...over
+	});
+
+	const view = (r: Parameters<typeof receiptCancelView>[0]) =>
+		receiptCancelView(r, () => undefined);
+
+	it('offers Cancel on a received receipt no bill has taken', () => {
+		expect(view(receipt({ status: 'received' })).canCancel).toBe(true);
+		expect(view(receipt({ status: 'received', lines: [line(1)] })).canCancel).toBe(false);
+		expect(view(receipt({ status: 'pending' })).canCancel).toBe(false);
+	});
+
+	it('says which step is running, and whether it is stalled', () => {
+		const v = view(
+			receipt({
+				status: 'cancelling',
+				cancellation: cancellation({ step: 'materials', stalled: true })
+			})
+		);
+		expect(v).toMatchObject({ canCancel: false, moving: true, stalled: true, refusal: null });
+		expect(v.waiting).toContain('packing material');
+	});
+
+	it('words why a cancel was refused', () => {
+		const v = view(
+			receipt({
+				status: 'received',
+				cancellation: cancellation({
+					failure_code: 'stock_moved',
+					failure_batch_number: 'B7',
+					failure_short_qty: 4
+				})
+			})
+		);
+		expect(v.refusal).toBe('Not cancelled: 4 of batch B7 has already been used.');
+		expect(v.canCancel).toBe(true);
 	});
 });

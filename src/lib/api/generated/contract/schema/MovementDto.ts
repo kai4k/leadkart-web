@@ -21,7 +21,8 @@ export const MovementDto = /*#__PURE__*/ z
 			'quarantine',
 			'release_quarantine',
 			'write_off',
-			'return_to_maker'
+			'return_to_maker',
+			'purchase_reversal'
 		]),
 		quantity: /*#__PURE__*/ z.number().int(),
 		quantity_on_hand_after: /*#__PURE__*/ z.number().int().gte(0),

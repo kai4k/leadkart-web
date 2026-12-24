@@ -267,7 +267,7 @@ function settling<T extends { status: string }>(
 			queryKey: (id) => purchaseKeys.detail(kind, id),
 			read: get,
 			statusOf: (doc) => doc.status,
-			isMoving: (doc) => doc?.status === 'pending',
+			isMoving: (doc) => doc?.status === 'pending' || doc?.status === 'cancelling',
 			onSettle: (qc) => {
 				for (const queryKey of [...touches(kind), ...stockSlices()])
 					void qc.invalidateQueries({ queryKey });
@@ -589,6 +589,17 @@ export const postReceiptMutation = () =>
 /** Sends a stalled receipt to Inventory again: the answer fills its detail, whose poll then watches it settle. */
 export const retryReceiptMutation = () =>
 	changing('receipt', (v: { id: string }) => api.retryReceipt(v.id), 'Sent again', {
+		rereadOnError: true
+	});
+export const cancelReceiptMutation = () =>
+	changing(
+		'receipt',
+		({ id, reason }: { id: string; reason: string }) => api.cancelReceipt(id, reason),
+		'Cancel sent',
+		{ rereadOnError: true }
+	);
+export const retryReceiptCancelMutation = () =>
+	changing('receipt', (v: { id: string }) => api.retryReceiptCancel(v.id), 'Sent again', {
 		rereadOnError: true
 	});
 export const postBillMutation = () =>

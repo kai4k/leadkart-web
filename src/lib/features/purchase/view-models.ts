@@ -318,7 +318,9 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 			options: [
 				{ value: 'pending', label: 'Pending' },
 				{ value: 'received', label: 'Received' },
-				{ value: 'failed', label: 'Failed' }
+				{ value: 'failed', label: 'Failed' },
+				{ value: 'cancelling', label: 'Cancelling' },
+				{ value: 'cancelled', label: 'Cancelled' }
 			]
 		},
 		supplierFilter,
@@ -571,7 +573,9 @@ type DebitNoteStatus = DebitNote['status'];
 const RECEIPT_STATUS: Readonly<Record<ReceiptStatus, Tone>> = {
 	pending: PENDING,
 	received: { label: 'Received', variant: 'success' },
-	failed: FAILED
+	failed: FAILED,
+	cancelling: { label: 'Cancelling', variant: 'info' },
+	cancelled: { label: 'Cancelled', variant: 'neutral' }
 };
 const DEBIT_NOTE_STATUS: Readonly<Record<DebitNoteStatus, Tone>> = {
 	pending: PENDING,
@@ -639,6 +643,38 @@ export function receiptFailure(receipt: Pick<GoodsReceipt, 'failure'>): {
 		problem:
 			f.field === undefined ? undefined : (FIELD_PROBLEM[f.field_code ?? ''] ?? 'is not valid'),
 		at: f.failed_at
+	};
+}
+
+/**
+ * Where a receipt's cancellation stands: whether it may be asked for (received, nothing on a bill), what is being taken
+ * back while it runs, why the last one was refused (the receipt is then received again) and whether it is stalled.
+ */
+export function receiptCancelView(
+	r: Pick<GoodsReceipt, 'status' | 'cancellation' | 'lines'>,
+	copy: (code: string) => string | undefined
+): {
+	canCancel: boolean;
+	moving: boolean;
+	waiting: string;
+	stalled: boolean;
+	refusal: string | null;
+} {
+	const c = r.cancellation;
+	const code = c?.failure_code;
+	return {
+		canCancel: r.status === 'received' && r.lines.every((l) => l.billed_qty === 0),
+		moving: r.status === 'cancelling',
+		waiting:
+			c?.step === 'materials'
+				? 'Taking the packing material back out.'
+				: 'Taking the stock back out.',
+		stalled: c?.stalled ?? false,
+		refusal: !code
+			? null
+			: code === 'stock_moved'
+				? `Not cancelled: ${c.failure_short_qty} of batch ${c.failure_batch_number} has already been used.`
+				: `Not cancelled. ${copy(code) ?? 'Stock could not take this back.'}`
 	};
 }
 
@@ -735,7 +771,8 @@ export const receiptRow = (r: ReceiptRow): PurchaseRowVm => ({
 	sub: r.supplier_ref ? `Their ref ${r.supplier_ref}` : 'No supplier reference',
 	meta: formatDate(r.received_on),
 	// Pending and Failed say more than what is left to bill; a received receipt says that
-	badge: r.status === 'received' ? billingTone(r.billing) : receiptStatus(r.status)
+	badge: r.status === 'received' ? billingTone(r.billing) : receiptStatus(r.status),
+	...(r.status === 'cancelled' ? { struck: true as const } : {})
 });
 
 export const billRow = (b: BillRow): PurchaseRowVm => ({
