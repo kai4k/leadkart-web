@@ -36,8 +36,12 @@ import {
 	PostWriteOffResponse,
 	type QuotationDiscount,
 	QuotationPricingRulesDto,
-	type WriteOffDto
+	type WriteOffDto,
+	ApplicableSchemesResponse
 } from '#lib/api/generated/contract/orders.ts';
+
+/** The free-quantity schemes a customer may take on each of the quoted products. */
+export const applicableSchemesSchema = ApplicableSchemesResponse;
 
 // ── Records ─────────────────────────────────────────────────────────
 
@@ -163,7 +167,9 @@ const quotationLineSchema = z.object({
 	list_rate_paise: z.number().int().min(0),
 	gst_rate_bps: z.number().int().min(0).max(10_000),
 	/** a typed sale rate in rupees (0 = none: the list rate less the discount) */
-	rate_rupees: z.number().min(0).max(10_000_000)
+	rate_rupees: z.number().min(0).max(10_000_000),
+	/** the free-quantity scheme chosen for the line ('none' or absent: none) */
+	scheme_id: z.string().optional()
 });
 export type QuotationLineForm = z.output<typeof quotationLineSchema>;
 

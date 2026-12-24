@@ -52,6 +52,7 @@ import {
 	type OrderDto,
 	type PackOrderBody,
 	type Payment,
+	applicableSchemesSchema,
 	pricingRulesSchema,
 	type PricingRules,
 	type QuotationDto,
@@ -256,6 +257,17 @@ export const postWriteOff = (
 export function getPricingRules(signal?: AbortSignal): Promise<PricingRules> {
 	return api.get('/v1/orders/quotations/pricing-rules', pricingRulesSchema, { signal });
 }
+
+/** The schemes the customer may take on these products today. */
+export const listApplicableSchemes = (
+	customerLeadId: string,
+	productIds: readonly string[],
+	signal?: AbortSignal
+) =>
+	api.get('/v1/orders/applicable-schemes', applicableSchemesSchema, {
+		query: { customer_lead_id: customerLeadId, product_ids: productIds.join(',') },
+		signal
+	});
 
 /**
  * The write-offs of an order, oldest first: every keyset page, followed through `has_more` (APR-M11). An invoice

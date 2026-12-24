@@ -719,6 +719,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		page
 	}) => {
 		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/applicable-schemes',
+				status: 200,
+				body: { items: [] }
+			},
 			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
 			{
 				method: 'GET',
@@ -784,6 +790,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 	}) => {
 		const draft = quotation(1, 'draft');
 		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/applicable-schemes',
+				status: 200,
+				body: { items: [] }
+			},
 			{
 				method: 'GET',
 				path: '/api/v1/orders/quotations/pricing-rules',

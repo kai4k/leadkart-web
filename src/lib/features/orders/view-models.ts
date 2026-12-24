@@ -99,13 +99,18 @@ export function lineFormToRequest(l: QuotationLineForm): {
 	quantity: number;
 	discount_bps?: number;
 	unit_rate_paise?: number;
+	scheme_id?: string;
 } {
-	const rate = typedRatePaise(l);
-	if (rate > 0) return { product_id: l.product_id, quantity: l.quantity, unit_rate_paise: rate };
-	const bps = percentToBps(l.discount_pct);
-	return {
+	const base = {
 		product_id: l.product_id,
 		quantity: l.quantity,
+		...(l.scheme_id && l.scheme_id !== 'none' ? { scheme_id: l.scheme_id } : {})
+	};
+	const rate = typedRatePaise(l);
+	if (rate > 0) return { ...base, unit_rate_paise: rate };
+	const bps = percentToBps(l.discount_pct);
+	return {
+		...base,
 		...(bps > 0 ? { discount_bps: bps } : {})
 	};
 }
@@ -142,10 +147,17 @@ export const lineTableRows = (items: readonly LineItem[]): TableCell[][] =>
 	items.map((i) => [
 		// the product's HSN (stamped by Go when the line was priced) is on the line, as it is on the printed invoice
 		{ text: i.description ?? i.sku, sub: i.hsn ? `${i.sku} · HSN ${i.hsn}` : i.sku },
-		i.quantity,
+		// free units: Go sends them as shipped quantity less a discount, or named apart (`pricing.scheme_valuation`)
+		i.display_quantity ??
+			(i.free_quantity ? `${i.quantity} + ${i.free_quantity} free` : i.quantity),
 		formatMoney(i.unit_sale_paise),
 		formatBps(i.gst_rate_bps),
-		formatMoney(i.quantity * i.unit_sale_paise)
+		i.scheme_discount_paise
+			? {
+					text: formatMoney(i.quantity * i.unit_sale_paise),
+					sub: `Scheme discount ${formatMoney(i.scheme_discount_paise)}`
+				}
+			: formatMoney(i.quantity * i.unit_sale_paise)
 	]);
 
 /** The tax heads of a record Go priced (quotation, order, invoice): CGST + SGST within the state, IGST between states. */
@@ -320,7 +332,8 @@ export function itemToLineForm(i: LineItem): QuotationLineForm {
 		discount_pct: i.rate_overridden ? 0 : bpsToPercent(i.discount_bps),
 		list_rate_paise: i.list_rate_paise ?? i.unit_sale_paise,
 		gst_rate_bps: i.gst_rate_bps,
-		rate_rupees: i.rate_overridden ? paiseToRupees(i.unit_sale_paise) : 0
+		rate_rupees: i.rate_overridden ? paiseToRupees(i.unit_sale_paise) : 0,
+		...(i.scheme_id ? { scheme_id: i.scheme_id } : {})
 	};
 }
 

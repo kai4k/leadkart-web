@@ -26,6 +26,7 @@ import {
 	CustomerCreditsDto,
 	ApplicationLineDto,
 	ReceiptRowDto,
+	SchemeDetailDto,
 	WriteOffDto,
 	CreatedNumberResponse,
 	BulkChangeResponse,
@@ -408,6 +409,8 @@ export const fakeCancellation = factory(CancellationDto);
 export const fakeEffectDismissal = factory(EffectDismissalDto);
 /** A cheque in hand that holds an order's cancel back. */
 export const fakeChequeInHand = factory(ChequeInHandDto);
+/** A free-quantity scheme as its record reads it. */
+export const fakeScheme = factory(SchemeDetailDto);
 /** The token an order holds. */
 export const fakeOrderToken = factory(OrderTokenDto);
 /** A customer's credits still to apply. */
