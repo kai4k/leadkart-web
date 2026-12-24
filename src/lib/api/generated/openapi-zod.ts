@@ -506,6 +506,7 @@ import { PurchaseGoodsReceiptRequest } from './contract/schema/PurchaseGoodsRece
 import { PurchaseReceiptFailure } from './contract/schema/PurchaseReceiptFailure';
 import { PurchaseGoodsReceiptPage } from './contract/schema/PurchaseGoodsReceiptPage';
 import { PurchaseReceiptLine } from './contract/schema/PurchaseReceiptLine';
+import { PurchaseReceiptCancellation } from './contract/schema/PurchaseReceiptCancellation';
 import { PurchaseGoodsReceipt } from './contract/schema/PurchaseGoodsReceipt';
 import { PurchaseBillLineRequest } from './contract/schema/PurchaseBillLineRequest';
 import { PurchaseBillChargeRequest } from './contract/schema/PurchaseBillChargeRequest';
@@ -1076,6 +1077,7 @@ export {
 	PurchaseReceiptFailure,
 	PurchaseGoodsReceiptPage,
 	PurchaseReceiptLine,
+	PurchaseReceiptCancellation,
 	PurchaseGoodsReceipt,
 	PurchaseBillLineRequest,
 	PurchaseBillChargeRequest,
@@ -1647,6 +1649,7 @@ export const schemas = {
 	PurchaseReceiptFailure,
 	PurchaseGoodsReceiptPage,
 	PurchaseReceiptLine,
+	PurchaseReceiptCancellation,
 	PurchaseGoodsReceipt,
 	PurchaseBillLineRequest,
 	PurchaseBillChargeRequest,
@@ -11518,7 +11521,8 @@ Append-only ledger ordered (occurred_at, id) DESC. Optional
 						'quarantine',
 						'release_quarantine',
 						'write_off',
-						'return_to_maker'
+						'return_to_maker',
+						'purchase_reversal'
 					])
 					.optional()
 			},
@@ -11767,7 +11771,8 @@ while &#x60;has_more&#x60; is true. Gate &#x60;inventory.stock.read&#x60;.
 							'quarantine',
 							'release_quarantine',
 							'write_off',
-							'return_to_maker'
+							'return_to_maker',
+							'purchase_reversal'
 						])
 					)
 					.optional()
@@ -12885,7 +12890,8 @@ Gate &#x60;inventory.stock.read&#x60; or &#x60;.manage&#x60;, as the per-batch l
 						'quarantine',
 						'release_quarantine',
 						'write_off',
-						'return_to_maker'
+						'return_to_maker',
+						'purchase_reversal'
 					])
 					.optional()
 			},
@@ -28375,6 +28381,189 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/goods-receipts/:receiptId/cancellations',
+		alias: 'postApiv1purchasegoodsReceiptsReceiptIdcancellations',
+		description: `Cancels a &#x60;received&#x60; receipt no bill has taken from, gate &#x60;purchase.receipts.manage&#x60;. The receipt is kept.
+It turns &#x60;cancelling&#x60;: its packing material leaves first, then Inventory takes the units out of the batches,
+all or nothing, and the receipt turns &#x60;cancelled&#x60; and its order gets the quantities back. If a step is
+refused the receipt is &#x60;received&#x60; again and &#x60;cancellation.failure_code&#x60; says why. A receipt that brought
+nothing in is &#x60;cancelled&#x60; at once. Poll the receipt while it is &#x60;cancelling&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ reason: z.string().max(500) }).passthrough()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'receiptId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseGoodsReceipt,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;receipt_not_received&#x60;, &#x60;receipt_billed&#x60;, &#x60;already_cancelled&#x60;, &#x60;cancel_in_progress&#x60;, &#x60;material_used&#x60; (&#x60;errors[&quot;lines[i]&quot;]&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_goods_receipt&#x60;: the reason is missing or over 500 characters`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/goods-receipts/:receiptId/cancellations/retry',
+		alias: 'postApiv1purchasegoodsReceiptsReceiptIdcancellationsretry',
+		description: `Sends the step in hand again under the same attempt, so the stock moves once. For a receipt that is
+&#x60;cancelling&#x60; and &#x60;cancellation.stalled&#x60;. Gate &#x60;purchase.receipts.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'receiptId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseGoodsReceipt,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;not_cancelling&#x60;`,
 				schema: ErrorResponse
 			},
 			{

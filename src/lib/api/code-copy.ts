@@ -228,6 +228,11 @@ const CODES = [
 	'batch_mismatch',
 	'batch_not_found',
 	'not_quarantined',
+	// cancelling a goods receipt (PBI-18)
+	'receipt_billed',
+	'cancel_in_progress',
+	'not_cancelling',
+	'material_used',
 	// Quotation prices come from the product master; discount and write-off approvals (orders/ports/errcodes.go)
 	'product_not_found',
 	'product_unpriced',

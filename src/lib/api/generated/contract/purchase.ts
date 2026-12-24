@@ -52,6 +52,7 @@ export { PurchaseGoodsReceiptRequest } from './schema/PurchaseGoodsReceiptReques
 export { PurchaseReceiptFailure } from './schema/PurchaseReceiptFailure';
 export { PurchaseGoodsReceiptPage } from './schema/PurchaseGoodsReceiptPage';
 export { PurchaseReceiptLine } from './schema/PurchaseReceiptLine';
+export { PurchaseReceiptCancellation } from './schema/PurchaseReceiptCancellation';
 export { PurchaseGoodsReceipt } from './schema/PurchaseGoodsReceipt';
 export { PurchaseBillLineRequest } from './schema/PurchaseBillLineRequest';
 export { PurchaseBillChargeRequest } from './schema/PurchaseBillChargeRequest';

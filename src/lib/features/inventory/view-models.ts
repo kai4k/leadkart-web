@@ -299,7 +299,8 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 	quarantine: { label: 'Held back', variant: 'warning' },
 	release_quarantine: { label: 'Released', variant: 'success' },
 	write_off: { label: 'Written off', variant: 'danger' },
-	return_to_maker: { label: 'Returned to maker', variant: 'neutral' }
+	return_to_maker: { label: 'Returned to maker', variant: 'neutral' },
+	purchase_reversal: { label: 'Goods receipt cancelled', variant: 'neutral' }
 };
 
 /** Every movement type as a filter option, in the order of the table above. */
@@ -351,7 +352,12 @@ export function movementOptions(b: Batch): MovementOption[] {
 
 // ── The ledger ──────────────────────────────────────────────────────
 
-const OUTFLOW: ReadonlySet<MovementType> = new Set(['outbound', 'write_off', 'return_to_maker']);
+const OUTFLOW: ReadonlySet<MovementType> = new Set([
+	'outbound',
+	'write_off',
+	'return_to_maker',
+	'purchase_reversal'
+]);
 const MINUS = '−';
 
 export interface MovementLineVm {
