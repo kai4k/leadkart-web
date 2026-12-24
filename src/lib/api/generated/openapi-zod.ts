@@ -9108,7 +9108,16 @@ answers &#x60;document_not_found&#x60; for a document outside the caller&#x27;s 
 			{
 				name: 'kindId',
 				type: 'Path',
-				schema: z.enum(['purchase-order', 'debit-note', 'job-work-challan', 'deposit-slip'])
+				schema: z.enum([
+					'purchase-order',
+					'debit-note',
+					'job-work-challan',
+					'deposit-slip',
+					'invoice',
+					'credit-note',
+					'receipt',
+					'packing-slip'
+				])
 			},
 			{
 				name: 'sourceId',
@@ -9233,7 +9242,16 @@ own read permission and, for a kind that follows leads, the document in the call
 			{
 				name: 'kindId',
 				type: 'Path',
-				schema: z.enum(['purchase-order', 'debit-note', 'job-work-challan', 'deposit-slip'])
+				schema: z.enum([
+					'purchase-order',
+					'debit-note',
+					'job-work-challan',
+					'deposit-slip',
+					'invoice',
+					'credit-note',
+					'receipt',
+					'packing-slip'
+				])
 			},
 			{
 				name: 'sourceId',
@@ -9335,7 +9353,16 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'kindId',
 				type: 'Path',
-				schema: z.enum(['purchase-order', 'debit-note', 'job-work-challan', 'deposit-slip'])
+				schema: z.enum([
+					'purchase-order',
+					'debit-note',
+					'job-work-challan',
+					'deposit-slip',
+					'invoice',
+					'credit-note',
+					'receipt',
+					'packing-slip'
+				])
 			},
 			{
 				name: 'sourceId',
@@ -9421,7 +9448,16 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'kindId',
 				type: 'Path',
-				schema: z.enum(['purchase-order', 'debit-note', 'job-work-challan', 'deposit-slip'])
+				schema: z.enum([
+					'purchase-order',
+					'debit-note',
+					'job-work-challan',
+					'deposit-slip',
+					'invoice',
+					'credit-note',
+					'receipt',
+					'packing-slip'
+				])
 			},
 			{
 				name: 'sourceId',

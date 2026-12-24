@@ -301,6 +301,7 @@ test.describe('Orders: one order', () => {
 		await expect(lines.getByText('CGST')).toHaveCount(0);
 		const summary = detail.getByTestId('invoice-tax-lines');
 		await expect(summary).toContainText('30049099');
+		await expect(detail.getByTestId('document-actions')).toBeVisible();
 		await expect(summary).toContainText('₹225.00');
 		// GSTR-1 table 12 also wants the unit and the quantity (GOR-M7)
 		await expect(summary.getByRole('columnheader', { name: 'UQC' })).toBeVisible();

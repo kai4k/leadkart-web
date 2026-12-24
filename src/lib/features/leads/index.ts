@@ -4,5 +4,7 @@
  * reads its own reminders (`home/api.ts`) and imports nothing from here.
  * Everything else is imported by its path.
  */
+/** A receipt's Share goes to its customer's mobile. */
+export { leadDetailQuery } from './queries';
 export { createLeadPicker } from './lead-picker.svelte.ts';
 export { leadSearchParams } from './search.ts';
