@@ -208,13 +208,13 @@ describe('batches and stock movements', () => {
 			201
 		);
 		const out = await logMovement(U(50), {
-			type: 'write_off',
+			type: 'return_to_maker',
 			quantity: 20,
 			reason: 'Water damage'
 		});
 		expect(initOf(f).method).toBe('POST');
 		expect(urlOf(f)).toBe(`/api/v1/inventory/batches/${U(50)}/movements`);
-		expect(bodyOf(f)).toEqual({ type: 'write_off', quantity: 20, reason: 'Water damage' });
+		expect(bodyOf(f)).toEqual({ type: 'return_to_maker', quantity: 20, reason: 'Water damage' });
 		expect(out.quantity_on_hand_after).toBe(1220);
 	});
 

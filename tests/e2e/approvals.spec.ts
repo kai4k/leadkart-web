@@ -13,6 +13,7 @@ import {
 	fakeQuotation
 } from '../support/fake/playwright.ts';
 import { PostWriteOffResponse } from '../../src/lib/api/generated/openapi-zod';
+import { StockChangeDto } from '../../src/lib/api/generated/contract/schema/StockChangeDto';
 
 /**
  * Discount and write-off approvals (backlog "approvals"): the Approvals app's Discounts and Write-offs sections
@@ -145,6 +146,63 @@ test.describe('Approvals: discounts to decide', () => {
 		// the answer is written into the page (ADR 0074): the decision says why
 		await expect(page.getByTestId('approval-detail')).toContainText('Margin too thin');
 		expect(await sentTo('/reject')).toEqual({ reason: 'Margin too thin' });
+	});
+});
+
+test.describe('Approvals: stock changes to decide', () => {
+	const change = (over: Record<string, unknown> = {}) =>
+		fake(StockChangeDto, {
+			id: U(70),
+			state: 'pending',
+			type: 'write_off',
+			quantity: 20,
+			requested_by_name: 'Amit Deshmukh',
+			requested_by_me: false,
+			...over
+		});
+	const mocks = (decision: { status: number; body: unknown }) => [
+		{
+			method: 'GET' as const,
+			path: '/api/v1/inventory/adjustment-requests',
+			status: 200,
+			body: { items: [change()], has_more: false }
+		},
+		{
+			method: 'GET' as const,
+			path: `/api/v1/inventory/adjustment-requests/${U(70)}`,
+			status: 200,
+			body: change()
+		},
+		{
+			method: 'POST' as const,
+			path: `/api/v1/inventory/adjustment-requests/${U(70)}/approve`,
+			...decision
+		}
+	];
+	const openChange = (page: Page) =>
+		open(page, `/approvals/queue/stock-changes/${U(70)}`, ['inventory.stock.approve']);
+
+	test('Approve answers the request into the page', async ({ page }) => {
+		await registerMocks(
+			mocks({ status: 200, body: change({ state: 'approved', decided_by_name: 'Neha Rao' }) })
+		);
+		await openChange(page);
+		const detail = page.getByTestId('stock-change-detail');
+		await detail.getByRole('button', { name: 'Approve' }).click();
+		await expect(detail).toContainText('Approved by Neha Rao');
+	});
+
+	test('a refusal to approve your own request says so', async ({ page }) => {
+		await registerMocks(
+			mocks({
+				status: 403,
+				body: { error: 'own_request', message: 'own request' }
+			})
+		);
+		await openChange(page);
+		const detail = page.getByTestId('stock-change-detail');
+		await detail.getByRole('button', { name: 'Approve' }).click();
+		await expect(detail).toContainText('someone else has to decide it');
 	});
 });
 

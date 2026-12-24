@@ -3,7 +3,7 @@ import { listMockCalls, registerMocks, resetMock, type MockFixture } from './hel
 import { signInAsTier } from './helpers/sign-in';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { fake } from '../support/fake/playwright';
-import { AddBatchResponse, LogMovementResponse } from '../../src/lib/api/generated/openapi-zod';
+import { AddBatchResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
 	CATALOG_LOOKUPS,
 	EMPTY_STOCK_PAGE,
@@ -252,7 +252,9 @@ test.describe('Stock: writes', () => {
 		});
 	});
 
-	test('write off held stock: it is a movement of the batch, with a reason', async ({ page }) => {
+	test('write off held stock: it is sent for a second person to approve, with a reason', async ({
+		page
+	}) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
 			{
@@ -271,9 +273,9 @@ test.describe('Stock: writes', () => {
 			},
 			{
 				method: 'POST',
-				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
+				path: '/api/v1/inventory/adjustment-requests',
 				status: 201,
-				body: fake(LogMovementResponse, { movement_id: stockId(30), warnings: [] })
+				body: { id: stockId(30) }
 			}
 		]);
 		await open(page, `/inventory/medicines/${stockId(P1)}`);
@@ -283,12 +285,13 @@ test.describe('Stock: writes', () => {
 		await dialog.getByLabel('What happened').selectOption('write_off');
 		await dialog.getByLabel('Packs').fill('20');
 		await dialog.getByLabel('Why').fill('Water damage in the godown');
-		await dialog.getByRole('button', { name: 'Save change' }).click();
+		await dialog.getByRole('button', { name: 'Ask for approval' }).click();
 		await expect(dialog).toBeHidden();
 		const sent = (await listMockCalls()).find(
-			(c) => c.method === 'POST' && c.path.endsWith('/movements')
+			(c) => c.method === 'POST' && c.path.endsWith('/adjustment-requests')
 		);
 		expect(JSON.parse(sent!.body)).toEqual({
+			batch_id: stockId(B1),
 			type: 'write_off',
 			quantity: 20,
 			reason: 'Water damage in the godown'

@@ -9,6 +9,8 @@ import {
 	createProductBody,
 	daysBetween,
 	logMovementBody,
+	needsApproval,
+	stockChangeBody,
 	movementLine,
 	movementOptions,
 	productListParams,
@@ -308,36 +310,37 @@ describe('moving stock', () => {
 	it('the movement body is Go: type, positive quantity, reason; a blank reference is absent', () => {
 		expect(
 			logMovementBody({
-				type: 'write_off',
+				type: 'return_to_maker',
 				quantity: 20,
 				reason: 'Water damage',
 				source_reference: ''
 			})
-		).toEqual({ type: 'write_off', quantity: 20, reason: 'Water damage' });
+		).toEqual({ type: 'return_to_maker', quantity: 20, reason: 'Water damage' });
 		expect(
 			logMovementBody({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' })
 		).toEqual({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' });
 	});
 
-	it('an adjustment says its direction; every other movement refuses one (Go: direction_not_allowed)', () => {
+	it('a write-off and an adjustment are asked for; only an adjustment says its direction', () => {
+		expect(['write_off', 'adjustment', 'inbound', 'quarantine'].map(needsApproval)).toEqual([
+			true,
+			true,
+			false,
+			false
+		]);
+		const form = { quantity: 3, reason: 'Count', source_reference: 'GRN-88' };
 		expect(
-			logMovementBody({
-				type: 'adjustment',
-				direction: 'down',
-				quantity: 3,
-				reason: 'Count',
-				source_reference: ''
-			})
-		).toEqual({ type: 'adjustment', direction: 'down', quantity: 3, reason: 'Count' });
+			stockChangeBody('b1', 'adjustment', { ...form, type: 'adjustment', direction: 'down' })
+		).toEqual({
+			batch_id: 'b1',
+			type: 'adjustment',
+			direction: 'down',
+			quantity: 3,
+			reason: 'Count'
+		});
 		expect(
-			logMovementBody({
-				type: 'inbound',
-				direction: 'up',
-				quantity: 3,
-				reason: 'GRN',
-				source_reference: ''
-			})
-		).toEqual({ type: 'inbound', quantity: 3, reason: 'GRN' });
+			stockChangeBody('b1', 'write_off', { ...form, type: 'write_off', direction: 'up' })
+		).toEqual({ batch_id: 'b1', type: 'write_off', quantity: 3, reason: 'Count' });
 	});
 
 	it('the form needs a direction for an adjustment', () => {

@@ -154,6 +154,25 @@ vi.mock('#lib/features/email-change-requests/index.ts', async () => {
 		}
 	};
 });
+vi.mock('#lib/features/stock-changes/index.ts', async () => {
+	const vm = await import('#lib/features/stock-changes/view-models.ts');
+	return {
+		STOCK_CHANGE_BOXES: vm.STOCK_CHANGE_BOXES,
+		stockChangeRow: vm.stockChangeRow,
+		StockChangeDetail: (await import('../stubs/Empty.svelte')).default,
+		stockChangeList: () => ({
+			items: [],
+			state: 'empty',
+			query: { isPending: false, isError: false, error: null },
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			sentinelRef: null,
+			rootRef: null,
+			error: null,
+			loadMore: vi.fn()
+		})
+	};
+});
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { ACTION, P } = await import('#lib/features/auth/permissions.ts');
 	return {
@@ -274,10 +293,12 @@ describe('discounts and write-offs (Orders)', () => {
 			'/approvals/queue/discounts',
 			'/approvals/queue/write-offs',
 			'/approvals/queue/email-changes',
+			'/approvals/queue/stock-changes',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
 			'/approvals/mine/write-offs',
-			'/approvals/mine/email-changes'
+			'/approvals/mine/email-changes',
+			'/approvals/mine/stock-changes'
 		]);
 	});
 
@@ -314,7 +335,8 @@ describe('discounts and write-offs (Orders)', () => {
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
 			'/approvals/mine/write-offs',
-			'/approvals/mine/email-changes'
+			'/approvals/mine/email-changes',
+			'/approvals/mine/stock-changes'
 		]);
 	});
 });

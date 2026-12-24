@@ -23,7 +23,8 @@ vi.mock('#lib/features/inventory/queries.ts', () => ({
 		mutate: () => {},
 		mutateAsync: () => Promise.resolve(null),
 		reset: () => {}
-	})
+	}),
+	requestStockChangeMutation: () => ({ error: null, reset: () => {} })
 }));
 
 const { default: MoveStockDialog } =
@@ -80,5 +81,19 @@ describe('a stock change Go refuses for a missing field', () => {
 		});
 		render({ batch_number: null, source_key: 'B7' });
 		expect(document.querySelector('[data-testid="missing-field"]')?.textContent).toContain('B7');
+	});
+});
+
+describe('a write-off needs a second person', () => {
+	it('the button asks for approval, and no reference is taken', () => {
+		// expired, all of it held: writing it off is the first thing offered
+		render({
+			past_printed_expiry: true,
+			quantity_available: 0,
+			quantity_quarantined: 10
+		});
+		expect(document.body.textContent).toContain('Ask for approval');
+		expect(document.body.textContent).not.toContain('Save change');
+		expect(document.querySelector('[name="source_reference"]')).toBeNull();
 	});
 });

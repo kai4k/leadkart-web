@@ -242,6 +242,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'inventory'
 	},
 	{
+		name: 'inventory.stock.approve',
+		description: 'Approve stock write-offs and adjustments',
+		group: 'inventory'
+	},
+	{
 		name: 'inventory.stock.export',
 		description: 'Download batches and stock movements as a file',
 		group: 'inventory'

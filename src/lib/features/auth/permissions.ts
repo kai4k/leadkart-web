@@ -132,6 +132,7 @@ export const P = {
 	inventoryStockRead: 'inventory.stock.read',
 	inventoryStockManage: 'inventory.stock.manage',
 	inventoryStockExport: 'inventory.stock.export',
+	inventoryStockApprove: 'inventory.stock.approve',
 
 	// Dispatch.
 	dispatchRead: 'dispatch.consignment_notes.read',

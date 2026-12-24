@@ -15,7 +15,8 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	AddBatchResponse,
 	CreateProductResponse,
-	LogMovementResponse
+	LogMovementResponse,
+	CreatedStockChangeResponse
 } from '#lib/api/generated/contract/inventory.ts';
 import {
 	fefoBatchesResponseSchema,
@@ -43,6 +44,7 @@ import {
 	type FillBatchBody,
 	type ListProductsParams,
 	type LogMovementBody,
+	type StockChangeBody,
 	type Movement,
 	type Product,
 	type ProductMovement,
@@ -219,6 +221,11 @@ export const correctProduct = (
 /** Log one movement on a batch; Go answers the new balances (201), not the batch. */
 export function logMovement(batchId: string, body: LogMovementBody) {
 	return api.postJson(`/v1/inventory/batches/${seg(batchId)}/movements`, body, LogMovementResponse);
+}
+
+/** Ask for a write-off or an adjustment; the stock moves when a second person approves it. */
+export function requestStockChange(body: StockChangeBody) {
+	return api.postJson('/v1/inventory/adjustment-requests', body, CreatedStockChangeResponse);
 }
 
 /** The ledger of one batch, newest first. */

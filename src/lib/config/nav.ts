@@ -968,7 +968,12 @@ export const APPS: readonly App[] = [
 			{
 				label: 'To approve',
 				href: NAV_ROUTES.approvals.href,
-				access: anyOf(P.identityRolesApprove, P.ordersDiscountsApprove, P.ordersWriteOffsApprove)
+				access: anyOf(
+					P.identityRolesApprove,
+					P.ordersDiscountsApprove,
+					P.ordersWriteOffsApprove,
+					P.inventoryStockApprove
+				)
 			}
 		],
 		create: [

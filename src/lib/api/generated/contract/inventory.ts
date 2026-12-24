@@ -50,3 +50,8 @@ export { CorrectBatchRequest } from './schema/CorrectBatchRequest';
 export { LogMovementRequest } from './schema/LogMovementRequest';
 export { LogMovementResponse } from './schema/LogMovementResponse';
 export { ListMovementsResponse } from './schema/ListMovementsResponse';
+export { RequestStockChangeRequest } from './schema/RequestStockChangeRequest';
+export { CreatedStockChangeResponse } from './schema/CreatedStockChangeResponse';
+export { StockChangeDto } from './schema/StockChangeDto';
+export { ListStockChangesResponse } from './schema/ListStockChangesResponse';
+export { RejectStockChangeRequest } from './schema/RejectStockChangeRequest';

@@ -1,10 +1,11 @@
 <script lang="ts">
 	/**
 	 * The Approvals app: one inbox for every decision that goes up the reporting chain. An AppFrame of section nav
-	 * (Permissions, Discounts, Write-offs, Email changes; to decide and mine), the keyset list of the open box and the
+	 * (Permissions, Discounts, Write-offs, Email changes, Stock changes; to decide and mine), the keyset list of the open box and the
 	 * request beside it. The route is `/approvals/{box}/{kind}/{id?}`. Discount and write-off requests are Orders'
 	 * (this feature); permission requests and email changes (a member's request for a different sign-in email, ADR
-	 * 0078) are Identity's (`features/permission-requests`, `features/email-change-requests`). Go sends a request only to its requester or
+	 * 0078) are Identity's (`features/permission-requests`, `features/email-change-requests`), stock
+	 * write-off and adjustment requests Inventory's (`features/stock-changes`). Go sends a request only to its requester or
 	 * to someone who may decide it, so a request outside the caller's reach is the not-found state; what may be decided
 	 * is Go's answer. One list pane serves every kind: each kind brings its list and its row view-model. The Orders lists
 	 * and the permission queue sort and filter as Go offers them (oldest first), with saved views; the queue of discounts
@@ -68,6 +69,13 @@
 		emailChangeRow,
 		type EmailChangeRequest
 	} from '#lib/features/email-change-requests/index.ts';
+	import {
+		STOCK_CHANGE_BOXES,
+		StockChangeDetail,
+		stockChangeList,
+		stockChangeRow,
+		type StockChange
+	} from '#lib/features/stock-changes/index.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { BULK_APPROVE_LIMIT, bulkApproveActions } from '../bulk-actions';
 	import { APPROVALS_MINE_LIST, APPROVALS_QUEUE_LIST } from '../list-config';
@@ -97,14 +105,15 @@
 	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]' as const;
 	const isPermissions = $derived(kind === 'permissions');
 	const isEmailChanges = $derived(kind === 'email-changes');
+	const isStockChanges = $derived(kind === 'stock-changes');
 
 	// ── sort, filters and saved views: one state per box that takes them ──
 	type RequestList = ListState<RequestUrlFilters, RequestPageFilters>;
 	const queueList = createListState(APPROVALS_QUEUE_LIST);
 	const mineList = createListState(APPROVALS_MINE_LIST);
-	// the list on screen; email changes and one's own permission history take no sort or filter (Go)
+	// the list on screen; email changes, stock changes and one's own permission history take no sort or filter (Go)
 	const active: RequestList | undefined = $derived(
-		isEmailChanges
+		isEmailChanges || isStockChanges
 			? undefined
 			: isPermissions
 				? box === 'queue'
@@ -127,6 +136,11 @@
 	const emailChanges = emailChangeList(
 		() => EMAIL_CHANGE_BOXES[box].role,
 		() => isEmailChanges
+	);
+	// ── stock write-off and adjustment requests (Inventory) ──
+	const stockChanges = stockChangeList(
+		() => STOCK_CHANGE_BOXES[box],
+		() => isStockChanges
 	);
 	// who asked, for the approver's box: one names read for the page (a member who left still resolves)
 	const names = memberNamesQuery(
@@ -176,7 +190,7 @@
 	const orderRequests = approvalsList(
 		() => (box === 'queue' ? 'to_decide' : 'mine'),
 		() => orderKind,
-		() => !isPermissions && !isEmailChanges,
+		() => !isPermissions && !isEmailChanges && !isStockChanges,
 		() => paramsOf(box === 'queue' ? queueList : mineList)
 	);
 	queueList.readBack(() => (active === queueList ? orderRequests : undefined));
@@ -196,44 +210,52 @@
 	let filtersOpen = $state(false);
 
 	// ── one list pane, whatever the kind ──
-	type Request = PermissionRequestDto | Approval | EmailChangeRequest;
+	type Request = PermissionRequestDto | Approval | EmailChangeRequest | StockChange;
 	const pane = $derived(
-		isEmailChanges
+		isStockChanges
 			? {
-					list: emailChanges as InfiniteList<Request>,
-					noun: 'email change requests',
-					testId: 'email-changes-list',
-					row: (r: Request): StatusRow => {
-						const req = r as EmailChangeRequest;
-						return emailChangeRow(req, requesterOf(req.requester_membership_id));
-					}
+					list: stockChanges as InfiniteList<Request>,
+					noun: 'stock change requests',
+					testId: 'stock-changes-list',
+					row: (r: Request): StatusRow => stockChangeRow(r as StockChange, box)
 				}
-			: isPermissions
+			: isEmailChanges
 				? {
-						list: requests as InfiniteList<Request>,
-						noun: 'permission requests',
-						testId: 'permission-requests-list',
+						list: emailChanges as InfiniteList<Request>,
+						noun: 'email change requests',
+						testId: 'email-changes-list',
 						row: (r: Request): StatusRow => {
-							const req = r as PermissionRequestDto;
-							return permissionRequestRow(
-								req,
-								permissionDescription(req.permission),
-								requesterOf(req.requester_membership_id)
-							);
+							const req = r as EmailChangeRequest;
+							return emailChangeRow(req, requesterOf(req.requester_membership_id));
 						}
 					}
-				: {
-						list: orderRequests as InfiniteList<Request>,
-						noun: 'requests',
-						testId: 'approvals-list',
-						row: (r: Request): StatusRow => approvalRow(r as Approval)
-					}
+				: isPermissions
+					? {
+							list: requests as InfiniteList<Request>,
+							noun: 'permission requests',
+							testId: 'permission-requests-list',
+							row: (r: Request): StatusRow => {
+								const req = r as PermissionRequestDto;
+								return permissionRequestRow(
+									req,
+									permissionDescription(req.permission),
+									requesterOf(req.requester_membership_id)
+								);
+							}
+						}
+					: {
+							list: orderRequests as InfiniteList<Request>,
+							noun: 'requests',
+							testId: 'approvals-list',
+							row: (r: Request): StatusRow => approvalRow(r as Approval)
+						}
 	);
 
 	// a "to decide" box shows only to a caller who may decide its kind (Go's approving permission)
-	const DECIDES: Record<'discounts' | 'write-offs', string> = {
+	const DECIDES: Record<'discounts' | 'write-offs' | 'stock-changes', string> = {
 		discounts: P.ordersDiscountsApprove,
-		'write-offs': P.ordersWriteOffsApprove
+		'write-offs': P.ordersWriteOffsApprove,
+		'stock-changes': P.inventoryStockApprove
 	};
 	// Go's gate for acting on a member's sign-in is the Administrator tier holding `identity.users.update` (never in an
 	// impersonation): a lower tier's box would stay empty forever. Rank and company stay Go's answer, per request.
@@ -333,6 +355,8 @@
 				{#key id}<PermissionRequestDetail {id} />{/key}
 			{:else if id && isEmailChanges}
 				{#key id}<EmailChangeDetail {id} onGone={selection.close} />{/key}
+			{:else if id && isStockChanges}
+				{#key id}<StockChangeDetail {id} />{/key}
 			{:else if id}
 				{#key id}<ApprovalDetail {id} />{/key}
 			{:else}

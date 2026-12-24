@@ -29,6 +29,7 @@ import type {
 	FillBatchForm,
 	ListProductsParams,
 	LogMovementBody,
+	StockChangeBody,
 	LogMovementForm,
 	LoggableMovement,
 	Movement,
@@ -624,10 +625,28 @@ export function productOptions(
 	}));
 }
 
+/** A write-off and a count adjustment are asked for, not logged: a second person decides them (Go: `approval_required`). */
+export const needsApproval = (type: string): type is StockChangeBody['type'] =>
+	type === 'write_off' || type === 'adjustment';
+
+export function stockChangeBody(
+	batchId: string,
+	type: StockChangeBody['type'],
+	v: LogMovementForm
+): StockChangeBody {
+	return {
+		batch_id: batchId,
+		type,
+		...(type === 'adjustment' && { direction: v.direction }),
+		quantity: v.quantity,
+		reason: v.reason
+	};
+}
+
+/** The body of a movement logged directly: every kind `needsApproval` does not claim. */
 export function logMovementBody(v: LogMovementForm): LogMovementBody {
 	return {
-		type: v.type,
-		...(v.type === 'adjustment' && { direction: v.direction }),
+		type: v.type as LogMovementBody['type'],
 		quantity: v.quantity,
 		reason: v.reason,
 		...(v.source_reference && { source_reference: v.source_reference })
