@@ -7,10 +7,19 @@ import {
 	stockCountNote,
 	stockCountProgress
 } from '#lib/features/stock-counts/view-models.ts';
+import { StockCountDto } from '#lib/api/generated/contract/schema/StockCountDto.ts';
+import { fake } from '../../../support/fake/vitest';
 
 const line = (over: Partial<StockCountLine>) => ({ on_hand: 5, ...over }) as StockCountLine;
 const count = (over: Partial<StockCount>) =>
-	({ state: 'open', line_count: 3, counted_count: 2, difference_count: 0, ...over }) as StockCount;
+	fake(StockCountDto, {
+		state: 'open',
+		line_count: 3,
+		counted_count: 2,
+		difference_count: 0,
+		return_reason: undefined,
+		...over
+	}) as StockCount;
 
 describe('stock count view models', () => {
 	it('takes a whole number of packs, none or more', () => {

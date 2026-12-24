@@ -62,7 +62,8 @@ test.describe('Stock counts', () => {
 		await open(page, ['inventory.stock.manage']);
 		const detail = page.getByTestId('stock-count-detail');
 		await detail.getByRole('button', { name: /Counted packs/ }).click();
-		await detail.getByRole('spinbutton', { name: 'Counted packs' }).fill('9');
+		// the editor is a popover, outside the pane
+		await page.getByRole('spinbutton', { name: 'Counted packs' }).fill('9');
 		await page.keyboard.press('Enter');
 		await expect(detail).toContainText('−3');
 		const put = (await listMockCalls()).find((c) => c.method === 'PUT');

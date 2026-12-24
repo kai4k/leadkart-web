@@ -145,7 +145,8 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'data:EditableCell': {
 		file: 'data/EditableCell.svelte',
-		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
+		// the import wizard's Review step and a stock count's counted packs
+		readers: ['src/lib/features/imports/**', 'src/lib/features/stock-counts/**', DEV]
 	},
 	'data:WidgetGrid': {
 		file: 'data/WidgetGrid.svelte',
