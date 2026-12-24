@@ -56,6 +56,7 @@ import {
 } from '../../src/lib/api/generated/contract/platform';
 import { DistributionRulesDto } from '../../src/lib/api/generated/contract/crm';
 import { StockChangeDto } from '../../src/lib/api/generated/contract/schema/StockChangeDto';
+import { StockCountDto } from '../../src/lib/api/generated/contract/schema/StockCountDto';
 import {
 	FAKE_NOW,
 	fake,
@@ -3296,6 +3297,24 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/approvals/queue/email-changes/${ID}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('stock counts — one being counted', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			const count = fake(StockCountDto, { id: ID, state: 'open' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/stock-counts',
+					status: 200,
+					body: { items: [count], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/inventory/stock-counts/${ID}`, status: 200, body: count }
+			]);
+			await page.goto(`/inventory/counts/${ID}`);
+			await expect(page.getByTestId('stock-count-detail')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

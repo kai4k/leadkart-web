@@ -238,6 +238,8 @@ tags:
     description: Documents - the printed letterhead images and, later, the documents rendered and shared from them (ADR 0091)
   - name: exports
     description: Files built by a background job; the requester polls the ask and downloads the file (ADR 0094)
+  - name: people
+    description: People - workday rules and the holiday calendar (roadmap P-1)
   - name: imports
     description: The import log - one line per bulk import of a company (who, which file, how many created and failed, running, done or stopped), fed by each kind's chunk events (ADR 0080)
 
@@ -1913,7 +1915,7 @@ paths:
           description: "Keep the events of these modules (repeated). A write's module is its route's, an event's its action prefix."
           schema:
             type: array
-            items: { type: string, enum: [companysettings, crm, dispatch, documents, exports, identity, imports, inventory, notifications, orders, platform, purchase, tasks] }
+            items: { type: string, enum: [companysettings, crm, dispatch, documents, exports, identity, imports, inventory, notifications, orders, people, platform, purchase, tasks] }
           style: form
           explode: true
         - name: record_id
@@ -6787,6 +6789,182 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: "`request_not_pending`, `insufficient_stock`, `insufficient_quarantined` or a concurrency conflict; the request stays as it was", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`validation_failed`, or `missing_field` as for a movement", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /api/v1/inventory/stock-counts:
+    post:
+      tags: [inventory]
+      summary: Start a physical stock count
+      description: |
+        Requires `inventory.stock.manage`. Adds a line for every batch with stock on hand (at most 5000). One count at a time.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '201':
+          description: The new count's id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedStockCountResponse' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_in_progress`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: nothing has stock, or more than 5000 batches do", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    get:
+      tags: [inventory]
+      summary: List stock counts (cursor-paginated)
+      description: |
+        Newest first, without lines. Requires `inventory.stock.read`, `inventory.stock.manage` or `inventory.stock.approve`.
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [open, submitted, posted, cancelled] } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: Page of counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListStockCountsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+  /api/v1/inventory/stock-counts/{countId}:
+    get:
+      tags: [inventory]
+      summary: Read one stock count with its lines
+      description: |
+        Requires `inventory.stock.read`, `inventory.stock.manage` or `inventory.stock.approve`.
+      parameters:
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/lines:
+    put:
+      tags: [inventory]
+      summary: Enter counted quantities
+      description: |
+        Requires `inventory.stock.manage`. 1 to 500 lines; the books' on hand is recorded as `system_qty` at this moment. Only on an open count.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnterStockCountRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/submissions:
+    post:
+      tags: [inventory]
+      summary: Send a count for approval
+      description: |
+        Requires `inventory.stock.manage`. Needs at least one entered line.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: nothing entered", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/reject:
+    post:
+      tags: [inventory]
+      summary: Send a submitted count back to open
+      description: |
+        Requires `inventory.stock.approve`; not the submitter.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnStockCountRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { description: "`forbidden` or `own_request`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/approve:
+    post:
+      tags: [inventory]
+      summary: Post a submitted count
+      description: |
+        Requires `inventory.stock.approve`; not the submitter. Applies `counted - system_qty` as adjustments for every differing line in one transaction; nothing is posted if any batch refuses.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { description: "`forbidden` or `own_request`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`count_wrong_state`, `insufficient_stock` (the message names the batch) or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/inventory/stock-counts/{countId}/cancel:
+    post:
+      tags: [inventory]
+      summary: Cancel an open or submitted count
+      description: |
+        Requires `inventory.stock.manage`. No stock moves.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The count after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountDto' }
+        '400': { $ref: '#/components/responses/TenantScopeInvalid' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   # ===== CRM ============================================================
   /api/v1/crm/leads:
     post:
@@ -11990,9 +12168,9 @@ paths:
   /api/v1/crm/leads/{leadId}/lose:
     post:
       tags: [crm]
-      summary: Terminal-lose a lead (with required reason)
+      summary: Lose a lead for a coded reason
       description: |
-        Sets the lead to `lost`. `reason` is REQUIRED (audit doctrine).
+        Sets the lead to `lost`. `reason_code` is REQUIRED; `reason` too when the code is `other`.
         Emits `crm.lead_lost.v1`.
         Single-lead access follows the list rule: a caller without `crm.leads.read_all`
         (and without operator reach) reaches only a lead assigned to their own
@@ -12025,7 +12203,37 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '422':
-          description: "`reason_required` — reason missing; `reason_too_long` — over 1000 bytes (it used to be reported as `invalid_stage`); `reason_invalid_characters` — the reason holds the NUL character (U+0000)"
+          description: "`reason_required` — `reason_code` missing, or `other` without `reason`; `invalid_reason_code`; `reason_too_long` — over 1000 bytes (it used to be reported as `invalid_stage`); `reason_invalid_characters` — the reason holds the NUL character (U+0000)"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/crm/leads/{leadId}/reopen:
+    post:
+      tags: [crm]
+      summary: Bring a lost lead back to contacted
+      description: |
+        `lost` to `contacted` only; the lost reason is cleared (the history of it stays in the event
+        log). Emits `crm.lead_reopened.v1`. Needs `crm.leads.manage`; single-lead access follows
+        the list rule.
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The updated lead, as `GET /crm/leads/{leadId}` returns it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmLeadDto' }
+        '204': { description: "The write committed but the caller may not read the lead (no `crm.leads.read`), or the follow-up read failed (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`lead_not_lost`"
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -13240,6 +13448,149 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ----- People (roadmap P-1): workday rules and holidays ----------------------------------------
+  /api/v1/people/workday-rules:
+    get:
+      tags: [people]
+      summary: Read the workday rules
+      description: Any attendance permission or `people.configure`. A company that never changed them reads the defaults at version 0.
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WorkdayPolicyDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    patch:
+      tags: [people]
+      summary: Change the workday rules
+      description: Requires `people.configure`. `expected_version` is the version read; `409 version_conflict` when it moved. Only the settings sent change.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatchWorkdayPolicyRequest' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WorkdayPolicyDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '204': { $ref: '#/components/responses/MutationCommittedNoBody' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/holidays:
+    get:
+      tags: [people]
+      summary: One year's holidays
+      description: Any attendance permission or `people.configure`. In date order, inactive ones included; `year` defaults to the current business year.
+      parameters:
+        - { name: year, in: query, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1 } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListHolidaysResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      tags: [people]
+      summary: Add a holiday
+      description: Requires `people.configure`. One active holiday per date (`409 holiday_date_taken`).
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateHolidayRequest' }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedHolidayResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/holidays/{holidayId}:
+    patch:
+      tags: [people]
+      summary: Rename a holiday
+      description: Requires `people.configure`.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: holidayId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameHolidayRequest' }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/holidays/{holidayId}/deactivate:
+    post:
+      tags: [people]
+      summary: Take a holiday out of the calendar
+      description: Requires `people.configure`. The day is kept with the reason.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: holidayId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeactivateHolidayRequest' }
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/holidays/{holidayId}/reactivate:
+    post:
+      tags: [people]
+      summary: Put a holiday back
+      description: Requires `people.configure`. `409 holiday_date_taken` when another active holiday holds the date.
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { name: holidayId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
 
   # ----- Purchase (purchase-design.md, owner answers 2026-11-30) --------------------------------------
   # Money is int64 paise, dates are YYYY-MM-DD, instants are RFC 3339. There is no purchase-order
@@ -16214,6 +16565,67 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    WorkdayPolicyDto:
+      type: object
+      required: [version, work_start_minute, late_grace_minutes, half_day_min_minutes, full_day_min_minutes, weekly_off_weekdays, saturday_off_weeks]
+      properties:
+        version: { type: integer, format: int64 }
+        work_start_minute: { type: integer }
+        late_grace_minutes: { type: integer }
+        half_day_min_minutes: { type: integer }
+        full_day_min_minutes: { type: integer }
+        weekly_off_weekdays: { type: array, items: { type: integer } }
+        saturday_off_weeks: { type: array, items: { type: integer } }
+        updated_at: { type: string, format: date-time }
+    PatchWorkdayPolicyRequest:
+      type: object
+      required: [expected_version]
+      properties:
+        expected_version: { type: integer, format: int64 }
+        work_start_minute: { type: integer }
+        late_grace_minutes: { type: integer }
+        half_day_min_minutes: { type: integer }
+        full_day_min_minutes: { type: integer }
+        weekly_off_weekdays: { type: array, items: { type: integer } }
+        saturday_off_weeks: { type: array, items: { type: integer } }
+    HolidayDto:
+      type: object
+      required: [id, on_date, name, kind, active]
+      properties:
+        id: { type: string, format: uuid }
+        on_date: { type: string, format: date }
+        name: { type: string }
+        kind: { type: string, enum: [public, optional] }
+        active: { type: boolean }
+        deactivation_reason: { type: string }
+    ListHolidaysResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/HolidayDto' } }
+        has_more: { type: boolean }
+    CreateHolidayRequest:
+      type: object
+      required: [on_date, name, kind]
+      properties:
+        on_date: { type: string, format: date }
+        name: { type: string }
+        kind: { type: string, enum: [public, optional] }
+    CreatedHolidayResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    RenameHolidayRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+    DeactivateHolidayRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
     # ===== Reports and list export (ADR 0092) ==========================
     ExportFormat:
       type: string
@@ -18959,6 +19371,7 @@ components:
         lost_at:                     { type: string, format: date-time }
         lost_by_membership_id:       { type: string, format: uuid }
         lost_reason:                 { type: string }
+        lost_reason_code:            { type: string, description: 'Of a lost lead; absent for one lost before codes existed.', enum: [price, competitor, no_requirement, not_reachable, wrong_contact, credit_terms, product_not_available, duplicate, other] }
         created_at:                  { type: string, format: date-time }
         created_by_membership_id:    { type: string, format: uuid }
         profile_updated_at:          { type: string, format: date-time, description: 'when the contact or profile was last edited by hand (LB-4); absent when never' }
@@ -20493,6 +20906,91 @@ components:
         has_more:    { type: boolean }
         next_cursor: { type: string }
 
+    EnterStockCountRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [batch_id, counted]
+            properties:
+              batch_id: { type: string, format: uuid }
+              counted:  { type: integer, format: int64, minimum: 0 }
+
+    ReturnStockCountRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    CreatedStockCountResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    StockCountLineDto:
+      type: object
+      required: [batch, product, on_hand, moved]
+      properties:
+        batch:
+          type: object
+          required: [id, number]
+          properties:
+            id:          { type: string, format: uuid }
+            number:      { type: string }
+            expiry_date: { type: string, format: date }
+        product:
+          type: object
+          required: [id, name, sku]
+          properties:
+            id:   { type: string, format: uuid }
+            name: { type: string }
+            sku:  { type: string }
+        on_hand:    { type: integer, format: int64 }
+        system_qty: { type: integer, format: int64 }
+        counted:    { type: integer, format: int64 }
+        difference: { type: integer, format: int64 }
+        moved:      { type: boolean }
+
+    StockCountDto:
+      type: object
+      required: [id, state, line_count, counted_count, difference_count, started_by_name, started_at, submitted_by_me]
+      properties:
+        id:                { type: string, format: uuid }
+        state:             { type: string, enum: [open, submitted, posted, cancelled] }
+        line_count:        { type: integer, format: int64 }
+        counted_count:     { type: integer, format: int64 }
+        difference_count:  { type: integer, format: int64 }
+        started_by_name:   { type: string }
+        started_at:        { type: string, format: date-time }
+        submitted_by_name: { type: string }
+        submitted_by_me:   { type: boolean }
+        submitted_at:      { type: string, format: date-time }
+        posted_by_name:    { type: string }
+        posted_at:         { type: string, format: date-time }
+        cancelled_by_name: { type: string }
+        cancelled_at:      { type: string, format: date-time }
+        return_reason:     { type: string }
+        lines:
+          type: array
+          description: Absent from the list.
+          items: { $ref: '#/components/schemas/StockCountLineDto' }
+
+    ListStockCountsResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StockCountDto' }
+        has_more:    { type: boolean }
+        next_cursor: { type: string }
+
     LogMovementResponse:
       type: object
       required: [movement_id, quantity_on_hand_after, quantity_quarantined_after, warnings]
@@ -20513,9 +21011,10 @@ components:
         next_cursor: { type: string }
     LoseLeadRequest:
       type: object
-      required: [reason]
+      required: [reason_code]
       properties:
-        reason: { type: string }
+        reason_code: { type: string, enum: [price, competitor, no_requirement, not_reachable, wrong_contact, credit_terms, product_not_available, duplicate, other] }
+        reason: { type: string, description: 'The words behind the code; required when `reason_code` is `other`.' }
 
     # ===== Tasks ===========================================================
     WorkItemDto:

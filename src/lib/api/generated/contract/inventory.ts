@@ -55,3 +55,9 @@ export { CreatedStockChangeResponse } from './schema/CreatedStockChangeResponse'
 export { StockChangeDto } from './schema/StockChangeDto';
 export { ListStockChangesResponse } from './schema/ListStockChangesResponse';
 export { RejectStockChangeRequest } from './schema/RejectStockChangeRequest';
+export { CreatedStockCountResponse } from './schema/CreatedStockCountResponse';
+export { StockCountLineDto } from './schema/StockCountLineDto';
+export { StockCountDto } from './schema/StockCountDto';
+export { ListStockCountsResponse } from './schema/ListStockCountsResponse';
+export { EnterStockCountRequest } from './schema/EnterStockCountRequest';
+export { ReturnStockCountRequest } from './schema/ReturnStockCountRequest';

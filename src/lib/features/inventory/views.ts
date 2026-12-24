@@ -44,5 +44,5 @@ export function stockViews(caps: Caps, inTenantContext = false) {
 		href: resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: v.id }),
 		label: v.label
 	}));
-	return listViews('inventory', lists, ['stockImportInbox'], caps, inTenantContext);
+	return listViews('inventory', lists, ['stockCounts', 'stockImportInbox'], caps, inTenantContext);
 }
