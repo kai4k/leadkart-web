@@ -66,6 +66,23 @@ const AUTHENTICATED: AccessRule = { kind: 'authenticated' };
 const allOf = (...permissions: string[]): AccessRule => ({ kind: 'all', permissions });
 const anyOf = (...permissions: string[]): AccessRule => ({ kind: 'any', permissions });
 
+/** Each list export's permission (W1 exports), as Go gates its route. */
+export const EXPORT_ACCESS = {
+	leads: anyOf(P.crmLeadsExport),
+	orders: anyOf(P.ordersOrdersExport),
+	quotations: anyOf(P.ordersQuotationsExport),
+	payments: anyOf(P.ordersPaymentsExport),
+	invoices: anyOf(P.ordersInvoicesExport),
+	catalog: anyOf(P.inventoryCatalogExport),
+	stock: anyOf(P.inventoryStockExport),
+	suppliers: anyOf(P.purchaseSuppliersExport),
+	purchaseOrders: anyOf(P.purchaseOrdersExport),
+	bills: anyOf(P.purchaseBillsExport),
+	purchasePayments: anyOf(P.purchasePaymentsExport),
+	materials: anyOf(P.purchaseMaterialsExport),
+	jobwork: anyOf(P.purchaseJobworkExport)
+} as const;
+
 /** Each app's import permission, as Go gates its bulk endpoints: its import pages' guard, and any of them the workbook's. */
 const IMPORT = {
 	purchase: P.purchaseSuppliersImport,

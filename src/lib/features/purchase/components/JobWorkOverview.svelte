@@ -14,8 +14,10 @@
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ExportStatus from './ExportStatus.svelte';
 
-	// Go gates the file apart from the screen (the export route needs its own permission)
-	const mayExport = $derived(session.canAny(P.purchaseJobworkExport));
+	// Go gates the file apart from the screen (the export route needs its own permission) and never in impersonation
+	const mayExport = $derived(
+		session.canAny(P.purchaseJobworkExport) && !session.capabilities?.impersonation
+	);
 	const balances = balancesQuery();
 	let period = $state({ start: '', end: '' });
 	let range = $state<{ from: string; to: string } | null>(null);

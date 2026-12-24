@@ -141,7 +141,6 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		ageingQuery: read('ageing'),
 		balancesQuery: read('balances'),
 		itc04Query: read('itc04'),
-		downloadExport: () => Promise.resolve({ blob: new Blob(['a']), name: 'itc-04.csv' }),
 		exportQuery: () => read('export')(),
 		askItc04Mutation: () => write('askItc04')(),
 		supplierOptionsQuery: read('supplierOptions'),

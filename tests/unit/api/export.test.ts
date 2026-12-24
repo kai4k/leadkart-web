@@ -1,10 +1,10 @@
-/** A list export: the format goes with the list's own query, and a refusal says what to do. */
+/** An export is a job (ADR 0094): asked for, read, then its file taken; a refusal says what to do. */
 import { waitLocale } from 'svelte-i18n';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { describeError, ValidationError } from '#lib/api/errors.ts';
-import { exportFile } from '#lib/api/export.ts';
+import { getExport, getExportFile, requestExport } from '#lib/api/export.ts';
 import '#lib/i18n/index.ts';
 
 beforeAll(async () => {
@@ -12,28 +12,37 @@ beforeAll(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('exportFile', () => {
-	it('sends format with the query and drops undefined values', async () => {
-		const fetch = vi.fn(() => Promise.resolve(new Response('a', { status: 200 })));
-		vi.stubGlobal('fetch', fetch);
-		const { blob } = await exportFile('/v1/crm/leads/export', 'xlsx', {
-			status: 'new',
-			q: undefined
-		});
+const ID = '00000000-0000-4000-8000-000000000001';
+const answer = (response: Response) => {
+	const fetch = vi.fn(() => Promise.resolve(response));
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+};
+
+describe('the export job gateway', () => {
+	it('requestExport posts the filters and the format and returns the id', async () => {
+		const fetch = answer(Response.json({ id: ID }, { status: 202 }));
+		expect(
+			await requestExport('/v1/crm/leads/export', { status: 'new', q: undefined, format: 'xlsx' })
+		).toEqual({ id: ID });
 		expect(fetch).toHaveBeenCalledWith(
 			'/api/v1/crm/leads/export?status=new&format=xlsx',
-			expect.anything()
+			expect.objectContaining({ method: 'POST' })
 		);
+	});
+
+	it('reads a job, and takes its file as the type of its format', async () => {
+		answer(Response.json({ status: 'ready', format: 'xlsx', rows: 2, file_name: 'a.xlsx' }));
+		expect((await getExport(ID)).format).toBe('xlsx');
+		const fetch = answer(new Response('a'));
+		const { blob } = await getExportFile(ID, 'xlsx');
+		expect(fetch).toHaveBeenCalledWith(`/api/v1/exports/${ID}/file`, expect.anything());
 		expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 	});
 
 	it('maps a 422 export_too_large to ValidationError whose copy names max_rows', async () => {
-		vi.stubGlobal('fetch', () =>
-			Promise.resolve(
-				Response.json({ error: 'export_too_large', max_rows: 100000 }, { status: 422 })
-			)
-		);
-		const err = await exportFile('/v1/crm/leads/export', 'csv', {}).catch((e: unknown) => e);
+		answer(Response.json({ error: 'export_too_large', max_rows: 100000 }, { status: 422 }));
+		const err = await requestExport('/v1/crm/leads/export', {}).catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(ValidationError);
 		expect(describeError(err)).toContain('1,00,000');
 	});

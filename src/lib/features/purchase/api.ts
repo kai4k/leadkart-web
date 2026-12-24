@@ -6,7 +6,8 @@
  * `204` (`null`) when the caller may write but not read it (ADR 0074). Lists are keyset pages, newest first.
  */
 import type { z } from 'zod';
-import { api, type DownloadedFile } from '#lib/api/client.ts';
+import { api } from '#lib/api/client.ts';
+import { requestExport } from '#lib/api/export.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/utils/command-id.ts';
@@ -19,9 +20,6 @@ import {
 	challanPageSchema,
 	challanSchema,
 	createdSchema,
-	exportAskedSchema,
-	exportJobSchema,
-	type ExportJob,
 	debitNotePageSchema,
 	debitNoteSchema,
 	itc04Schema,
@@ -322,13 +320,7 @@ export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<I
 	api.get('/v1/purchase/job-work-returns', itc04Schema, { query: { from, to }, signal });
 /** Asks Go to make one table of the return as a CSV file (one table per file, so the table is always named). */
 export const askItc04Export = (from: string, to: string, table: Itc04Table) =>
-	api.postJson('/v1/purchase/job-work-returns/export', undefined, exportAskedSchema, {
-		query: { from, to, table }
-	});
-export const getExport = (id: string, signal?: AbortSignal): Promise<ExportJob> =>
-	api.get(`/v1/exports/${seg(id)}`, exportJobSchema, { signal });
-export const getExportFile = (id: string, signal?: AbortSignal): Promise<DownloadedFile> =>
-	api.getFile(`/v1/exports/${seg(id)}/file`, 'text/csv', { signal });
+	requestExport('/v1/purchase/job-work-returns/export', { from, to, table });
 
 // ── Buying again ────────────────────────────────────────────────────
 
