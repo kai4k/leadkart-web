@@ -41,7 +41,9 @@ import {
 	OrderStockDto,
 	StockShortfallDto,
 	ReactivateUserResponse,
-	TemporaryPasswordResponse
+	TemporaryPasswordResponse,
+	CompanyScheduleClassDto,
+	CompanyScheduleClassesDto
 } from '../../src/lib/api/generated/openapi-zod';
 import {
 	CatalogueLeadDetailDto,
@@ -1962,6 +1964,39 @@ function defineRoutes() {
 				])
 			]);
 			await page.goto('/settings/tenant/gst-rates');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company drug schedules', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'identity.tenants.view',
+					'company_settings.read',
+					'company_settings.tax.manage'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/drug-schedule-classes',
+					status: 200,
+					body: fake(CompanyScheduleClassesDto, {
+						items: [
+							fake(CompanyScheduleClassDto, { label: 'Schedule H', active: true }),
+							fake(CompanyScheduleClassDto, { label: 'Schedule X', active: false })
+						]
+					})
+				}
+			]);
+			await page.goto('/settings/tenant/drug-schedules');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

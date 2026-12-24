@@ -75,7 +75,8 @@
 	<QueryState {query} {noun}>
 		{#snippet children(data)}
 			{#each rows(data) as row (row.id)}
-				<ListRow>
+				<!-- the name stays readable on a phone: it wraps, and the actions stack -->
+				<ListRow wrap>
 					{#snippet title()}{row.title}{/snippet}
 					{#snippet sub()}{row.sub}{/snippet}
 					{#snippet meta()}
@@ -83,7 +84,7 @@
 					{/snippet}
 					{#snippet amount()}
 						{#if manage}
-							<span class="flex gap-1">
+							<span class="flex flex-col items-end gap-1 sm:flex-row">
 								{@render actions?.(row)}
 								<Button
 									size="sm"

@@ -262,6 +262,16 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /company/drug-schedule-classes reads like the GST rates; writes need company_settings.tax.manage,
+	// checked on the section's actions.
+	tenantDrugSchedules: {
+		href: '/settings/tenant/drug-schedules',
+		label: 'Drug schedules',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// The company workbook import (onboarding): one v1 workbook, every sheet through its kind's bulk endpoint, each needing
 	// its kind's import permission (IMPORT). Any one opens the page; a sheet of a kind the caller may not import is read
 	// and not imported. An operator imports while impersonating the company's admin: Go refuses every write but the
@@ -992,6 +1002,7 @@ export const APPS: readonly App[] = [
 			'tenantActivity',
 			'tenantBankAccounts',
 			'tenantGstRates',
+			'tenantDrugSchedules',
 			'companyImport',
 			'approvals',
 			'account'

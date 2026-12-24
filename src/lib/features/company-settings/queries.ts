@@ -10,7 +10,7 @@ import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { BankAccountBody, GstRateBody, GstRateList } from './schemas';
+import type { BankAccountBody, GstRateBody, GstRateList, ScheduleClassBody } from './schemas';
 import { gstRatesStaleMs } from './view-models-gst-rates';
 
 const companySettingsKey = [...queryRoots.companySettings, 'policy'] as const;
@@ -129,6 +129,48 @@ export function setGstRateActiveMutation() {
 			api.setGstRateActive(v.id, v.active, v.reason),
 		invalidate: gstRateWritten,
 		successToast: (v) => (v.active ? 'GST rate reactivated' : 'GST rate deactivated'),
+		inlineErrors: true
+	});
+}
+
+const scheduleClassesKey = [...queryRoots.companySettings, 'schedule-classes'] as const;
+
+export const scheduleClassesRead = (via?: LoadTransport) => ({
+	queryKey: scheduleClassesKey,
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.listAllScheduleClasses(signal, via)
+});
+
+export function allScheduleClassesQuery() {
+	return createQuery(() => scheduleClassesRead());
+}
+
+/** A class write moves the policy version, and inventory shows the classes (the product form, the labels on products). */
+const scheduleClassWritten = () => [scheduleClassesKey, companySettingsKey, queryRoots.inventory];
+
+export function addScheduleClassMutation() {
+	return createResourceMutation({
+		fn: (v: { body: ScheduleClassBody }) => api.addScheduleClass(v.body),
+		invalidate: scheduleClassWritten,
+		successToast: 'Drug schedule added',
+		inlineErrors: true
+	});
+}
+
+export function renameScheduleClassMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; body: ScheduleClassBody }) => api.renameScheduleClass(v.id, v.body),
+		invalidate: scheduleClassWritten,
+		successToast: 'Drug schedule renamed',
+		inlineErrors: true
+	});
+}
+
+export function setScheduleClassActiveMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; active: boolean; reason: string }) =>
+			api.setScheduleClassActive(v.id, v.active, v.reason),
+		invalidate: scheduleClassWritten,
+		successToast: (v) => (v.active ? 'Drug schedule reactivated' : 'Drug schedule deactivated'),
 		inlineErrors: true
 	});
 }
