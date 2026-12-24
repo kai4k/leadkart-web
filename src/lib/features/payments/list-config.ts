@@ -174,7 +174,12 @@ export const CUSTOMERS_LIST: ListConfig<CustomerUrlFilters, OwnerTeamFilters> = 
 	accept: filterAccept(CUSTOMER_FILTER_FIELDS),
 	page: OWNER_TEAM,
 	saved: { url: ['hold', 'over_limit', 'has_overdue'], page: OWNER_KEYS },
-	sort: { options: [{ value: 'oldest_due:asc', label: 'Oldest due first' }] }
+	sort: {
+		options: [
+			{ value: 'oldest_due:asc', label: 'Oldest due first' },
+			{ value: 'outstanding:desc', label: 'Outstanding high to low' }
+		]
+	}
 };
 
 export const RECEIPTS_LIST: ListConfig<ReceiptUrlFilters> = {
