@@ -47,7 +47,7 @@
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^10.0.1",
 		"@faker-js/faker": "10.6.0",
-		"@lhci/cli": "^0.17.0",
+		"@lhci/cli": "^0.18.0",
 		"@playwright/test": "^1.65.2",
 		"@storybook/addon-a11y": "^11.0.0",
 		"@storybook/svelte": "^11.0.0",
