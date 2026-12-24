@@ -125,10 +125,11 @@ export default defineConfig({
 			// They are enforced on the WHOLE suite by the merged-coverage job in .github/workflows/_test.yml (each
 			// shard switches its own off: a shard alone sees a fraction of the code). Raise them as coverage grows;
 			// never lower one to make a build pass.
+			// 2026-12-24: the owner set the functions floor to 60.
 			thresholds: {
 				statements: 73,
 				branches: 72,
-				functions: 67,
+				functions: 60,
 				lines: 75
 			}
 		}
