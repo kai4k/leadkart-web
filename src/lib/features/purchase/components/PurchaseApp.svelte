@@ -48,6 +48,7 @@
 	import { sectionRows, supplierOptionsQuery } from '../queries';
 	import {
 		filterFields,
+		filterUrlKeys,
 		filtersToQuery,
 		NO_MATCH,
 		searchToQuery,
@@ -93,7 +94,7 @@
 		listState?.filters ??
 		createUrlFilters<Record<string, string | undefined>>(
 			Object.fromEntries(
-				filterDefs.map((d) => [d.key, { type: 'string' as const, label: d.label }])
+				filterUrlKeys(section).map((k) => [k.key, { type: 'string' as const, label: k.label }])
 			),
 			{
 				accept: {

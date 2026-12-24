@@ -34,7 +34,7 @@ describe('payments list configs', () => {
 			expect(values(CHEQUES_LIST.sort, view)[0]).toBe('cheque_date:desc');
 		}
 		expect(values(SLIPS_LIST.sort)).toEqual(['date:desc']);
-		expect(values(CUSTOMERS_LIST.sort)).toEqual(['oldest_due:asc']);
+		expect(values(CUSTOMERS_LIST.sort)).toEqual(['oldest_due:asc', 'outstanding:desc']);
 	});
 
 	it('keep a saved view to what Go stores', () => {

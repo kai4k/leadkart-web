@@ -19,6 +19,7 @@ import {
 	debitNoteRow,
 	dueNote,
 	filterFields,
+	filterUrlKeys,
 	filtersToQuery,
 	materialFormInitial,
 	materialRow,
@@ -281,6 +282,22 @@ describe('filters', () => {
 	it('the keys that name a supplier are known so a URL id can be checked', () => {
 		expect(supplierFilterKeys('job-work')).toEqual(['job_worker_id']);
 		expect(supplierFilterKeys('materials')).toEqual([]);
+	});
+	it('a day range is one field and sends both of its days (PBI-16)', () => {
+		for (const [section, key] of [
+			['orders', 'date'],
+			['receipts', 'date'],
+			['bills', 'bill']
+		] as const) {
+			expect(filterFields(section, []).find((f) => f.key === key)).toMatchObject({
+				type: 'date-range'
+			});
+			const days = { [`${key}_from`]: '2026-04-01', [`${key}_to`]: '2026-04-30' };
+			expect(filtersToQuery(section, days)).toMatchObject(days);
+			expect(filterUrlKeys(section).map((k) => k.key)).toEqual(
+				expect.arrayContaining(Object.keys(days))
+			);
+		}
 	});
 	it('sends the status and return-due filters Go takes (BFF 5bo)', () => {
 		expect(filtersToQuery('receipts', { status: 'failed' })).toMatchObject({ status: 'failed' });

@@ -27306,7 +27306,8 @@ export interface paths {
 		 *     set (terms, limit or hold), or who holds credit to apply (a receipt on account, an opening credit, an
 		 *     overpaid invoice). Ordered longest overdue first: by the oldest open due date, then the
 		 *     customers who owe nothing, then by lead id (keyset; pass `next_cursor` back as `cursor`).
-		 *     That is the one `sort` (ADR 0089), `oldest_due:asc`, and the answer names it.
+		 *     That is `sort=oldest_due:asc` (the default, ADR 0089); `sort=outstanding:desc` orders by the net
+		 *     `outstanding_paise`, largest first, then lead id. The answer names the sort.
 		 *
 		 *     Filters (all optional): `owner` (member ids, repeatable) and `team` narrow to those members'
 		 *     customers inside the caller's scope; `hold` is the stored hold (`auto`, `on` or `off`);
@@ -27330,7 +27331,7 @@ export interface paths {
 					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
-					sort?: components['schemas']['ListSort'] & 'oldest_due:asc';
+					sort?: components['schemas']['ListSort'] & ('oldest_due:asc' | 'outstanding:desc');
 					owner?: string[];
 					team?: string;
 					hold?: 'auto' | 'on' | 'off';
@@ -39952,7 +39953,9 @@ export interface paths {
 					/**
 					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 					 *     page's cost to those suppliers' documents). Combines with the
@@ -43201,7 +43204,9 @@ export interface paths {
 					/**
 					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 					 *     page's cost to those suppliers' documents). Combines with the
@@ -43218,6 +43223,10 @@ export interface paths {
 						| 'short_closed'
 						| 'cancelled';
 					supplier_id?: string;
+					/** @description The first business day the order was raised to keep (inclusive). */
+					date_from?: string;
+					/** @description The last business day the order was raised to keep (inclusive); before `date_from` is 400 `invalid_date_range`. */
+					date_to?: string;
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -44149,7 +44158,7 @@ export interface paths {
 		};
 		/**
 		 * List goods receipts
-		 * @description Newest first (keyset). `to_bill=true` lists the receipts a bill has not fully taken. `status` narrows to one status (400 `invalid_filter` otherwise); with `to_bill=true` any status but `received` is an empty page. Gate `purchase.orders.read`. `q` is a receipt number (`GRN-0012`) or the start of the supplier's name.
+		 * @description Newest first (keyset). `to_bill=true` lists the receipts a bill has not fully taken. `status` narrows to one status (400 `invalid_filter` otherwise); with `to_bill=true` any status but `received` is an empty page. Gate `purchase.orders.read`. `q` is a receipt number (`GRN-0012`), the start of the supplier's invoice or challan number, or the start of the supplier's name.
 		 */
 		get: {
 			parameters: {
@@ -44157,7 +44166,9 @@ export interface paths {
 					/**
 					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 					 *     page's cost to those suppliers' documents). Combines with the
@@ -44167,6 +44178,10 @@ export interface paths {
 					status?: 'pending' | 'received' | 'failed' | 'cancelling' | 'cancelled';
 					to_bill?: boolean;
 					supplier_id?: string;
+					/** @description The first received day to keep (inclusive). */
+					date_from?: string;
+					/** @description The last received day to keep (inclusive); before `date_from` is 400 `invalid_date_range`. */
+					date_to?: string;
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -44674,7 +44689,7 @@ export interface paths {
 		};
 		/**
 		 * List bills
-		 * @description Newest first (keyset). `status` narrows to `live` or `cancelled` bills (400 `invalid_filter` otherwise). Gate `purchase.bills.read`. `q` is a bill number (`PB-0012`) or the start of the supplier's name.
+		 * @description Newest first (keyset). `status` narrows to `live` or `cancelled` bills (400 `invalid_filter` otherwise). Gate `purchase.bills.read`. `q` is a bill number (`PB-0012`), the start of the supplier's invoice number, or the start of the supplier's name.
 		 */
 		get: {
 			parameters: {
@@ -44682,7 +44697,9 @@ export interface paths {
 					/**
 					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 					 *     page's cost to those suppliers' documents). Combines with the
@@ -44691,6 +44708,10 @@ export interface paths {
 					q?: components['parameters']['PurchaseSearch'];
 					status?: 'live' | 'cancelled';
 					supplier_id?: string;
+					/** @description The first bill date to keep (inclusive). */
+					bill_from?: string;
+					/** @description The last bill date to keep (inclusive); before `bill_from` is 400 `invalid_bill_range`. */
+					bill_to?: string;
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -47176,7 +47197,9 @@ export interface paths {
 					/**
 					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 					 *     page's cost to those suppliers' documents). Combines with the
@@ -47840,7 +47863,9 @@ export interface paths {
 					/**
 					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 					 *     page's cost to those suppliers' documents). Combines with the
@@ -60399,7 +60424,9 @@ export interface components {
 		/**
 		 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 		 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
-		 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+		 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+		 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+		 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
 		 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
 		 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
 		 *     page's cost to those suppliers' documents). Combines with the
