@@ -146,6 +146,9 @@ test.describe('the company picker', () => {
 				body: fakeLoginResponse({ membership_id: BETA.membership_id })
 			}
 		]);
+		// leave Home first: a read of its still loading would be refused under the new scope cookie, and the app's
+		// hard reset of /home would cancel the goto below
+		await page.goto('about:blank');
 		await context.addCookies([
 			{
 				name: 'lk_op_tenant',
