@@ -15602,6 +15602,8 @@ export interface paths {
 						| 'write_off'
 						| 'return_to_maker'
 						| 'purchase_reversal'
+						| 'rebatch_out'
+						| 'rebatch_in'
 					)[];
 					product_id?: string;
 					batch_id?: string;
@@ -17240,7 +17242,9 @@ export interface paths {
 						| 'release_quarantine'
 						| 'write_off'
 						| 'return_to_maker'
-						| 'purchase_reversal';
+						| 'purchase_reversal'
+						| 'rebatch_out'
+						| 'rebatch_in';
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -18146,7 +18150,9 @@ export interface paths {
 						| 'release_quarantine'
 						| 'write_off'
 						| 'return_to_maker'
-						| 'purchase_reversal';
+						| 'purchase_reversal'
+						| 'rebatch_out'
+						| 'rebatch_in';
 				};
 				header?: {
 					/**
@@ -18504,8 +18510,11 @@ export interface paths {
 		};
 		put?: never;
 		/**
-		 * Ask to write stock off or adjust it
+		 * Ask to write stock off, adjust it or re-batch it
 		 * @description Requires `inventory.stock.manage`. Records the request; no stock moves until another member approves it.
+		 *     `type: rebatch` moves free units to `target_batch_id`, an existing batch of the same product (add it first,
+		 *     with no stock). Units set apart or reserved must be released first. Units arriving in a batch past its
+		 *     printed expiry are quarantined. A debit note then names the new batch.
 		 */
 		post: {
 			parameters: {
@@ -18609,7 +18618,7 @@ export interface paths {
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `validation_failed`, `direction_required`, `invalid_direction` or `direction_not_allowed` */
+				/** @description `validation_failed`, `direction_required`, `invalid_direction`, `direction_not_allowed` or `not_same_product` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -60764,7 +60773,9 @@ export interface components {
 				| 'release_quarantine'
 				| 'write_off'
 				| 'return_to_maker'
-				| 'purchase_reversal';
+				| 'purchase_reversal'
+				| 'rebatch_out'
+				| 'rebatch_in';
 			/**
 			 * Format: int64
 			 * @description Signed delta; Outbound is negative.
@@ -60821,12 +60832,17 @@ export interface components {
 			/** Format: uuid */
 			batch_id: string;
 			/** @enum {string} */
-			type: 'write_off' | 'adjustment';
+			type: 'write_off' | 'adjustment' | 'rebatch';
 			/**
-			 * @description Required for an adjustment, refused for a write-off.
+			 * @description Required for an adjustment, refused otherwise.
 			 * @enum {string}
 			 */
 			direction?: 'up' | 'down';
+			/**
+			 * Format: uuid
+			 * @description Required for a rebatch, refused otherwise.
+			 */
+			target_batch_id?: string;
 			/** Format: int64 */
 			quantity: number;
 			reason: string;
@@ -60844,13 +60860,21 @@ export interface components {
 			/** @enum {string} */
 			state: 'pending' | 'approved' | 'rejected' | 'withdrawn';
 			/** @enum {string} */
-			type: 'write_off' | 'adjustment';
+			type: 'write_off' | 'adjustment' | 'rebatch';
 			/** @enum {string} */
 			direction?: 'up' | 'down';
 			/** Format: int64 */
 			quantity: number;
 			reason: string;
 			batch: {
+				/** Format: uuid */
+				id: string;
+				number: string;
+				/** Format: date */
+				expiry_date: string;
+			};
+			/** @description Only for a rebatch. */
+			target_batch?: {
 				/** Format: uuid */
 				id: string;
 				number: string;

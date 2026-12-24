@@ -301,7 +301,9 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 	release_quarantine: { label: 'Released', variant: 'success' },
 	write_off: { label: 'Written off', variant: 'danger' },
 	return_to_maker: { label: 'Returned to maker', variant: 'neutral' },
-	purchase_reversal: { label: 'Goods receipt cancelled', variant: 'neutral' }
+	purchase_reversal: { label: 'Goods receipt cancelled', variant: 'neutral' },
+	rebatch_out: { label: 'Moved to another batch', variant: 'neutral' },
+	rebatch_in: { label: 'Moved from another batch', variant: 'neutral' }
 };
 
 /** Every movement type as a filter option, in the order of the table above. */
@@ -318,7 +320,8 @@ const ACTION_LABEL: Readonly<Record<LoggableMovement, string>> = {
 	quarantine: 'Hold back',
 	release_quarantine: 'Release held stock',
 	write_off: 'Write off',
-	return_to_maker: 'Return to maker'
+	return_to_maker: 'Return to maker',
+	rebatch: 'Move to another batch'
 };
 
 export interface MovementOption {
@@ -344,7 +347,9 @@ export function movementOptions(b: Batch): MovementOption[] {
 		['quarantine', free > 0, free],
 		['release_quarantine', live && held > 0, held],
 		['write_off', held > 0, held],
-		['return_to_maker', held > 0, held]
+		['return_to_maker', held > 0, held],
+		// a wrongly recorded batch is corrected whatever its printed date
+		['rebatch', free > 0, free]
 	];
 	return offered
 		.filter(([, allowed]) => allowed)
@@ -357,7 +362,8 @@ const OUTFLOW: ReadonlySet<MovementType> = new Set([
 	'outbound',
 	'write_off',
 	'return_to_maker',
-	'purchase_reversal'
+	'purchase_reversal',
+	'rebatch_out'
 ]);
 const MINUS = '−';
 
@@ -383,7 +389,7 @@ export function movementLine(
 ): MovementLineVm {
 	const size = formatCount(Math.abs(m.quantity));
 	const change =
-		m.type === 'inbound'
+		m.type === 'inbound' || m.type === 'rebatch_in'
 			? `+${size}`
 			: OUTFLOW.has(m.type)
 				? `${MINUS}${size}`
@@ -625,9 +631,9 @@ export function productOptions(
 	}));
 }
 
-/** A write-off and a count adjustment are asked for, not logged: a second person decides them (Go: `approval_required`). */
+/** A write-off, a count adjustment and a batch move are asked for, not logged: a second person decides them (Go: `approval_required`). */
 export const needsApproval = (type: string): type is StockChangeBody['type'] =>
-	type === 'write_off' || type === 'adjustment';
+	type === 'write_off' || type === 'adjustment' || type === 'rebatch';
 
 export function stockChangeBody(
 	batchId: string,
@@ -638,6 +644,7 @@ export function stockChangeBody(
 		batch_id: batchId,
 		type,
 		...(type === 'adjustment' && { direction: v.direction }),
+		...(type === 'rebatch' && { target_batch_id: v.target_batch_id }),
 		quantity: v.quantity,
 		reason: v.reason
 	};

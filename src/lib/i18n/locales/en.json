@@ -1564,6 +1564,8 @@
 			"post:/inventory/stock-counts/{}/cancel": "Cancelled a stock count",
 			"post:/crm/leads/{}/reopen": "Reopened a lead",
 			"patch:/people/workday-rules": "Changed the working day rules",
+			"post:/people/attendance-day-starts": "Started their day",
+			"post:/people/attendance-day-ends": "Ended their day",
 			"post:/people/holidays": "Added a holiday",
 			"patch:/people/holidays/{}": "Renamed a holiday",
 			"post:/people/holidays/{}/deactivate": "Removed a holiday",

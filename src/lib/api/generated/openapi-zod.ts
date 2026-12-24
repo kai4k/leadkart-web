@@ -11374,6 +11374,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/inventory/adjustment-requests',
 		alias: 'postApiv1inventoryadjustmentRequests',
 		description: `Requires &#x60;inventory.stock.manage&#x60;. Records the request; no stock moves until another member approves it.
+&#x60;type: rebatch&#x60; moves free units to &#x60;target_batch_id&#x60;, an existing batch of the same product (add it first,
+with no stock). Units set apart or reserved must be released first. Units arriving in a batch past its
+printed expiry are quarantined. A debit note then names the new batch.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -11424,7 +11427,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;validation_failed&#x60;, &#x60;direction_required&#x60;, &#x60;invalid_direction&#x60; or &#x60;direction_not_allowed&#x60;`,
+				description: `&#x60;validation_failed&#x60;, &#x60;direction_required&#x60;, &#x60;invalid_direction&#x60;, &#x60;direction_not_allowed&#x60; or &#x60;not_same_product&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -12388,7 +12391,9 @@ Append-only ledger ordered (occurred_at, id) DESC. Optional
 						'release_quarantine',
 						'write_off',
 						'return_to_maker',
-						'purchase_reversal'
+						'purchase_reversal',
+						'rebatch_out',
+						'rebatch_in'
 					])
 					.optional()
 			},
@@ -12638,7 +12643,9 @@ while &#x60;has_more&#x60; is true. Gate &#x60;inventory.stock.read&#x60;.
 							'release_quarantine',
 							'write_off',
 							'return_to_maker',
-							'purchase_reversal'
+							'purchase_reversal',
+							'rebatch_out',
+							'rebatch_in'
 						])
 					)
 					.optional()
@@ -13757,7 +13764,9 @@ Gate &#x60;inventory.stock.read&#x60; or &#x60;.manage&#x60;, as the per-batch l
 						'release_quarantine',
 						'write_off',
 						'return_to_maker',
-						'purchase_reversal'
+						'purchase_reversal',
+						'rebatch_out',
+						'rebatch_in'
 					])
 					.optional()
 			},

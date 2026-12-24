@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Change the stock of one batch: stock in or out, correct the count up or down, hold some back, release it, write it off, or return it to the
-	 * maker. A write-off and a count correction are only asked for here: a second person approves them in Approvals.
+	 * maker, or move it to the right batch. A write-off, a count correction and a batch move are only asked for here: a second person approves them in Approvals.
 	 * Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
 	 * offered follow what the batch holds; Go still decides (409 when the batch changed under the screen).
 	 */
@@ -16,7 +16,7 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import OpeningStockPending from './OpeningStockPending.svelte';
-	import { logMovementMutation, requestStockChangeMutation } from '../queries';
+	import { batchesList, logMovementMutation, requestStockChangeMutation } from '../queries';
 	import { logMovementFormSchema, type Batch } from '../schemas';
 	import {
 		batchName,
@@ -35,6 +35,17 @@
 	// the kind picked, for the footer's button: the form lives inside the dialog
 	let picked = $state('');
 	useResetOnChange(() => open, log, ask, { reset: () => (picked = '') });
+	// shortcut: the first page of the product's batches; add search when a product has more
+	const batches = batchesList(
+		() => batch.product_id,
+		() => true,
+		() => open && picked === 'rebatch'
+	);
+	const targets = $derived(
+		batches.items
+			.filter((b) => b.id !== batch.id)
+			.map((b) => ({ value: b.id, label: batchName(b) }))
+	);
 	const asks = $derived(needsApproval(picked || (options[0]?.value ?? '')));
 	const DIRECTION_OPTIONS = [
 		{ value: 'up', label: 'Up: more than the system shows' },
@@ -52,6 +63,7 @@
 	initial={() => ({
 		type: options[0]?.value ?? 'inbound',
 		direction: undefined,
+		target_batch_id: undefined,
 		quantity: 0,
 		reason: '',
 		source_reference: ''
@@ -102,6 +114,17 @@
 				bind:value={form.values.direction as string}
 				options={DIRECTION_OPTIONS}
 				error={form.errors.direction}
+				required
+			/>
+		{/if}
+		{#if form.values.type === 'rebatch'}
+			<Select
+				label="Right batch"
+				name="target_batch_id"
+				bind:value={form.values.target_batch_id as string}
+				options={targets}
+				hint="Not listed? Add the right batch first."
+				error={form.errors.target_batch_id}
 				required
 			/>
 		{/if}
