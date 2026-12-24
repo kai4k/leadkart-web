@@ -533,6 +533,7 @@
 			"tenantRules": "Business rules",
 			"tenantDocuments": "Documents",
 			"tenantLicences": "Drug licences",
+			"tenantActivity": "Activity",
 			"tenantBankAccounts": "Bank accounts",
 			"tenantGstRates": "GST rates",
 			"companyImport": "Import a workbook",

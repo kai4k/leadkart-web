@@ -4066,7 +4066,7 @@ export interface paths {
 		};
 		/**
 		 * Tenant-scoped audit-event feed (keyset-paginated)
-		 * @description Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4).
+		 * @description Requires `identity.tenants.view_audit` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4). `identity.tenants.view` alone is 403: viewing a company does not grant its trail.
 		 *
 		 *     Optional filters (ADR 0076 A3), combined with AND: `actor` is a membership id and keeps what that member of the company did ("everything X did in this company"), active or not, so a member who has left still has their trail; `from` (inclusive) and `to` (exclusive) are RFC 3339 times. An `actor` that is not a member of this company, or unknown, matches nothing (an empty page, the same answer for both). A value that does not parse is 400 `invalid_filter`. The platform-access rows (`platform.scope.read` / `.write`) are never part of this feed; they are read through `GET /platform/audit/access`.
 		 */
@@ -55221,6 +55221,19 @@ export interface components {
 			hsn?: string;
 			/** @description A quotation line whose sale rate a permitted member typed (`unit_rate_paise`); its `discount_bps` is measured from it. Absent otherwise. */
 			rate_overridden?: boolean;
+			/** @description Invoice lines only; the batches the line ships, whose quantities add up to `quantity`. Absent elsewhere. */
+			batches?: {
+				/** Format: uuid */
+				batch_id: string;
+				batch_number: string;
+				expiry_month: string;
+				/** Format: date */
+				manufactured_on?: string;
+				/** Format: int64 */
+				mrp_paise: number;
+				/** Format: int64 */
+				quantity: number;
+			}[];
 		};
 		/** @description One line a caller asks for. The MRP, GST rate, SKU, name and list rate come from the product master; a line that carries any other field (a sale price, an MRP, a GST rate, a SKU, a description) is refused 400 `invalid_body`, never trusted. */
 		QuotationLineRequest: {
@@ -57788,6 +57801,17 @@ export interface components {
 				name: string;
 				/** @description empty for an unregistered buyer */
 				gstin: string;
+				contact_person: string;
+				phone_e164: string;
+				email: string;
+				address_line1: string;
+				address_line2: string;
+				city: string;
+				district: string;
+				pincode: string;
+				state_code: string;
+				pan: string;
+				drug_licence_numbers: string;
 			};
 			number_display: string;
 			items: components['schemas']['OrderLineItemDto'][];
@@ -57824,6 +57848,65 @@ export interface components {
 			 *     session); the person is never named to the company. False for an invoice a member issued.
 			 */
 			issued_by_support: boolean;
+			/** @description The company as it printed itself when the invoice was issued. */
+			seller: {
+				legal_name: string;
+				display_name: string;
+				street: string;
+				city: string;
+				district: string;
+				pincode: string;
+				state_code: string;
+				gstin: string;
+				pan: string;
+				phone: string;
+				email: string;
+				website: string;
+				logo_file_id: string;
+				signature_file_id: string;
+				signatory_name: string;
+				signatory_title: string;
+				/** @description Drug licences valid on the invoice date. */
+				licences: {
+					forms: string[];
+					number: string;
+					/** @description `YYYY-MM-DD`, empty for a licence with no end */
+					valid_to: string;
+				}[];
+			};
+			payment_details: {
+				/** @description The account to pay into, in full (the invoice prints it). */
+				bank: {
+					name: string;
+					bank: string;
+					branch: string;
+					ifsc: string;
+					account_number: string;
+				} | null;
+				upi_id: string;
+				show_upi_qr: boolean;
+			};
+			terms: {
+				invoice_terms: string;
+				declaration: string;
+				jurisdiction: string;
+			};
+			/** Format: date */
+			due_on: string;
+			terms_days: number;
+			/** @description `grand_total_paise` in words: "Rupees … Only" */
+			amount_in_words: string;
+			/** @description The invoice's credit notes, oldest first. */
+			credit_notes: {
+				/** Format: uuid */
+				id: string;
+				number: string;
+				kind: string;
+				/** Format: int64 */
+				total_paise: number;
+				/** Format: date-time */
+				issued_at: string;
+			}[];
 		};
 		InvoiceTaxLineDto: {
 			/** @example 30049099 */

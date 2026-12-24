@@ -233,6 +233,15 @@ export const NAV_ROUTES = {
 		access: anyOf(P.identityTenantsView),
 		hidden: true
 	},
+	// Go: GET /tenants/{tenantId}/audit/events needs identity.tenants.view_audit; viewing the company is not enough.
+	tenantActivity: {
+		href: '/settings/tenant/activity',
+		label: 'Activity',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.identityTenantsViewAudit),
+		hidden: true
+	},
 	// Go: GET /company/bank-accounts needs company_settings.read (or orders.cheques.reconcile, for the deposit slip picker).
 	tenantBankAccounts: {
 		href: '/settings/tenant/bank-accounts',
@@ -980,6 +989,7 @@ export const APPS: readonly App[] = [
 			'tenantRules',
 			'tenantDocuments',
 			'tenantLicences',
+			'tenantActivity',
 			'tenantBankAccounts',
 			'tenantGstRates',
 			'companyImport',

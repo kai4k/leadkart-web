@@ -76,7 +76,14 @@
 			href: resolve('/(app)/settings/tenant/preferences'),
 			label: $_('pages.tenant.tabs.preferences')
 		},
-		{ href: resolve('/(app)/settings/tenant/activity'), label: $_('pages.tenant.tabs.activity') }
+		...(opens(NAV_ROUTES.tenantActivity)
+			? [
+					{
+						href: resolve('/(app)/settings/tenant/activity'),
+						label: $_('pages.tenant.tabs.activity')
+					}
+				]
+			: [])
 	]);
 	const crumbs = $derived([
 		{ label: $_('pages.crumbs.settings') },

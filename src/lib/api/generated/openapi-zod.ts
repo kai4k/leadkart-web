@@ -35808,7 +35808,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/tenants/:tenantId/audit/events',
 		alias: 'getApiv1tenantsTenantIdauditevents',
-		description: `Requires &#x60;identity.tenants.view&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4).
+		description: `Requires &#x60;identity.tenants.view_audit&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4). &#x60;identity.tenants.view&#x60; alone is 403: viewing a company does not grant its trail.
 
 Optional filters (ADR 0076 A3), combined with AND: &#x60;actor&#x60; is a membership id and keeps what that member of the company did (&quot;everything X did in this company&quot;), active or not, so a member who has left still has their trail; &#x60;from&#x60; (inclusive) and &#x60;to&#x60; (exclusive) are RFC 3339 times. An &#x60;actor&#x60; that is not a member of this company, or unknown, matches nothing (an empty page, the same answer for both). A value that does not parse is 400 &#x60;invalid_filter&#x60;. The platform-access rows (&#x60;platform.scope.read&#x60; / &#x60;.write&#x60;) are never part of this feed; they are read through &#x60;GET /platform/audit/access&#x60;.
 `,

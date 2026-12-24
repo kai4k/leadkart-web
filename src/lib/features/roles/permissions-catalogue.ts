@@ -102,6 +102,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	// --- Identity (tenant-scoped) ---
 	{ name: 'identity.tenants.view', description: "View own tenant's settings", group: 'identity' },
 	{
+		name: 'identity.tenants.view_audit',
+		description: "View own tenant's audit trail",
+		group: 'identity'
+	},
+	{
 		name: 'identity.tenants.update',
 		description: 'Update profile / contact / statutory',
 		group: 'identity'

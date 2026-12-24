@@ -23,6 +23,20 @@ export const OrderLineItemDto = /*#__PURE__*/ z
 			/*#__PURE__*/ z.literal(4000)
 		]),
 		hsn: /*#__PURE__*/ z.string().optional(),
-		rate_overridden: /*#__PURE__*/ z.boolean().optional()
+		rate_overridden: /*#__PURE__*/ z.boolean().optional(),
+		batches: /*#__PURE__*/ z
+			.array(
+				/*#__PURE__*/ z
+					.object({
+						batch_id: /*#__PURE__*/ z.string().uuid(),
+						batch_number: /*#__PURE__*/ z.string(),
+						expiry_month: /*#__PURE__*/ z.string().regex(/^[0-9]{4}-[0-9]{2}$/),
+						manufactured_on: /*#__PURE__*/ z.string().optional(),
+						mrp_paise: /*#__PURE__*/ z.number().int(),
+						quantity: /*#__PURE__*/ z.number().int().gte(1)
+					})
+					.passthrough()
+			)
+			.optional()
 	})
 	.passthrough();

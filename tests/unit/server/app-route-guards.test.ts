@@ -226,7 +226,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/reports/targets/[view=targetview]',
 				'/settings/roles/[[id=uuid]]',
 				'/settings/tenant',
-				'/settings/tenant/activity',
+				// no activity: the audit trail needs identity.tenants.view_audit, not identity.tenants.view
 				'/settings/tenant/contact',
 				'/settings/tenant/licences',
 				'/settings/tenant/preferences',
@@ -326,6 +326,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		const settingsOnly = caps(['identity.tenants.view']);
 		expect(await outcome('/(app)/settings/tenant/profile', settingsOnly, false)).toBe('allowed');
 		expect(await outcome('/(app)/settings/tenant/rules', settingsOnly, false)).toBe('303 /home');
+		expect(await outcome('/(app)/settings/tenant/activity', settingsOnly, false)).toBe('303 /home');
+		const auditor = caps(['identity.tenants.view_audit']);
+		expect(await outcome('/(app)/settings/tenant/activity', auditor, false)).toBe('allowed');
 		const reader = caps(['identity.tenants.view', 'company_settings.read']);
 		expect(await outcome('/(app)/settings/tenant/rules', reader, false)).toBe('allowed');
 		expect(await outcome('/(app)/settings/tenant/documents', settingsOnly, false)).toBe(
