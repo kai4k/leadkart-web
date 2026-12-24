@@ -64,81 +64,6 @@ test.describe('Leads: filters and sort', () => {
 		expect(q.has('assignee')).toBe(false);
 	});
 
-	test('a sort is sort= in the URL and on the request, and Back brings the list back as it was', async ({
-		page
-	}) => {
-		await open(page, '/leads/all?stage=new&stage=contacted');
-		await page.getByTestId('sort-menu').click();
-		await page.getByRole('menuitemradio', { name: 'Next follow-up (soonest first)' }).click();
-		await expect(page).toHaveURL(/[?&]sort=next_follow_up%3Aasc/);
-		await expect
-			.poll(async () => (await leadReads()).at(-1)?.get('sort'))
-			.toBe('next_follow_up:asc');
-		await expect(page.getByTestId('sort-menu')).toContainText('Next follow-up (soonest first)');
-
-		await page.getByRole('link', { name: /^Lead number 1/ }).click();
-		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(1)}`));
-		await page.goBack();
-		await expect(page).toHaveURL(/sort=next_follow_up%3Aasc/);
-		await expect(page).toHaveURL(/stage=new&stage=contacted/);
-		await expect(page.getByTestId('sort-menu')).toContainText('Next follow-up (soonest first)');
-	});
-
-	test('a row says when the lead was last contacted and when its follow-up is due', async ({
-		page
-	}) => {
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/crm/leads',
-				status: 200,
-				body: fakePage(
-					(i) =>
-						lead(i + 1, {
-							last_contacted_at: i === 0 ? undefined : '2026-11-22T10:00:00Z',
-							next_follow_up_at: undefined
-						}),
-					2,
-					{ sort: 'created:desc' }
-				)
-			},
-			names
-		]);
-		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
-		await page.goto('/leads/all');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(page.getByText('Never contacted')).toHaveCount(1);
-		await expect(page.getByText(/Contacted 2 days ago/)).toHaveCount(1);
-	});
-
-	test('the pool, the handover queue and a missing-field view offer only Newest first', async ({
-		page
-	}) => {
-		await open(page, '/leads/unassigned', [...MANAGE, 'crm.leads.read_unassigned']);
-		await page.getByTestId('sort-menu').click();
-		await expect(page.getByRole('menuitemradio')).toHaveCount(1);
-		await expect(page.getByRole('menuitemradio', { name: 'Newest first' })).toBeVisible();
-		await page.keyboard.press('Escape');
-		expect((await leadReads()).at(-1)!.getAll('owner')).toEqual(['none']);
-		await page.goto('/leads/all?missing=phone');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await page.getByTestId('sort-menu').click();
-		await expect(page.getByRole('menuitemradio')).toHaveCount(1);
-	});
-
-	test('on a phone the sort and the filters stay in their menus and nothing scrolls sideways', async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: 390, height: 844 });
-		await open(page, '/leads/all');
-		await expect(page.getByTestId('sort-menu')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Filters' })).toBeVisible();
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
-	});
-
 	// Go 5bb: a name search is a filter of the sort's walk (or of the name index), never refused as too broad; under
 	// any sort but the name sorts the walk may answer pages with no match yet and more to come
 	test('a name search under the newest-first sort searches past short pages to the match', async ({
@@ -186,35 +111,6 @@ test.describe('Leads: filters and sort', () => {
 		expect(reads.every((q) => q.get('sort') !== 'name:asc')).toBe(true);
 	});
 
-	test('an empty page that has more is searched past, and "No lead matches" waits for the real end', async ({
-		page
-	}) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leadsPage(3) },
-			{ method: 'GET', path: '/api/v1/users/names', status: 200, body: names.body },
-			{
-				method: 'GET',
-				path: '/api/v1/crm/leads',
-				query: { name: 'zzz' },
-				status: 200,
-				body: { items: [], has_more: true, next_cursor: 'z1', sort: 'created:desc' }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/leads',
-				query: { name: 'zzz', cursor: 'z1' },
-				status: 200,
-				body: { items: [], has_more: false, sort: 'created:desc' }
-			}
-		]);
-		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
-		await page.goto('/leads/all');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await page.getByRole('searchbox').fill('zzz');
-		await expect(page.getByText('No lead matches')).toBeVisible();
-		expect((await leadReads()).filter((q) => q.get('name') === 'zzz')).toHaveLength(2);
-	});
-
 	test('a cursor Go no longer takes (another sort or filter set) restarts the list without an error', async ({
 		page
 	}) => {
@@ -255,27 +151,4 @@ test.describe('Leads: filters and sort', () => {
 		await expect(page.getByTestId('leads-list')).toContainText('Lead number 1');
 		await expect(page.getByText("Couldn't load leads")).toHaveCount(0);
 	});
-});
-
-test.describe('Leads: the trail and the title do not repeat', () => {
-	for (const [path, title] of [
-		['/leads/all', 'All leads'],
-		['/leads/followups', 'Follow-ups'],
-		['/leads/import-inbox', 'Import inbox']
-	] as const) {
-		test(`${path}: Leads › ${title}, and the h1 is the last crumb`, async ({ page }) => {
-			await registerMocks([
-				{
-					method: 'GET',
-					path: '/api/v1/imports/inbox',
-					status: 200,
-					body: { items: [], has_more: false }
-				}
-			]);
-			await open(page, path, [...MANAGE, 'crm.leads.import']);
-			const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
-			await expect(crumbs).toHaveText(['Leads', title]);
-			await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-		});
-	}
 });

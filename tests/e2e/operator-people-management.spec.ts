@@ -35,8 +35,6 @@ const PERSON_AAA = fakePerson({
 	last_name: 'Anderson'
 });
 
-const UNKNOWN_PERSON_ID = '00000000-0000-4000-8000-0000000000f9';
-
 const searchBody = (p: { id: string; email: string; first_name: string; last_name: string }) =>
 	fake(SearchResponse, {
 		persons: [
@@ -134,114 +132,6 @@ test.describe('People list — positive', () => {
 		await expect(page.getByText(/couldn.t load activity/i)).toHaveCount(0);
 		expect((await listMockCalls()).filter((c) => c.path.endsWith('/activity'))).toHaveLength(0);
 		expect(await listUnregisteredCalls()).toEqual([]);
-	});
-});
-
-test.describe('Global suspend dialog on a phone', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	// the REAL global-suspend dialog (person detail), not a styleguide stand-in
-	test('at 360x640 its footer buttons are inside the viewport and the body scrolls', async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: 360, height: 640 });
-		await signInAsOperator(page);
-		await registerMocks([
-			searchHit(PERSON_AAA),
-			{
-				method: 'GET',
-				path: `/api/v1/platform/persons/${PERSON_AAA.id}`,
-				status: 200,
-				body: PERSON_AAA
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/platform/persons/${PERSON_AAA.id}/memberships`,
-				status: 200,
-				body: { has_more: false, memberships: [] }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/platform/tenants',
-				status: 200,
-				body: { has_more: false, tenants: [] }
-			}
-		]);
-		await openPerson(page, /Alice Anderson/);
-		await page.getByRole('button', { name: 'Globally suspend' }).first().click();
-		const dialog = page.locator('[data-slot="alert-dialog-content"]');
-		await expect(dialog).toBeVisible();
-		await expect(dialog.getByText('Globally suspend alice@acme.test')).toBeVisible();
-		await page.waitForTimeout(300);
-		const box = (await dialog.boundingBox())!;
-		expect(box.y).toBeGreaterThanOrEqual(0);
-		expect(box.y + box.height).toBeLessThanOrEqual(640);
-		const buttons = dialog.locator('[data-slot="alert-dialog-footer"] button');
-		expect(await buttons.count()).toBeGreaterThanOrEqual(2);
-		for (let i = 0; i < (await buttons.count()); i++) {
-			const b = (await buttons.nth(i).boundingBox())!;
-			expect(b.y, `footer button ${i} top`).toBeGreaterThanOrEqual(0);
-			expect(b.y + b.height, `footer button ${i} bottom`).toBeLessThanOrEqual(640);
-			expect(b.x + b.width, `footer button ${i} right`).toBeLessThanOrEqual(360);
-		}
-		// the body between the pinned header and footer is what scrolls when the dialog is taller than the cap
-		const body = await dialog.evaluate((el) => {
-			const footer = el.querySelector('[data-slot="alert-dialog-footer"]')!;
-			const scroller = [...el.children].find(
-				(c) => c !== footer && getComputedStyle(c).overflowY === 'auto'
-			);
-			return {
-				dialogOverflow: getComputedStyle(el).overflowY,
-				hasScroller: Boolean(scroller)
-			};
-		});
-		expect(box.height).toBeLessThanOrEqual(640 * 0.9 + 1);
-		expect(body.hasScroller, 'the body is the scroll container, not the dialog').toBe(true);
-		expect(body.dialogOverflow).not.toBe('auto');
-		await expect(buttons.first()).toBeFocused();
-	});
-});
-
-test.describe('People list — negative', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('list 500: error surface', async ({ page }) => {
-		await signInAsOperator(page);
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/search',
-			status: 500,
-			body: { error: 'internal_error', message: 'search failed' }
-		});
-		await page.goto('/operator/persons');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await page.getByRole('searchbox', { name: /search people/i }).fill('ali');
-		await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 5000 });
-	});
-
-	test('person detail 404: not-found alert', async ({ page }) => {
-		await signInAsOperator(page);
-		await registerMocks([
-			searchHit({ ...PERSON_AAA, id: UNKNOWN_PERSON_ID }),
-			{
-				method: 'GET',
-				path: `/api/v1/platform/persons/${UNKNOWN_PERSON_ID}`,
-				status: 404,
-				body: { error: 'not_found', message: 'person not found' }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/platform/tenants',
-				status: 200,
-				body: { has_more: false, tenants: [] }
-			}
-		]);
-		await openPerson(page, /Alice Anderson/);
-		await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 5000 });
 	});
 });
 

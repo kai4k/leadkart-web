@@ -5,15 +5,9 @@ name: _e2e-cross-browser
 # Same Playwright image, same build artifact, same sharding pattern as _e2e.yml; cross-browser is
 # the JOURNEY lane alone (tests/e2e/lanes.ts): the render and bff lanes run chromium once, in _e2e.yml.
 #
-# Sizing, measured 2026-12-03 in this image (4 CPUs, CI=true, a shared host): 1107 tests, all lanes. WebKit paints in
-# software on Linux and runs ~2.7x Chromium; one worker a shard (playwright.config.ts says why). At 6 shards the WebKit
-# shards took 8-21 min of tests (the first push to main cancelled two at the 15-minute timeout). At 16 shards (~70
-# tests) they took 3.0-11.2 min with three shards sharing the host, and the heaviest (11/16) 8.0 min on its own: with
-# ~2 min of setup, at most half of the 20-minute timeout. Firefox runs two workers a shard and passed at 6 shards
-# (~185 tests each), so it keeps its own 6: 22 jobs, not 32 (each job costs ~2 min of setup and one of the free tier's
-# 20 concurrent jobs). The lane split (2026-12-21) left the journey lane at 770 tests, so both counts are now
-# generous — ~48 tests a WebKit shard, ~128 a Firefox one. Left as they are until a measured run says otherwise; the
-# next person can cut WebKit to 8 and Firefox to 4 and re-measure.
+# Sizing: WebKit paints in software on Linux, runs ~2.7x Chromium and takes one worker a shard
+# (playwright.config.ts says why); Firefox runs two. The journey lane is about 440 tests (2026-12-24): 10 WebKit
+# shards and 4 Firefox shards, at most the free tier's 20 concurrent jobs together.
 # Each browser lists its own shards below, every shard of its total (a missing one would silently drop tests). If a
 # WebKit shard nears 10 min, add shards to WebKit's list and raise its total; Firefox's likewise past 12 min.
 
@@ -37,28 +31,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: firefox, shard: 1, total: 6 }
-          - { browser: firefox, shard: 2, total: 6 }
-          - { browser: firefox, shard: 3, total: 6 }
-          - { browser: firefox, shard: 4, total: 6 }
-          - { browser: firefox, shard: 5, total: 6 }
-          - { browser: firefox, shard: 6, total: 6 }
-          - { browser: webkit, shard: 1, total: 16 }
-          - { browser: webkit, shard: 2, total: 16 }
-          - { browser: webkit, shard: 3, total: 16 }
-          - { browser: webkit, shard: 4, total: 16 }
-          - { browser: webkit, shard: 5, total: 16 }
-          - { browser: webkit, shard: 6, total: 16 }
-          - { browser: webkit, shard: 7, total: 16 }
-          - { browser: webkit, shard: 8, total: 16 }
-          - { browser: webkit, shard: 9, total: 16 }
-          - { browser: webkit, shard: 10, total: 16 }
-          - { browser: webkit, shard: 11, total: 16 }
-          - { browser: webkit, shard: 12, total: 16 }
-          - { browser: webkit, shard: 13, total: 16 }
-          - { browser: webkit, shard: 14, total: 16 }
-          - { browser: webkit, shard: 15, total: 16 }
-          - { browser: webkit, shard: 16, total: 16 }
+          - { browser: firefox, shard: 1, total: 4 }
+          - { browser: firefox, shard: 2, total: 4 }
+          - { browser: firefox, shard: 3, total: 4 }
+          - { browser: firefox, shard: 4, total: 4 }
+          - { browser: webkit, shard: 1, total: 10 }
+          - { browser: webkit, shard: 2, total: 10 }
+          - { browser: webkit, shard: 3, total: 10 }
+          - { browser: webkit, shard: 4, total: 10 }
+          - { browser: webkit, shard: 5, total: 10 }
+          - { browser: webkit, shard: 6, total: 10 }
+          - { browser: webkit, shard: 7, total: 10 }
+          - { browser: webkit, shard: 8, total: 10 }
+          - { browser: webkit, shard: 9, total: 10 }
+          - { browser: webkit, shard: 10, total: 10 }
     steps:
       - uses: actions/checkout@v7
 

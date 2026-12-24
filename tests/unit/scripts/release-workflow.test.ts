@@ -17,6 +17,7 @@ interface Step {
 	env?: Record<string, string>;
 }
 interface Job {
+	needs?: string;
 	permissions?: Record<string, string>;
 	steps?: Step[];
 	env?: Record<string, string>;
@@ -57,6 +58,21 @@ describe('release.yml', () => {
 		expect(on.push.branches).toEqual(['main']);
 	});
 
+	it('publishes nothing before a push or dispatch CI run of the same commit is green', () => {
+		const w = workflow(RELEASE);
+		expect(w.jobs.image?.needs).toBe('ci');
+		const wait = w.jobs.ci?.steps?.[0]?.run;
+		expect(wait).toContain('--workflow ci.yml --commit "$GITHUB_SHA"');
+		expect(wait).toContain('select(.event != "pull_request")');
+		expect(wait).toContain('exit 1');
+	});
+
+	it('skips on main exactly the pushes CI skips', () => {
+		type Push = { on: { push: { 'paths-ignore': string[] } } };
+		const ignored = (path: string) => (workflow(path) as unknown as Push).on.push['paths-ignore'];
+		expect(ignored(RELEASE)).toEqual(ignored('.github/workflows/ci.yml'));
+	});
+
 	it('publishes leadkart-web with sha tags and never latest', () => {
 		const w = workflow(RELEASE);
 		expect(w.env?.IMAGE).toBe('ghcr.io/${{ github.repository_owner }}/leadkart-web');
@@ -94,7 +110,7 @@ describe('release.yml', () => {
 			s.run?.includes('git merge-base --is-ancestor "${GITHUB_SHA}" origin/main')
 		);
 		expect(check).toBeGreaterThan(-1);
-		expect(all[0]?.with?.['fetch-depth']).toBe(0);
+		expect(workflow(RELEASE).jobs.image?.steps?.[0]?.with?.['fetch-depth']).toBe(0);
 		expect(check).toBeLessThan(
 			all.findIndex((s) => s.uses?.startsWith('docker/build-push-action@'))
 		);
@@ -156,13 +172,13 @@ describe('release.yml', () => {
 	it('grants nothing by default and each job only what it needs', () => {
 		const w = workflow(RELEASE);
 		expect(w.permissions).toEqual({});
-		for (const job of Object.values(w.jobs)) {
-			expect(job.permissions).toEqual({
-				contents: 'read',
-				packages: 'write',
-				'id-token': 'write',
-				'security-events': 'write'
-			});
-		}
+		expect(Object.keys(w.jobs)).toEqual(['ci', 'image']);
+		expect(w.jobs.ci?.permissions).toEqual({ actions: 'read' });
+		expect(w.jobs.image?.permissions).toEqual({
+			contents: 'read',
+			packages: 'write',
+			'id-token': 'write',
+			'security-events': 'write'
+		});
 	});
 });

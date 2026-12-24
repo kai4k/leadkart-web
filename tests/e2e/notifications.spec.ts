@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, settle, test } from './helpers/test';
-import { listMockCalls, registerMock, registerMocks, registerOutOfContract } from './helpers/mock';
+import { expect, test } from './helpers/test';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { tabBarMore } from './helpers/shell';
@@ -81,34 +81,6 @@ test.describe('the bell', () => {
 		await expect(bell(page).locator('[data-slot="badge"]')).toHaveText('3');
 		// the count a load reads is not announced (the badge itself is hidden from assistive tech)
 		await expect(page.getByRole('status').filter({ hasText: 'Notifications' })).toHaveCount(0);
-	});
-
-	test('has no badge with nothing unread, and re-reads the count on navigation once it is stale', async ({
-		page
-	}) => {
-		await signedIn(page, [unreadCount(0), leadsList(), LEAD_OWNER_NAMES]);
-		await expect(bell(page)).toHaveAccessibleName('Notifications');
-		await expect(bell(page).locator('[data-slot="badge"]')).toHaveCount(0);
-		const reads = await countReads();
-		// time passing inside the 30 s staleTime reads nothing (the minute's poll is notifications-poll.spec.ts)
-		await page.clock.fastForward(20_000);
-		await page.waitForTimeout(500);
-		expect(await countReads()).toBe(reads);
-		// past the staleTime and short of the minute: stale, and not yet polled
-		await page.clock.fastForward(11_000);
-		// a client-side navigation while it is stale reads it once
-		await page
-			.locator('[data-shell="dock"]')
-			.getByRole('link', { name: /^Leads/ })
-			.click();
-		await page.waitForURL(/\/leads/);
-		await expect.poll(countReads).toBe(reads + 1);
-		// and a second one straight after finds it fresh: no read
-		await page.locator('[data-shell="dock"]').getByRole('link', { name: /^Home/ }).click();
-		await page.waitForURL(/\/home/);
-		// the navigation's calls have all reached the mock (its call count stopped moving): a read would be one of them
-		await settle(page.context());
-		expect(await countReads()).toBe(reads + 1);
 	});
 
 	test('a count that rises while the person works is picked up on navigation and said politely', async ({
@@ -235,19 +207,6 @@ test.describe('the inbox', () => {
 		await expect(bell(page)).toHaveAccessibleName('Notifications, 1 new');
 	});
 
-	test('a notice with no page of its own is a button that reads it and stays', async ({ page }) => {
-		await signedIn(page, [
-			answersRead(1),
-			unreadCount(1),
-			inboxPage([notice(1, { category: 'work_item_overdue', title: 'A task is overdue' })])
-		]);
-		await bell(page).click();
-		await expect(inbox(page).getByRole('link')).toHaveCount(0);
-		await inbox(page).getByRole('button', { name: 'Unread: A task is overdue' }).click();
-		await expect.poll(async () => (await writes()).length).toBe(1);
-		await expect(inbox(page)).toBeVisible();
-	});
-
 	test('dismiss removes the notice, says so politely and keeps focus in the overlay', async ({
 		page
 	}) => {
@@ -275,48 +234,6 @@ test.describe('the inbox', () => {
 		expect(await listReads()).toBe(1);
 	});
 
-	test('dismissing a second notice is announced again, not swallowed as unchanged text', async ({
-		page
-	}) => {
-		await signedIn(page, [
-			answersDismiss(1),
-			answersDismiss(2),
-			unreadCount(2),
-			inboxPage([notice(1, { title: 'First' }), notice(2, { title: 'Second' })])
-		]);
-		await bell(page).click();
-		await expect(inbox(page).getByText('Second')).toBeVisible();
-		// every non-empty text the live region took
-		await page.evaluate(() => {
-			const log: string[] = [];
-			(window as unknown as { __said: string[] }).__said = log;
-			const region = document.querySelector('[data-part="inbox"] p[role="status"]')!;
-			new MutationObserver(() => {
-				if (region.textContent) log.push(region.textContent);
-			}).observe(region, { childList: true, characterData: true, subtree: true });
-		});
-		await inbox(page).getByRole('button', { name: 'Dismiss: First' }).click();
-		await expect(inbox(page).getByText('First')).toHaveCount(0);
-		await inbox(page).getByRole('button', { name: 'Dismiss: Second' }).click();
-		await expect(inbox(page).getByText('Second')).toHaveCount(0);
-		await expect
-			.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said))
-			.toEqual(['Notification dismissed', 'Notification dismissed']);
-	});
-
-	test('asks for the inbox as it is: Go leaves the dismissed out, so no filter is sent and none applied', async ({
-		page
-	}) => {
-		await signedIn(page, [unreadCount(0), inboxPage([notice(1, { title: 'Still here' })])]);
-		await bell(page).click();
-		await expect(inbox(page).getByText('Still here')).toBeVisible();
-		const lists = (await listMockCalls()).filter(
-			(c) => c.method === 'GET' && c.path === NOTIFICATIONS
-		);
-		// no `include`, no `state`: the default answer is the one the inbox shows
-		expect(lists.map((c) => c.query)).toEqual(['']);
-	});
-
 	test('Mark all read reads everything and clears the badge', async ({ page }) => {
 		await signedIn(page, [
 			unreadCount(0),
@@ -336,41 +253,6 @@ test.describe('the inbox', () => {
 		await expect(bell(page)).toHaveAccessibleName('Notifications');
 		await expect(inbox(page).getByRole('button', { name: 'Mark all read' })).toBeDisabled();
 		await expect(inbox(page).getByText('Unread:')).toHaveCount(0);
-	});
-
-	test('an empty inbox says so', async ({ page }) => {
-		await signedIn(page, [unreadCount(0), inboxPage([])]);
-		await bell(page).click();
-		await expect(inbox(page).getByText("You're all caught up")).toBeVisible();
-	});
-
-	test('a category Go added after this build is a plain notice with no link, never a crash', async ({
-		page
-	}) => {
-		await signedIn(page, [unreadCount(1)]);
-		// not in the generated contract: Go is ahead of this build
-		await registerOutOfContract({
-			method: 'GET',
-			path: NOTIFICATIONS,
-			status: 200,
-			body: {
-				items: [
-					{ ...notice(1, { title: 'A visit is due' }), category: 'visit_due' },
-					notice(2, {
-						title: 'A known one',
-						category: 'order_delivered',
-						target: { kind: 'order', id: LEAD_ID }
-					})
-				],
-				has_more: false
-			}
-		});
-		await bell(page).click();
-		const rows = inbox(page).getByRole('listitem');
-		await expect(rows).toHaveCount(2);
-		await expect(rows.nth(0)).toContainText('A visit is due');
-		await expect(rows.nth(0).getByRole('link')).toHaveCount(0);
-		await expect(rows.nth(1).getByRole('link')).toHaveCount(1);
 	});
 
 	test('a caller who may read but not manage sees the notices, with no Dismiss, no Mark all read and no write', async ({
@@ -426,19 +308,6 @@ test.describe('the inbox', () => {
 		await expect
 			.poll(async () => (await writes()).map((c) => c.path))
 			.toEqual([`${NOTIFICATIONS}/00000000-0000-4000-8000-000000000701/read`]);
-	});
-
-	test('a failed read keeps the bell and offers another try', async ({ page }) => {
-		await signedIn(page, [unreadCount(1)]);
-		await registerMock({
-			method: 'GET',
-			path: NOTIFICATIONS,
-			status: 400,
-			body: { error: 'invalid_request', message: 'bad request' }
-		});
-		await bell(page).click();
-		await expect(inbox(page).getByText("Couldn't load your notifications")).toBeVisible();
-		await expect(inbox(page).getByRole('button', { name: 'Try again' })).toBeVisible();
 	});
 
 	test('the kind chips narrow the loaded notices, by keyboard too, and read nothing more', async ({

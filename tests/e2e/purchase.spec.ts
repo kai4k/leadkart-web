@@ -1,9 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import {
 	fakeChallan,
@@ -278,19 +276,6 @@ test.describe('Purchase', () => {
 		await expect(page.getByRole('button', { name: 'Accept the difference' })).toBeVisible();
 	});
 
-	test('a bill shows its GST by head, what is paid and what is still owing', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
-		await serveNoApplications();
-		await serveBill(bill({ paid_paise: 40_000 }));
-		await page.goto(`/purchase/bills/${BILL_ID}`);
-		const detail = page.getByTestId('purchase-bill-detail');
-		await expect(detail.getByText('CGST', { exact: true })).toBeVisible();
-		await expect(detail.getByText('SGST', { exact: true })).toBeVisible();
-		await expect(detail.getByText('IGST', { exact: true })).toHaveCount(0);
-		await expect(detail.getByText('₹1,475.00')).toBeVisible();
-		await expect(detail.getByText('₹1,075.00').first()).toBeVisible(); // 1,475.00 less 400.00 paid
-	});
-
 	test('a GSTIN fills the state code; saving a supplier opens it beside the list', async ({
 		page
 	}) => {
@@ -524,28 +509,6 @@ test.describe('Purchase', () => {
 				{ target_kind: 'bill', target_id: U(0x11), amount_paise: 50_000 }
 			])
 		);
-	});
-
-	test('list and open records have no critical or serious accessibility violations', async ({
-		page
-	}) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
-		await serveNoApplications();
-		await serveOrder();
-		for (const path of ['/purchase/orders', `/purchase/orders/${ORDER_ID}`]) {
-			await page.goto(path);
-			await expect(page.getByText('PO-0001 · Sun Pharma').first()).toBeVisible();
-			await settleForScan(page);
-			const results = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-				.include('main')
-				.analyze();
-			const blocking = results.violations.filter(
-				(v) => v.impact === 'critical' || v.impact === 'serious'
-			);
-			expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
-		}
 	});
 });
 

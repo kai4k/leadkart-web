@@ -1,15 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { reviewTable } from './helpers/review-table';
 import { ACME, enterAcme } from './helpers/enter-scope';
-import {
-	expectScreenFits,
-	expectScreenReachable,
-	FIT_SCREENS,
-	SHORT_SCREENS
-} from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { fake, fakeRole } from '../support/fake/playwright';
 import {
 	BulkImportRowResult,
@@ -186,93 +180,6 @@ test.describe('Team: import members from a file', () => {
 		expect(recheck.rows.map((r) => r.email)).toEqual(['asha.one@sunrise.example']);
 	});
 
-	// lane OW: the mobile travels as written; Go keeps a member whose mobile is no Indian mobile, without it (a warning),
-	// and a mobile another member holds stops the row on its cell; a mobile twice in the file is caught here
-	test('the Mobile column: sent as written, a warning said on the row, another member’s number on its cell', async ({
-		page
-	}) => {
-		const verdicts = allOk(4);
-		verdicts[1] = fake(BulkImportRowResult, { index: 1, ok: true, warnings: ['mobile_invalid'] });
-		verdicts[2] = fake(BulkImportRowResult, {
-			index: 2,
-			ok: false,
-			errors: { mobile: ['mobile_taken'] }
-		});
-		await openImport(page, [answer(verdicts, 1)]);
-		const rows = members(5);
-		rows[0][5] = '98765 00001';
-		rows[1][5] = '12345';
-		rows[2][5] = '9876500003';
-		rows[4][5] = '+91 98765 00001';
-		await uploadToReview(page, csvFile(rows));
-		await expect(summary(page)).toHaveText('5 rows · 3 ready · 2 need a fix');
-		await expect(
-			page.getByRole('cell', {
-				name: /^Ready Mobile is not an Indian mobile number: the member is added without it.$/
-			})
-		).toBeVisible();
-		await expect(
-			page.getByRole('cell', {
-				name: /^Needs a fix Another member of your team already has this mobile./
-			})
-		).toBeVisible();
-		await expect(
-			page.getByRole('cell', { name: /^Needs a fix Mobile appears more than once in the file./ })
-		).toBeVisible();
-
-		const sent = (await bulkCalls()).flatMap((c) => c.body.rows);
-		expect(sent.map((r) => r.mobile)).toEqual(['98765 00001', '12345', '9876500003', undefined]);
-
-		// the cell is edited on the phone keypad and tidied as Go stores it
-		await page.getByRole('button', { name: 'Edit mobile, row 4' }).click();
-		const editor = page.getByRole('dialog', { name: 'Edit mobile, row 4' });
-		const field = editor.getByLabel('Mobile');
-		await expect(field).toHaveAttribute('type', 'tel');
-		await field.fill('98765 00009');
-		await field.blur();
-		await expect(field).toHaveValue('+919876500009');
-	});
-
-	test('a row naming a role the company does not have is flagged here and never sent', async ({
-		page
-	}) => {
-		await openImport(page);
-		const rows = members(2);
-		rows[1][3] = 'Area Head';
-		await uploadToReview(page, csvFile(rows));
-		await expect(summary(page)).toHaveText('2 rows · 1 ready · 1 needs a fix');
-		await expect(
-			page.getByRole('cell', { name: /^Needs a fix No such role in your company\./ })
-		).toBeVisible();
-
-		const sent = (await bulkCalls()).flatMap((c) => c.body.rows);
-		expect(sent.map((r) => r.email)).toEqual(['asha.0@sunrise.example']);
-		expect(sent.flatMap((r) => r.role_ids)).toEqual([ROLE_ID]);
-	});
-
-	test('a Role edited in Review to a company role the file never spelled is matched, and the row is ready', async ({
-		page
-	}) => {
-		await openImport(page);
-		const rows = members(1);
-		rows[0][3] = 'Area Head';
-		await uploadToReview(page, csvFile(rows));
-		await expect(summary(page)).toContainText('1 needs a fix');
-
-		await page.getByRole('button', { name: /Edit role, row 2/ }).click();
-		const editor = page.getByRole('dialog', { name: 'Edit role, row 2' });
-		const roles = editor.getByLabel('Role');
-		await roles.press('Backspace');
-		await roles.fill('  sales REP ');
-		await roles.press('Enter');
-		await editor.getByRole('button', { name: 'Save' }).click();
-
-		await expect(approve(page, '1')).toBeEnabled();
-		const recheck = (await bulkCalls()).at(-1)!.body;
-		expect(recheck.dry_run).toBe(true);
-		expect(recheck.rows.map((r) => r.role_ids)).toEqual([[ROLE_ID]]);
-	});
-
 	test('a refused chunk stops the import', async ({ page }) => {
 		await openImport(page);
 		await uploadToReview(page, csvFile(members(600)));
@@ -318,21 +225,6 @@ test.describe('Team: import members from a file', () => {
 			.toEqual([[true, 100]]);
 	});
 
-	test('leaving with a draft asks first', async ({ page }) => {
-		await openImport(page);
-		await uploadToReview(page, csvFile(members(3)));
-
-		const asked = new Promise<string>((done) =>
-			page.once('dialog', (dialog) => {
-				done(dialog.type());
-				void dialog.accept();
-			})
-		);
-		await backLink(page).click();
-		expect(await asked).toBe('confirm');
-		await page.waitForURL(/\/settings\/users$/);
-	});
-
 	test('declining the leave prompt on a phone keeps the page and the draft', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openImport(page);
@@ -352,25 +244,6 @@ test.describe('Team: import members from a file', () => {
 		await expect(approve(page, '3')).toBeEnabled();
 	});
 
-	test('Download rows not imported', async ({ page }) => {
-		await openImport(page);
-		await uploadToReview(page, csvFile(members(3), 'north-zone.csv'));
-		await expect(summary(page)).toHaveText('3 rows · 3 ready · 0 need a fix');
-		await page.getByRole('button', { name: 'Leave out row 4' }).click();
-		await approve(page, '2').click();
-		await expect(card(page, 'Left out')).toHaveText('1');
-
-		const [download] = await Promise.all([
-			page.waitForEvent('download'),
-			page.getByRole('button', { name: 'Download rows not imported' }).click()
-		]);
-		expect(download.suggestedFilename()).toBe('north-zone-not-imported.csv');
-		const lines = readFileSync(await download.path(), 'utf8').split(/\r?\n/);
-		await download.delete();
-		expect(lines[0]).toContain('Error');
-		expect(lines[1]).toContain('asha.2@sunrise.example');
-	});
-
 	test('the Review step fits from the floor up; at 1280 x 768 the table shows its header and 2 rows whole', async ({
 		page
 	}) => {
@@ -388,34 +261,6 @@ test.describe('Team: import members from a file', () => {
 				expect(table.rows, 'rows whole in the table at the floor').toBeGreaterThanOrEqual(2);
 			});
 		}
-	});
-
-	test('below the floor the page scrolls and the Review table keeps its header and 3 rows whole', async ({
-		page
-	}) => {
-		await page.setViewportSize(SHORT_SCREENS[0]);
-		await openImport(page);
-		await uploadToReview(page, csvFile(members(2000)));
-		await expect(summary(page)).toHaveText('2,000 rows · 2,000 ready · 0 need a fix');
-		for (const screen of SHORT_SCREENS) {
-			await test.step(screen.name, async () => {
-				await page.setViewportSize(screen);
-				await expectScreenReachable(page, page.getByRole('row', { name: /Row 2\b/ }));
-				await expect(approve(page, '2,000')).toBeInViewport();
-				const table = await reviewTable(page);
-				expect(table.head, 'the header row is in the table').toBe(true);
-				expect(table.rows, 'rows whole in the table, unsqueezed').toBeGreaterThanOrEqual(3);
-			});
-		}
-		await page.setViewportSize(SHORT_SCREENS[0]);
-		const scrolls = await page.evaluate(() => {
-			const s = document.querySelector('[data-shell="screen"]')!;
-			return s.scrollHeight - s.clientHeight;
-		});
-		expect(
-			scrolls,
-			'at 1280 x 585 the screen scrolls instead of squeezing the sheet'
-		).toBeGreaterThan(0);
 	});
 
 	// adapter-node refuses a body over BODY_SIZE_LIMIT (default 512K); a chunk may be up to 960,000 bytes

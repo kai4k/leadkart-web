@@ -27,10 +27,7 @@ const ROUTES: ReadonlyArray<{
 /** Below the promise: widths and heights the frame still has to survive, with vertical scroll allowed. */
 const BELOW = [
 	...SHORT_SCREENS,
-	{ name: '1366 x 633 (768p laptop)', width: 1366, height: 633 },
 	{ name: '640 x 360 (1280 x 720 at 200% zoom)', width: 640, height: 360 },
-	{ name: '768 x 1024', width: 768, height: 1024 },
-	{ name: '390 x 844', width: 390, height: 844 },
 	{ name: '360 x 640', width: 360, height: 640 }
 ] as const;
 

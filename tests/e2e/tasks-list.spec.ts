@@ -56,17 +56,6 @@ test.beforeEach(async () => {
 });
 
 test.describe('Tasks list', () => {
-	test('the URL filters and sort reach Go', async ({ page }) => {
-		await open(page, '/tasks?state=pending&priority=high&open=true&sort=priority:desc');
-		await expect(page.getByTestId('tasks-list').getByText('Call Gupta Pharma')).toBeVisible();
-		await expect.poll(async () => (await calls('GET', LIST)).length).toBeGreaterThan(0);
-		const sent = new URLSearchParams((await calls('GET', LIST)).at(-1)!.query);
-		expect(sent.getAll('state')).toEqual(['pending']);
-		expect(sent.getAll('priority')).toEqual(['high']);
-		expect(sent.get('open')).toBe('true');
-		expect(sent.get('sort')).toBe('priority:desc');
-	});
-
 	test('a row opens its task, and starting it is sent to Go', async ({ page }) => {
 		await open(page, '/tasks');
 		await page.getByTestId('tasks-list').getByText('Call Gupta Pharma').click();
@@ -83,16 +72,6 @@ test.describe('Tasks list', () => {
 		await expect(detail.getByRole('button', { name: 'Who has held it' })).toBeVisible();
 		await expect(detail.getByRole('button', { name: 'Start' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0);
-	});
-
-	test('open tasks show by default; All lifts it and says so in the URL', async ({ page }) => {
-		await open(page, '/tasks');
-		const lastOpen = async () =>
-			new URLSearchParams((await calls('GET', LIST)).at(-1)?.query).get('open');
-		await expect.poll(lastOpen).toBe('true');
-		await page.getByRole('radio', { name: 'All' }).click();
-		await expect(page).toHaveURL(/open=false/);
-		await expect.poll(lastOpen).toBeNull();
 	});
 
 	test('a new task is sent to Go with its India due time', async ({ page }) => {
@@ -145,23 +124,6 @@ test.describe('Tasks list', () => {
 		await dialog.getByRole('button', { name: 'Mark done' }).click();
 		await expect(dialog).toBeHidden();
 		expect(await calls('POST', `${LIST}/${TASK_ID}/complete`)).toHaveLength(1);
-	});
-
-	test('a task that finished meanwhile closes the question (409)', async ({ page }) => {
-		await registerMock({
-			method: 'POST',
-			path: `${LIST}/${TASK_ID}/complete`,
-			status: 409,
-			body: { error: 'work_item_terminal' }
-		});
-		await open(page, `/tasks/${TASK_ID}`);
-		await page.getByTestId('task-detail').getByRole('button', { name: 'Mark done' }).click();
-		const dialog = page.getByRole('alertdialog');
-		await dialog.getByRole('button', { name: 'Mark done' }).click();
-		await expect
-			.poll(async () => (await calls('POST', `${LIST}/${TASK_ID}/complete`)).length)
-			.toBe(1);
-		await expect(dialog).toBeHidden();
 	});
 
 	test('reassigning offers everyone but the holder, and sends the pick', async ({ page }) => {

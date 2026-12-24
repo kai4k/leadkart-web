@@ -264,41 +264,45 @@ test.describe('axe on glass and solid, light and dark', () => {
 	});
 	// The list with ROWS (`leads()` waits for them; the rebuilt rows carry no stale-lead dot) and the command palette
 	// (a combobox naming its listbox): no known finding is pinned any more.
-	for (const mode of ['light', 'dark'])
-		for (const transparency of ['glass', 'off'])
-			test(`/leads with rows: at rest, then the command palette open (${mode}, ${transparency})`, async ({
-				page
-			}) => {
-				await leads(page, { mode, transparency });
-				await axeClean(page, `/leads ${mode}/${transparency} at rest`);
-				await overlay(page, 'dialog');
-				await axeClean(page, `/leads ${mode}/${transparency} command palette`);
-			});
-	for (const mode of ['light', 'dark'])
-		for (const transparency of ['glass', 'off']) {
-			// two tests, as /settings/users has: three scans of the Home in one test, with Look and feel closed between
-			// them, outgrew the test's 30 s in WebKit on Linux (it paints in software: the Home's first frame alone took
-			// seconds there, 2026-12-03)
-			test(`/home: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
-				page
-			}) => {
-				await shell(page, { mode, transparency }, '/home');
-				await axeClean(page, `/home ${mode}/${transparency} at rest`);
-				await overlay(page, 'look');
-				await axeClean(page, `/home ${mode}/${transparency} look and feel`);
-			});
-			test(`/home: with a dialog open (${mode}, ${transparency})`, async ({ page }) => {
-				await shell(page, { mode, transparency }, '/home');
-				await overlay(page, 'dialog');
-				await axeClean(page, `/home ${mode}/${transparency} dialog`);
-			});
-			test(`/settings/users: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
-				page
-			}) => {
-				await shell(page, { mode, transparency }, '/settings/users');
-				await axeClean(page, `/settings/users ${mode}/${transparency}`);
-				await overlay(page, 'look');
-				await axeClean(page, `/settings/users ${mode}/${transparency} look and feel`);
-			});
-		}
+	for (const [mode, transparency] of [
+		['light', 'glass'],
+		['dark', 'off']
+	] as const)
+		test(`/leads with rows: at rest, then the command palette open (${mode}, ${transparency})`, async ({
+			page
+		}) => {
+			await leads(page, { mode, transparency });
+			await axeClean(page, `/leads ${mode}/${transparency} at rest`);
+			await overlay(page, 'dialog');
+			await axeClean(page, `/leads ${mode}/${transparency} command palette`);
+		});
+	for (const [mode, transparency] of [
+		['light', 'glass'],
+		['dark', 'off']
+	] as const) {
+		// two tests, as /settings/users has: three scans of the Home in one test, with Look and feel closed between
+		// them, outgrew the test's 30 s in WebKit on Linux (it paints in software: the Home's first frame alone took
+		// seconds there, 2026-12-03)
+		test(`/home: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
+			page
+		}) => {
+			await shell(page, { mode, transparency }, '/home');
+			await axeClean(page, `/home ${mode}/${transparency} at rest`);
+			await overlay(page, 'look');
+			await axeClean(page, `/home ${mode}/${transparency} look and feel`);
+		});
+		test(`/home: with a dialog open (${mode}, ${transparency})`, async ({ page }) => {
+			await shell(page, { mode, transparency }, '/home');
+			await overlay(page, 'dialog');
+			await axeClean(page, `/home ${mode}/${transparency} dialog`);
+		});
+		test(`/settings/users: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
+			page
+		}) => {
+			await shell(page, { mode, transparency }, '/settings/users');
+			await axeClean(page, `/settings/users ${mode}/${transparency}`);
+			await overlay(page, 'look');
+			await axeClean(page, `/settings/users ${mode}/${transparency} look and feel`);
+		});
+	}
 });

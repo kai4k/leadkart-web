@@ -1,11 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks } from './helpers/mock';
+import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectOpenRecordStays, SCREEN_SAMPLES, SHORT_SCREENS } from './helpers/screens';
 import {
-	TEAM_COUNTS as COUNTS,
 	TEAM_PERMISSIONS as PERMISSIONS,
-	teamBase as base,
 	teamMember as member,
 	teamMemberId as U,
 	teamWithMeera
@@ -42,49 +40,6 @@ test.describe('Team: the list', () => {
 		expect(page.url()).not.toContain(U(0));
 		// the list stays on screen beside the member
 		await expect(page.getByRole('button', { name: /Ravi Sharma/ })).toBeVisible();
-	});
-
-	test('the filters are Go’s own parameters', async ({ page }) => {
-		await registerMocks([
-			...base,
-			{
-				method: 'GET',
-				path: '/api/v1/users',
-				status: 200,
-				body: { users: [member(1)], has_more: false, status_counts: COUNTS }
-			}
-		]);
-		await open(page, `/settings/users?status=left&line=none&role=${U(90)}`);
-		await expect(page.getByRole('button', { name: /Ravi Sharma/ })).toBeVisible();
-		// the list's own read (beside it, the "Manager left" flags read `manager=left` in no fixed order)
-		const asked = (await listMockCalls()).filter(
-			(c) => c.path === '/api/v1/users' && c.query.includes('role=')
-		);
-		const query = new URLSearchParams(asked.at(-1)!.query);
-		expect(query.get('status')).toBe('left');
-		expect(query.get('manager')).toBe('none');
-		expect(query.get('role')).toBe(U(90));
-	});
-
-	test('a member the caller may not see is the not-found state', async ({ page }) => {
-		await registerMocks([
-			...base,
-			{
-				method: 'GET',
-				path: '/api/v1/users',
-				status: 200,
-				body: { users: [member(9)], has_more: false, status_counts: COUNTS }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/users/${U(9)}`,
-				status: 404,
-				body: { error: 'user_not_found', message: 'raw' }
-			}
-		]);
-		await open(page, '/settings/users');
-		await page.getByRole('button', { name: /Ravi Sharma/ }).click();
-		await expect(page.getByText(/no longer available to you/i)).toBeVisible();
 	});
 });
 

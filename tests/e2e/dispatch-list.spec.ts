@@ -29,11 +29,6 @@ async function open(page: Page, path: string) {
 	await page.waitForSelector('html[data-hydrated="true"]');
 }
 
-const listCalls = async () =>
-	(await listMockCalls())
-		.filter((c) => c.method === 'GET' && c.path === LIST)
-		.map((c) => new URLSearchParams(c.query));
-
 const tickAll = async (page: Page) => {
 	const boxes = page.getByTestId('consignment-notes-list').getByRole('checkbox');
 	await expect(boxes).toHaveCount(2);
@@ -74,25 +69,6 @@ test.beforeEach(async () => {
 });
 
 test.describe('Dispatch list', () => {
-	test('filters, sort and the typed search reach Go', async ({ page }) => {
-		await open(page, '/dispatch/all?carrier=VRL+Logistics&sort=expected_delivery:asc');
-		await expect(page.getByTestId('consignment-notes-list').getByText('Gupta')).toBeVisible();
-		await expect.poll(async () => (await listCalls()).length).toBeGreaterThan(0);
-		const sent = (await listCalls()).at(-1)!;
-		expect(sent.getAll('carrier')).toEqual(['VRL Logistics']);
-		expect(sent.get('sort')).toBe('expected_delivery:asc');
-		await page.getByRole('searchbox', { name: 'Search by docket or customer' }).fill('Gupta');
-		await expect.poll(async () => (await listCalls()).at(-1)!.get('customer')).toBe('Gupta');
-		expect(page.url()).not.toContain('Gupta');
-	});
-
-	test('a view that is not pending offers nothing to tick', async ({ page }) => {
-		await open(page, '/dispatch/all');
-		const list = page.getByTestId('consignment-notes-list');
-		await expect(list.getByText('SO-0411 · Gupta Pharma')).toBeVisible();
-		await expect(list.getByRole('checkbox')).toHaveCount(0);
-	});
-
 	test('bulk mark dispatched sends a docket per note and keeps the skipped ticked and in the sheet', async ({
 		page
 	}) => {

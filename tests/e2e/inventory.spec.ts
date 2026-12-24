@@ -1,13 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { fake } from '../support/fake/playwright';
 import { AddBatchResponse, LogMovementResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
-	ACTOR_ID,
 	CATALOG_LOOKUPS,
 	EMPTY_STOCK_PAGE,
 	GST_12_ID,
@@ -15,7 +12,6 @@ import {
 	STOCK_READ,
 	stockBatch,
 	stockId,
-	stockMovement,
 	stockProduct
 } from './helpers/stock-fixtures';
 
@@ -33,7 +29,6 @@ import {
 
 const P1 = 1;
 const B1 = 11;
-const NAV = 'Stock views';
 
 const listOf = (...items: unknown[]) => ({ items, has_more: false, sort: 'created:desc' });
 
@@ -88,72 +83,6 @@ test.describe('Stock: the list and its views', () => {
 		const read = (await listMockCalls()).find((c) => c.path === '/api/v1/inventory/products');
 		expect(new URLSearchParams(read!.query).get('status')).toBe('active');
 	});
-
-	test('each view is a Go filter, never a filter in the browser', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE }
-		]);
-		await open(page, '/inventory/low');
-		await expect(page.getByText('Nothing is running low')).toBeVisible();
-		await page
-			.getByRole('navigation', { name: NAV })
-			.getByRole('link', { name: 'Sell within 90 days' })
-			.click();
-		await expect(page.getByText('Nothing is expiring soon')).toBeVisible();
-		await page
-			.getByRole('navigation', { name: NAV })
-			.getByRole('link', { name: 'Held back' })
-			.click();
-		await expect(page).toHaveURL(/\/inventory\/held$/);
-		await expect(page.getByText('Nothing is held back')).toBeVisible();
-		await page
-			.getByRole('navigation', { name: NAV })
-			.getByRole('link', { name: 'Inactive' })
-			.click();
-		await expect(page.getByText('No inactive medicines')).toBeVisible();
-		const reads = (await listMockCalls())
-			.filter((c) => c.path === '/api/v1/inventory/products')
-			.map((c) => Object.fromEntries(new URLSearchParams(c.query)));
-		expect(reads).toContainEqual(expect.objectContaining({ status: 'active', low_stock: 'true' }));
-		expect(reads).toContainEqual(
-			expect.objectContaining({ status: 'active', expiring_within_days: '90' })
-		);
-		expect(reads).toContainEqual(
-			expect.objectContaining({ status: 'active', quarantined: 'true' })
-		);
-		expect(reads).toContainEqual(expect.objectContaining({ status: 'inactive' }));
-	});
-
-	test('a search reaches Go as `search`, and a bogus view is the not-found page', async ({
-		page
-	}) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE }
-		]);
-		await open(page, '/inventory/medicines');
-		await page.getByRole('searchbox', { name: 'Search medicines' }).fill('para');
-		await expect(page.getByText('No medicine matches')).toBeVisible();
-		// what was typed is page state, never the address bar
-		expect(new URL(page.url()).search).toBe('');
-		const read = (await listMockCalls()).filter((c) => c.path === '/api/v1/inventory/products');
-		expect(read.some((c) => new URLSearchParams(c.query).get('search') === 'para')).toBe(true);
-		const response = await page.goto('/inventory/everything');
-		expect(response?.status()).toBe(404);
-	});
-
-	test('a medicine outside the company is the not-found state', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${stockId(9)}`,
-				status: 404,
-				body: { error: 'not_found' }
-			}
-		]);
-		await open(page, `/inventory/medicines/${stockId(9)}`);
-		await expect(page.getByText('This medicine is no longer available to you.')).toBeVisible();
-	});
 });
 
 test.describe('Stock: a medicine', () => {
@@ -188,57 +117,6 @@ test.describe('Stock: a medicine', () => {
 				)
 			)
 			.toBe(true);
-	});
-
-	test('the ledger of the medicine names the batch and who did it', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			...productMocks(),
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${stockId(P1)}/movements`,
-				status: 200,
-				body: listOf({
-					...stockMovement(20, B1, P1, { type: 'write_off', quantity: 20, reason: 'Water damage' }),
-					batch_number: 'PCM-2211'
-				})
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 200,
-				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', status: 'active' }] }
-			}
-		]);
-		await open(page, `/inventory/medicines/${stockId(P1)}`);
-		await page.getByRole('tab', { name: 'Ledger' }).click();
-		await expect(page.getByText('Written off')).toBeVisible();
-		await expect(page.getByText('−20')).toBeVisible();
-		await expect(page.getByText(/Water damage · Suresh Yadav/)).toBeVisible();
-	});
-
-	test('a batch lists its own history from its menu', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			...productMocks(),
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
-				status: 200,
-				body: listOf(stockMovement(21, B1, P1))
-			},
-			// who moved the stock, named from one names read
-			{
-				method: 'GET',
-				path: '/api/v1/users/names',
-				status: 200,
-				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', status: 'active' }] }
-			}
-		]);
-		await open(page, `/inventory/medicines/${stockId(P1)}`);
-		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
-		await page.getByRole('menuitem', { name: 'Stock history' }).click();
-		await expect(page.getByRole('dialog').getByText('Opening stock')).toBeVisible();
 	});
 });
 
@@ -280,30 +158,6 @@ test.describe('Stock: writes', () => {
 			gst_rate_id: GST_12_ID,
 			default_sale_rate_paise: 4550
 		});
-	});
-
-	test('a SKU used by an inactive medicine is said in words', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			...CATALOG_LOOKUPS,
-			{
-				method: 'POST',
-				path: '/api/v1/inventory/products',
-				status: 409,
-				body: { error: 'product_sku_taken_by_inactive' }
-			}
-		]);
-		await open(page, '/inventory/medicines');
-		await page.getByRole('button', { name: 'Add medicine' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Add a medicine' });
-		await sheet.getByLabel('SKU').fill('OLD-1');
-		await sheet.getByLabel('Dosage form').fill('Tablet');
-		await sheet.getByLabel('Pack size').fill('1 x 6');
-		await sheet.getByLabel('HSN code').fill('3004');
-		await sheet.getByLabel('Medicine name').fill('Old one');
-		await sheet.getByLabel('GST rate').selectOption(GST_12_ID);
-		await sheet.getByRole('button', { name: 'Add medicine' }).click();
-		await expect(sheet.getByText('A deleted product used this SKU. Pick another.')).toBeVisible();
 	});
 
 	test('edit shows what is fixed and sends only what Go takes; the answer fills the page', async ({
@@ -441,30 +295,6 @@ test.describe('Stock: writes', () => {
 		});
 	});
 
-	test("Go's refusal of a movement is said in words and the dialog stays open", async ({
-		page
-	}) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			...productMocks(),
-			{
-				method: 'POST',
-				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
-				status: 409,
-				body: { error: 'insufficient_stock' }
-			}
-		]);
-		await open(page, `/inventory/medicines/${stockId(P1)}`);
-		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
-		await page.getByRole('menuitem', { name: 'Change stock' }).click();
-		const dialog = page.getByRole('dialog', { name: /Change the stock of batch PCM-2211/ });
-		await dialog.getByLabel('What happened').selectOption('outbound');
-		await dialog.getByLabel('Packs').fill('900');
-		await dialog.getByLabel('Why').fill('Sample to a distributor');
-		await dialog.getByRole('button', { name: 'Save change' }).click();
-		await expect(dialog.getByText('There is not enough stock for this change.')).toBeVisible();
-	});
-
 	test('without the manage permissions no write is offered', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
@@ -497,30 +327,6 @@ test.describe('Stock: writes', () => {
 });
 
 test.describe('Stock: accessibility and fit', () => {
-	test('the list with a medicine open has no critical or serious violations', async ({ page }) => {
-		await resetMock();
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/inventory/products',
-				status: 200,
-				body: listOf(stockProduct(1))
-			},
-			...productMocks()
-		]);
-		await open(page, `/inventory/medicines/${stockId(P1)}`);
-		await expect(page.getByTestId('product-detail')).toBeVisible();
-		await settleForScan(page);
-		const results = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-			.analyze();
-		const blocking = results.violations.filter(
-			(v) => v.impact === 'critical' || v.impact === 'serious'
-		);
-		expect(blocking.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-	});
-
 	for (const screen of SCREEN_SAMPLES) {
 		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await resetMock();

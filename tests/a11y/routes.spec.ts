@@ -301,12 +301,15 @@ for (const scheme of SCHEMES) {
 			]);
 		});
 
-		defineRoutes();
+		defineSchemeSamples();
+		if (scheme.name === 'light') defineRoutes();
 	});
 }
 
-function defineRoutes() {
-	test.describe('@a11y unauthenticated routes', () => {
+// Colour, material and dock vary by scheme; markup does not. So every scheme scans the catalogue, one
+// Home and the shell, and every route is scanned once, in light.
+function defineSchemeSamples() {
+	test.describe('@a11y every scheme', () => {
 		test.beforeEach(async () => {
 			await resetMock();
 		});
@@ -314,6 +317,76 @@ function defineRoutes() {
 		test('signin', async ({ page }) => {
 			await page.goto('/signin');
 			await expectClean(page);
+		});
+
+		// the whole catalogue in one scan; a finding names the catalogue section it is in
+		test('styleguide', async ({ page }) => {
+			await page.goto('/styleguide');
+			await expectClean(page);
+		});
+
+		test("tenant-admin Home (the owner's campus)", async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin']
+			});
+			await page.goto('/home');
+			await expectClean(page, 'main');
+		});
+
+		// the chrome the dock and the bar make (the routes above are scoped to <main>): the bar, the dock and the
+		// tab bar are scanned as themselves, in whichever dock position this scheme has
+		test('shell chrome: the top bar and the dock (or the tab bar on a phone)', async ({ page }) => {
+			await signInAsTier(page, { tier: 'platform-super', is_super_user: true });
+			await page.goto('/home');
+			await settleForScan(page);
+			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
+			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
+				await expectNoBlocking(page, scope);
+		});
+
+		// the bell's glass overlay is portaled out of the top bar: scanned as itself, open, with unread and read notices
+		test('shell chrome: the inbox overlay, open', async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			await page.waitForLoadState('networkidle');
+			await registerMocks([
+				unreadCount(2),
+				inboxPage(
+					[
+						notice(1, { category: 'lead_assigned', title: 'A new lead was assigned to you' }),
+						notice(2, { category: 'stock_expiring', title: 'Expiry alert: PCM-500' }),
+						notice(3, { category: 'order_confirmed', title: 'Order confirmed', state: 'read' })
+					],
+					{ nextCursor: 'c2' }
+				),
+				inboxPage([notice(4, { title: 'An older notice', created_at: ago(72), state: 'read' })], {
+					cursor: 'c2'
+				})
+			]);
+			await page.goto('/home');
+			await settleForScan(page);
+			await page.getByRole('button', { name: /^Notifications/ }).click();
+			const overlay = page.getByRole('dialog', { name: 'Notifications' });
+			await expect(overlay.getByRole('listitem')).toHaveCount(4);
+			await settleForScan(page);
+			await expectNoBlocking(page, '[role="dialog"][aria-label="Notifications"]');
+		});
+
+		test('the inbox body in the catalogue: every state', async ({ page }) => {
+			for (const state of ['ready', 'more', 'empty', 'pending', 'error']) {
+				await page.goto(`/styleguide/shell?inbox=${state}`);
+				await settleForScan(page);
+				await expect(page.locator('[data-fixture="inbox"]')).toBeVisible();
+				await expectNoBlocking(page, '[data-fixture="inbox"]');
+			}
+		});
+	});
+}
+
+function defineRoutes() {
+	test.describe('@a11y unauthenticated routes', () => {
+		test.beforeEach(async () => {
+			await resetMock();
 		});
 
 		// the second step of a sign-in: a challenge parked, as the password step leaves it
@@ -337,12 +410,6 @@ function defineRoutes() {
 		test('choose-company', async ({ page, context }) => {
 			await parkCompanyChoice(context);
 			await page.goto('/choose-company');
-			await expectClean(page);
-		});
-
-		// the whole catalogue in one scan; a finding names the catalogue section it is in
-		test('styleguide', async ({ page }) => {
-			await page.goto('/styleguide');
 			await expectClean(page);
 		});
 
@@ -373,15 +440,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/home');
 			await page.waitForLoadState('networkidle');
-			await expectClean(page, 'main');
-		});
-
-		test("tenant-admin Home (the owner's campus)", async ({ page }) => {
-			await signInAsTier(page, {
-				tier: 'tenant-admin',
-				permissions: ['tenant.admin']
-			});
-			await page.goto('/home');
 			await expectClean(page, 'main');
 		});
 
@@ -445,53 +503,6 @@ function defineRoutes() {
 			await page.getByRole('radio', { name: 'Widgets only' }).click();
 			await expect(page.locator('[data-widget="campus"]')).toHaveCount(0);
 			await expectClean(page, 'main');
-		});
-
-		// the chrome the dock and the bar make (the routes above are scoped to <main>): the bar, the dock and the
-		// tab bar are scanned as themselves, in whichever dock position this scheme has
-		test('shell chrome: the top bar and the dock (or the tab bar on a phone)', async ({ page }) => {
-			await signInAsTier(page, { tier: 'platform-super', is_super_user: true });
-			await page.goto('/home');
-			await settleForScan(page);
-			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
-			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
-				await expectNoBlocking(page, scope);
-		});
-
-		// the bell's glass overlay is portaled out of the top bar: scanned as itself, open, with unread and read notices
-		test('shell chrome: the inbox overlay, open', async ({ page }) => {
-			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-			await page.waitForLoadState('networkidle');
-			await registerMocks([
-				unreadCount(2),
-				inboxPage(
-					[
-						notice(1, { category: 'lead_assigned', title: 'A new lead was assigned to you' }),
-						notice(2, { category: 'stock_expiring', title: 'Expiry alert: PCM-500' }),
-						notice(3, { category: 'order_confirmed', title: 'Order confirmed', state: 'read' })
-					],
-					{ nextCursor: 'c2' }
-				),
-				inboxPage([notice(4, { title: 'An older notice', created_at: ago(72), state: 'read' })], {
-					cursor: 'c2'
-				})
-			]);
-			await page.goto('/home');
-			await settleForScan(page);
-			await page.getByRole('button', { name: /^Notifications/ }).click();
-			const overlay = page.getByRole('dialog', { name: 'Notifications' });
-			await expect(overlay.getByRole('listitem')).toHaveCount(4);
-			await settleForScan(page);
-			await expectNoBlocking(page, '[role="dialog"][aria-label="Notifications"]');
-		});
-
-		test('the inbox body in the catalogue: every state', async ({ page }) => {
-			for (const state of ['ready', 'more', 'empty', 'pending', 'error']) {
-				await page.goto(`/styleguide/shell?inbox=${state}`);
-				await settleForScan(page);
-				await expect(page.locator('[data-fixture="inbox"]')).toBeVisible();
-				await expectNoBlocking(page, '[data-fixture="inbox"]');
-			}
 		});
 	});
 

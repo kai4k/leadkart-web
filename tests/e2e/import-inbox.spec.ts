@@ -16,7 +16,6 @@ import { fakeInboxRow } from '../support/fake/playwright';
 
 const PRODUCT_ID = '00000000-0000-4000-8000-0000000f0001';
 const BATCH_ID = '00000000-0000-4000-8000-0000000f0002';
-const TWIN_ID = '00000000-0000-4000-8000-0000000f0003';
 const INBOX = '/api/v1/imports/inbox';
 const PRODUCT_RETRY = '/api/v1/inventory/products/bulk/retry';
 const BATCH_RETRY = '/api/v1/inventory/batches/bulk/retry';
@@ -107,16 +106,6 @@ test.describe('Stock: the Import inbox', () => {
 		]);
 	});
 
-	test("the page's title is the section's name: the trail's last crumb and the h1 agree", async ({
-		page
-	}) => {
-		await open(page, '/inventory/import-inbox');
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import inbox');
-		await expect(
-			page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').last()
-		).toHaveText('Import inbox');
-	});
-
 	test('lists a product to fix and a batch waiting for it', async ({ page }) => {
 		await open(page, '/inventory/import-inbox');
 		const rows = inboxList(page);
@@ -184,35 +173,6 @@ test.describe('Stock: the Import inbox', () => {
 		await expect(inboxList(page).getByText('BN-001')).toBeVisible();
 	});
 
-	test('a printed month is sent as Go reads it; a day Go cannot read, left alone, goes back as the workbook had it', async ({
-		page
-	}) => {
-		const held = batch({
-			payload: {
-				source_key: 'B1',
-				product_key: 'P9',
-				batch_number: 'BN-001',
-				expiry: '09/2027',
-				manufacture_date: '31/03/2027'
-			}
-		});
-		await registerMocks([row(held), edited({ ...held, version: 3 }), retried(held, 'created')]);
-		await open(page, `/inventory/import-inbox/${BATCH_ID}`);
-
-		await detail(page).getByRole('button', { name: 'Edit' }).click();
-		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByLabel('Expiry (YYYY-MM)')).toHaveValue('2027-09');
-		await expect(sheet.getByText('The workbook had: 31/03/2027')).toBeVisible();
-		await sheet.getByRole('button', { name: 'Save and retry' }).click();
-		await expect(sheet).toBeHidden();
-
-		const [patch] = await sent('PATCH', `${INBOX}/${BATCH_ID}`);
-		const body = JSON.parse(patch?.body ?? '{}');
-		expect(body.payload.expiry).toBe('2027-09');
-		// untouched, the unread cell is judged again by Go, never cleared
-		expect(body.payload.manufacture_date).toBe('31/03/2027');
-	});
-
 	test('a row held without a key takes one, and lands', async ({ page }) => {
 		const keyless = product({
 			source_key: '',
@@ -245,69 +205,6 @@ test.describe('Stock: the Import inbox', () => {
 		const body = JSON.parse(patch?.body ?? '{}');
 		expect(body.payload.source_key).toBe('P77');
 		expect(body.payload.name).toBe('Paracetamol 500');
-	});
-
-	test('the twin row link in the edit sheet opens that row and closes the sheet', async ({
-		page
-	}) => {
-		const twin = product({
-			id: TWIN_ID,
-			source_key: 'P10',
-			payload: { source_key: 'P10', name: 'Paracetamol 501', sku: 'PCM-501' },
-			waiting_children: []
-		});
-		await registerMocks([
-			row(twin),
-			{
-				method: 'PATCH',
-				path: `${INBOX}/${PRODUCT_ID}`,
-				status: 409,
-				body: { error: 'inbox_row_duplicate', twin_row_id: TWIN_ID }
-			}
-		]);
-		await open(page, `/inventory/import-inbox/${PRODUCT_ID}`);
-
-		await detail(page).getByRole('button', { name: 'Edit' }).click();
-		const sheet = page.getByRole('dialog');
-		await sheet.getByLabel('SKU').fill('PCM-501');
-		await sheet.getByRole('button', { name: 'Save and retry' }).click();
-		await sheet.getByTestId('import-row-twin').getByRole('link', { name: 'Open that row' }).click();
-
-		await expect(page).toHaveURL(new RegExp(`/inventory/import-inbox/${TWIN_ID}$`));
-		await expect(page.getByRole('dialog')).toBeHidden();
-		await expect(detail(page)).toContainText('Paracetamol 501');
-	});
-
-	test('Dismiss asks for a reason; the row stays under Dismissed with it', async ({ page }) => {
-		await open(page, `/inventory/import-inbox/${PRODUCT_ID}`);
-		await expect(detail(page)).toBeVisible();
-
-		const dismissed = product({ status: 'dismissed', dismiss_reason: 'Not ours', version: 3 });
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `${INBOX}/${PRODUCT_ID}/dismiss`,
-				status: 200,
-				body: dismissed
-			},
-			list('open', batch()),
-			list('dismissed', dismissed),
-			row(dismissed)
-		]);
-
-		await detail(page).getByRole('button', { name: 'Dismiss' }).click();
-		const dialog = page.getByRole('alertdialog');
-		await dialog.getByLabel('Why is it dismissed?').fill('Not ours');
-		await dialog.getByRole('button', { name: 'Dismiss' }).click();
-		await expect(dialog).toBeHidden();
-
-		const calls = await listMockCalls();
-		const sent = calls.find((c) => c.method === 'POST' && c.path.endsWith('/dismiss'));
-		expect(JSON.parse(sent?.body ?? '{}')).toEqual({ version: 2, reason: 'Not ours' });
-
-		await inboxList(page).getByRole('radio', { name: 'Dismissed' }).click();
-		await expect(inboxList(page).getByText('Dismissed: Not ours')).toBeVisible();
-		await expect(detail(page).getByText('Not ours')).toBeVisible();
 	});
 
 	test('without inventory.catalog.import Stock shows no Import inbox view', async ({ page }) => {

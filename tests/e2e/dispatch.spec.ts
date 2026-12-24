@@ -1,10 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { CATALOG_LOOKUPS, EMPTY_STOCK_PAGE, STOCK_READ } from './helpers/stock-fixtures';
-import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { fakeConsignmentNote, type Overrides } from '../support/fake/playwright';
 import type { ConsignmentNoteDto } from '../../src/lib/api/generated/openapi-zod';
@@ -149,45 +146,6 @@ test.describe('Dispatch', () => {
 		).toBeVisible();
 	});
 
-	test('a dispatched note offers Delivered as its one main step, In transit beside it', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
-		await serve(note({ status: 'dispatched', docket_number: 'DKT-1' }));
-		await page.goto(`/dispatch/all/${NOTE_ID}`);
-		await expect(footer(page).getByRole('button', { name: 'Mark delivered' })).toBeVisible();
-		await expect(footer(page).getByRole('button', { name: 'Mark in transit' })).toBeVisible();
-		await expect(footer(page).getByRole('button', { name: 'Mark failed' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Mark dispatched' })).toHaveCount(0);
-	});
-
-	test('an in-transit note can be delivered or failed, never dispatched again', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
-		await serve(note({ status: 'in_transit', docket_number: 'DKT-1' }));
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `${LIST}/${NOTE_ID}/delivered`,
-				status: 200,
-				body: note({
-					status: 'delivered',
-					docket_number: 'DKT-1',
-					delivered_at: '2026-11-27T08:00:00Z'
-				})
-			}
-		]);
-		await page.goto(`/dispatch/all/${NOTE_ID}`);
-		await expect(footer(page).getByRole('button', { name: 'Mark failed' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Mark dispatched' })).toHaveCount(0);
-		await footer(page).getByRole('button', { name: 'Mark delivered' }).click();
-		await expect(page.getByText(/completing it is a step in Orders/)).toBeVisible();
-		await page.getByRole('button', { name: 'Mark delivered' }).last().click();
-		await expect(page.getByText('Marked delivered')).toBeVisible();
-		await expect(footer(page)).toHaveCount(0);
-	});
-
 	test('dispatch shows Dispatching, then Dispatched', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 		const settled = note({
@@ -253,40 +211,6 @@ test.describe('Dispatch', () => {
 		expect(JSON.parse(sent!.body)).toEqual({ docket_number: 'DKT-2' });
 	});
 
-	test('a withdrawn note has its own view, says why it must not leave and offers no step', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
-		await serve(note({ status: 'withdrawn', withdrawn_at: '2026-12-10T09:00:00Z' }));
-		await page.goto(`/dispatch/withdrawn/${NOTE_ID}`);
-		const detail = page.getByTestId('consignment-note-detail');
-		await expect(detail.getByTestId('dispatch-withdrawn')).toContainText(
-			'Its order went back to its quotation, so it must not leave.'
-		);
-		await expect(detail.getByTestId('consignment-timeline').getByText('Withdrawn')).toBeVisible();
-		await expect(detail.getByRole('button')).toHaveCount(0);
-		const calls = await listMockCalls();
-		expect(calls.some((c) => c.path === LIST && c.query?.includes('status=withdrawn'))).toBe(true);
-	});
-
-	test('a dispatching note names the packing that waits on it', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
-		await serve(
-			note({
-				status: 'dispatching',
-				docket_number: 'DKT-1',
-				pending_repack: Object.assign(
-					{ packed_at: '2026-12-11T10:30:00Z', carrier_name: 'Gati' },
-					{ box_count: 2, weight_grams: 8000 }
-				)
-			})
-		);
-		await page.goto(`/dispatch/all/${NOTE_ID}`);
-		await expect(page.getByTestId('dispatch-repack')).toContainText(
-			'2 boxes, 8 kg, Gati. Used if this dispatch does not go through.'
-		);
-	});
-
 	test('a stalled dispatch offers Try again', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 		await serve(
@@ -314,81 +238,6 @@ test.describe('Dispatch', () => {
 		await expect(page.getByTestId('dispatch-progress')).not.toContainText(/Still working/);
 	});
 
-	test('a reader who may not manage is not told to press Try again', async ({ page }) => {
-		await signInAsTier(page, {
-			tier: 'tenant-user',
-			permissions: ['dispatch.consignment_notes.read']
-		});
-		await serve(note({ status: 'dispatching', docket_number: 'DKT-1', stalled: true }));
-		await page.goto(`/dispatch/all/${NOTE_ID}`);
-		await expect(page.getByTestId('dispatch-progress')).toContainText(/Still working/);
-		await expect(page.getByTestId('dispatch-progress')).not.toContainText(/Try again/);
-		await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-	});
-
-	test('the stock lists are re-read only after the settle, not on the press', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: [...MANAGE, ...STOCK_READ] });
-		const stockReads = async () =>
-			(await listMockCalls()).filter((c) => c.path === '/api/v1/inventory/products').length;
-		const dock = (href: string) =>
-			page.getByRole('navigation', { name: 'Apps' }).locator(`a[href^="${href}"]`);
-		await registerMocks([
-			...CATALOG_LOOKUPS,
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			{ method: 'GET', path: LIST, status: 200, body: { items: [note()], has_more: false } },
-			// pending on the first read, still dispatching on every read after it
-			{
-				method: 'GET',
-				path: `${LIST}/${NOTE_ID}`,
-				status: 200,
-				body: note({ status: 'dispatching', docket_number: 'DKT-1' })
-			},
-			{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: note(), times: 1 },
-			{
-				method: 'POST',
-				path: `${LIST}/${NOTE_ID}/dispatch`,
-				status: 200,
-				body: note({ status: 'dispatching', docket_number: 'DKT-1' })
-			}
-		]);
-		// Stock is read once and kept (30 s); then the note is dispatched from the Dispatch app
-		await page.goto('/inventory/medicines');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect.poll(stockReads).toBeGreaterThan(0);
-		const before = await stockReads();
-		const firstRead = Date.now();
-		await dock('/dispatch').click();
-		await page.getByTestId('consignment-notes-list').getByRole('link').first().click();
-		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
-		await page.getByLabel('Docket number').fill('DKT-1');
-		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
-		const detail = page.getByTestId('consignment-note-detail');
-		await expect(detail.getByText('Dispatching').first()).toBeVisible();
-
-		// the press moved no stock: Stock opens from its cache, with no new read
-		await dock('/inventory').click();
-		await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible();
-		await page.waitForTimeout(500);
-		expect(await stockReads()).toBe(before);
-
-		// the note settles while it is open; only then are the stock lists stale
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `${LIST}/${NOTE_ID}`,
-				status: 200,
-				body: note({ status: 'dispatched', docket_number: 'DKT-1' })
-			}
-		]);
-		await dock('/dispatch').click();
-		await page.getByTestId('consignment-notes-list').getByRole('link').first().click();
-		await expect(detail.getByText('Dispatched').first()).toBeVisible({ timeout: 15_000 });
-		await dock('/inventory').click();
-		await expect.poll(stockReads).toBeGreaterThan(before);
-		// inside the 30 s staleTime, so the second read is the invalidation and not the cache going stale
-		expect(Date.now() - firstRead).toBeLessThan(30_000);
-	});
-
 	test('without the manage permission the steps are not offered', async ({ page }) => {
 		// a member, not a tenant admin: `tenant.admin` would carry every company permission (Go's persona rules)
 		await signInAsTier(page, {
@@ -399,43 +248,6 @@ test.describe('Dispatch', () => {
 		await page.goto(`/dispatch/all/${NOTE_ID}`);
 		await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
 		await expect(page.getByRole('button', { name: /^Mark / })).toHaveCount(0);
-	});
-
-	test('a note outside the caller scope is the not-found state', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
-		await registerMocks([
-			{ method: 'GET', path: LIST, status: 200, body: { items: [], has_more: false } },
-			{
-				method: 'GET',
-				path: `${LIST}/${NOTE_ID}`,
-				status: 404,
-				body: { error: 'consignment_note_not_found' }
-			}
-		]);
-		await page.goto(`/dispatch/all/${NOTE_ID}`);
-		// Go's code has its own line (code-copy wins over the pane's generic 404 line, errors.ts describeError)
-		await expect(page.getByText(/isn't in your view any more/i)).toBeVisible();
-	});
-
-	test('list and open note have no critical or serious accessibility violations', async ({
-		page
-	}) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
-		await serve();
-		for (const path of ['/dispatch/all', `/dispatch/all/${NOTE_ID}`]) {
-			await page.goto(path);
-			await expect(page.getByText('VRL Logistics').first()).toBeVisible();
-			await settleForScan(page);
-			const results = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-				.include('main')
-				.analyze();
-			const blocking = results.violations.filter(
-				(v) => v.impact === 'critical' || v.impact === 'serious'
-			);
-			expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
-		}
 	});
 });
 

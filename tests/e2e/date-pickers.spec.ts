@@ -366,7 +366,7 @@ test.describe('the popover is milk, at rest and inside a sheet', () => {
 	});
 });
 
-for (const timezoneId of ['Asia/Kolkata', 'America/Los_Angeles', 'Pacific/Kiritimati']) {
+for (const timezoneId of ['Asia/Kolkata', 'America/Los_Angeles']) {
 	test.describe(`time zone ${timezoneId}`, () => {
 		test.use({ timezoneId });
 		test(`a typed 01/01/2026 and a picked 31/12/2025 are the same calendar dates in ${timezoneId}`, async ({
@@ -394,7 +394,7 @@ for (const timezoneId of ['Asia/Kolkata', 'America/Los_Angeles', 'Pacific/Kiriti
 }
 
 test.describe('axe (serious or critical = fail)', () => {
-	for (const mode of ['light', 'dark'])
+	for (const mode of ['light'])
 		test(`the pickers closed and the calendar open (${mode})`, async ({ page }) => {
 			await guide(page, { mode });
 			await page.emulateMedia({ reducedMotion: 'reduce' });

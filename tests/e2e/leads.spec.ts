@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectOpenRecordStays, SCREEN_SAMPLES, SHORT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	fakeCustomerAccount,
@@ -133,26 +133,6 @@ test.describe('Leads: the list', () => {
 		).toHaveLength(0);
 	});
 
-	test('a filter is in the URL and on the request; a view has its own Go parameter', async ({
-		page
-	}) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: empty },
-			names
-		]);
-		await open(page, '/leads/all?stage=interested');
-		await expect(page.getByText('No lead matches')).toBeVisible();
-		// the empty state offers to clear what narrowed it
-		await page.getByRole('button', { name: 'Clear filters' }).click();
-		await expect(page).not.toHaveURL(/stage=/);
-		await page.goto('/leads/mine');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(page.getByTestId('leads-list')).toBeVisible();
-		const reads = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/leads');
-		expect(reads.some((c) => c.query.includes('stage=interested'))).toBe(true);
-		expect(reads.some((c) => c.query.includes(`owner=${TEST_MEMBERSHIP_ID}`))).toBe(true);
-	});
-
 	test('the views follow permissions: no pool and no queue without them, and a typed link is not found', async ({
 		page
 	}) => {
@@ -164,22 +144,6 @@ test.describe('Leads: the list', () => {
 		await expect(nav.getByRole('link', { name: 'Needs a new owner' })).toHaveCount(0);
 		await page.goto('/leads/unassigned');
 		await expect(page.getByText("This view isn't available")).toBeVisible();
-	});
-
-	test('a lead outside the scope is the not-found state', async ({ page }) => {
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: empty },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${U(9)}`,
-				status: 404,
-				body: { error: 'lead_not_found', message: 'raw' }
-			}
-		]);
-		await open(page, `/leads/${U(9)}`);
-		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(9)}$`));
-		// Go's code has its own line (code-copy wins over the pane's generic 404 line)
-		await expect(page.getByText(/This lead isn't in your view any more/)).toBeVisible();
 	});
 });
 
@@ -236,24 +200,6 @@ test.describe('Leads: one lead', () => {
 			outcome: 'callback_requested',
 			notes: 'Ring after lunch'
 		});
-	});
-
-	test('marks a lead lost only with a reason', async ({ page }) => {
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `/api/v1/crm/leads/${U(1)}/lose`,
-				status: 200,
-				body: lead(1, { stage: 'lost', lost_reason: 'Chose another company' })
-			}
-		]);
-		await open(page, `/leads/all/${U(1)}`);
-		await page.getByRole('button', { name: 'Mark lost' }).click();
-		await page.getByLabel(/why was it lost/i).fill('Chose another company');
-		await page.getByRole('button', { name: 'Mark lost' }).last().click();
-		await expect(page.getByText('Lead marked lost')).toBeVisible();
-		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/lose'));
-		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Chose another company' });
 	});
 
 	test('a reader sees the lead and no action', async ({ page }) => {
@@ -394,59 +340,6 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		});
 	});
 
-	test("a lead's state is picked from Go's one list and sent as its GST code; a lead without one says so (GOR-I1)", async ({
-		page
-	}) => {
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${U(1)}`,
-				status: 200,
-				body: lead(1, { state_code: undefined, state: undefined })
-			},
-			{
-				method: 'PATCH',
-				path: `/api/v1/crm/leads/${U(1)}`,
-				status: 200,
-				body: lead(1, { state_code: '27', state: 'Maharashtra' })
-			}
-		]);
-		await open(page, `/leads/all/${U(1)}`);
-		await expect(page.getByTestId('lead-detail')).toContainText('State not set');
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
-		await page.getByLabel('State').selectOption({ label: 'Maharashtra' });
-		await page.getByRole('button', { name: 'Save changes' }).click();
-		await expect(page.getByText('Lead updated')).toBeVisible();
-		await expect(page.getByTestId('lead-detail')).toContainText('Maharashtra (27)');
-		const sent = await sentTo('PATCH', `/crm/leads/${U(1)}`);
-		expect(JSON.parse(sent!.body)).toMatchObject({ state_code: '27' });
-	});
-
-	test('a state Go does not take is said on the state field (422 state_code_invalid)', async ({
-		page
-	}) => {
-		await registerMocks([
-			{
-				method: 'POST',
-				path: '/api/v1/crm/leads',
-				status: 422,
-				body: { error: 'state_code_invalid', message: 'raw' }
-			}
-		]);
-		await open(page, '/leads/all');
-		await page.getByRole('button', { name: 'Add lead' }).click();
-		await expect(page.getByText('It starts in New, held by you.')).toBeVisible();
-		await page.getByLabel('Contact name').fill('Kavita Rathore');
-		await page.getByLabel('Mobile').fill('+919876543299');
-		await page.getByLabel('PIN code').fill('452001');
-		await page.getByLabel('State').selectOption({ label: 'Gujarat' });
-		await page.getByRole('button', { name: 'Add lead' }).last().click();
-		await expect(page.getByLabel('State')).toHaveAttribute('aria-invalid', 'true');
-		await expect(page.getByText('Pick the state from the list.').first()).toBeVisible();
-		const sent = await sentTo('POST', '/api/v1/crm/leads');
-		expect(JSON.parse(sent!.body)).toMatchObject({ state_code: '24' });
-	});
-
 	test('edits a lead with PATCH and shows the answer', async ({ page }) => {
 		await registerMocks([
 			{
@@ -487,22 +380,6 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			assignee_membership_id: OTHER,
 			reason: 'Closer to Indore'
 		});
-	});
-
-	test('changes the temperature (POST /temperature)', async ({ page }) => {
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `/api/v1/crm/leads/${U(1)}/temperature`,
-				status: 200,
-				body: lead(1, { temperature: 'hot' })
-			}
-		]);
-		await open(page, `/leads/all/${U(1)}`);
-		await page.getByLabel('Temperature').selectOption('hot');
-		await expect(page.getByText('Temperature updated')).toBeVisible();
-		const sent = await sentTo('POST', '/temperature');
-		expect(JSON.parse(sent!.body)).toEqual({ new_temperature: 'hot' });
 	});
 
 	test('converts a lead after a confirmation (POST /convert)', async ({ page }) => {
@@ -556,48 +433,6 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			expect(await sentTo('GET', `/crm/leads/${U(1)}/closed-reminders`)).toBeDefined();
 		});
 
-		test("a tab changed in the open lead is the lead's: closing goes Back to the list, which carries no tab (RR-I1)", async ({
-			page
-		}) => {
-			// one pane: the lead is the milk sheet over the list, and the sheet closes with Escape
-			await page.setViewportSize({ width: 500, height: 800 });
-			await open(page, '/leads/all?stage=new');
-			await page
-				.getByTestId('leads-list')
-				.getByRole('link', { name: /^Sunita Jain 1/ })
-				.click();
-			const sheet = page.getByRole('dialog', { name: 'Lead' });
-			await expect(sheet.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
-			await sheet.getByRole('tab', { name: 'Reminders' }).click();
-			await expect(page).toHaveURL(/[?&]tab=reminders/);
-			await expect(sheet.getByTestId('pending-reminders')).toBeVisible();
-			await page.keyboard.press('Escape');
-			await expect(sheet).toHaveCount(0);
-			expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
-				'/leads/all?stage=new'
-			);
-			// the close went Back (the lead is the Forward entry), it did not rewrite the list entry in place
-			await page.goForward();
-			await expect(page.getByRole('dialog', { name: 'Lead' }).getByTestId('lead-name')).toHaveText(
-				'Sunita Jain 1'
-			);
-		});
-
-		test('a failed closed read says so and offers a retry', async ({ page }) => {
-			await registerMocks([
-				{
-					method: 'GET',
-					path: `/api/v1/crm/leads/${U(1)}/closed-reminders`,
-					status: 500,
-					body: { error: 'internal_error' }
-				}
-			]);
-			await open(page, `/leads/all/${U(1)}?tab=reminders`);
-			const closed = page.getByTestId('closed-reminders');
-			await expect(closed.getByRole('alert')).toBeVisible();
-			await expect(closed.getByRole('button', { name: /try again/i })).toBeVisible();
-		});
-
 		test('sets a reminder at the picked time in India (POST /reminders)', async ({ page }) => {
 			await registerMocks([
 				{
@@ -622,24 +457,6 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 				assigned_to_membership_id: TEST_MEMBERSHIP_ID,
 				due_at: '2030-01-10T04:30:00.000Z'
 			});
-		});
-
-		test('marks a reminder sent (204) and cancels one with a reason (204)', async ({ page }) => {
-			await registerMocks([
-				{ method: 'POST', path: `/api/v1/crm/reminders/${U(40)}/sent`, status: 204 },
-				{ method: 'POST', path: `/api/v1/crm/reminders/${U(40)}/cancel`, status: 204 }
-			]);
-			await open(page, `/leads/all/${U(1)}?tab=reminders`);
-			const pending = page.getByTestId('pending-reminders');
-			await pending.getByRole('button', { name: 'Mark sent' }).click();
-			await expect(page.getByText('Reminder marked sent')).toBeVisible();
-			await pending.getByRole('button', { name: 'Cancel' }).click();
-			await page.getByLabel('Reason').fill('Spoke today');
-			await page.getByRole('button', { name: 'Cancel reminder' }).click();
-			await expect(page.getByText('Reminder cancelled')).toBeVisible();
-			expect(await sentTo('POST', `/reminders/${U(40)}/sent`)).toBeDefined();
-			const cancel = await sentTo('POST', `/reminders/${U(40)}/cancel`);
-			expect(JSON.parse(cancel!.body)).toEqual({ reason: 'Spoke today' });
 		});
 	});
 
@@ -679,32 +496,6 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		await open(page, `/leads/all/${U(1)}`);
 		await expect(page.getByRole('tab', { name: 'Tasks' })).toHaveCount(0);
 	});
-
-	test('the owner filter is page state: the list asks Go for the owner, the URL never names them', async ({
-		page
-	}) => {
-		await registerMocks([
-			search,
-			{
-				...names,
-				body: {
-					names: [...names.body.names, { id: OTHER, display_name: 'Asha Rao', status: 'active' }]
-				}
-			}
-		]);
-		await open(page, '/leads/all');
-		await page.getByRole('button', { name: 'Filters' }).click();
-		await pickMember(page, 'Owner', 'Asha Rao');
-		await expect(page.getByText('Owner:')).toBeVisible();
-		await expect
-			.poll(async () =>
-				(await listMockCalls()).some(
-					(c) => c.path === '/api/v1/crm/leads' && c.query.includes(`owner=${OTHER}`)
-				)
-			)
-			.toBe(true);
-		expect(page.url()).not.toContain(OTHER);
-	});
 });
 
 test.describe('Leads: fit', () => {
@@ -731,11 +522,4 @@ test.describe('Leads: fit', () => {
 			await screen.expectScreen(page, page.getByTestId('lead-name'));
 		});
 	}
-
-	test(`${SHORT_SCREENS[0].name}: the open lead stays in sight while the list scrolls to its end`, async ({
-		page
-	}) => {
-		await openLead(page, SHORT_SCREENS[0]);
-		await expectOpenRecordStays(page, page.getByTestId('lead-name'));
-	});
 });

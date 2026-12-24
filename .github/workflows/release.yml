@@ -5,9 +5,10 @@ name: Release
 #   - a push to main → leadkart-web:sha-<7>, :main; linux/amd64 only (the deploy and the live suite pull it)
 # Never `latest`: a deploy names its release (compose.prod.yml pulls ${WEB_RELEASE}).
 #
-# CI is not run again here: branch protection on main requires ci.yml's "CI pass" before a merge, and a version tag is
-# released only from a commit already on main (the first step refuses any other: tag protection is not branch
-# protection).
+# CI is not run again here, but nothing is published until ci.yml's full run of this very commit is green (the `ci`
+# job): a pull request runs only the affected tests, so its "CI pass" does not prove the whole suite. A version tag is
+# also released only from a commit already on main (the first image step refuses any other: tag protection is not
+# branch protection). A failed CI run that is re-run to green needs this workflow re-run too.
 #
 # What is scanned is what is published: the image is built for its platforms and pushed by digest only (no tag
 # names it yet), each platform's manifest is scanned by Trivy (a fixable CRITICAL or HIGH fails the job; SARIF of the
@@ -25,6 +26,14 @@ on:
       - 'v*.*.*'
     branches:
       - main
+    # The same list as ci.yml's push: a commit it runs no CI on publishes nothing (tags are never path-filtered).
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - '.editorconfig'
+      - '.gitignore'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
 
 # One release per ref at a time; a running one finishes (a signing cut short wastes the transparency-log entry).
 concurrency:
@@ -38,8 +47,33 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/leadkart-web
 
 jobs:
+  ci:
+    name: Wait for green CI on this commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      # A pull_request run is partial, so only a push or dispatch run counts. No run at all after 10 minutes (a commit
+      # that never was a push to main) refuses the release.
+      - name: CI is green on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for minute in $(seq 1 85); do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --json event,status,conclusion --jq 'map(select(.event != "pull_request"))') || runs=null
+            if jq -e 'any(.[]?; .conclusion == "success")' <<< "$runs" > /dev/null; then exit 0; fi
+            if jq -e 'length > 0 and all(.[]; .status == "completed")' <<< "$runs" > /dev/null; then break; fi
+            if [ "$minute" -ge 10 ] && [ "$runs" = '[]' ]; then break; fi
+            sleep 60
+          done
+          echo "::error::no green CI run of $GITHUB_SHA"
+          exit 1
+
   image:
     name: Build, scan, push, sign, SBOM
+    needs: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

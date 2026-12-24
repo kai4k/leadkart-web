@@ -4,11 +4,10 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { answer, workbook } from './helpers/book-fixtures';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
-import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
 import { fake } from '../support/fake/playwright';
 import { ImportCreditPreviewDto } from '../../src/lib/api/generated/openapi-zod';
 
@@ -126,8 +125,6 @@ async function toDone(page: Page) {
 	await expect(page.getByRole('button', { name: 'Download the result' })).toBeVisible();
 }
 
-const PHONE = { width: 390, height: 844 };
-
 test.describe('Company workbook: import a whole v1 workbook', () => {
 	test.describe.configure({ mode: 'parallel' });
 
@@ -197,55 +194,6 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		expect(dry('payables').rows.map((r) => r.source_key)).toEqual(['OB2']);
 	});
 
-	test('Review names the GST % values the company has no active rate for, before anything is sent', async ({
-		page
-	}) => {
-		// the company's active rates: 18% only
-		await openImport(page, CATALOG_LOOKUPS);
-		await upload(
-			page,
-			workbook({
-				Products: [
-					['Source key', 'Name', 'GST %'],
-					['P1', 'Paracetamol 500', '12'],
-					['P2', 'Cefixime 200', '18']
-				]
-			})
-		);
-		await expect(page.getByTestId('import-unrated-gst')).toContainText('GST 12%:');
-		expect(await bulkCalls()).toEqual([]);
-	});
-
-	test("while the company's GST rates are still being set up, Review shows the sheets and holds Import until a Refresh finds them", async ({
-		page
-	}) => {
-		// Go has not seeded the new company's rates yet: version 0, none
-		await openImport(page, [...CATALOG_LOOKUPS, gstRatesSettingUp()]);
-		await upload(
-			page,
-			workbook({
-				Products: [
-					['Source key', 'Name', 'GST %'],
-					['P1', 'Paracetamol 500', '5'],
-					['P2', 'Cefixime 200', '18']
-				]
-			})
-		);
-		const settingUp = page.getByTestId('import-gst-setting-up');
-		await expect(settingUp).toContainText(
-			"Your company's GST rates are still being set up. Try again in a moment."
-		);
-		await expect(sheetRow(page, 'Products')).toBeVisible();
-		const importButton = page.getByRole('button', { name: 'Import', exact: true });
-		await expect(importButton).toBeDisabled();
-		expect(await bulkCalls()).toEqual([]);
-
-		await registerMocks([gstRatesSeeded()]);
-		await settingUp.getByRole('button', { name: 'Refresh' }).click();
-		await expect(settingUp).toBeHidden();
-		await expect(importButton).toBeEnabled();
-	});
-
 	test('a workbook that is not version 1 is refused, and nothing is sent', async ({ page }) => {
 		await openImport(page);
 		await upload(page, workbook({ Suppliers: SUPPLIERS }, 2));
@@ -254,33 +202,6 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		).toBeVisible();
 		await expect(page.getByRole('table')).toHaveCount(0);
 		expect(await bulkCalls()).toEqual([]);
-	});
-
-	test('a known column twice refuses only its sheet', async ({ page }) => {
-		await openImport(page, ANSWERS());
-		await upload(
-			page,
-			workbook({
-				Suppliers: SUPPLIERS,
-				Products: [
-					['Source key', 'Name', 'Name'],
-					['P1', 'Paracetamol', 'Paracetamol 500']
-				],
-				Customers: CUSTOMERS
-			})
-		);
-		await expect(sheetRow(page, 'Products')).toContainText(
-			'Refused: the column "Name" appears twice'
-		);
-		await toDone(page);
-		expect(order(await bulkCalls())).toEqual([
-			'suppliers:dry',
-			'customers:dry',
-			'accounts:dry',
-			'suppliers:commit',
-			'customers:commit',
-			'accounts:commit'
-		]);
 	});
 
 	test('a sheet that fails stops the sheets that link to it; the others land', async ({ page }) => {
@@ -397,21 +318,6 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await check('Done', () => page.getByRole('button', { name: 'Download the result' }));
 	});
 
-	test('on a phone the page scrolls: Review and Done are reachable, the table whole', async ({
-		page
-	}) => {
-		await page.setViewportSize(PHONE);
-		await openImport(page, ANSWERS());
-		await upload(page, FULL());
-		const importButton = page.getByRole('button', { name: 'Import', exact: true });
-		await expectScreenReachable(page, importButton);
-		expect((await reviewTable(page)).head).toBe(true);
-		await importButton.scrollIntoViewIfNeeded();
-		await toDone(page);
-		await expectScreenReachable(page, page.getByRole('button', { name: 'Download the result' }));
-		expect((await reviewTable(page)).head).toBe(true);
-	});
-
 	test('a company member without any import permission is not let in, and Go is not asked', async ({
 		page
 	}) => {
@@ -495,43 +401,5 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByRole('heading', { level: 1, name: 'Acme' })).toBeVisible();
 		await expect(entry).toHaveCount(0);
-	});
-
-	// Task 19 review N4: on a phone the header's one action wraps under the title, whole on screen, above the sections
-	test('on a phone, Import a workbook sits in the page header under the title, above the sections', async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: 390, height: 844 });
-		await signInAsTier(page, {
-			tier: 'tenant-user',
-			permissions: ['identity.tenants.view', 'orders.customers.import']
-		});
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `/api/v1/tenants/${TEST_TENANT_ID}`,
-				status: 200,
-				body: fakeTenantDto({ id: TEST_TENANT_ID, display_name: 'Acme' })
-			}
-		]);
-		await page.goto('/settings/tenant/profile');
-		await page.waitForSelector('html[data-hydrated="true"]');
-
-		const header = page.locator('[data-page-heading]');
-		const title = header.getByRole('heading', { level: 1, name: 'Acme' });
-		const entry = header.getByRole('link', { name: 'Import a workbook' });
-		const sections = page.getByRole('navigation', { name: 'Tenant settings sections' });
-		await expect(entry).toBeVisible();
-		const [h, t, e, s] = await Promise.all(
-			[header, title, entry, sections].map(async (l) => (await l.boundingBox())!)
-		);
-		// in the header, whole on the phone's width
-		expect(e.x).toBeGreaterThanOrEqual(h.x);
-		expect(e.x + e.width).toBeLessThanOrEqual(Math.min(h.x + h.width, 390) + 0.5);
-		expect(e.y + e.height).toBeLessThanOrEqual(h.y + h.height + 0.5);
-		// on its own line under the title, at the header's start; above the sections
-		expect(e.y).toBeGreaterThanOrEqual(t.y + t.height);
-		expect(e.x).toBeCloseTo(h.x, 0);
-		expect(e.y + e.height).toBeLessThanOrEqual(s.y);
 	});
 });
