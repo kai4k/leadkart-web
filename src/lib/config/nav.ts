@@ -39,6 +39,8 @@ export type AppKey =
 	| 'supplyPilots'
 	| 'reports'
 	| 'team'
+	| 'teamHolidays'
+	| 'teamSettings'
 	| 'settings'
 	| 'companies'
 	| 'people';
@@ -327,6 +329,27 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.identityUsersImport),
 		hidden: true
+	},
+	// Go: any attendance permission or people.configure reads the calendar and the rules
+	teamHolidays: {
+		href: '/team/holidays',
+		label: 'Holidays',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(
+			P.peopleAttendanceRecord,
+			P.peopleAttendanceReadTeam,
+			P.peopleAttendanceReadAll,
+			P.peopleAttendanceManage,
+			P.peopleConfigure
+		)
+	},
+	teamSettings: {
+		href: '/team/settings',
+		label: 'Workday rules',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.peopleConfigure)
 	},
 	roles: {
 		href: '/settings/roles',
@@ -962,7 +985,7 @@ export const APPS: readonly App[] = [
 		key: 'team',
 		label: 'Team',
 		context: 'own',
-		routes: ['team', 'teamImport', 'roles', 'roleNew'],
+		routes: ['team', 'teamImport', 'roles', 'teamHolidays', 'teamSettings', 'roleNew'],
 		phonePriority: 50,
 		links: [
 			{

@@ -13,7 +13,8 @@ const PEOPLE_AREAS = [
 	'src/routes/(app)/settings/users',
 	'src/routes/(app)/operator/persons',
 	'src/routes/(app)/operator/scope/members',
-	'src/routes/(app)/operator/tenants'
+	'src/routes/(app)/operator/tenants',
+	'src/routes/(app)/team'
 ];
 
 /** The route directories (as `/a/[b]`) under an area that hold a page or a server file. */
@@ -297,7 +298,11 @@ describe('no person, member, staff or company id in a route', () => {
  * Team's filter of the members a file brought in: records, which may appear), and no component under them
  * writes a query string of its own. The open record is history state (`createPaneSelection`).
  */
-const PEOPLE_COMPONENTS = ['src/lib/features/users', 'src/lib/features/operator'];
+const PEOPLE_COMPONENTS = [
+	'src/lib/features/users',
+	'src/lib/features/operator',
+	'src/lib/features/workday'
+];
 const ALLOWED_URL_FILTERS = new Set([
 	'status',
 	'line',

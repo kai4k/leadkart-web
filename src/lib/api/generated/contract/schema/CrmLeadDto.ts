@@ -62,6 +62,19 @@ export const CrmLeadDto = /*#__PURE__*/ z
 		lost_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		lost_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		lost_reason: /*#__PURE__*/ z.string().optional(),
+		lost_reason_code: /*#__PURE__*/ z
+			.enum([
+				'price',
+				'competitor',
+				'no_requirement',
+				'not_reachable',
+				'wrong_contact',
+				'credit_terms',
+				'product_not_available',
+				'duplicate',
+				'other'
+			])
+			.optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		created_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		profile_updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),

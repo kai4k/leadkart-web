@@ -10,6 +10,8 @@ export const queryRoots = {
 	roles: ['roles'],
 	tenants: ['tenants'],
 	companySettings: ['company-settings'],
+	/** Workday rules, holidays and attendance. */
+	people: ['people'],
 	crmLeads: ['crm-leads'],
 	orders: ['orders'],
 	/** Receivables (what customers owe) and the cheque register: a clearance writes payments on orders. */
