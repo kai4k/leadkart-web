@@ -1880,11 +1880,11 @@ paths:
       tags: [audit]
       summary: Tenant-scoped audit-event feed (keyset-paginated)
       description: |
-        Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4).
+        Requires `identity.tenants.view_audit` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4). `identity.tenants.view` alone is 403: viewing a company does not grant its trail.
 
         Optional filters (ADR 0076 A3), combined with AND: `actor` is a membership id and keeps what that member of the company did ("everything X did in this company"), active or not, so a member who has left still has their trail; `from` (inclusive) and `to` (exclusive) are RFC 3339 times. An `actor` that is not a member of this company, or unknown, matches nothing (an empty page, the same answer for both). A value that does not parse is 400 `invalid_filter`. The platform-access rows (`platform.scope.read` / `.write`) are never part of this feed; they are read through `GET /platform/audit/access`.
       x-list-key: identity.activity
-      x-required-permissions: [identity.tenants.view]
+      x-required-permissions: [identity.tenants.view_audit]
       parameters:
         - $ref: '#/components/parameters/TenantId'
         - $ref: '#/components/parameters/Cursor'
@@ -8911,6 +8911,31 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InvoiceDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/orders/credit-notes/{creditNoteId}:
+    get:
+      tags: [orders]
+      summary: One credit note
+      description: |
+        A credit or cancellation note with the invoice it is against. The scope is that of the invoice's order: a
+        note outside the caller's lead scope, or that does not exist, is 404 `credit_note_not_found`. A malformed
+        id is 400 `invalid_credit_note_id`. Gate `orders.invoices.read`.
+      x-required-permissions: [orders.invoices.read]
+      parameters:
+        - { name: creditNoteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200':
+          description: The credit note
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreditNoteDetailDto' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
@@ -19949,6 +19974,19 @@ components:
         gst_rate_bps:    { type: integer, format: int32, enum: [0, 500, 1800, 4000], description: 'From the product master: a GST 2.0 slab (0, 5, 18 or 40%), the only rates the tax rule takes.' }
         hsn:             { type: string, example: '30049099', description: 'PUR-I26: the product''s HSN code from the product master, stamped when the line is priced. Every priced line carries one (a product without an HSN is 422 `missing_field`).' }
         rate_overridden: { type: boolean, description: 'A quotation line whose sale rate a permitted member typed (`unit_rate_paise`); its `discount_bps` is measured from it. Absent otherwise.' }
+        batches:
+          type: array
+          description: Invoice lines only; the batches the line ships, whose quantities add up to `quantity`. Absent elsewhere.
+          items:
+            type: object
+            required: [batch_id, batch_number, expiry_month, mrp_paise, quantity]
+            properties:
+              batch_id:        { type: string, format: uuid }
+              batch_number:    { type: string }
+              expiry_month:    { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+              manufactured_on: { type: string, format: date }
+              mrp_paise:       { type: integer, format: int64 }
+              quantity:        { type: integer, format: int64, minimum: 1 }
 
     QuotationLineRequest:
       type: object
@@ -21931,6 +21969,22 @@ components:
         lines:               { type: array, minItems: 1, items: { $ref: '#/components/schemas/CreditNoteLineDto' } }
         issued_at:           { type: string, format: date-time }
 
+    CreditNoteDetailDto:
+      allOf:
+        - { $ref: '#/components/schemas/CreditNoteDto' }
+        - type: object
+          required: [against]
+          properties:
+            against:
+              type: object
+              description: The document the note credits.
+              required: [kind, id, number, date]
+              properties:
+                kind:   { type: string, enum: [invoice] }
+                id:     { type: string, format: uuid }
+                number: { type: string }
+                date:   { type: string, format: date-time }
+
     CreditNoteLineDto:
       type: object
       required: [line, product_id, hsn_code, gst_rate_bps, taxable_value_paise, cgst_paise, sgst_paise, igst_paise]
@@ -21953,7 +22007,7 @@ components:
 
     InvoiceDto:
       type: object
-      required: [id, order_id, number_display, items, subtotal_paise, tax_paise, grand_total_paise, place_of_supply, company_state_code, cgst_paise, sgst_paise, igst_paise, round_off_paise, tax_lines, issued_at, issued_by_support, customer_lead_id, buyer]
+      required: [id, order_id, number_display, items, subtotal_paise, tax_paise, grand_total_paise, place_of_supply, company_state_code, cgst_paise, sgst_paise, igst_paise, round_off_paise, tax_lines, issued_at, issued_by_support, customer_lead_id, buyer, seller, payment_details, terms, due_on, terms_days, amount_in_words, credit_notes]
       properties:
         id:                { type: string, format: uuid }
         order_id:          { type: string, format: uuid }
@@ -21961,10 +22015,21 @@ components:
         buyer:
           type: object
           description: The customer as CRM had them when the invoice was issued; a later edit of the lead does not change it.
-          required: [name, gstin]
+          required: [name, contact_person, phone_e164, email, address_line1, address_line2, city, district, pincode, state_code, gstin, pan, drug_licence_numbers]
           properties:
             name:  { type: string }
             gstin: { type: string, description: 'empty for an unregistered buyer' }
+            contact_person: { type: string }
+            phone_e164: { type: string }
+            email: { type: string }
+            address_line1: { type: string }
+            address_line2: { type: string }
+            city: { type: string }
+            district: { type: string }
+            pincode: { type: string }
+            state_code: { type: string }
+            pan: { type: string }
+            drug_licence_numbers: { type: string }
         number_display:    { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/OrderLineItemDto' } }
         subtotal_paise:    { type: integer, format: int64 }
@@ -21992,6 +22057,76 @@ components:
           description: |
             True when LeadKart support issued the invoice inside the company's operator scope (an impersonation
             session); the person is never named to the company. False for an invoice a member issued.
+
+        seller:
+          type: object
+          description: The company as it printed itself when the invoice was issued.
+          required: [legal_name, display_name, street, city, district, pincode, state_code, gstin, pan, phone, email, website, logo_file_id, signature_file_id, signatory_name, signatory_title, licences]
+          properties:
+            legal_name: { type: string }
+            display_name: { type: string }
+            street: { type: string }
+            city: { type: string }
+            district: { type: string }
+            pincode: { type: string }
+            state_code: { type: string }
+            gstin: { type: string }
+            pan: { type: string }
+            phone: { type: string }
+            email: { type: string }
+            website: { type: string }
+            logo_file_id: { type: string }
+            signature_file_id: { type: string }
+            signatory_name: { type: string }
+            signatory_title: { type: string }
+            licences:
+              type: array
+              description: Drug licences valid on the invoice date.
+              items:
+                type: object
+                required: [forms, number, valid_to]
+                properties:
+                  forms:    { type: array, items: { type: string } }
+                  number:   { type: string }
+                  valid_to: { type: string, description: '`YYYY-MM-DD`, empty for a licence with no end' }
+        payment_details:
+          type: object
+          required: [bank, upi_id, show_upi_qr]
+          properties:
+            bank:
+              type: [object, 'null']
+              description: The account to pay into, in full (the invoice prints it).
+              required: [name, bank, branch, ifsc, account_number]
+              properties:
+                name: { type: string }
+                bank: { type: string }
+                branch: { type: string }
+                ifsc: { type: string }
+                account_number: { type: string }
+            upi_id:      { type: string }
+            show_upi_qr: { type: boolean }
+        terms:
+          type: object
+          required: [invoice_terms, declaration, jurisdiction]
+          properties:
+            invoice_terms: { type: string }
+            declaration: { type: string }
+            jurisdiction: { type: string }
+        due_on:          { type: string, format: date }
+        terms_days:      { type: integer, minimum: 0, maximum: 365 }
+        amount_in_words: { type: string, description: '`grand_total_paise` in words: "Rupees … Only"' }
+        credit_notes:
+          type: array
+          description: The invoice's credit notes, oldest first.
+          items:
+            type: object
+            required: [id, number, kind, total_paise, issued_at]
+            properties:
+              id:          { type: string, format: uuid }
+              number:      { type: string }
+              kind:        { type: string }
+              total_paise: { type: integer, format: int64 }
+              issued_at:   { type: string, format: date-time }
 
     InvoiceTaxLineDto:
       type: object

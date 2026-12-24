@@ -36,6 +36,7 @@ export const P = {
 
 	// Tenants (tenant-lifecycle names are platform-reserved: Go never implies them).
 	identityTenantsView: 'identity.tenants.view',
+	identityTenantsViewAudit: 'identity.tenants.view_audit',
 	identityTenantsUpdate: 'identity.tenants.update',
 	identityTenantsUpdateSettings: 'identity.tenants.update_settings',
 	identityTenantsSuspend: 'identity.tenants.suspend',

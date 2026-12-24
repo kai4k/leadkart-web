@@ -81,6 +81,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	tenantRules: Settings,
 	tenantDocuments: Settings,
 	tenantLicences: Settings,
+	tenantActivity: Activity,
 	tenantBankAccounts: Settings,
 	tenantGstRates: Settings,
 	tenantDrugSchedules: Settings,
