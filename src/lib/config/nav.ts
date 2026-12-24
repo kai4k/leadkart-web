@@ -485,6 +485,14 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
 	},
+	// Go: GET /inventory/stock-counts needs inventory.stock.read|manage|approve (never inside a company's scope).
+	stockCounts: {
+		href: '/inventory/counts',
+		label: 'Stock counts',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.inventoryStockRead, P.inventoryStockManage, P.inventoryStockApprove)
+	},
 	// Stock's Import inbox: the products and batches a workbook import held to fix (inventory.catalog.import; see
 	// Payments').
 	stockImportInbox: {
@@ -913,7 +921,7 @@ export const APPS: readonly App[] = [
 		key: 'stock',
 		label: 'Stock',
 		context: 'both',
-		routes: ['inventory', 'inventoryImport', 'stockImportInbox'],
+		routes: ['inventory', 'stockCounts', 'inventoryImport', 'stockImportInbox'],
 		phonePriority: 60,
 		create: [
 			{

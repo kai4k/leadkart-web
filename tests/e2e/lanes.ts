@@ -71,6 +71,7 @@ export const JOURNEY_SPECS = [
 	'record-search',
 	'scope-cross-tab',
 	'signin-captcha',
+	'stock-counts',
 	'stock-list',
 	'supply',
 	'targets',

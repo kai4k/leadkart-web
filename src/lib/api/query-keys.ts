@@ -27,6 +27,7 @@ export const queryRoots = {
 	inventory: ['inventory'],
 	/** Write-off and adjustment requests waiting on a second person (the Approvals app's Stock changes). */
 	stockChanges: ['stock-changes'],
+	stockCounts: ['stock-counts'],
 	permissionRequests: ['permission-requests'],
 	/** The operator's open impersonation sessions (the banner's reason and expiry of the held one). */
 	impersonation: ['impersonation'],
