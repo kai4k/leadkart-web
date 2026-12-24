@@ -25,7 +25,13 @@ vi.mock('$app/state', () => ({
 }));
 
 type Kind =
-	'calls' | 'reminders' | 'closedReminders' | 'reminderAssignments' | 'tasks' | 'assignments';
+	| 'calls'
+	| 'notes'
+	| 'reminders'
+	| 'closedReminders'
+	| 'reminderAssignments'
+	| 'tasks'
+	| 'assignments';
 const lists = vi.hoisted(() => ({
 	state: {} as Record<string, 'pending' | 'error' | 'empty' | 'ready'>,
 	active: {} as Record<string, () => boolean>,
@@ -63,6 +69,7 @@ vi.mock('#lib/features/users/index.ts', () => ({
 
 import LeadActivity from '#lib/features/leads/components/LeadActivity.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
+import { fakeLeadNote } from '../../support/fake/vitest.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -79,13 +86,13 @@ afterEach(() => {
 	target.remove();
 });
 
-function render(tab: string) {
+function render(tab: string, canManage = false) {
 	at.url = new URL(`http://localhost/leads/all/x?tab=${tab}`);
 	component = mount(LeadActivity, {
 		target,
 		props: {
 			leadId: 'x',
-			canManage: false,
+			canManage,
 			canLogCall: false,
 			canRemind: false,
 			onLogCall: () => {},
@@ -157,5 +164,42 @@ describe('the tasks tab', () => {
 		expect(target.querySelector('[data-testid="lead-tasks"]')?.textContent).toContain(
 			'In progress'
 		);
+	});
+});
+
+describe('the notes tab', () => {
+	const MEMBER = '00000000-0000-4000-8000-000000000007';
+	const IMPORTER = '00000000-0000-4000-8000-000000000009';
+	const buttons = () => [...target.querySelectorAll('button:not([role="tab"])')];
+
+	it('shows each note with its author, the workbook name winning over the importer', () => {
+		lists.state = { notes: 'ready' };
+		lists.items = {
+			notes: [
+				fakeLeadNote({ body: 'Wants a price list', created_by_membership_id: MEMBER }),
+				fakeLeadNote({
+					body: 'From the old sheet',
+					created_by_membership_id: IMPORTER,
+					by_name: 'Ravi'
+				})
+			]
+		};
+		render('notes');
+		const shown = target.querySelector('[data-testid="lead-notes"]')!.textContent;
+		expect(shown).toMatch(
+			new RegExp(`${MEMBER}.*Wants a price list.*Ravi.*From the old sheet`, 's')
+		);
+		expect(shown).not.toContain(IMPORTER);
+		expect(buttons()).toHaveLength(0);
+	});
+
+	it('offers only "Add note" to a manager: no edit, no delete', () => {
+		render('notes', true);
+		expect(buttons().map((b) => b.textContent?.trim())).toEqual(['Add note']);
+	});
+
+	it('is not read until it is open', () => {
+		render('activity');
+		expect(lists.active.notes()).toBe(false);
 	});
 });

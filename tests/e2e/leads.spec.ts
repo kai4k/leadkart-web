@@ -7,6 +7,7 @@ import {
 	fakeCustomerAccount,
 	fakeMemberHit,
 	fakeLead,
+	fakeLeadNote,
 	fakePage,
 	fakeReminder,
 	fakeWorkItem,
@@ -190,7 +191,7 @@ test.describe('Leads: one lead', () => {
 		await open(page, `/leads/all/${U(1)}`);
 		await page.getByRole('button', { name: 'Log call', exact: true }).last().click();
 		await page.getByLabel('Outcome').selectOption('callback_requested');
-		await page.getByLabel('Notes').fill('Ring after lunch');
+		await page.getByRole('textbox', { name: 'Notes' }).fill('Ring after lunch');
 		await page.getByRole('button', { name: 'Log call' }).last().click();
 		await expect(page.getByText('Call logged')).toBeVisible();
 		const sent = (await listMockCalls()).find(
@@ -200,6 +201,44 @@ test.describe('Leads: one lead', () => {
 			outcome: 'callback_requested',
 			notes: 'Ring after lunch'
 		});
+	});
+
+	test('reads the notes and adds one', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${U(1)}/notes`,
+				status: 200,
+				body: {
+					items: [
+						fakeLeadNote({
+							lead_id: U(1),
+							body: 'Wants a price list',
+							created_by_membership_id: TEST_MEMBERSHIP_ID
+						})
+					],
+					has_more: false
+				}
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/crm/leads/${U(1)}/notes`,
+				status: 201,
+				body: { id: U(81) }
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}?tab=notes`);
+		const notes = page.getByTestId('lead-notes');
+		await expect(notes).toContainText('Wants a price list');
+		await expect(notes).toContainText('Neha Verma');
+		await page.getByRole('button', { name: 'Add note', exact: true }).click();
+		await page.getByRole('textbox', { name: 'Note' }).fill('Sent the list');
+		await page.getByRole('dialog').getByRole('button', { name: 'Add note' }).click();
+		await expect(page.getByText('Note added')).toBeVisible();
+		const sent = (await listMockCalls()).find(
+			(c) => c.path.endsWith('/notes') && c.method === 'POST'
+		);
+		expect(JSON.parse(sent!.body)).toEqual({ body: 'Sent the list' });
 	});
 
 	test('a reader sees the lead and no action', async ({ page }) => {

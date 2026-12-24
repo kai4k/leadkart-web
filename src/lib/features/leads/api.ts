@@ -11,6 +11,7 @@ import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagi
 import { seg } from '#lib/utils/path-segment.ts';
 import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
 import {
+	addNoteResponseSchema,
 	assignLeadResponseSchema,
 	bulkChangeResponseSchema,
 	createLeadResponseSchema,
@@ -19,11 +20,13 @@ import {
 	crmLeadDtoSchema,
 	listCallLogsResponseSchema,
 	listLeadAssignmentsResponseSchema,
+	listLeadNotesResponseSchema,
 	listLeadReminderAssignmentsResponseSchema,
 	listLeadsResponseSchema,
 	listRemindersResponseSchema,
 	logCallResponseSchema,
 	reminderDtoSchema,
+	type AddNoteRequest,
 	type AssignLeadResult,
 	type BulkChangeResult,
 	type BulkRemindersRequest,
@@ -35,6 +38,7 @@ import {
 	type CreateReminderRequest,
 	type CrmLeadDto,
 	type LeadAssignment,
+	type LeadNote,
 	type LeadReminderAssignment,
 	type ListLeadsParams,
 	type ListRemindersResponse,
@@ -154,6 +158,27 @@ export async function listLeadCalls(
 
 export function logCall(leadId: string, req: LogCallRequest): Promise<{ call_id: string }> {
 	return api.postJson(`/v1/crm/leads/${seg(leadId)}/calls`, req, logCallResponseSchema);
+}
+
+// ── Notes ───────────────────────────────────────────────────────────
+
+/** One keyset page of a lead's notes, newest first, in the caller's lead scope. */
+export async function listLeadNotes(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<LeadNote>> {
+	return toPage(
+		await api.get(`/v1/crm/leads/${seg(leadId)}/notes`, listLeadNotesResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
+
+export function addNote(leadId: string, req: AddNoteRequest): Promise<{ id: string }> {
+	return api.postJson(`/v1/crm/leads/${seg(leadId)}/notes`, req, addNoteResponseSchema);
 }
 
 // ── Reminders ───────────────────────────────────────────────────────

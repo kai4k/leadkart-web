@@ -8,6 +8,7 @@
 import type { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import { z } from 'zod';
 import {
+	AddLeadNoteResponse,
 	AssignLeadRequest,
 	AssignLeadResponse,
 	BulkChangeResponse,
@@ -21,6 +22,8 @@ import {
 	GstStateCode,
 	type LeadAssignmentDto,
 	type LeadCallDto,
+	type LeadNoteDto,
+	ListLeadNotesResponse,
 	type LeadReminderAssignmentDto,
 	ListLeadAssignmentsResponse,
 	ListLeadCallsResponse,
@@ -229,6 +232,18 @@ export const logCallSchema = z.object({
 });
 export type LogCallRequest = z.output<typeof logCallSchema>;
 export const logCallResponseSchema = LogCallResponse;
+
+// ── Notes ───────────────────────────────────────────────────────────
+
+export type LeadNote = z.output<typeof LeadNoteDto>;
+export const listLeadNotesResponseSchema = ListLeadNotesResponse;
+
+/** `POST /crm/leads/{id}/notes`: Go trims the text and takes 1 to 2000 characters. A note is never edited or removed. */
+export const addNoteSchema = z.object({
+	body: z.string().trim().min(1, 'form.required').max(2000)
+});
+export type AddNoteRequest = z.output<typeof addNoteSchema>;
+export const addNoteResponseSchema = AddLeadNoteResponse;
 
 // ── Reminders ───────────────────────────────────────────────────────
 
