@@ -19,6 +19,9 @@ import {
 	challanPageSchema,
 	challanSchema,
 	createdSchema,
+	exportAskedSchema,
+	exportJobSchema,
+	type ExportJob,
 	debitNotePageSchema,
 	debitNoteSchema,
 	itc04Schema,
@@ -303,17 +306,15 @@ export const jobWorkBalances = async (signal?: AbortSignal): Promise<JobWorkBala
 	(await api.get('/v1/purchase/job-work-balances', balancesSchema, { signal })).items;
 export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<Itc04> =>
 	api.get('/v1/purchase/job-work-returns', itc04Schema, { query: { from, to }, signal });
-/** One table of the return as the CSV file Go makes: Go writes one table per file, so the table is always named. */
-export const itc04Csv = (
-	from: string,
-	to: string,
-	table: Itc04Table,
-	signal?: AbortSignal
-): Promise<DownloadedFile> =>
-	api.getFile('/v1/purchase/job-work-returns/export', 'text/csv', {
-		query: { from, to, table },
-		signal
+/** Asks Go to make one table of the return as a CSV file (one table per file, so the table is always named). */
+export const askItc04Export = (from: string, to: string, table: Itc04Table) =>
+	api.postJson('/v1/purchase/job-work-returns/export', undefined, exportAskedSchema, {
+		query: { from, to, table }
 	});
+export const getExport = (id: string, signal?: AbortSignal): Promise<ExportJob> =>
+	api.get(`/v1/exports/${seg(id)}`, exportJobSchema, { signal });
+export const getExportFile = (id: string, signal?: AbortSignal): Promise<DownloadedFile> =>
+	api.getFile(`/v1/exports/${seg(id)}/file`, 'text/csv', { signal });
 
 // ── Buying again ────────────────────────────────────────────────────
 

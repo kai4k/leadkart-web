@@ -1256,8 +1256,8 @@ describe('job work overview', () => {
 		world.data.balances = [];
 		const root = mountIn(JobWorkOverview);
 		expect(button(root, 'Show the return')!.disabled).toBe(true);
-		expect(button(root, 'Download table 4 (CSV)')!.disabled).toBe(true);
-		expect(button(root, 'Download table 5A (CSV)')!.disabled).toBe(true);
+		expect(button(root, 'Export table 4 (CSV)')!.disabled).toBe(true);
+		expect(button(root, 'Export table 5A (CSV)')!.disabled).toBe(true);
 	});
 
 	it('shows the ITC-04 tables once a period is chosen and the return asked for', () => {
@@ -1280,50 +1280,58 @@ describe('job work overview', () => {
 			);
 	});
 
-	it('keeps focus on a download button while its file is on the way', () => {
+	it('each table is asked for the period, and the accepted request is shown', () => {
 		world.data.balances = [];
+		world.data.export = { status: 'pending', format: 'csv', rows: 0 };
+		world.answers.askItc04 = { id: 'e1' };
 		const root = mountIn(JobWorkOverview);
 		const [start, end] = dateGroups(root);
 		enterDate(start!, '01042026');
 		enterDate(end!, '30062026');
-		vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
-		const table4 = button(root, 'Download table 4 (CSV)')!;
-		table4.focus();
-		table4.click();
+		button(root, 'Export table 5A (CSV)')!.click();
 		flushSync();
-		// a `disabled` button drops keyboard focus: the loading one only says it is unavailable
-		expect(table4.disabled).toBe(false);
-		expect(table4.getAttribute('aria-disabled')).toBe('true');
-		expect(document.activeElement).toBe(table4);
-		vi.unstubAllGlobals();
+		expect(world.sent).toContainEqual([
+			'askItc04',
+			{ from: '2026-04-01', to: '2026-06-30', table: '5A' }
+		]);
+		expect(root.querySelector('[data-testid="export-status"]')!.textContent).toContain(
+			'request was accepted'
+		);
 	});
 
-	it('each table downloads the period as a file of its own', async () => {
+	it('a made file downloads; a failed one says what to check', async () => {
 		world.data.balances = [];
+		world.data.export = { status: 'ready', format: 'csv', rows: 2, file_name: 'itc-04-4.csv' };
+		world.answers.askItc04 = { id: 'e1' };
 		const saved: string[] = [];
 		vi.stubGlobal(
 			'URL',
 			Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
 		);
-		const root = mountIn(JobWorkOverview);
-		const [start, end] = dateGroups(root);
-		enterDate(start!, '01042026');
-		enterDate(end!, '30062026');
 		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
 			this: HTMLAnchorElement
 		) {
 			saved.push(this.download);
 		});
-		button(root, 'Download table 4 (CSV)')!.click();
-		await until(() => expect(saved).toHaveLength(1));
-		button(root, 'Download table 5A (CSV)')!.click();
-		await until(() =>
-			expect(saved).toEqual([
-				'itc-04-table-4-2026-04-01-to-2026-06-30.csv',
-				'itc-04-table-5A-2026-04-01-to-2026-06-30.csv'
-			])
-		);
+		const root = mountIn(JobWorkOverview);
+		const [start, end] = dateGroups(root);
+		enterDate(start!, '01042026');
+		enterDate(end!, '30062026');
+		button(root, 'Export table 4 (CSV)')!.click();
+		flushSync();
+		button(root, 'Download file')!.click();
+		await until(() => expect(saved).toEqual(['itc-04.csv']));
 		click.mockRestore();
 		vi.unstubAllGlobals();
+
+		cleanup();
+		world.data.export = { status: 'failed', format: 'csv', rows: 0 };
+		const again = mountIn(JobWorkOverview);
+		const [from, to] = dateGroups(again);
+		enterDate(from!, '01042026');
+		enterDate(to!, '30062026');
+		button(again, 'Export table 4 (CSV)')!.click();
+		flushSync();
+		expect(again.textContent).toContain('GSTIN');
 	});
 });

@@ -41,7 +41,8 @@ describe('exportFile', () => {
 
 describe('the export and report codes', () => {
 	it.each([
-		'export_busy',
+		'export_pending_limit',
+		'export_expired',
 		'report_too_large',
 		'invalid_period',
 		'period_too_long',

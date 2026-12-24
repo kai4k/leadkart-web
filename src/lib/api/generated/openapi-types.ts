@@ -37338,7 +37338,8 @@ export interface paths {
 						| 'member_signed_in_elsewhere'
 						| 'account_security'
 						| 'marketplace_allowance'
-						| 'purchase_job_work_return_due';
+						| 'purchase_job_work_return_due'
+						| 'export';
 				};
 				header?: never;
 				path?: never;
@@ -48184,44 +48185,64 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
+		get?: never;
+		put?: never;
 		/**
-		 * Download one ITC-04 table as CSV
-		 * @description One table of the ITC-04 return of `from` to `to` (at most 366 days), one table per file, in the
-		 *     offline tool's columns: rupees with two decimals, dd-mm-yyyy dates, the state only for an
-		 *     unregistered job worker, every text cell neutralised against formula injection. Gates
-		 *     `purchase.jobwork.read` and `purchase.jobwork.export`. The caller's own company only
-		 *     (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation session
+		 * Ask for one ITC-04 table as CSV
+		 * @description Asks for one table of the ITC-04 return of `from` to `to` (at most 366 days) as a file built by
+		 *     a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`. One
+		 *     table per file, in the offline tool's columns: rupees with two decimals, dd-mm-yyyy dates, the
+		 *     state only for an unregistered job worker, every text cell neutralised against formula
+		 *     injection. Gates `purchase.jobwork.read` and `purchase.jobwork.export`. The caller's own company
+		 *     only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation session
 		 *     (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
-		 *     One export at a time per member, two per company, four per process. A client that reads
-		 *     nothing for 30 seconds is cut off. `HEAD` answers `405`.
+		 *     The same ask while it is pending answers the pending id.
 		 */
-		get: {
+		post: {
 			parameters: {
 				query: {
 					from: string;
 					to: string;
 					table: '4' | '5A';
 				};
-				header?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
 				path?: never;
 				cookie?: never;
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The file, sent as an attachment */
-				200: {
+				/** @description The export is queued */
+				202: {
 					headers: {
-						'Content-Disposition'?: string;
 						[name: string]: unknown;
 					};
 					content: {
-						'text/csv': string;
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
 					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
-				/** @description `export_too_large` (with `max_rows`), `period_too_large` or `missing_field` (the company's GSTIN) */
+				/** @description `period_too_large` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -48230,9 +48251,10 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `export_busy` (the member's, the company's or the process's export slots are taken, as `message` says; `Retry-After`) or the rate limit */
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
 				429: {
 					headers: {
+						'Retry-After'?: number;
 						[name: string]: unknown;
 					};
 					content: {
@@ -48242,8 +48264,6 @@ export interface paths {
 				500: components['responses']['InternalServerError'];
 			};
 		};
-		put?: never;
-		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -58279,7 +58299,8 @@ export interface components {
 				| 'member_signed_in_elsewhere'
 				| 'account_security'
 				| 'marketplace_allowance'
-				| 'purchase_job_work_return_due';
+				| 'purchase_job_work_return_due'
+				| 'export';
 			title: string;
 			body?: string;
 			/** @enum {string} */
@@ -58306,6 +58327,8 @@ export interface components {
 			 *     with GET /orders/opening-receivables/{openingReceivableId}. `opening_payable` (the due alert of an
 			 *     opening payable, category `purchase_bill_due`, preflight M4) carries its id: open it with GET /purchase/opening-payables/{openingPayableId}. A job-work challan (kind
 			 *     `job_work_challan`, category `purchase_job_work_return_due`) carries its id: GET /purchase/job-work-challans/{challanId}.
+			 *     `export` (a file you asked for is ready or failed, category `export`, ADR 0094) carries the export's id:
+			 *     GET /exports/{id}, then GET /exports/{id}/file.
 			 *     Absent for a notice with no page (a manual one, or a source this list does not know yet).
 			 */
 			target?: {
@@ -58335,7 +58358,8 @@ export interface components {
 					| 'opening_receivable'
 					| 'opening_payable'
 					| 'marketplace'
-					| 'job_work_challan';
+					| 'job_work_challan'
+					| 'export';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -59847,16 +59871,6 @@ export interface components {
 			};
 			content: {
 				'application/json': components['schemas']['RowCapProblem'];
-			};
-		};
-		/** @description `export_busy`: one export at a time per member, two per company, four per process; `message` says which is taken. Try again after `Retry-After`. */
-		ExportBusy: {
-			headers: {
-				'Retry-After'?: number;
-				[name: string]: unknown;
-			};
-			content: {
-				'application/json': components['schemas']['ErrorResponse'];
 			};
 		};
 		/** @description The write committed and the caller gets no body (ADR 0074): the caller may write the resource but not read it (the route's GET gate, which for orders and quotations includes the lead scope, ADR 0076), or the follow-up read failed after the commit (logged; the client refetches if it can). Never an error: a committed write is never answered with a non-2xx. The web reads the status once: 200/201 carries the body, 204 means refetch if the caller can. */

@@ -13,6 +13,8 @@ import { DEFAULT_UPSTREAM_TIMEOUT_MS } from '../../src/lib/api/timeouts';
 const FIRST_CHUNK_MS = DEFAULT_UPSTREAM_TIMEOUT_MS + 2000;
 const CHUNKS = ['table,challan_no\n', '4,JW-1\n', '4,JW-2\n'];
 
+const EXPORT_ID = '00000000-0000-4000-8000-00000000e4e4';
+
 async function askForTable4(page: Page) {
 	await signInAsTier(page, {
 		tier: 'tenant-admin',
@@ -39,13 +41,30 @@ async function askForTable4(page: Page) {
 		.locator('[data-segment="day"]')
 		.click();
 	await page.keyboard.type('30062026');
-	await page.getByRole('button', { name: 'Download table 4 (CSV)' }).click();
+	await page.getByRole('button', { name: 'Export table 4 (CSV)' }).click();
+	await page.getByRole('button', { name: 'Download file' }).click();
+}
+
+/** The ask, and the export the job has already made. */
+async function registerReadyExport() {
+	await registerMock({
+		method: 'POST',
+		path: '/api/v1/purchase/job-work-returns/export',
+		query: { table: '4' },
+		status: 202,
+		body: { id: EXPORT_ID }
+	});
+	await registerMock({
+		method: 'GET',
+		path: `/api/v1/exports/${EXPORT_ID}`,
+		status: 200,
+		body: { status: 'ready', format: 'csv', file_name: 'export.csv', rows: 2 }
+	});
 }
 
 const STREAMED = {
 	method: 'GET' as const,
-	path: '/api/v1/purchase/job-work-returns/export',
-	query: { table: '4' },
+	path: `/api/v1/exports/${EXPORT_ID}/file`,
 	status: 200,
 	headers: {
 		'content-type': 'text/csv',
@@ -59,6 +78,7 @@ const STREAMED = {
 test.describe('a streamed export', () => {
 	test(`whose body starts after ${FIRST_CHUNK_MS / 1000} s is saved whole`, async ({ page }) => {
 		test.slow();
+		await registerReadyExport();
 		await registerMock(STREAMED);
 		const download = page.waitForEvent('download', { timeout: 30_000 });
 		await askForTable4(page);
@@ -74,6 +94,7 @@ test.describe('a streamed export', () => {
 			browserName === 'webkit' && process.platform === 'win32',
 			'WebKit/Windows engine quirk'
 		);
+		await registerReadyExport();
 		await registerMock({
 			...STREAMED,
 			firstChunkDelayMs: 0,

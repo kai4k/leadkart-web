@@ -106,6 +106,12 @@ describe('the category table', () => {
 		expect(categoryEntry('purchase_job_work_return_due').group).toBe('stock');
 	});
 
+	it('opens the finished export on its own screen', () => {
+		expect(open('export', 'export', ID)).toBe(`/purchase/job-work/exports/${ID}`);
+		expect(open('export', 'export', '../../x')).toBe('/purchase/job-work');
+		expect(categoryEntry('export').group).toBe('work');
+	});
+
 	it('opens Account → Security for an email-change notice (no id: the member reads their own request there)', () => {
 		expect(open('email_change', 'account')).toBe('/settings/account/security');
 	});

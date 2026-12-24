@@ -148,6 +148,15 @@ export type Itc04 = z.output<typeof PurchaseItc04>;
 
 /** A create answers `{ id }` plus its document number and any warning (`past_sellable_cutoff`, `cash_over_limit`). */
 export const createdSchema = PurchaseCreatedResponse;
+/** An export Go makes in a job (ADR 0094): the ask answers its id, then its state is read until it settles. */
+export const exportAskedSchema = z.object({ id: z.string().uuid() });
+export const exportJobSchema = z.object({
+	status: z.enum(['pending', 'ready', 'failed']),
+	rows: z.number().int(),
+	file_name: z.string().optional(),
+	expires_at: z.string().optional()
+});
+export type ExportJob = z.output<typeof exportJobSchema>;
 export type Created = z.output<typeof PurchaseCreatedResponse>;
 
 /** The two tables of the ITC-04 return a CSV file holds one of: 4 (goods sent) and 5A (goods received back). */

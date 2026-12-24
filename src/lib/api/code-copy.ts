@@ -318,7 +318,10 @@ const CODES = [
 	'period_too_large',
 	// exports and reports (ADR 0092)
 	'export_too_large',
-	'export_busy',
+	'export_pending_limit',
+	'export_not_ready',
+	'export_expired',
+	'export_not_found',
 	'report_too_large',
 	'invalid_period',
 	'period_too_long',
