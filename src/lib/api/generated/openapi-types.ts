@@ -21020,11 +21020,14 @@ export interface paths {
 		 *     caller's own tasks; pass `?include_team=true` to count the caller's scope
 		 *     (requires `tasks.work_items.read_team` or `tasks.work_items.read_all`): the
 		 *     reporting subtree for a team caller, the whole company for an all-scope caller.
+		 *     `?mine=true` counts only the tasks assigned to the caller (what the list shows for
+		 *     `assignee=` the caller) and wins over `include_team`.
 		 */
 		get: {
 			parameters: {
 				query?: {
 					include_team?: boolean;
+					mine?: boolean;
 				};
 				header?: {
 					/**
@@ -25985,6 +25988,117 @@ export interface paths {
 					};
 					content: {
 						'application/json': components['schemas']['InvoiceDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/credit-notes/{creditNoteId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One credit note
+		 * @description A credit or cancellation note with the invoice it is against. The scope is that of the invoice's order: a
+		 *     note outside the caller's lead scope, or that does not exist, is 404 `credit_note_not_found`. A malformed
+		 *     id is 400 `invalid_credit_note_id`. Gate `orders.invoices.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					creditNoteId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The credit note */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CreditNoteDetailDto'];
 					};
 				};
 				400: components['responses']['BadRequest'];
@@ -55041,6 +55155,7 @@ export interface components {
 			overdue: number;
 			completed_today: number;
 			total_pending: number;
+			total_in_progress: number;
 		};
 		ListConsignmentNotesResponse: {
 			items: components['schemas']['ConsignmentNoteDto'][];
@@ -55221,6 +55336,19 @@ export interface components {
 			hsn?: string;
 			/** @description A quotation line whose sale rate a permitted member typed (`unit_rate_paise`); its `discount_bps` is measured from it. Absent otherwise. */
 			rate_overridden?: boolean;
+			/** @description Invoice lines only; the batches the line ships, whose quantities add up to `quantity`. Absent elsewhere. */
+			batches?: {
+				/** Format: uuid */
+				batch_id: string;
+				batch_number: string;
+				expiry_month: string;
+				/** Format: date */
+				manufactured_on?: string;
+				/** Format: int64 */
+				mrp_paise: number;
+				/** Format: int64 */
+				quantity: number;
+			}[];
 		};
 		/** @description One line a caller asks for. The MRP, GST rate, SKU, name and list rate come from the product master; a line that carries any other field (a sale price, an MRP, a GST rate, a SKU, a description) is refused 400 `invalid_body`, never trusted. */
 		QuotationLineRequest: {
@@ -57751,6 +57879,18 @@ export interface components {
 			/** Format: date-time */
 			issued_at: string;
 		};
+		CreditNoteDetailDto: components['schemas']['CreditNoteDto'] & {
+			/** @description The document the note credits. */
+			against: {
+				/** @enum {string} */
+				kind: 'invoice';
+				/** Format: uuid */
+				id: string;
+				number: string;
+				/** Format: date-time */
+				date: string;
+			};
+		};
 		CreditNoteLineDto: {
 			/** @description the invoice line credited (0-based position in `InvoiceDto.items`) */
 			line: number;
@@ -57788,6 +57928,17 @@ export interface components {
 				name: string;
 				/** @description empty for an unregistered buyer */
 				gstin: string;
+				contact_person: string;
+				phone_e164: string;
+				email: string;
+				address_line1: string;
+				address_line2: string;
+				city: string;
+				district: string;
+				pincode: string;
+				state_code: string;
+				pan: string;
+				drug_licence_numbers: string;
 			};
 			number_display: string;
 			items: components['schemas']['OrderLineItemDto'][];
@@ -57824,6 +57975,65 @@ export interface components {
 			 *     session); the person is never named to the company. False for an invoice a member issued.
 			 */
 			issued_by_support: boolean;
+			/** @description The company as it printed itself when the invoice was issued. */
+			seller: {
+				legal_name: string;
+				display_name: string;
+				street: string;
+				city: string;
+				district: string;
+				pincode: string;
+				state_code: string;
+				gstin: string;
+				pan: string;
+				phone: string;
+				email: string;
+				website: string;
+				logo_file_id: string;
+				signature_file_id: string;
+				signatory_name: string;
+				signatory_title: string;
+				/** @description Drug licences valid on the invoice date. */
+				licences: {
+					forms: string[];
+					number: string;
+					/** @description `YYYY-MM-DD`, empty for a licence with no end */
+					valid_to: string;
+				}[];
+			};
+			payment_details: {
+				/** @description The account to pay into, in full (the invoice prints it). */
+				bank: {
+					name: string;
+					bank: string;
+					branch: string;
+					ifsc: string;
+					account_number: string;
+				} | null;
+				upi_id: string;
+				show_upi_qr: boolean;
+			};
+			terms: {
+				invoice_terms: string;
+				declaration: string;
+				jurisdiction: string;
+			};
+			/** Format: date */
+			due_on: string;
+			terms_days: number;
+			/** @description `grand_total_paise` in words: "Rupees … Only" */
+			amount_in_words: string;
+			/** @description The invoice's credit notes, oldest first. */
+			credit_notes: {
+				/** Format: uuid */
+				id: string;
+				number: string;
+				kind: string;
+				/** Format: int64 */
+				total_paise: number;
+				/** Format: date-time */
+				issued_at: string;
+			}[];
 		};
 		InvoiceTaxLineDto: {
 			/** @example 30049099 */

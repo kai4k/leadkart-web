@@ -23,6 +23,8 @@ import {
 	otherMembers,
 	taskActions,
 	TASK_REFUSED,
+	taskCountBadges,
+	taskCountsParams,
 	taskListEmpty,
 	taskListParams,
 	taskRow
@@ -352,5 +354,20 @@ describe('the writes carry their command id', () => {
 		await run();
 		expect(call(f).url.pathname).toBe(`/api/v1/tasks/work-items/${U(3)}/${verb}`);
 		expect(call(f)).toMatchObject({ method: 'POST', command: 'cmd-2', body });
+	});
+});
+
+describe('the My and Team views', () => {
+	it('asks for the counts of the tasks the view lists', () => {
+		expect(taskCountsParams(true, true)).toEqual({ mine: true });
+		expect(taskCountsParams(true, false)).toEqual({ include_team: true });
+		expect(taskCountsParams(false, false)).toEqual({});
+	});
+
+	it('shows a count per open state, zeroes included', () => {
+		const counts = { total_pending: 3, total_in_progress: 0, overdue: 2 };
+		expect(
+			taskCountBadges({ ...counts, today: 0, upcoming: 0, completed_today: 0 }).map((b) => b.label)
+		).toEqual(['Pending 3', 'In progress 0', 'Overdue 2']);
 	});
 });

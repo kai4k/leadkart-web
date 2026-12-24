@@ -16,6 +16,7 @@ import type {
 	CreateTaskRequest,
 	ListTasksParams,
 	ReassignTaskRequest,
+	TaskCountsParams,
 	WorkItem
 } from './schemas';
 
@@ -26,7 +27,8 @@ const taskKeys = {
 	detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
 	of: (assignee: string) => [...taskKeys.all, 'of', assignee] as const,
 	summary: (assignee: string) => [...taskKeys.all, 'summary', assignee] as const,
-	assignments: (taskId: string) => [...taskKeys.all, 'assignments', taskId] as const
+	assignments: (taskId: string) => [...taskKeys.all, 'assignments', taskId] as const,
+	counts: () => [...taskKeys.all, 'counts'] as const
 };
 
 /** Every page of the open tasks held by `getAssignee()` (read reactively), loaded as the list scrolls. */
@@ -104,6 +106,16 @@ export function tasksList(
 	});
 }
 
+export function taskCountsQuery(getParams: () => TaskCountsParams) {
+	return createQuery(() => {
+		const params = getParams();
+		return {
+			queryKey: [...taskKeys.counts(), params],
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.taskCounts(params, signal)
+		};
+	});
+}
+
 export function taskQuery(getId: () => string) {
 	return createQuery(() => {
 		const id = getId();
@@ -134,6 +146,7 @@ const taskMoved = (id: string, task: WorkItem | null) => [
 	taskKeys.lists(),
 	[...taskKeys.all, 'of'],
 	[...taskKeys.all, 'summary'],
+	taskKeys.counts(),
 	taskKeys.assignments(id),
 	...(task && !task.lead_id ? [] : [queryRoots.crmLeads])
 ];
@@ -153,7 +166,7 @@ function taskMoveMutation<V extends MoveVars>(
 		writes: ({ id }, task) => [[taskKeys.detail(id), task]],
 		invalidate: ({ id }, task) => taskMoved(id, task),
 		// a refusal (409 work_item_terminal: someone else finished it) leaves the screen stale until it is read again
-		invalidateOnError: ({ id }) => [taskKeys.detail(id), taskKeys.lists()],
+		invalidateOnError: ({ id }) => [taskKeys.detail(id), taskKeys.lists(), taskKeys.counts()],
 		successToast,
 		inlineErrors
 	});
