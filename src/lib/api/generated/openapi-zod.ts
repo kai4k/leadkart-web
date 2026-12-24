@@ -360,6 +360,11 @@ import { InvoiceRowDto } from './contract/schema/InvoiceRowDto';
 import { ListInvoicesResponse } from './contract/schema/ListInvoicesResponse';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
+import { ReportColumn } from './contract/schema/ReportColumn';
+import { ReportRef } from './contract/schema/ReportRef';
+import { Report } from './contract/schema/Report';
+import { RowCapProblem } from './contract/schema/RowCapProblem';
+import { FileCreated } from './contract/schema/FileCreated';
 import { CreditNoteDetailDto } from './contract/schema/CreditNoteDetailDto';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
@@ -601,7 +606,6 @@ import { InboxRow } from './contract/schema/InboxRow';
 import { InboxRowEditRequest } from './contract/schema/InboxRowEditRequest';
 import { DismissInboxRowRequest } from './contract/schema/DismissInboxRowRequest';
 import { postApiv1files_Body } from './contract/schema/postApiv1files_Body';
-import { FileCreated } from './contract/schema/FileCreated';
 import { FileDto } from './contract/schema/FileDto';
 import { postApiv1documentsKindIdSourceIdshareLinks_Body } from './contract/schema/postApiv1documentsKindIdSourceIdshareLinks_Body';
 import { CreatedShareLinkDto } from './contract/schema/CreatedShareLinkDto';
@@ -610,10 +614,6 @@ import { ShareLinkDto } from './contract/schema/ShareLinkDto';
 import { ShareLinkListDto } from './contract/schema/ShareLinkListDto';
 import { ExportFormat } from './contract/schema/ExportFormat';
 import { Gstr1Section } from './contract/schema/Gstr1Section';
-import { ReportRef } from './contract/schema/ReportRef';
-import { ReportColumn } from './contract/schema/ReportColumn';
-import { Report } from './contract/schema/Report';
-import { RowCapProblem } from './contract/schema/RowCapProblem';
 import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceRequiredProblem';
 import { MfaChallengeProblem } from './contract/schema/MfaChallengeProblem';
 import { ImportChunkRefusedProblem } from './contract/schema/ImportChunkRefusedProblem';
@@ -974,6 +974,11 @@ export {
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
+	ReportColumn,
+	ReportRef,
+	Report,
+	RowCapProblem,
+	FileCreated,
 	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
@@ -1215,7 +1220,6 @@ export {
 	InboxRowEditRequest,
 	DismissInboxRowRequest,
 	postApiv1files_Body,
-	FileCreated,
 	FileDto,
 	postApiv1documentsKindIdSourceIdshareLinks_Body,
 	CreatedShareLinkDto,
@@ -1224,10 +1228,6 @@ export {
 	ShareLinkListDto,
 	ExportFormat,
 	Gstr1Section,
-	ReportRef,
-	ReportColumn,
-	Report,
-	RowCapProblem,
 	CompanyChoiceRequiredProblem,
 	MfaChallengeProblem,
 	ImportChunkRefusedProblem,
@@ -1589,6 +1589,11 @@ export const schemas = {
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
+	ReportColumn,
+	ReportRef,
+	Report,
+	RowCapProblem,
+	FileCreated,
 	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
@@ -1830,7 +1835,6 @@ export const schemas = {
 	InboxRowEditRequest,
 	DismissInboxRowRequest,
 	postApiv1files_Body,
-	FileCreated,
 	FileDto,
 	postApiv1documentsKindIdSourceIdshareLinks_Body,
 	CreatedShareLinkDto,
@@ -1839,10 +1843,6 @@ export const schemas = {
 	ShareLinkListDto,
 	ExportFormat,
 	Gstr1Section,
-	ReportRef,
-	ReportColumn,
-	Report,
-	RowCapProblem,
 	CompanyChoiceRequiredProblem,
 	MfaChallengeProblem,
 	ImportChunkRefusedProblem,
@@ -7693,6 +7693,226 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/crm/leads/export',
+		alias: 'postApiv1crmleadsexport',
+		description: `Asks for every row the list &#x60;GET /crm/leads&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors, and follows
+the caller&#x27;s lead scope (ADR 0075). &#x60;sort&#x60; is taken too, default &#x60;created:desc&#x60;. Columns: name,
+mobile, city, district, state, pincode, business type, medicine system, stage, temperature, owner,
+assigned on, GSTIN, drug licence numbers, source, created on, converted on, lost reason. An Indian
+mobile is written as its ten digits. Gates &#x60;crm.leads.read&#x60; and &#x60;crm.leads.export&#x60;. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'stage',
+				type: 'Query',
+				schema: z
+					.array(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']))
+					.optional()
+			},
+			{
+				name: 'temperature',
+				type: 'Query',
+				schema: z.array(z.enum(['hot', 'warm', 'cold', 'dead'])).optional()
+			},
+			{
+				name: 'source',
+				type: 'Query',
+				schema: z.array(z.enum(['purchased', 'manual', 'imported'])).optional()
+			},
+			{
+				name: 'city',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'district',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'state',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'pincode',
+				type: 'Query',
+				schema: z.array(z.string().regex(/^[1-9][0-9]{5}$/)).optional()
+			},
+			{
+				name: 'business_type',
+				type: 'Query',
+				schema: z.array(z.enum(['PCD', 'ThirdParty'])).optional()
+			},
+			{
+				name: 'medicine_system',
+				type: 'Query',
+				schema: z.array(z.enum(['Allopathic', 'Ayurvedic'])).optional()
+			},
+			{
+				name: 'product_range',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'dosage_form',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'name',
+				type: 'Query',
+				schema: z.string().min(1).max(200).optional()
+			},
+			{
+				name: 'phone',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'gstin',
+				type: 'Query',
+				schema: z.string().min(15).max(15).optional()
+			},
+			{
+				name: 'created_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'created_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'converted_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'converted_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'last_contacted_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'last_contacted_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'not_contacted_since',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'follow_up',
+				type: 'Query',
+				schema: z.enum(['overdue', 'today', 'week', 'none']).optional()
+			},
+			{
+				name: 'has_phone',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'has_gst',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'has_drug_licence',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'assignee_status',
+				type: 'Query',
+				schema: z.literal('left').optional()
+			},
+			{
+				name: 'handover',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.enum(['phone', 'pincode', 'address', 'state_code', 'owner']).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/crm/leads/handover-summary',
 		alias: 'getApiv1crmleadshandoverSummary',
@@ -8454,6 +8674,121 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/reminders/export',
+		alias: 'postApiv1crmremindersexport',
+		description: `Asks for every row &#x60;GET /crm/reminders&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: lead, mobile, city, type, due date, due time, assigned to, notes. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors; &#x60;sort&#x60; is taken too. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'due',
+				type: 'Query',
+				schema: z.enum(['overdue', 'today', 'upcoming']).optional()
+			},
+			{
+				name: 'due_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'due_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'type',
+				type: 'Query',
+				schema: z.array(z.enum(['callback', 'mature_lead', 'manual', 'first_call'])).optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'phone',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'name',
+				type: 'Query',
+				schema: z.string().min(1).max(200).optional()
+			},
+			{
+				name: 'responsible',
+				type: 'Query',
+				schema: z.literal('me').optional()
+			},
+			{
+				name: 'lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -12619,6 +12954,113 @@ key is landed.
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/inventory/batches/export',
+		alias: 'postApiv1inventorybatchesexport',
+		description: `Asks for every batch &#x60;GET /inventory/batches&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Columns: medicine, batch number, manufactured, expiry, last sellable day, manufacturer, licence, on
+hand, reserved, not for sale, available, unsellable, MRP, purchase price, value at MRP, value at
+cost, received. Purchase price and value at cost are blank without &#x60;purchase.bills.read&#x60;.
+Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s
+own company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'product_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['sellable', 'quarantined', 'expired', 'all']).optional()
+			},
+			{
+				name: 'has_stock',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'expiring_within_days',
+				type: 'Query',
+				schema: z.number().int().gte(0).lte(36500).optional()
+			},
+			{
+				name: 'expiry_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'expiry_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'maker',
+				type: 'Query',
+				schema: z.string().min(1).max(100).optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(1).max(100).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/inventory/movements',
 		alias: 'getApiv1inventorymovements',
@@ -14171,6 +14613,160 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/products/export',
+		alias: 'postApiv1inventoryproductsexport',
+		description: `Asks for every medicine &#x60;GET /inventory/products&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Columns: name, SKU, category, HSN, GST rate, pack, dosage form, schedule, sale rate, on hand,
+reorder level, status. &#x60;sort&#x3D;stock_value:desc&#x60; also needs &#x60;purchase.bills.read&#x60;.
+Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s
+own company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['active', 'inactive', 'all']).optional().default('active')
+			},
+			{
+				name: 'dosage_form',
+				type: 'Query',
+				schema: z.array(z.string().max(50)).max(25).optional()
+			},
+			{
+				name: 'manufacturer',
+				type: 'Query',
+				schema: z.array(z.string().max(200)).max(25).optional()
+			},
+			{
+				name: 'search',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'category',
+				type: 'Query',
+				schema: z.array(z.string().max(64)).max(25).optional()
+			},
+			{
+				name: 'low_stock',
+				type: 'Query',
+				schema: z.enum(['true', 'false']).optional()
+			},
+			{
+				name: 'quarantined',
+				type: 'Query',
+				schema: z.enum(['true', 'false']).optional()
+			},
+			{
+				name: 'expiring_within_days',
+				type: 'Query',
+				schema: z.number().int().gte(0).lte(36500).optional()
+			},
+			{
+				name: 'schedule',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'gst_rate',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'hsn',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^[0-9]{1,8}$/)
+					.optional()
+			},
+			{
+				name: 'out_of_stock',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'own_brand',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z
+					.enum([
+						'dosage_form',
+						'pack_size',
+						'hsn_code',
+						'gst_rate',
+						'drug_schedule',
+						'batch.batch_number',
+						'batch.expiry_date',
+						'batch.mrp',
+						'batch.purchase_price',
+						'batch.manufacturer_name',
+						'batch.manufacturing_licence_number',
+						'batch.opening_stock'
+					])
+					.optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -18202,6 +18798,130 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/cheques/export',
+		alias: 'postApiv1orderschequesexport',
+		description: `Asks for every row &#x60;GET /orders/cheques&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, customer, bank, drawer, amount, cheque date, received on, status, deposited on, cleared on, bounced on. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors; &#x60;sort&#x60; is taken too. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'view',
+				type: 'Query',
+				schema: z
+					.enum([
+						'to_deposit',
+						'post_dated',
+						'stale',
+						'in_clearing',
+						'bounced',
+						'cleared',
+						'returned',
+						'settled'
+					])
+					.optional()
+			},
+			{
+				name: 'cheque_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'cheque_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'amount_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'amount_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'bank',
+				type: 'Query',
+				schema: z.string().min(1).max(100).optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^[0-9]{1,6}$/)
+					.optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/credit-applications',
 		alias: 'postApiv1orderscreditApplications',
 		description: `Apply credit plan 2 T13. Sets a source&#x27;s credit against invoices and opening bills of the same customer
@@ -19115,6 +19835,112 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/customer-accounts/export',
+		alias: 'postApiv1orderscustomerAccountsexport',
+		description: `Asks for every row the list &#x60;GET /orders/customer-accounts&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors, and follows
+the caller&#x27;s orders lead scope (ADR 0075). &#x60;sort&#x60; is taken too: &#x60;oldest_due:asc&#x60; (default) or &#x60;outstanding:desc&#x60;. Columns: customer, credit limit, terms in days, on hold, outstanding, overdue, credit to apply.
+Gates &#x60;orders.payments.read&#x60; and &#x60;orders.payments.export&#x60;. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation session
+(&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'hold',
+				type: 'Query',
+				schema: z.enum(['auto', 'on', 'off']).optional()
+			},
+			{
+				name: 'over_limit',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'has_overdue',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'phone',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'gstin',
+				type: 'Query',
+				schema: z.string().min(15).max(15).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/customers/:customerLeadId/credits',
 		alias: 'getApiv1orderscustomersCustomerLeadIdcredits',
@@ -19866,6 +20692,96 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/deposit-slips/export',
+		alias: 'postApiv1ordersdepositSlipsexport',
+		description: `Asks for every row &#x60;GET /orders/deposit-slips&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, made on, bank account, status, deposit on, cheques, total. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors; &#x60;sort&#x60; is taken too. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'bank_account',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'state',
+				type: 'Query',
+				schema: z.array(z.enum(['draft', 'deposited'])).optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().max(20).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/imports/:importId/credit-application-proposals',
 		alias: 'getApiv1ordersimportsImportIdcreditApplicationProposals',
@@ -20479,6 +21395,102 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/invoices/export',
+		alias: 'postApiv1ordersinvoicesexport',
+		description: `Asks for every row &#x60;GET /orders/invoices&#x60; would show for these filters and this caller&#x27;s lead scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, invoice date, customer, customer GSTIN, place of
+supply, taxable value, CGST, SGST, IGST, round off, total, due on, outstanding, status. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().min(1).max(20).optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'issued_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'issued_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['open', 'overdue', 'paid', 'cancelled']).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -22729,6 +23741,154 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/orders/export',
+		alias: 'postApiv1ordersordersexport',
+		description: `Asks for every row the list &#x60;GET /orders/orders&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors, and follows
+the caller&#x27;s orders lead scope (ADR 0075). &#x60;sort&#x60; is taken too: &#x60;placed:desc&#x60; (default), &#x60;placed:asc&#x60;, &#x60;amount:desc&#x60; or &#x60;amount:asc&#x60;. Columns: order number, date placed, customer, status, items, total.
+Gates &#x60;orders.orders.read&#x60; and &#x60;orders.orders.export&#x60;. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation session
+(&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z
+					.array(
+						z.enum([
+							'quotation_draft',
+							'quotation_approved',
+							'token_paid',
+							'confirmed',
+							'packed',
+							'invoiced',
+							'dispatching',
+							'dispatched',
+							'delivered',
+							'complete',
+							'cancelled'
+						])
+					)
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'amount_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'amount_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'invoiced',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'dispatched',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'placed_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'placed_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'stock',
+				type: 'Query',
+				schema: z.literal('short').optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/quotations',
 		alias: 'postApiv1ordersquotations',
 		description: `&#x60;customer_lead_id&#x60; and every &#x60;items[].product_id&#x60; must be UUIDs (any RFC 4122
@@ -23488,6 +24648,129 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/quotations/export',
+		alias: 'postApiv1ordersquotationsexport',
+		description: `Asks for every row &#x60;GET /orders/quotations&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, made on, customer, status, revision, items, subtotal, tax, total. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors; &#x60;sort&#x60; is taken too. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z
+					.array(z.enum(['draft', 'approved', 'rejected']))
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).max(25).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'amount_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'amount_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'needs_approval',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
+				name: 'placed_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'placed_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -24414,6 +25697,112 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/receipts/export',
+		alias: 'postApiv1ordersreceiptsexport',
+		description: `Asks for every row &#x60;GET /orders/receipts&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, received on, customer, method, reference, amount, on account, refunded, order number, status. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors; &#x60;sort&#x60; is taken too. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z
+					.array(z.enum(['cancelled', 'pending', 'held', 'applied', 'unapplied', 'partly_applied']))
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'method',
+				type: 'Query',
+				schema: z
+					.array(z.enum(['upi', 'neft', 'rtgs', 'imps', 'cash', 'card_offline', 'order_transfer']))
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'received_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'received_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'order_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/receivables',
 		alias: 'getApiv1ordersreceivables',
@@ -24665,6 +26054,705 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/receivables/export',
+		alias: 'postApiv1ordersreceivablesexport',
+		description: `Asks for every row the list &#x60;GET /orders/receivables&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors, and follows
+the caller&#x27;s orders lead scope (ADR 0075). &#x60;sort&#x60; is taken too: &#x60;due:asc&#x60; (default), &#x60;outstanding:desc&#x60;, &#x60;outstanding:asc&#x60; or &#x60;issued:desc&#x60;. Columns: invoice number, invoice date, customer, due date, days overdue, total, received, outstanding, last reminder.
+Gates &#x60;orders.payments.read&#x60; and &#x60;orders.payments.export&#x60;. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation session
+(&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'issued_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'issued_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'outstanding_min',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'outstanding_max',
+				type: 'Query',
+				schema: z.number().int().gte(0).optional()
+			},
+			{
+				name: 'cheque_in_hand',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'number',
+				type: 'Query',
+				schema: z.string().min(1).max(20).optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['not_due', 'due_soon', 'due_today', 'overdue']).optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.literal('bill_number').optional()
+			},
+			{
+				name: 'bucket',
+				type: 'Query',
+				schema: z.enum(['not_due', '1-30', '31-60', '61-90', '90+']).optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/reports/gstr-1-returns',
+		alias: 'getApiv1ordersreportsgstr1Returns',
+		description: `The company&#x27;s outward return for a calendar month or quarter, under the offline tool&#x27;s column names;
+money in paise, rates in basis points. Company wide: no lead scope. The GSTIN is the one the period&#x27;s
+invoices were issued under. The caller&#x27;s own company only (&#x60;403 tenant_scope_not_supported&#x60; inside an
+operator scope).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'section',
+				type: 'Query',
+				schema: z
+					.enum([
+						'summary',
+						'b2b',
+						'b2cl',
+						'b2cs',
+						'cdnr',
+						'cdnur',
+						'nil',
+						'hsn-b2b',
+						'hsn-b2c',
+						'docs'
+					])
+					.optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60; or &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;gstin_mismatch&#x60; (the period&#x27;s invoices name more than one GSTIN) or &#x60;company_not_gst_registered&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;), &#x60;period_too_long&#x60; or &#x60;invalid_return_period&#x60;.`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/reports/gstr-1-returns/export',
+		alias: 'postApiv1ordersreportsgstr1Returnsexport',
+		description: `The return as a file built by a job (ADR 0094). &#x60;json&#x60; is the portal file (gstin, fp, sections; money in
+rupees with two decimals). &#x60;csv&#x60; is one section as the offline tool&#x27;s import template (&#x60;section&#x60; required,
+not &#x60;summary&#x60;; the nil section is the &#x60;exemp&#x60; sheet). &#x60;xlsx&#x60; has one sheet per section under the screen&#x27;s
+columns. Never an impersonation session. Every call leaves one &#x60;api.export&#x60; audit row.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['json', 'csv', 'xlsx'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'section',
+				type: 'Query',
+				schema: z
+					.enum([
+						'summary',
+						'b2b',
+						'b2cl',
+						'b2cs',
+						'cdnr',
+						'cdnur',
+						'nil',
+						'hsn-b2b',
+						'hsn-b2c',
+						'docs'
+					])
+					.optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60; or &#x60;invalid_format&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;gstin_mismatch&#x60; or &#x60;company_not_gst_registered&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_return_period&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/reports/gstr-3b-returns',
+		alias: 'getApiv1ordersreportsgstr3bReturns',
+		description: `Tables 3.1 and 3.2 from the same rows as GSTR-1, net of the period&#x27;s credit notes; money in paise. 3.1 rows
+(b), (d) and (e) are zero: sales record no zero-rated, reverse-charge or non-GST supply. 3.2 lists
+unregistered persons only. Company wide: no lead scope. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'section',
+				type: 'Query',
+				schema: z.enum(['3.1', '3.2']).optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60; or &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;gstin_mismatch&#x60; or &#x60;company_not_gst_registered&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;), &#x60;period_too_long&#x60; or &#x60;invalid_return_period&#x60;.`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/reports/gstr-3b-returns/export',
+		alias: 'postApiv1ordersreportsgstr3bReturnsexport',
+		description: `The tables as a file built by a job (ADR 0094). &#x60;csv&#x60; is one table (&#x60;section&#x60; required); &#x60;xlsx&#x60; holds both.
+Never an impersonation session. Every call leaves one &#x60;api.export&#x60; audit row.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'section',
+				type: 'Query',
+				schema: z.enum(['3.1', '3.2']).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60; or &#x60;invalid_format&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;gstin_mismatch&#x60; or &#x60;company_not_gst_registered&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_return_period&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/reports/sales-registers',
+		alias: 'getApiv1ordersreportssalesRegisters',
+		description: `Every invoice and credit note issued in the period, oldest first, credit notes negative, narrowed to the
+caller&#x27;s lead scope. The day book is a one-day period. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'customer_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'seller_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['invoice', 'credit_note']).optional()
+			},
+			{
+				name: 'place_of_supply',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'registered',
+				type: 'Query',
+				schema: z.boolean().optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60; or &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/reports/sales-registers/export',
+		alias: 'postApiv1ordersreportssalesRegistersexport',
+		description: `The report&#x27;s rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report&#x27;s
+query and &#x60;format&#x60;. Never an impersonation session. Every call leaves one &#x60;api.export&#x60; audit row.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'customer_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'seller_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['invoice', 'credit_note']).optional()
+			},
+			{
+				name: 'place_of_supply',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'registered',
+				type: 'Query',
+				schema: z.boolean().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60; or &#x60;invalid_format&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -30813,6 +32901,96 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/purchase/bills/export',
+		alias: 'postApiv1purchasebillsexport',
+		description: `Asks for every row &#x60;GET /purchase/bills&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, invoice number, supplier, bill date, due on, review, status, total, outstanding. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['live', 'cancelled']).optional()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'bill_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'bill_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/purchase/credit-applications',
 		alias: 'postApiv1purchasecreditApplications',
 		description: `Sets a source&#x27;s credit against bills and opening payables of the same supplier (&#x60;party_id&#x60;), in one
@@ -31556,6 +33734,81 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/purchase/debit-notes/export',
+		alias: 'postApiv1purchasedebitNotesexport',
+		description: `Asks for every row &#x60;GET /purchase/debit-notes&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, date, supplier, reason, supplier credit ref, status, amount. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/purchase/goods-receipts',
 		alias: 'postApiv1purchasegoodsReceipts',
 		description: `A saga (design X4E §3). Inventory first judges the medicine lines (a bad MRP, expiry or maker, an
@@ -32098,6 +34351,101 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/goods-receipts/export',
+		alias: 'postApiv1purchasegoodsReceiptsexport',
+		description: `Asks for every row &#x60;GET /purchase/goods-receipts&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, received on, supplier, supplier ref, billing, status. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['pending', 'received', 'failed', 'cancelling', 'cancelled']).optional()
+			},
+			{
+				name: 'to_bill',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -32724,6 +35072,91 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/job-work-challans/export',
+		alias: 'postApiv1purchasejobWorkChallansexport',
+		description: `Asks for every row &#x60;GET /purchase/job-work-challans&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, challan date, job worker, state, value. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'return_due',
+				type: 'Query',
+				schema: z.enum(['soon', 'overdue']).optional()
+			},
+			{
+				name: 'open',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'job_worker_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -33553,6 +35986,76 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/materials/export',
+		alias: 'postApiv1purchasematerialsexport',
+		description: `Asks for every row &#x60;GET /purchase/materials&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: name, unit, hsn, gst rate, reorder level, on hand, active. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'active',
+				type: 'Query',
+				schema: z.enum(['active', 'inactive']).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -34660,6 +37163,107 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/purchase/orders/export',
+		alias: 'postApiv1purchaseordersexport',
+		description: `Asks for every row &#x60;GET /purchase/orders&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, date, supplier, state, expected on, total. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'view',
+				type: 'Query',
+				schema: z
+					.enum([
+						'open',
+						'awaiting',
+						'draft',
+						'placed',
+						'part_received',
+						'received',
+						'short_closed',
+						'cancelled'
+					])
+					.optional()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/purchase/payables',
 		alias: 'getApiv1purchasepayables',
@@ -34817,6 +37421,92 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/payables/export',
+		alias: 'postApiv1purchasepayablesexport',
+		description: `Asks for every row &#x60;GET /purchase/payables&#x60; would show for these filters, as a CSV or XLSX file
+built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then &#x60;GET /api/v1/exports/{id}/file&#x60;.
+Columns: kind, supplier, bill number, supplier invoice, bill date, due on, days overdue, ageing
+bucket, total, outstanding, supplier credit. Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or
+&#x60;page_size&#x60;) with the same errors. The caller&#x27;s own company only (&#x60;403 tenant_scope_not_supported&#x60;
+inside an operator scope), never an impersonation session (&#x60;403 impersonation_not_allowed&#x60;). Every
+call leaves one &#x60;api.export&#x60; audit row (ADR 0092). The same ask while it is pending answers the
+pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.literal('bill_number').optional()
+			},
+			{
+				name: 'bucket',
+				type: 'Query',
+				schema: z.enum(['not_due', '1_15', '16_30', '31_60', 'over_60']).optional()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'as_of',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -35244,6 +37934,107 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/purchase/payments/export',
+		alias: 'postApiv1purchasepaymentsexport',
+		description: `Asks for every row &#x60;GET /purchase/payments&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: number, paid on, supplier, method, reference, amount, on account, cancelled. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092). &#x60;sort&#x60; is taken too.
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z
+					.array(z.enum(['cancelled', 'applied', 'unapplied', 'partly_applied']))
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'method',
+				type: 'Query',
+				schema: z
+					.array(z.enum(['neft', 'rtgs', 'upi', 'cheque', 'cash']))
+					.max(25)
+					.optional()
+			},
+			{
+				name: 'paid_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'paid_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/purchase/reorder-suggestions',
 		alias: 'getApiv1purchasereorderSuggestions',
@@ -35326,6 +38117,505 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/purchase/reports/itc-summaries',
+		alias: 'getApiv1purchasereportsitcSummaries',
+		description: `For each month of the period with a bill or debit note: the bills&#x27; taxable value, the eligible tax by head,
+the tax reversed by debit notes and the net input tax credit. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60; or &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/reports/itc-summaries/export',
+		alias: 'postApiv1purchasereportsitcSummariesexport',
+		description: `The report&#x27;s rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report&#x27;s
+query and &#x60;format&#x60;. Never an impersonation session. Every call leaves one &#x60;api.export&#x60; audit row.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60; or &#x60;invalid_format&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/purchase/reports/purchase-lines',
+		alias: 'getApiv1purchasereportspurchaseLines',
+		description: `One row per line of every live bill dated in the period, in date order: the supplier and drug licence, the
+supplier&#x27;s invoice, the item, HSN, the receipt line&#x27;s batch, MFG, expiry and free quantity, quantity, rate,
+taxable value and tax (the Rule 65 purchase record). A line billed in parts shows the receipt line&#x27;s free
+quantity on each bill. The caller&#x27;s own company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'item_kind',
+				type: 'Query',
+				schema: z.enum(['product', 'material']).optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60; or &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/reports/purchase-lines/export',
+		alias: 'postApiv1purchasereportspurchaseLinesexport',
+		description: `The report&#x27;s rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report&#x27;s
+query and &#x60;format&#x60;. Never an impersonation session. Every call leaves one &#x60;api.export&#x60; audit row.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'item_kind',
+				type: 'Query',
+				schema: z.enum(['product', 'material']).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60; or &#x60;invalid_format&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/purchase/reports/purchase-registers',
+		alias: 'getApiv1purchasereportspurchaseRegisters',
+		description: `Every live bill dated in the period, one row per GST rate, and every issued debit note raised in it, negative,
+in date order. A bill held for review is listed and flagged. The caller&#x27;s own company only
+(&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['bill', 'debit_note']).optional()
+			},
+			{
+				name: 'itc',
+				type: 'Query',
+				schema: z.enum(['eligible', 'ineligible']).optional()
+			},
+			{
+				name: 'rate_bps',
+				type: 'Query',
+				schema: z.number().int().optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60; or &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/reports/purchase-registers/export',
+		alias: 'postApiv1purchasereportspurchaseRegistersexport',
+		description: `The report&#x27;s rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report&#x27;s
+query and &#x60;format&#x60;. Never an impersonation session. Every call leaves one &#x60;api.export&#x60; audit row.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'supplier_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['bill', 'debit_note']).optional()
+			},
+			{
+				name: 'itc',
+				type: 'Query',
+				schema: z.enum(['eligible', 'ineligible']).optional()
+			},
+			{
+				name: 'rate_bps',
+				type: 'Query',
+				schema: z.number().int().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60; or &#x60;invalid_format&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
@@ -36300,6 +39590,91 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/suppliers/export',
+		alias: 'postApiv1purchasesuppliersexport',
+		description: `Asks for every row &#x60;GET /purchase/suppliers&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: name, kind, gstin, state code, phone, payment terms days, msme category, active, missing fields. Takes the
+list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors. The caller&#x27;s own
+company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an impersonation
+session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row (ADR 0092).
+The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
+			{
+				name: 'active',
+				type: 'Query',
+				schema: z.enum(['active', 'inactive']).optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['manufacturer', 'packing', 'supplier', 'other']).optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.enum(['state', 'drug_licence', 'mfg_licence']).optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
 				schema: ErrorResponse
 			},
 			{
