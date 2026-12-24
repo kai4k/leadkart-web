@@ -11,6 +11,7 @@ import type {
 	EditListingBody,
 	ReverifyBody,
 	SetTierBody,
+	SetDiscountRuleBody,
 	SetEntitlementBody,
 	ContactDetail,
 	ContactFormBody,
@@ -106,6 +107,13 @@ export const setTierMutation = (code: () => string) =>
 	createResourceMutation({
 		fn: (body: SetTierBody) => api.setTier(code(), body),
 		invalidate: () => [supplyKeys.tiers()],
+		inlineErrors: true
+	});
+
+export const setDiscountRuleMutation = () =>
+	createResourceMutation({
+		fn: (body: SetDiscountRuleBody) => api.setDiscountRule(body),
+		invalidate: () => [supplyKeys.discountRule()],
 		inlineErrors: true
 	});
 

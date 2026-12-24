@@ -15,6 +15,7 @@ import {
 	ListCatalogueResponse,
 	type ReverifyRequest,
 	type SetTierRequest,
+	type SetDiscountRuleRequest,
 	type LogVerificationCallRequest,
 	type RejectUnverifiedContactRequest,
 	type VerifyUnverifiedContactRequest,
@@ -31,6 +32,7 @@ import {
 	ListUnverifiedContactsResponse,
 	LogVerificationCallResponse,
 	TierDto,
+	DiscountRuleDto,
 	UnverifiedContactDto,
 	VerificationCallDto
 } from '#lib/api/generated/contract/platform.ts';
@@ -66,6 +68,8 @@ export const tierSchema = TierDto.strip();
 export type Tier = z.output<typeof tierSchema>;
 export type TierCode = Tier['code'];
 export const tierListSchema = z.array(tierSchema);
+export const discountRuleSchema = DiscountRuleDto.strip();
+export type DiscountRule = z.output<typeof discountRuleSchema>;
 
 export const catalogueLeadSchema = CatalogueLeadDto.strip();
 export type CatalogueLead = z.output<typeof catalogueLeadSchema>;
@@ -140,6 +144,7 @@ export type CatalogueListParams = {
 export type EditListingBody = z.input<typeof EditListingRequest>;
 export type ReverifyBody = z.input<typeof ReverifyRequest>;
 export type SetTierBody = z.input<typeof SetTierRequest>;
+export type SetDiscountRuleBody = z.input<typeof SetDiscountRuleRequest>;
 
 // ── Forms ───────────────────────────────────────────────────────────
 
@@ -184,6 +189,18 @@ export const reverifySchema = z.object({
 export const editTierSchema = z.object({
 	default_sale_limit: saleLimit,
 	base_price: optionalRupees.refine((v) => v.trim().length > 0, 'form.required'),
+	reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong')
+});
+
+const discountPercent = z
+	.string()
+	.trim()
+	.min(1, 'form.required')
+	.refine((v) => /^\d{1,2}(\.\d{1,2})?$/.test(v) && Number(v) <= 50, 'form.errors.discountRange');
+
+export const editDiscountSchema = z.object({
+	per_share: discountPercent,
+	cap: discountPercent,
 	reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong')
 });
 

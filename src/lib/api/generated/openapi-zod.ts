@@ -201,6 +201,8 @@ import { StaffReasonRequest } from './contract/schema/StaffReasonRequest';
 import { ReverifyRequest } from './contract/schema/ReverifyRequest';
 import { TierDto } from './contract/schema/TierDto';
 import { SetTierRequest } from './contract/schema/SetTierRequest';
+import { DiscountRuleDto } from './contract/schema/DiscountRuleDto';
+import { SetDiscountRuleRequest } from './contract/schema/SetDiscountRuleRequest';
 import { CreateProductRequest } from './contract/schema/CreateProductRequest';
 import { CreateProductResponse } from './contract/schema/CreateProductResponse';
 import { sort__11 } from './contract/schema/sort__11';
@@ -777,6 +779,8 @@ export {
 	ReverifyRequest,
 	TierDto,
 	SetTierRequest,
+	DiscountRuleDto,
+	SetDiscountRuleRequest,
 	CreateProductRequest,
 	CreateProductResponse,
 	sort__11,
@@ -1354,6 +1358,8 @@ export const schemas = {
 	ReverifyRequest,
 	TierDto,
 	SetTierRequest,
+	DiscountRuleDto,
+	SetDiscountRuleRequest,
 	CreateProductRequest,
 	CreateProductResponse,
 	sort__11,
@@ -23575,6 +23581,124 @@ outside the forced-change allowlist can also answer &#x60;403&#x60; with
 impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
 not reach (platform plane, tenant lifecycle, search, self-service).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/platform/catalogue/discount-rules',
+		alias: 'getApiv1platformcataloguediscountRules',
+		description: `Requires &#x60;platform.marketplace_catalogue.manage&#x60;. The discount off a lead&#x27;s price for each company that already holds it, and
+the most that discount reaches, in basis points.
+`,
+		requestFormat: 'json',
+		response: DiscountRuleDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/platform/catalogue/discount-rules',
+		alias: 'putApiv1platformcataloguediscountRules',
+		description: `Requires &#x60;platform.marketplace_catalogue.manage&#x60;. A lead&#x27;s price follows the rule from its next purchase or listing change.
+422 &#x60;validation_failed&#x60; with &#x60;errors{&lt;field&gt;: [&lt;rule&gt;]}&#x60; for &#x60;per_share_bps&#x60; and &#x60;cap_bps&#x60; (&#x60;out_of_range&#x60;, 0 to 5000) and &#x60;reason&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetDiscountRuleRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: DiscountRuleDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Field-level validation failure (RFC 9457 with &#x60;errors&#x60; map)`,
 				schema: ErrorResponse
 			},
 			{

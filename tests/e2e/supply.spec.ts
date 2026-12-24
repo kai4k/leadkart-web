@@ -6,6 +6,7 @@ import { fake, fakePage } from '../support/fake/playwright.ts';
 import {
 	CatalogueLeadDetailDto,
 	ContactDetailDto,
+	DiscountRuleDto,
 	TierDto,
 	UnverifiedContactDto
 } from '#lib/api/generated/contract/platform.ts';
@@ -175,6 +176,12 @@ async function catalogueStaff(page: Page) {
 		{ method: 'GET', path: `/api/v1/platform/catalogue/leads/${LEAD_ID}`, status: 200, body: LEAD },
 		{ method: 'GET', path: '/api/v1/platform/catalogue/tiers', status: 200, body: TIERS },
 		{
+			method: 'GET',
+			path: '/api/v1/platform/catalogue/discount-rules',
+			status: 200,
+			body: fake(DiscountRuleDto, { per_share_bps: 500, cap_bps: 3000 })
+		},
+		{
 			method: 'POST',
 			path: `/api/v1/platform/catalogue/leads/${LEAD_ID}/unlist`,
 			status: 200,
@@ -204,4 +211,5 @@ test('tiers say who a change applies to', async ({ page }) => {
 	await page.goto('/supply/tiers');
 	await expect(page.getByText('Applies to leads published from now on.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Edit Standard' })).toBeVisible();
+	await expect(page.getByText('5% off for each company already holding a lead')).toBeVisible();
 });

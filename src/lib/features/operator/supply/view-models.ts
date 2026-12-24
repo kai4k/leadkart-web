@@ -21,6 +21,8 @@ import type {
 	EditListingBody,
 	LeadBuyer,
 	SetTierBody,
+	SetDiscountRuleBody,
+	DiscountRule,
 	Entitlement,
 	PilotListParams,
 	SetEntitlementBody,
@@ -535,6 +537,29 @@ export const editTierBody = (v: {
 }): SetTierBody => ({
 	default_sale_limit: v.default_sale_limit,
 	base_price_paisa: rupeesToPaise(Number(v.base_price.trim())),
+	reason: v.reason.trim()
+});
+
+/** The wire carries basis points; staff read and type percentages. */
+export const discountSummary = (r: DiscountRule) =>
+	`Volume discount: ${r.per_share_bps / 100}% off for each company already holding a lead, up to ${r.cap_bps / 100}%.`;
+
+export const DISCOUNT_NOTE =
+	"A lead's price follows it from that lead's next purchase or listing change.";
+
+export const editDiscountValues = (r: DiscountRule) => ({
+	per_share: String(r.per_share_bps / 100),
+	cap: String(r.cap_bps / 100),
+	reason: ''
+});
+
+export const editDiscountBody = (v: {
+	per_share: string;
+	cap: string;
+	reason: string;
+}): SetDiscountRuleBody => ({
+	per_share_bps: Math.round(Number(v.per_share) * 100),
+	cap_bps: Math.round(Number(v.cap) * 100),
 	reason: v.reason.trim()
 });
 

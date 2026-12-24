@@ -22,6 +22,7 @@ export const supplyKeys = {
 	contact: (id: string) => [...supplyKeys.all, 'contact', id] as const,
 	calls: (id: string) => [...supplyKeys.all, 'calls', id] as const,
 	tiers: () => [...supplyKeys.all, 'tiers'] as const,
+	discountRule: () => [...supplyKeys.all, 'discount-rule'] as const,
 	catalogueRoot: () => [...supplyKeys.all, 'catalogue'] as const,
 	catalogue: (params: CatalogueListParams) => [...supplyKeys.catalogueRoot(), params] as const,
 	listing: (id: string) => [...supplyKeys.all, 'listing', id] as const,
@@ -130,5 +131,13 @@ export function entitlementQuery(getTenantId: () => string) {
 	return createQuery(() => ({
 		queryKey: supplyKeys.entitlement(getTenantId()),
 		queryFn: ({ signal }) => api.getEntitlement(getTenantId(), signal)
+	}));
+}
+
+export function discountRuleQuery(enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: supplyKeys.discountRule(),
+		queryFn: ({ signal }: { signal: AbortSignal }) => api.getDiscountRule(signal),
+		enabled: enabled()
 	}));
 }

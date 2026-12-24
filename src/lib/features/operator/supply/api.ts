@@ -14,6 +14,9 @@ import {
 	type PilotListParams,
 	type SetEntitlementBody,
 	tierSchema,
+	discountRuleSchema,
+	type DiscountRule,
+	type SetDiscountRuleBody,
 	type CatalogueDetail,
 	type CatalogueLead,
 	type CatalogueListParams,
@@ -130,6 +133,14 @@ export function reverifyListing(id: string, body: ReverifyBody) {
 
 export function setTier(code: string, body: SetTierBody) {
 	return api.putResource(`/v1/platform/catalogue/tiers/${seg(code)}`, body, tierSchema);
+}
+
+export function setDiscountRule(body: SetDiscountRuleBody) {
+	return api.putResource('/v1/platform/catalogue/discount-rules', body, discountRuleSchema);
+}
+
+export function getDiscountRule(signal?: AbortSignal): Promise<DiscountRule> {
+	return api.get('/v1/platform/catalogue/discount-rules', discountRuleSchema, { signal });
 }
 
 export function listTiers(signal?: AbortSignal, via?: LoadTransport): Promise<Tier[]> {
