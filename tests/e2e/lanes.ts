@@ -35,6 +35,7 @@ export const JOURNEY_SPECS = [
 	'completeness',
 	'contact-actions',
 	'credit',
+	'customer-statement',
 	'dispatch',
 	'dispatch-list',
 	'document-settings',

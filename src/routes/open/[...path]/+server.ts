@@ -15,6 +15,7 @@ import { plainPage } from '#lib/server/plain-page.ts';
 import { sameOriginSite } from '#lib/server/same-origin.ts';
 import { pageShowsContext } from '#lib/server/scope-context.ts';
 import { readOperatorScope } from '#lib/server/scope.ts';
+import { isDateOnly } from '#lib/utils/date-only.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 
 const DOCUMENT = new RegExp(`^documents/(${DOCUMENT_KINDS.join('|')})/([^/]+)$`);
@@ -32,6 +33,12 @@ function target(path: string, search: URLSearchParams): { go: string; types: str
 		const value = search.get(name);
 		if (value === null) continue;
 		if (!allowed.includes(value)) return null;
+		query.set(name, value);
+	}
+	for (const name of ['from', 'to']) {
+		const value = search.get(name);
+		if (value === null) continue;
+		if (!isDateOnly(value)) return null;
 		query.set(name, value);
 	}
 	return { go: `/v1/documents/${document[1]}/${document[2]}?${query}`, types: PDF_TYPES };

@@ -9,7 +9,7 @@
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import { DescriptionList } from '#lib/components/ui/index.ts';
+	import { Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		LINE_TABLE_COLUMNS,
@@ -20,6 +20,7 @@
 		taxSummaryRows
 	} from '#lib/features/orders/index.ts';
 	import { loadDocumentActions } from '#lib/features/documents/index.ts';
+	import { loadStatementSheet } from '#lib/features/payments/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { invoiceQuery } from '../queries';
 	import type { Invoice } from '../schemas';
@@ -27,6 +28,7 @@
 	let { id }: { id: string } = $props();
 
 	const query = invoiceQuery(() => id);
+	let stating = $state(false);
 
 	// the order behind this invoice (its payments and credit notes live there), for a caller who may open it
 	const related = (invoice: Invoice) =>
@@ -85,6 +87,22 @@
 					canShare: true
 				}}
 			/>
+			{#if session.canAny(P.ordersPaymentsRead)}
+				<Button variant="secondary" onclick={() => (stating = true)}>Statement</Button>
+			{/if}
 		{/snippet}
+
+		<LazyComponent
+			load={loadStatementSheet}
+			when={stating}
+			onerror={() => (stating = false)}
+			props={{
+				open: stating,
+				onOpenChange: (open: boolean) => (stating = open),
+				customerLeadId: invoice.customer_lead_id,
+				customerName: invoice.buyer.name,
+				recipientPhone: invoice.buyer.phone_e164
+			}}
+		/>
 	{/snippet}
 </QueryState>

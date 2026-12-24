@@ -15,6 +15,7 @@ import {
 	ChequeDto as GoCheque,
 	type CreateDepositSlipRequest,
 	CreatedIdResponse,
+	CustomerStatementDto,
 	type DepositSlipDayRequest,
 	type FillOpeningBillNumberRequest,
 	DepositSlipDto as GoDepositSlip,
@@ -272,3 +273,7 @@ export const cancelReceiptFormSchema = (askOrder: () => boolean, askMoney: () =>
 			if (askOrder() && v.order === 'cancel_order' && askMoney() && v.money === '')
 				ctx.addIssue({ code: 'custom', path: ['money'], message: 'form.errors.chooseMoney' });
 		});
+
+/** What one customer owes and why, over a range of days: Go's figures, never re-added here. */
+export const customerStatementSchema = CustomerStatementDto;
+export type CustomerStatement = z.output<typeof customerStatementSchema>;
