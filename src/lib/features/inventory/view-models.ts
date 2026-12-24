@@ -498,7 +498,8 @@ export function batchAsks(b: Batch) {
 		manufacturer_name: !b.manufacturer_name,
 		manufacturing_licence_number: !b.manufacturing_licence_number,
 		mrp: b.mrp_paise === null,
-		purchase_price: b.purchase_price_paise === null
+		// Go leaves the price out for a caller who may not read purchase bills, so only the gap says it is unset
+		purchase_price: b.missing_fields.some((gap) => gap.field === 'purchase_price')
 	};
 }
 

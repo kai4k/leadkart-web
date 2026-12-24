@@ -51,7 +51,7 @@
 			batchId: b.id,
 			batchNumber: batchName(b),
 			held: b.quantity_quarantined,
-			costPaise: b.purchase_price_paise
+			costPaise: b.purchase_price_paise ?? null
 		});
 		product = null;
 	}
