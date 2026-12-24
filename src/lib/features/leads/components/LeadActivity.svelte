@@ -1,11 +1,11 @@
 <script lang="ts">
 	/**
-	 * The tabs under a lead: calls, reminders (pending, then closed), tasks and who has held the lead. Each list is
-	 * asked for only while its tab is open, and everyone a tab names is resolved in ONE `GET /users/names` call.
+	 * The tabs under a lead: calls, notes, reminders (pending, then closed), tasks and who has held the lead. Each list
+	 * is asked for only while its tab is open, and everyone a tab names is resolved in ONE `GET /users/names` call.
 	 * Every list is a `PagedList` / `PagedTimeline`, so each has its loading, failed and empty states. The Tasks tab
 	 * is offered only with `tasks.work_items.read` (Go's gate on the task list).
 	 */
-	import { Bell, Icon, ListTodo, Phone, Plus, UserCheck } from '#lib/icons/index.ts';
+	import { Bell, Icon, ListTodo, Phone, Plus, StickyNote, UserCheck } from '#lib/icons/index.ts';
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import PagedTimeline from '#lib/components/data/PagedTimeline.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
@@ -20,11 +20,11 @@
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { assignmentEntry } from '#lib/utils/timeline-entry.ts';
 	import { leadList, reminderMutation } from '../queries';
-	import { callEntry, reminderRow, type ReminderRowVm } from '../view-models';
+	import { callEntry, noteEntry, reminderRow, type ReminderRowVm } from '../view-models';
 
 	type Props = {
 		leadId: string;
-		/** may set and close reminders */
+		/** may add notes, and set and close reminders */
 		canManage: boolean;
 		/** a lost lead takes no new reminder (409 `lead_terminal`): the button is not offered */
 		canRemind: boolean;
@@ -35,13 +35,17 @@
 	};
 	let { leadId, canManage, canRemind, canLogCall, onLogCall, onSetReminder }: Props = $props();
 
+	const loadNoteDialog = () => import('./NoteDialog.svelte');
+	let noting = $state(false);
+
 	const canSeeTasks = $derived(session.canAny(P.tasksRead));
-	const tab = useUrlTab('activity', ['activity', 'reminders', 'tasks', 'history']);
+	const tab = useUrlTab('activity', ['activity', 'notes', 'reminders', 'tasks', 'history']);
 	// a `?tab=tasks` link opened by someone who may not read tasks shows the default tab
 	const current = $derived(tab.value === 'tasks' && !canSeeTasks ? 'activity' : tab.value);
 	const on = (name: string) => () => current === name;
 
 	const calls = leadList('calls', () => leadId, on('activity'));
+	const notes = leadList('notes', () => leadId, on('notes'));
 	const reminders = leadList('reminders', () => leadId, on('reminders'));
 	const closed = leadList('closedReminders', () => leadId, on('reminders'));
 	const reminderTrail = leadList('reminderAssignments', () => leadId, on('reminders'));
@@ -51,6 +55,7 @@
 	const names = memberNamesQuery(() =>
 		[
 			...calls.items.map((c) => c.logged_by_membership_id),
+			...notes.items.filter((n) => !n.by_name).map((n) => n.created_by_membership_id),
 			...[...reminders.items, ...closed.items].flatMap((r) => [
 				r.assigned_to_membership_id,
 				r.responsible_membership_id ?? ''
@@ -99,6 +104,7 @@
 <Tabs.Root value={current} onValueChange={tab.set}>
 	<Tabs.List>
 		<Tabs.Trigger value="activity">Calls</Tabs.Trigger>
+		<Tabs.Trigger value="notes">Notes</Tabs.Trigger>
 		<Tabs.Trigger value="reminders">Reminders</Tabs.Trigger>
 		{#if canSeeTasks}<Tabs.Trigger value="tasks">Tasks</Tabs.Trigger>{/if}
 		<Tabs.Trigger value="history">History</Tabs.Trigger>
@@ -121,6 +127,27 @@
 				emptyTitle="No calls logged"
 				emptyDescription="Log a call to record how it went."
 				testId="call-log-timeline"
+			/>
+		</div>
+	</Tabs.Content>
+
+	<Tabs.Content value="notes">
+		<div class="stack">
+			{#if canManage}
+				<div>
+					<Button size="sm" variant="secondary" onclick={() => (noting = true)}>
+						<Icon icon={Plus} size="xs" /> Add note
+					</Button>
+				</div>
+			{/if}
+			<PagedTimeline
+				list={notes}
+				toEntry={(n) => noteEntry(n, nameOf)}
+				icon={StickyNote}
+				noun="this lead's notes"
+				emptyTitle="No notes"
+				emptyDescription="Notes about this lead show here."
+				testId="lead-notes"
 			/>
 		</div>
 	</Tabs.Content>
@@ -219,6 +246,13 @@
 		/>
 	</Tabs.Content>
 </Tabs.Root>
+
+<LazyComponent
+	load={loadNoteDialog}
+	when={noting}
+	onerror={() => (noting = false)}
+	props={{ leadId, open: noting, onOpenChange: (o: boolean) => (noting = o) }}
+/>
 
 <LazyComponent
 	load={loadReasonConfirmDialog}

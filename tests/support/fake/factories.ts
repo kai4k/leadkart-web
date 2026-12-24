@@ -42,6 +42,7 @@ import {
 	EmailChangeRequestDto,
 	ImpersonationSessionDto,
 	InvoiceDto,
+	LeadNoteDto,
 	InvoiceRowDto,
 	MemberHitDto,
 	MovementDto,
@@ -768,6 +769,8 @@ export const fakeBatch = factory(BatchDto, {
 	refine: both(batchDates, buckets('quantity'), touched)
 });
 export const fakeMovement = factory(MovementDto);
+
+export const fakeLeadNote = factory(LeadNoteDto);
 
 export const fakeReminder = factory(ReminderDto, {
 	include: ['notes'],
