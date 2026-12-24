@@ -21,7 +21,16 @@ export const DISPATCH_FILTER_FIELDS: FilterBarField[] = [
 	{ key: 'carrier', label: 'Courier', type: 'multi-select', freeEntry: true },
 	{ key: 'failure_reason', label: 'Failure reason', type: 'multi-select', freeEntry: true },
 	{ key: 'created', label: 'Created', type: 'date-range', presets: DAY_PRESETS },
-	{ key: 'dispatched', label: 'Dispatched', type: 'date-range', presets: DAY_PRESETS }
+	{ key: 'dispatched', label: 'Dispatched', type: 'date-range', presets: DAY_PRESETS },
+	{
+		key: 'eway',
+		label: 'E-way bill',
+		type: 'select',
+		options: [
+			{ value: 'missing', label: 'Missing' },
+			{ value: 'recorded', label: 'Recorded' }
+		]
+	}
 ];
 
 const URL_FILTERS: UrlFiltersSchema<DispatchUrlFilters> = {
@@ -30,7 +39,8 @@ const URL_FILTERS: UrlFiltersSchema<DispatchUrlFilters> = {
 	created_from: { type: 'string', label: 'Created from' },
 	created_to: { type: 'string', label: 'Created to' },
 	dispatched_from: { type: 'string', label: 'Dispatched from' },
-	dispatched_to: { type: 'string', label: 'Dispatched to' }
+	dispatched_to: { type: 'string', label: 'Dispatched to' },
+	eway: { type: 'string', label: 'E-way bill' }
 };
 
 const PAGE_FILTERS: PageFiltersSchema<DispatchPageFilters> = {

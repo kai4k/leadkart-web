@@ -17,6 +17,8 @@ export const BulkDispatchResponse = /*#__PURE__*/ z
 						'consignment_note_not_found',
 						'invalid_status_transition',
 						'dispatch_in_progress',
+						'eway_bill_required',
+						'invoice_pending',
 						'missing_field',
 						'docket_number_too_long',
 						'docket_number_invalid_characters',

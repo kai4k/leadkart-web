@@ -11,12 +11,19 @@ import {
 	markFailed,
 	markInTransit
 } from '#lib/features/dispatch/api.ts';
-import { markDispatchedSchema, markFailedSchema } from '#lib/features/dispatch/schemas.ts';
+import {
+	markDispatchedSchema,
+	markFailedSchema,
+	recordEwayBillSchema
+} from '#lib/features/dispatch/schemas.ts';
 import {
 	canRetryDispatch,
 	consignmentStatus,
 	DISPATCH_EMPTY,
+	dispatchBlockedByEway,
 	dispatchFailure,
+	dispatchListParams,
+	ewayTray,
 	DISPATCH_VIEWS,
 	dispatchViewStatus,
 	formatWeight,
@@ -314,5 +321,45 @@ describe('the dispatch saga (X4E-4)', () => {
 		expect(canRetryDispatch(note({ ...stalled, stalled: false }) as never)).toBe(false);
 		expect(canRetryDispatch(note({ ...stalled, status: 'dispatch_failed' }) as never)).toBe(false);
 		expect(canRetryDispatch(note({ ...stalled, docket_number: undefined }) as never)).toBe(false);
+	});
+});
+
+describe('e-way bill', () => {
+	const over = { eway_needed: true, eway_enforcement: 'block' as const };
+
+	it('a blocking company stops a dispatch over the limit; a warning one only says so', () => {
+		expect(dispatchBlockedByEway(note(over))).toBe(true);
+		expect(ewayTray(note(over))?.tone).toBe('danger');
+		const warn = note({ eway_needed: true, eway_enforcement: 'warn' });
+		expect(dispatchBlockedByEway(warn)).toBe(false);
+		expect(ewayTray(warn)?.tone).toBe('warning');
+		expect(ewayTray(note())).toBeNull();
+		expect(ewayTray(note({ ...over, status: 'delivered' }))).toBeNull();
+	});
+
+	it('a note that left without its bill is flagged in the list', () => {
+		expect(noteRow(note({ ...over, status: 'dispatched' })).flag).toBe('Left without e-way bill');
+		expect(noteRow(note(over)).flag).toBeUndefined();
+	});
+
+	it('the list filter is sent only as Go knows it', () => {
+		expect(dispatchListParams('all', { eway: 'missing' }).eway).toBe('missing');
+		expect(dispatchListParams('all', { eway: 'x' }).eway).toBeUndefined();
+	});
+
+	it('the form takes the codes as typed and refuses a validity before the bill date', () => {
+		const bill = {
+			number: '1234 5678 9012',
+			date: '2026-12-20',
+			valid_until: '2026-12-21',
+			vehicle_number: 'mh 12 ab 1234',
+			transporter_id: '',
+			transporter_name: ''
+		};
+		expect(recordEwayBillSchema.safeParse(bill).success).toBe(true);
+		expect(recordEwayBillSchema.safeParse({ ...bill, number: '123' }).success).toBe(false);
+		expect(recordEwayBillSchema.safeParse({ ...bill, valid_until: '2026-12-19' }).success).toBe(
+			false
+		);
 	});
 });
