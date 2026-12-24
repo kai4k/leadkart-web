@@ -18,6 +18,8 @@ import {
 	type PatchCompanyGstRateRequest,
 	type CompanyCommercePolicy,
 	type CompanySettingOption,
+	CompanyScheduleClassesDto,
+	type CompanyScheduleClassDto,
 	type PatchCompanySettingsRequest
 } from '#lib/api/generated/contract/company.ts';
 
@@ -63,6 +65,15 @@ export const gstRateFormSchema = z.object({
 	reason: reasonField
 });
 export type GstRateForm = z.output<typeof gstRateFormSchema>;
+
+/**
+ * The company's drug schedule classes (`/company/drug-schedule-classes`): the names a product's drug schedule is picked
+ * from, never deleted, only deactivated. Adding and renaming take the same form, and Go asks a reason for every write.
+ */
+export type ScheduleClass = z.output<typeof CompanyScheduleClassDto>;
+export const listScheduleClassesSchema = CompanyScheduleClassesDto;
+export const scheduleClassFormSchema = z.object({ label: requiredText(40), reason: reasonField });
+export type ScheduleClassBody = z.output<typeof scheduleClassFormSchema>;
 
 export type CompanySettings = z.output<typeof CompanySettingsDto>;
 export type CompanyPolicy = z.output<typeof CompanyCommercePolicy>;

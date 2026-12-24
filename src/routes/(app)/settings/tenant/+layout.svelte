@@ -71,6 +71,14 @@
 					}
 				]
 			: []),
+		...(opens(NAV_ROUTES.tenantDrugSchedules)
+			? [
+					{
+						href: resolve('/(app)/settings/tenant/drug-schedules'),
+						label: $_('pages.tenant.tabs.drugSchedules')
+					}
+				]
+			: []),
 		{ href: resolve('/(app)/settings/tenant/security'), label: $_('pages.tenant.tabs.security') },
 		{
 			href: resolve('/(app)/settings/tenant/preferences'),

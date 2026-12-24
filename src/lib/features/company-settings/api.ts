@@ -16,6 +16,7 @@ import {
 	gstRateChangedSchema,
 	listBankAccountsSchema,
 	listGstRatesSchema,
+	listScheduleClassesSchema,
 	type BankAccount,
 	type BankAccountBody,
 	type CompanySettings,
@@ -25,6 +26,7 @@ import {
 	type GstRateChanged,
 	type GstRateList,
 	type GstRatePatch,
+	type ScheduleClassBody,
 	type PatchCompanySettings
 } from './schemas';
 
@@ -102,6 +104,28 @@ export const setGstRateActive = (
 		`${GST_PATH}/${seg(id)}`,
 		{ active, reason } satisfies GstRatePatch,
 		gstRateChangedSchema
+	);
+
+// ── Drug schedule classes (`company_settings.read`, `inventory.catalog.read` or `.manage` to read; `company_settings.tax.manage` to write) ──
+
+const SCHEDULE_PATH = '/v1/company/drug-schedule-classes';
+
+/** Every class, active or not (without `status` Go answers the active ones); at most 30, so one page. */
+export const listAllScheduleClasses = (signal?: AbortSignal, via?: LoadTransport) =>
+	api.get(SCHEDULE_PATH, listScheduleClassesSchema, { query: { status: 'all' }, signal, via });
+
+export const addScheduleClass = (body: ScheduleClassBody) =>
+	api.postResource(SCHEDULE_PATH, body, listScheduleClassesSchema);
+
+export const renameScheduleClass = (id: string, body: ScheduleClassBody) =>
+	api.patchResource(`${SCHEDULE_PATH}/${seg(id)}`, body, listScheduleClassesSchema);
+
+/** A class is never deleted: products carry it, so it is deactivated (and reactivated) with a reason. */
+export const setScheduleClassActive = (id: string, active: boolean, reason: string) =>
+	api.postResource(
+		`${SCHEDULE_PATH}/${seg(id)}/${active ? 'reactivate' : 'deactivate'}`,
+		{ reason },
+		listScheduleClassesSchema
 	);
 
 // ── Document settings (`company_settings.read` to read, `company_settings.manage` to write) ──

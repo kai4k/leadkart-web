@@ -258,6 +258,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/rules',
 				'/settings/tenant/bank-accounts',
 				'/settings/tenant/gst-rates',
+				'/settings/tenant/drug-schedules',
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
 				// Go (workbook importer Task 12): platform.tenants.view carries home.data_completeness.view, so "Complete
