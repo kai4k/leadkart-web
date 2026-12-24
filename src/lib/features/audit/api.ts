@@ -49,7 +49,7 @@ function toActivityPage(page: AuditEventsResponse): ActivityListResponse {
 	};
 }
 
-/** GET /v1/tenants/{tenantId}/audit/events: a tenant's audit feed (identity.tenants.view in that tenant). */
+/** GET /v1/tenants/{tenantId}/audit/events: a tenant's audit feed (identity.tenants.view_audit in that tenant). */
 export async function listTenantActivity(
 	tenantId: string,
 	params?: ActivityParams,

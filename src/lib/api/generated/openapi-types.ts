@@ -4066,7 +4066,7 @@ export interface paths {
 		};
 		/**
 		 * Tenant-scoped audit-event feed (keyset-paginated)
-		 * @description Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4).
+		 * @description Requires `identity.tenants.view_audit` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4). `identity.tenants.view` alone is 403: viewing a company does not grant its trail.
 		 *
 		 *     Optional filters (ADR 0076 A3), combined with AND: `actor` is a membership id and keeps what that member of the company did ("everything X did in this company"), active or not, so a member who has left still has their trail; `from` (inclusive) and `to` (exclusive) are RFC 3339 times. An `actor` that is not a member of this company, or unknown, matches nothing (an empty page, the same answer for both). A value that does not parse is 400 `invalid_filter`. The platform-access rows (`platform.scope.read` / `.write`) are never part of this feed; they are read through `GET /platform/audit/access`.
 		 */
@@ -4092,6 +4092,7 @@ export interface paths {
 						| 'crm'
 						| 'dispatch'
 						| 'documents'
+						| 'exports'
 						| 'identity'
 						| 'imports'
 						| 'inventory'
@@ -49873,6 +49874,189 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/exports/{id}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read the state of an export you asked for
+		 * @description Only the member who asked sees it; for anyone else it does not exist.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path: {
+					id: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** @enum {string} */
+							status: 'pending' | 'ready' | 'failed';
+							/** @enum {string} */
+							format: 'csv' | 'xlsx' | 'json';
+							/** @description Present once ready */
+							file_name?: string;
+							rows: number;
+							/** Format: date-time */
+							ready_at?: string;
+							/**
+							 * Format: date-time
+							 * @description The file is served until then
+							 */
+							expires_at?: string;
+						};
+					};
+				};
+				/** @description invalid_id */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description unauthenticated */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_not_found */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/exports/{id}/file': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Download a ready export
+		 * @description The requester only, while the file lives (24 hours) and they still hold the export's
+		 *     permissions. Each download leaves one `api.export` audit row; impersonation is refused.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path: {
+					id: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The file, as an attachment */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'text/csv': string;
+						'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
+						'application/json': string;
+					};
+				};
+				/** @description invalid_id */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description unauthenticated */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description forbidden or impersonation_not_allowed */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_not_found */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_not_ready */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description export_expired */
+				410: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/problem+json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};

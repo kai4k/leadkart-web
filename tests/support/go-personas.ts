@@ -60,6 +60,7 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 /** Go `platformEquivalents`: an operator holding any of the right-hand names satisfies the left-hand one. */
 export const PLATFORM_EQUIVALENTS: Readonly<Record<string, readonly string[]>> = {
 	[P.identityTenantsView]: [P.platformTenantsView, P.platformTenantsManage],
+	[P.identityTenantsViewAudit]: [P.platformTenantsView, P.platformTenantsManage],
 	[P.identityTenantsUpdate]: [P.platformTenantsManage],
 	[P.identityTenantsUpdateSettings]: [P.platformTenantsManage],
 	[P.identityUsersView]: [P.platformUsersView, P.platformUsersManage],
