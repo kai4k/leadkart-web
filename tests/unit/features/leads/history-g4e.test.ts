@@ -14,7 +14,11 @@ import {
 	markReminderSent
 } from '#lib/features/leads/api.ts';
 import { fake } from '../../../support/fake/vitest.ts';
-import { LeadAssignmentDto, LeadCallDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	LeadAssignmentDto,
+	LeadCallDto,
+	LeadHistoryEventDto
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,18 +58,15 @@ describe('the lead histories', () => {
 		const f = stub(
 			json({
 				events: [
-					{
+					fake(LeadHistoryEventDto, {
 						id: U(30),
 						action: 'api.write',
-						actor_membership_id: U(2),
 						actor_name: 'Bina Boss',
-						changed_by_support: false,
 						correlation_id: 'trace-1',
-						occurred_at: '2026-11-21T10:00:00Z',
-						duration_ms: 3,
+						changed_by_support: false,
 						succeeded: true,
 						payload: { method: 'POST', route: 'POST /api/v1/crm/leads/{leadId}/reopen' }
-					}
+					})
 				],
 				has_more: true,
 				next_cursor: 'c2'

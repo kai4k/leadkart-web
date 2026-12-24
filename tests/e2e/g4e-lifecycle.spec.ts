@@ -14,6 +14,7 @@ import {
 import {
 	BulkReassignWorkItemsResponse,
 	LeadAssignmentDto,
+	LeadHistoryEventDto,
 	TasksHandoverSummaryResponse
 } from '../../src/lib/api/generated/openapi-zod';
 
@@ -229,18 +230,14 @@ test.describe('G4e: a lead’s histories', () => {
 				status: 200,
 				body: {
 					events: [
-						{
+						fake(LeadHistoryEventDto, {
 							id: U(95),
 							action: 'api.write',
-							actor_membership_id: BOSS.membership_id,
 							actor_name: 'Bina Boss',
 							changed_by_support: false,
-							correlation_id: 'trace-95',
-							occurred_at: '2026-11-21T10:00:00Z',
-							duration_ms: 3,
 							succeeded: true,
 							payload: { method: 'POST', route: 'POST /api/v1/crm/leads/{leadId}/reopen' }
-						}
+						})
 					],
 					has_more: false,
 					next_cursor: ''

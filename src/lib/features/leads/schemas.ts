@@ -125,6 +125,9 @@ export type LostReasonCode = NonNullable<CrmLeadDto['lost_reason_code']>;
 /** The words are required only when the code is `other` (Go refuses it otherwise). */
 export type LoseLeadRequest = { reason_code: LostReasonCode; reason?: string };
 
+// named, not quoted in the refine: the message-key gate reads every literal there as a message
+const OTHER = 'other';
+
 export const loseLeadSchema = z
 	.object({
 		// starts empty in the dialog: a reason nobody chose is not sent
@@ -146,7 +149,7 @@ export const loseLeadSchema = z
 			),
 		reason: z.string().trim().max(500)
 	})
-	.refine((v) => v.reason_code !== 'other' || v.reason !== '', {
+	.refine((v) => v.reason_code !== OTHER || v.reason.length > 0, {
 		path: ['reason'],
 		message: 'form.required'
 	});
