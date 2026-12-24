@@ -326,6 +326,9 @@ import { InvoiceRowDto } from './contract/schema/InvoiceRowDto';
 import { ListInvoicesResponse } from './contract/schema/ListInvoicesResponse';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
+import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
+import { CreditNoteDto } from './contract/schema/CreditNoteDto';
+import { CreditNoteDetailDto } from './contract/schema/CreditNoteDetailDto';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
 import { sort__16 } from './contract/schema/sort__16';
@@ -409,8 +412,6 @@ import { PaymentDto } from './contract/schema/PaymentDto';
 import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
 import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
 import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
-import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
-import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
 import { MintCreditNoteRequest } from './contract/schema/MintCreditNoteRequest';
 import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
@@ -892,6 +893,9 @@ export {
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
+	CreditNoteLineDto,
+	CreditNoteDto,
+	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	sort__16,
@@ -975,8 +979,6 @@ export {
 	ListPaymentsResponse,
 	RecordPaymentRequest,
 	RecordPaymentResponse,
-	CreditNoteLineDto,
-	CreditNoteDto,
 	ListCreditNotesResponse,
 	MintCreditNoteRequest,
 	MintCreditNoteResponse,
@@ -1459,6 +1461,9 @@ export const schemas = {
 	ListInvoicesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
+	CreditNoteLineDto,
+	CreditNoteDto,
+	CreditNoteDetailDto,
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	sort__16,
@@ -1542,8 +1547,6 @@ export const schemas = {
 	ListPaymentsResponse,
 	RecordPaymentRequest,
 	RecordPaymentResponse,
-	CreditNoteLineDto,
-	CreditNoteDto,
 	ListCreditNotesResponse,
 	MintCreditNoteRequest,
 	MintCreditNoteResponse,
@@ -16733,6 +16736,86 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `&#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), &#x60;reason_too_long&#x60;, &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/credit-notes/:creditNoteId',
+		alias: 'getApiv1orderscreditNotesCreditNoteId',
+		description: `A credit or cancellation note with the invoice it is against. The scope is that of the invoice&#x27;s order: a
+note outside the caller&#x27;s lead scope, or that does not exist, is 404 &#x60;credit_note_not_found&#x60;. A malformed
+id is 400 &#x60;invalid_credit_note_id&#x60;. Gate &#x60;orders.invoices.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'creditNoteId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CreditNoteDetailDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
 				schema: ErrorResponse
 			},
 			{
