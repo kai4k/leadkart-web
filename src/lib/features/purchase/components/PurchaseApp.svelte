@@ -24,7 +24,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
-	import { session } from '#lib/features/auth/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		createContactText,
 		createListSearch,
@@ -34,12 +34,15 @@
 		type UrlFilters,
 		type UrlFiltersBase
 	} from '#lib/hooks/index.ts';
+	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
+	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
 	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import { planReorder, type ReorderPlan } from '../bulk-reorder';
 	import type { PaymentsMeta } from '../schemas';
 	import { SUPPLIER_PAYMENTS_LIST, paymentListParams, supplierPaymentFields } from '../list-config';
 	import { sectionRows, supplierOptionsQuery } from '../queries';
@@ -56,6 +59,7 @@
 		type PurchaseRowVm,
 		type PurchaseSection
 	} from '../view-models';
+	import BulkReorderDialog from './BulkReorderDialog.svelte';
 	import { SECTION_VIEWS } from './sections';
 	import { PURCHASE_NAV_LABEL, purchaseViews } from '../views';
 
@@ -120,6 +124,30 @@
 					...searchToQuery(section, search.value)
 				}
 	);
+	// shortages can be ticked and ordered together; the command ids outlive the dialog, so a reopened retry reuses them
+	const picked = createBulkSelection<PurchaseRowVm>(
+		() => section,
+		() => rows.items
+	);
+	const canPick = $derived(section === 'reorder' && session.canAny(P.purchaseOrdersManage));
+	const commandIds = createCommandIds();
+	let reorderPlan = $state.raw<ReorderPlan>();
+	const bulkActions = [
+		{
+			id: 'order',
+			label: 'Make orders',
+			shortLabel: 'Order',
+			icon: ShoppingBag,
+			onClick: () => {
+				const ticked = picked.getSelectedItems(rows.items);
+				reorderPlan = planReorder(ticked.flatMap((r) => (r.reorder ? [r.reorder] : [])));
+			}
+		}
+	];
+	// ordered rows are unticked; skipped and failed ones stay ticked
+	function untick(ids: string[]) {
+		for (const itemId of ids) if (picked.isSelected(itemId)) picked.toggle(itemId);
+	}
 	// the order Go applied is read back, so the menu shows it when the address did not say
 	listState?.readBack(() => rows as { isFetching: boolean; meta?: Partial<PaymentsMeta> });
 	function clearFilters() {
@@ -258,6 +286,8 @@
 					testId="purchase-list"
 					rowKey={(r) => r.id}
 					action={newRecord}
+					selection={canPick ? picked : undefined}
+					bulkActions={canPick ? bulkActions : undefined}
 					empty={urlFilters.hasActive || search.value
 						? { ...NO_MATCH, clear: clearFilters }
 						: meta.empty}
@@ -308,6 +338,15 @@
 		</AppFrame>
 	{/if}
 </div>
+
+{#if reorderPlan}
+	<BulkReorderDialog
+		plan={reorderPlan}
+		{commandIds}
+		onMade={untick}
+		onClose={() => (reorderPlan = undefined)}
+	/>
+{/if}
 
 {#if view.create}
 	<!-- the sheet is fetched the first time it is opened -->

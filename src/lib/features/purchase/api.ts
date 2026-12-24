@@ -162,6 +162,13 @@ export const getOrder = (id: string, signal?: AbortSignal): Promise<PurchaseOrde
 	api.get(`/v1/purchase/orders/${seg(id)}`, orderSchema, { signal });
 export const createOrder = (body: OrderBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/orders', body, createdSchema);
+/** A create under a command id: sent again with the same body, Go answers the first order instead of a second. */
+export const createOrderOnce = (body: OrderBody, commandId: string): Promise<Created | null> =>
+	whileInProgress(() =>
+		api.postResource('/v1/purchase/orders', body, createdSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 export const editOrder = (id: string, body: OrderBody): Promise<PurchaseOrderDto | null> =>
 	api.patchResource(`/v1/purchase/orders/${seg(id)}`, body, orderSchema);
 /** `draft` -> `placed`. There is no approval step: placing needs only `purchase.orders.manage`. */

@@ -693,6 +693,8 @@ export interface PurchaseRowVm {
 	struck?: true;
 	/** call and WhatsApp the supplier (a row with a number a phone can call) */
 	contact?: RowContact;
+	/** a reorder row's suggestion, for the bulk order */
+	reorder?: ReorderSuggestion;
 }
 
 const join = (...parts: Array<string | undefined | false>): string =>
@@ -795,6 +797,7 @@ export const materialRow = (m: MaterialRow): PurchaseRowVm => ({
 /** A reorder suggestion: what is short, how much to buy, and what it stands at. */
 export const reorderRow = (r: ReorderSuggestion): PurchaseRowVm => ({
 	id: r.item_id,
+	reorder: r,
 	title: r.name,
 	sub: `${qty(r.on_hand)} on hand · level ${qty(r.reorder_level)}${r.on_order > 0 ? ` · ${qty(r.on_order)} on order` : ''}`,
 	meta: r.kind === 'material' ? 'Packing material' : 'Medicine',

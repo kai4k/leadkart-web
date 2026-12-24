@@ -6,7 +6,7 @@
  *
  * Forwarded ONLY on the PUT of the company's distribution rules and on a POST to a path ending `/bulk` or `/bulk/retry`
  * (one held row landed again, which Go keys on its own id), one of the bulk changes on leads or medicines, the bulk
- * consignment-note dispatch, a marketplace purchase or checkout (their answers hold no secret), or to one of
+ * consignment-note dispatch, a purchase order's create, a marketplace purchase or checkout (their answers hold no secret), or to one of
  * MONEY_WRITES, and only when the value is a UUID. Every other route keeps dropping it: a replayed
  * 2xx elsewhere (a reactivation, an activation) could show a temporary password twice.
  */
@@ -31,6 +31,11 @@ const BULK_TAILS = [
 	// and the whole cart (5bi): the same checkout sent again answers the first answer
 	'marketplace/checkouts'
 ];
+
+/**
+ * A purchase order's create, so the reorder screen's retry never makes a second one (its answer is an id and a number).
+ */
+const PURCHASE_ORDERS = 'v1/purchase/orders';
 
 /** The money writes that carry a command id, whole paths: a receipt, a supplier payment, a credit applied, an import credit confirm, a refund. */
 const MONEY_WRITES = new Set([
@@ -75,7 +80,14 @@ export function forwardedCommandId(method: string, path: string, headers: Header
 	const rules = method === 'PUT' && path === 'v1/crm/distribution-rules';
 	if (method !== 'POST' && !rules) return null;
 	const bulk = BULK_TAILS.some((tail) => path === tail || path.endsWith(`/${tail}`));
-	if (!rules && !bulk && !MONEY_WRITES.has(path) && !isMoneyWriteShape(path)) return null;
+	if (
+		!rules &&
+		!bulk &&
+		path !== PURCHASE_ORDERS &&
+		!MONEY_WRITES.has(path) &&
+		!isMoneyWriteShape(path)
+	)
+		return null;
 	const value = headers.get(COMMAND_ID_HEADER);
 	return value !== null && isUuid(value) ? value : null;
 }
