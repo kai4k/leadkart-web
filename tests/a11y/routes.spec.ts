@@ -97,6 +97,7 @@ import {
 	fakeCustomerCredits,
 	fakeInvoiceRow
 } from '../support/fake/playwright';
+import { ActivityTargetsResponse } from '../../src/lib/api/generated/contract/analytics';
 
 /** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
 /** A record that can take credit reads what was set against it and the party's credit: none, unless a test serves some. */
@@ -2636,7 +2637,7 @@ function defineRoutes() {
 			method: 'GET' as const,
 			path: '/api/v1/analytics/activity-targets',
 			status: 200,
-			body: {
+			body: fake(ActivityTargetsResponse, {
 				period: calendarAt(new Date(FAKE_NOW)).thisMonth,
 				months: [calendarAt(new Date(FAKE_NOW)).thisMonth],
 				members: [
@@ -2651,7 +2652,7 @@ function defineRoutes() {
 						achieved: { calls: 40, collections_paise: 600000, orders: 3 }
 					}
 				]
-			}
+			})
 		};
 
 		test('reports — activity targets, a member open', async ({ page }) => {

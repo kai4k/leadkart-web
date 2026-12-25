@@ -201,7 +201,8 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'data:MoneyCell': {
 		file: 'data/MoneyCell.svelte',
-		readers: ['src/lib/features/targets/**', DEV] // Reports (the targets grid)
+		// Reports: the sales and the activity targets grids
+		readers: ['src/lib/features/targets/**', 'src/lib/features/performance/**', DEV]
 	},
 	'data:ActiveListSection': {
 		file: 'data/ActiveListSection.svelte',

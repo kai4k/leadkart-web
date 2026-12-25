@@ -89,7 +89,7 @@ const debt = (c: Call) => KNOWN_DEBT.find((d) => d.pattern.test(normalizePath(`/
 
 describe('the route matcher: a literal segment is not an id when the verb is unknown', () => {
 	it('ANY never lets a literal segment fill a {param}', () => {
-		expect(findEndpoint('ANY', '/api/v1/inventory/products/export')).toBeUndefined();
+		expect(findEndpoint('ANY', '/api/v1/inventory/products/not-a-route')).toBeUndefined();
 		expect(findEndpoint('ANY', '/api/v1/inventory/products/{}')).toBeDefined();
 	});
 
