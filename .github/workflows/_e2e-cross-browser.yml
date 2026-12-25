@@ -1,6 +1,6 @@
 name: _e2e-cross-browser
-# Reusable workflow — the e2e suite in Firefox and WebKit, push to main only (ci.yml gates the call).
-# Pull requests run Chromium alone (_e2e.yml); a browser-specific bug is caught here, on main, after merge.
+# Reusable workflow — the e2e suite in Firefox and WebKit, manual runs only for now (ci.yml gates the call).
+# Pull requests run Chromium alone (_e2e.yml), so a browser-specific bug is caught only when this is run.
 #
 # Same Playwright image, same build artifact, same sharding pattern as _e2e.yml; cross-browser is
 # the JOURNEY lane alone (tests/e2e/lanes.ts): the render and bff lanes run chromium once, in _e2e.yml.
