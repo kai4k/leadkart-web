@@ -50,6 +50,8 @@
 		/** the search box, on a list Go searches */
 		searchBox?: { label: string; placeholder: string };
 		filtersOpen?: boolean;
+		/** the list's export, on a list Go exports */
+		exportAction?: Snippet;
 	};
 	let {
 		view,
@@ -64,7 +66,8 @@
 		rowContent,
 		chips,
 		searchBox,
-		filtersOpen = $bindable(false)
+		filtersOpen = $bindable(false),
+		exportAction
 	}: Props = $props();
 
 	// a register's column ids never change; only the cells inside them do (names that arrive later)
@@ -158,6 +161,7 @@
 						sort={listState.sort}
 						layout={layout.toggle}
 						{chips}
+						export={exportAction}
 						bind:filtersOpen
 					/>
 				{/snippet}

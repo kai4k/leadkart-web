@@ -1,0 +1,204 @@
+/** The report envelope as the page reads it. Every number is Go's: nothing is added up here. */
+import { endOfMonth, parseDate, startOfMonth } from '@internationalized/date';
+import { filterAccept, type FilterBarField } from '#lib/components/data/FilterBar.svelte';
+import type { AccessRule, NavRouteKey } from '#lib/config/nav.ts';
+import { readUrlFilters, type UrlFiltersSchema } from '#lib/hooks/use-url-filters.svelte.ts';
+import {
+	formatBps,
+	formatCount,
+	formatDate,
+	formatDateTime,
+	formatMoney,
+	formatPeriodLong
+} from '#lib/utils/format.ts';
+import { presetRange, quarterOf, type PeriodPresetKey } from '#lib/utils/period-presets.ts';
+import type { Gstr1Section } from '#lib/api/generated/contract/orders.ts';
+import type { ReportColumnDto, ReportDto, ReportRefDto } from './schemas';
+
+export type ReportPath =
+	| '/v1/orders/reports/sales-registers'
+	| '/v1/orders/reports/gstr-1-returns'
+	| '/v1/orders/reports/gstr-3b-returns'
+	| '/v1/purchase/reports/purchase-registers'
+	| '/v1/purchase/reports/purchase-lines'
+	| '/v1/purchase/reports/itc-summaries';
+
+export type ReportKey =
+	| 'sales-register'
+	| 'day-book'
+	| 'gstr-1'
+	| 'gstr-3b'
+	| 'purchase-register'
+	| 'purchase-lines'
+	| 'itc-summary';
+
+export interface ReportEntry {
+	key: ReportKey;
+	route: NavRouteKey;
+	group: 'sales' | 'gst' | 'purchase';
+	path: ReportPath;
+	exportAccess: AccessRule;
+	presets: readonly PeriodPresetKey[];
+	defaultPreset: PeriodPresetKey;
+	/** URL filters; the period is added by `reportFields` */
+	filters: FilterBarField[];
+	/** people and parties: page state, never the URL; the route injects each picker */
+	pickers?: { key: string; label: string }[];
+	/** false where Go's order is the answer (GSTR-3B boxes, ITC months) */
+	sortable?: boolean;
+}
+
+export const periodField = (entry: ReportEntry): FilterBarField => ({
+	key: 'period',
+	label: 'Period',
+	type: 'date-range',
+	urlKeys: { from: 'from', to: 'to' },
+	presets: entry.presets
+});
+
+/** Every URL key a report's bar may write; a typed constant, so the person-ids fence can read it. */
+export const REPORT_URL_FILTERS: UrlFiltersSchema<Record<string, string | undefined>> = {
+	from: { type: 'string', label: 'From' },
+	to: { type: 'string', label: 'To' },
+	kind: { type: 'string', label: 'Kind' },
+	place_of_supply: { type: 'string', label: 'Place of supply' },
+	registered: { type: 'string', label: 'Customer GSTIN' },
+	itc: { type: 'string', label: 'Input tax credit' },
+	rate_bps: { type: 'string', label: 'GST rate' },
+	item_kind: { type: 'string', label: 'Item' }
+};
+
+/** What this report's bar accepts from the URL. */
+export function reportAccept(entry: ReportEntry) {
+	return filterAccept([periodField(entry), ...entry.filters]);
+}
+
+/** What Go is asked: the URL's filters, the picked ids, and the default period when the URL has no whole one. */
+export function reportParams(
+	entry: ReportEntry,
+	params: Pick<URLSearchParams, 'get' | 'getAll'>,
+	picked: Record<string, string | undefined>,
+	today: string
+): Record<string, string> {
+	const url = readUrlFilters(REPORT_URL_FILTERS, params, { accept: reportAccept(entry) });
+	let { from, to } = url;
+	if (!from || !to) {
+		const range = presetRange(entry.defaultPreset, parseDate(today));
+		from = range.start.toString();
+		to = range.end.toString();
+	}
+	const out: Record<string, string> = {};
+	// only this report's own keys: a stray one typed into the URL is not sent
+	const own = Object.fromEntries(entry.filters.map((f) => [f.key, url[f.key]]));
+	for (const [key, value] of Object.entries({ ...own, ...picked, from, to }))
+		if (value) out[key] = value;
+	return out;
+}
+
+function cellText(column: Pick<ReportColumnDto, 'kind'>, value: unknown): string {
+	if (column.kind === 'flag') return value === true ? 'Yes' : '—';
+	if (value === null || value === undefined || value === '') return '—';
+	if (typeof value === 'number') {
+		if (column.kind === 'money') return formatMoney(value);
+		if (column.kind === 'rate') return formatBps(value);
+		if (column.kind === 'quantity') return formatCount(value);
+	}
+	if (column.kind === 'date') return formatDate(String(value));
+	return String(value);
+}
+
+export interface ReportRowView {
+	id: string;
+	ref?: ReportRefDto;
+	values: Record<string, unknown>;
+	text: Record<string, string>;
+}
+
+export function toReportView(report: ReportDto) {
+	const { from, to } = report.period;
+	return {
+		title: report.title,
+		periodLabel: from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`,
+		generatedLabel: formatDateTime(report.generated_at),
+		columns: report.columns,
+		rows: report.rows.map((row, index): ReportRowView => {
+			const values = row as Record<string, unknown>;
+			return {
+				id: String(index),
+				ref: row.ref,
+				values,
+				text: Object.fromEntries(report.columns.map((c) => [c.key, cellText(c, values[c.key])]))
+			};
+		}),
+		totals: report.columns
+			.filter((c) => c.total && report.totals[c.key] !== undefined)
+			.map((c) => ({
+				key: c.key,
+				label: c.label,
+				priority: c.priority,
+				text: cellText(c, report.totals[c.key])
+			})),
+		count: report.row_count
+	};
+}
+
+export type ReportView = ReturnType<typeof toReportView>;
+
+export const isNumeric = (kind: ReportColumnDto['kind']) =>
+	kind === 'money' || kind === 'quantity' || kind === 'rate';
+
+export const sortValueOf =
+	(column: Pick<ReportColumnDto, 'key' | 'kind'>) =>
+	(row: ReportRowView): string | number => {
+		const value = row.values[column.key];
+		if (column.kind === 'flag') return value === true ? 1 : 0;
+		if (isNumeric(column.kind)) return typeof value === 'number' ? value : Number.MIN_SAFE_INTEGER;
+		return typeof value === 'string' ? value : '';
+	};
+
+export type ReturnKind = 'month' | 'quarter';
+
+/** A from..to longer than a month is a quarter's. */
+export const returnKind = (from: string, to: string): ReturnKind =>
+	parseDate(to).compare(parseDate(from)) > 31 ? 'quarter' : 'month';
+
+/** The current month or quarter first, then back two years. */
+export function returnPeriods(kind: ReturnKind, today: string) {
+	const day = parseDate(today);
+	const first = kind === 'month' ? startOfMonth(day) : quarterOf(day).start;
+	const months = kind === 'month' ? 1 : 3;
+	return Array.from({ length: 24 / months }, (_, i) => {
+		const start = first.subtract({ months: i * months });
+		return {
+			from: start.toString(),
+			to: endOfMonth(start.add({ months: months - 1 })).toString(),
+			label:
+				kind === 'month' ? formatPeriodLong(start.toString().slice(0, 7)) : quarterOf(start).label
+		};
+	});
+}
+
+/** The portal JSON and the Excel are the whole return; an offline CSV is one section's, so the summary has none. */
+export function gstr1Files(query: Record<string, string>) {
+	const { from = '', to = '', section } = query;
+	const whole = { from, to };
+	return [
+		{ format: 'json' as const, params: whole },
+		...(section && section !== 'summary' ? [{ format: 'csv' as const, params: query }] : []),
+		{ format: 'xlsx' as const, params: whole }
+	];
+}
+
+/** GSTR-1's section names, in Go's order. */
+export const GSTR1_SECTION_KEYS = {
+	summary: 'reports.gstr1.sections.summary',
+	b2b: 'reports.gstr1.sections.b2b',
+	b2cl: 'reports.gstr1.sections.b2cl',
+	b2cs: 'reports.gstr1.sections.b2cs',
+	cdnr: 'reports.gstr1.sections.cdnr',
+	cdnur: 'reports.gstr1.sections.cdnur',
+	nil: 'reports.gstr1.sections.nil',
+	'hsn-b2b': 'reports.gstr1.sections.hsn-b2b',
+	'hsn-b2c': 'reports.gstr1.sections.hsn-b2c',
+	docs: 'reports.gstr1.sections.docs'
+} as const satisfies Record<(typeof Gstr1Section.options)[number], string>;

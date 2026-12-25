@@ -55,7 +55,16 @@ const gw = vi.hoisted(() => ({
 	supplierOptions: vi.fn(),
 	materialOptions: vi.fn(),
 	itc04: vi.fn(),
-	askItc04Export: vi.fn()
+	askItc04Export: vi.fn(),
+	exportPurchaseOrders: vi.fn(),
+	exportGoodsReceipts: vi.fn(),
+	exportBills: vi.fn(),
+	exportPayables: vi.fn(),
+	exportSupplierPayments: vi.fn(),
+	exportDebitNotes: vi.fn(),
+	exportSuppliers: vi.fn(),
+	exportMaterials: vi.fn(),
+	exportJobWorkChallans: vi.fn()
 }));
 vi.mock('#lib/features/purchase/api.ts', () => gw);
 vi.mock('#lib/features/purchase/api', () => gw);

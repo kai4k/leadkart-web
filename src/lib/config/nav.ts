@@ -82,7 +82,10 @@ export const EXPORT_ACCESS = {
 	bills: anyOf(P.purchaseBillsExport),
 	purchasePayments: anyOf(P.purchasePaymentsExport),
 	materials: anyOf(P.purchaseMaterialsExport),
-	jobwork: anyOf(P.purchaseJobworkExport)
+	jobwork: anyOf(P.purchaseJobworkExport),
+	salesReports: anyOf(P.reportsSalesExport),
+	gstReports: anyOf(P.reportsGstExport),
+	purchaseReports: anyOf(P.reportsPurchaseExport)
 } as const;
 
 /** Each app's import permission, as Go gates its bulk endpoints: its import pages' guard, and any of them the workbook's. */
@@ -512,7 +515,72 @@ export const NAV_ROUTES = {
 		access: anyOf(IMPORT.inventory),
 		hidden: true
 	},
-	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
+	// Reports. Go: each report's GET under /orders/reports and /purchase/reports needs its own reports.*.view; the
+	// catalogue opens to any of them, and to a rep's Targets.
+	reportsCatalogue: {
+		href: '/reports',
+		label: 'Reports',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsSalesView, P.reportsGstView, P.reportsPurchaseView, P.ordersOrdersRead)
+	},
+	reportsSalesRegister: {
+		href: '/reports/sales-register',
+		label: 'Sales register',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsSalesView),
+		hidden: true
+	},
+	reportsDayBook: {
+		href: '/reports/day-book',
+		label: 'Day book',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsSalesView),
+		hidden: true
+	},
+	reportsGstr1: {
+		href: '/reports/gstr-1',
+		label: 'GSTR-1',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsGstView),
+		hidden: true
+	},
+	reportsGstr3b: {
+		href: '/reports/gstr-3b',
+		label: 'GSTR-3B',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsGstView),
+		hidden: true
+	},
+	reportsItcSummary: {
+		href: '/reports/itc-summary',
+		label: 'ITC summary',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsGstView),
+		hidden: true
+	},
+	reportsPurchaseRegister: {
+		href: '/reports/purchase-register',
+		label: 'Purchase register',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsPurchaseView),
+		hidden: true
+	},
+	reportsPurchaseLines: {
+		href: '/reports/purchase-lines',
+		label: 'Purchase lines',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsPurchaseView),
+		hidden: true
+	},
+	// Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
 	// members the board lists, so a rep sees their own target and a manager their team's.
 	reportsTargets: {
 		href: '/reports/targets',
@@ -1004,6 +1072,14 @@ export const APPS: readonly App[] = [
 		label: 'Reports',
 		context: 'own',
 		routes: [
+			'reportsCatalogue',
+			'reportsSalesRegister',
+			'reportsDayBook',
+			'reportsGstr1',
+			'reportsGstr3b',
+			'reportsPurchaseRegister',
+			'reportsPurchaseLines',
+			'reportsItcSummary',
 			'reportsTargets',
 			'reportsTargetsSet',
 			'reportsActivityTargets',

@@ -254,104 +254,110 @@
 
 {#if open}
 	<div class={cn('border-border bg-card stack stack-tight rounded-md border p-4', className)}>
-		<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-4">
-			{#each fields as field (field.key)}
-				{#if field.type === 'select' && field.options}
-					<Select
-						label={field.label}
-						value={valueOf(field.key)}
-						options={[{ value: '', label: $_('common.filter.any') }, ...field.options]}
-						onchange={(e) => setScalar(field.key, (e.currentTarget as HTMLSelectElement).value)}
-					/>
-				{:else if field.type === 'multi-select' && field.options && !field.freeEntry}
-					<MultiSelect
-						id="filterbar-{field.key}"
-						label={field.label}
-						options={field.options}
-						value={multiValueOf(field)}
-						onValueChange={(v) => urlFilters?.setFilter(field.key as Key, v as unknown as Value)}
-					/>
-				{:else if field.type === 'text'}
-					<TextField
-						label={field.label}
-						value={valueOf(field.key)}
-						placeholder={field.placeholder}
-						maxlength={field.maxLength}
-						oninput={(e) => setText(field, (e.currentTarget as HTMLInputElement).value)}
-					/>
-				{:else if field.type === 'date-range'}
-					<DateRangePicker
-						label={field.label}
-						valueString={rangeOf(field)}
-						onValueStringChange={(v) => setRange(field, v)}
-						presets={field.presets}
-					/>
-				{:else if field.type === 'amount-range'}
-					<div class="grid grid-cols-2 gap-2">
-						<NumberInput
-							label={$_('common.filter.from', { values: { label: field.label } })}
-							prefix="₹"
-							min={0}
-							max={rupeesOf(`${field.key}_max`) ?? undefined}
-							precision={2}
-							bind:value={
-								() => rupeesOf(`${field.key}_min`), (v) => setRupees(`${field.key}_min`, v)
-							}
+		<div class="@container">
+			<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-4">
+				{#each fields as field (field.key)}
+					{#if field.type === 'select' && field.options}
+						<Select
+							label={field.label}
+							value={valueOf(field.key)}
+							options={[{ value: '', label: $_('common.filter.any') }, ...field.options]}
+							onchange={(e) => setScalar(field.key, (e.currentTarget as HTMLSelectElement).value)}
 						/>
-						<NumberInput
-							label={$_('common.filter.to', { values: { label: field.label } })}
-							prefix="₹"
-							min={rupeesOf(`${field.key}_min`) ?? 0}
-							precision={2}
-							bind:value={
-								() => rupeesOf(`${field.key}_max`), (v) => setRupees(`${field.key}_max`, v)
-							}
-						/>
-					</div>
-				{:else if field.type === 'number'}
-					<NumberInput
-						label={field.label}
-						min={field.min ?? 1}
-						max={field.max}
-						bind:value={
-							() => numberOf(field), (v) => setScalar(field.key, v === null ? '' : String(v))
-						}
-					/>
-				{:else if field.type === 'date'}
-					<DatePicker
-						label={field.label}
-						valueString={dateOf(field.key)}
-						onValueStringChange={(v) => setScalar(field.key, v)}
-					/>
-				{:else if field.type === 'multi-select' && field.freeEntry}
-					<TagInput
-						label={field.label}
-						placeholder={field.placeholder}
-						maxTags={LIST_FILTER_MAX_VALUES}
-						bind:value={
-							() => entriesOf(field.key), (v) => urlFilters?.setFilter(field.key as Key, v as Value)
-						}
-					/>
-				{:else if field.type === 'member' && field.member && pageFilters}
-					{@const MemberField = field.member.component}
-					<MemberField
-						label={field.label}
-						multiple={field.member.multiple}
-						value={membersOf(field.key)}
-						onValueChange={(ids) => setMembers(field, ids)}
-						onName={(id, name) => pageFilters.name(id, name)}
-					/>
-				{:else if field.type === 'boolean'}
-					<div class="flex items-center gap-2">
-						<Checkbox
+					{:else if field.type === 'multi-select' && field.options && !field.freeEntry}
+						<MultiSelect
 							id="filterbar-{field.key}"
-							checked={valueOf(field.key) === 'true'}
-							onCheckedChange={(checked) => setScalar(field.key, checked ? 'true' : '')}
+							label={field.label}
+							options={field.options}
+							value={multiValueOf(field)}
+							onValueChange={(v) => urlFilters?.setFilter(field.key as Key, v as unknown as Value)}
 						/>
-						<Label for="filterbar-{field.key}">{field.label}</Label>
-					</div>
-				{/if}
-			{/each}
+					{:else if field.type === 'text'}
+						<TextField
+							label={field.label}
+							value={valueOf(field.key)}
+							placeholder={field.placeholder}
+							maxlength={field.maxLength}
+							oninput={(e) => setText(field, (e.currentTarget as HTMLInputElement).value)}
+						/>
+					{:else if field.type === 'date-range'}
+						<!-- two typed dates need two columns where the bar has them -->
+						<div class="@min-[27rem]:col-span-2">
+							<DateRangePicker
+								label={field.label}
+								valueString={rangeOf(field)}
+								onValueStringChange={(v) => setRange(field, v)}
+								presets={field.presets}
+							/>
+						</div>
+					{:else if field.type === 'amount-range'}
+						<div class="grid grid-cols-2 gap-2">
+							<NumberInput
+								label={$_('common.filter.from', { values: { label: field.label } })}
+								prefix="₹"
+								min={0}
+								max={rupeesOf(`${field.key}_max`) ?? undefined}
+								precision={2}
+								bind:value={
+									() => rupeesOf(`${field.key}_min`), (v) => setRupees(`${field.key}_min`, v)
+								}
+							/>
+							<NumberInput
+								label={$_('common.filter.to', { values: { label: field.label } })}
+								prefix="₹"
+								min={rupeesOf(`${field.key}_min`) ?? 0}
+								precision={2}
+								bind:value={
+									() => rupeesOf(`${field.key}_max`), (v) => setRupees(`${field.key}_max`, v)
+								}
+							/>
+						</div>
+					{:else if field.type === 'number'}
+						<NumberInput
+							label={field.label}
+							min={field.min ?? 1}
+							max={field.max}
+							bind:value={
+								() => numberOf(field), (v) => setScalar(field.key, v === null ? '' : String(v))
+							}
+						/>
+					{:else if field.type === 'date'}
+						<DatePicker
+							label={field.label}
+							valueString={dateOf(field.key)}
+							onValueStringChange={(v) => setScalar(field.key, v)}
+						/>
+					{:else if field.type === 'multi-select' && field.freeEntry}
+						<TagInput
+							label={field.label}
+							placeholder={field.placeholder}
+							maxTags={LIST_FILTER_MAX_VALUES}
+							bind:value={
+								() => entriesOf(field.key),
+								(v) => urlFilters?.setFilter(field.key as Key, v as Value)
+							}
+						/>
+					{:else if field.type === 'member' && field.member && pageFilters}
+						{@const MemberField = field.member.component}
+						<MemberField
+							label={field.label}
+							multiple={field.member.multiple}
+							value={membersOf(field.key)}
+							onValueChange={(ids) => setMembers(field, ids)}
+							onName={(id, name) => pageFilters.name(id, name)}
+						/>
+					{:else if field.type === 'boolean'}
+						<div class="flex items-center gap-2">
+							<Checkbox
+								id="filterbar-{field.key}"
+								checked={valueOf(field.key) === 'true'}
+								onCheckedChange={(checked) => setScalar(field.key, checked ? 'true' : '')}
+							/>
+							<Label for="filterbar-{field.key}">{field.label}</Label>
+						</div>
+					{/if}
+				{/each}
+			</div>
 		</div>
 
 		<div class="cluster cluster-spread pt-2">

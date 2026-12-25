@@ -73,3 +73,12 @@ export function createExport(): ExportRun {
 		open: (id) => run(id, () => follow(id))
 	};
 }
+
+/** A list's two files for `ExportAction`: the same rows as CSV or as Excel. */
+export const sheetFiles = (request: (format: 'csv' | 'xlsx') => Promise<{ id: string }>) =>
+	(['csv', 'xlsx'] as const).map((format) => ({
+		key: format,
+		label: format === 'csv' ? 'CSV' : 'Excel',
+		format,
+		request: () => request(format)
+	}));

@@ -6,6 +6,8 @@
 	 * `search`, `category`), read in SQL before the page is cut, never narrowed in the browser. The view and the filters
 	 * live in the URL; the text typed in the search box is page state, never the address bar.
 	 */
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
@@ -29,7 +31,7 @@
 	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
 	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { EXPORT_ACCESS, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -39,6 +41,7 @@
 	import {
 		bulkProductsMutation,
 		categoriesQuery,
+		exportProducts,
 		productsList,
 		scheduleClassesQuery
 	} from '../queries';
@@ -75,9 +78,10 @@
 	);
 
 	// the SKU or name typed in the search box is page state (listState.search), never the URL
-	const products = productsList(() =>
+	const productParams = $derived(
 		productListParams(view, listState.filters.filters, listState.search.value, listState.sort.value)
 	);
+	const products = productsList(() => productParams);
 	listState.readBack(() => products);
 	const filtered = $derived(listState.filters.hasActive || listState.search.value !== '');
 
@@ -121,6 +125,15 @@
 
 {#snippet savedViews()}
 	<SavedViewsMenu list={listState} {layout} />
+{/snippet}
+
+{#snippet exportMedicines()}
+	<ExportAction
+		access={EXPORT_ACCESS.catalog}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportProducts(productParams, format))}
+	/>
 {/snippet}
 
 {#snippet detailPane()}
@@ -202,6 +215,7 @@
 						{fields}
 						urlFilters={listState.filters}
 						sort={listState.sort}
+						export={exportMedicines}
 						layout={layout.toggle}
 						bind:filtersOpen
 					/>

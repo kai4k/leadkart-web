@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import type { Component } from 'svelte';
 	/**
 	 * The Payments app: an AppFrame of section nav (Due, then the cheque lists), the list of the open section and the
@@ -27,6 +29,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
 		loadRecordReceiptSheet,
+		exportReceipts,
 		receiptState,
 		receiptsList
 	} from '#lib/features/credit/index.ts';
@@ -41,12 +44,19 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { bankAccountField } from '../filter-fields';
-	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { EXPORT_ACCESS, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { bankAccountsQuery } from '#lib/features/company-settings/index.ts';
 	import { nameMemberFilters } from '#lib/features/users/index.ts';
-	import { customerAccountsList } from '#lib/features/orders/index.ts';
-	import { chequesList, depositSlipsList, receivablesList } from '../queries';
+	import { customerAccountsList, exportCustomerAccounts } from '#lib/features/orders/index.ts';
+	import {
+		chequesList,
+		depositSlipsList,
+		exportCheques,
+		exportDepositSlips,
+		exportReceivables,
+		receivablesList
+	} from '../queries';
 	import {
 		CHEQUES_LIST,
 		CUSTOMERS_LIST,
@@ -132,47 +142,56 @@
 	const receiptList = createListState(RECEIPTS_LIST);
 	const orderId = $derived(customerLink(page.url.searchParams.get('order_id')));
 
+	// each list and its export read the same params
+	const dueParams = $derived(
+		receivableListParams(
+			dueList.filters.filters,
+			customerLeadId,
+			dueList.search.value,
+			dueList.page?.values,
+			dueList.sort.value
+		)
+	);
 	const dues = receivablesList(
-		() =>
-			receivableListParams(
-				dueList.filters.filters,
-				customerLeadId,
-				dueList.search.value,
-				dueList.page?.values,
-				dueList.sort.value
-			),
+		() => dueParams,
 		() => !cheques && !slips && !customers && !receipts
 	);
+	const customerParams = $derived(
+		customerAccountParams(
+			customerList.filters.filters,
+			customerList.search.value,
+			customerList.page?.values,
+			customerList.sort.value
+		)
+	);
 	const customerRows = customerAccountsList(
-		() =>
-			customerAccountParams(
-				customerList.filters.filters,
-				customerList.search.value,
-				customerList.page?.values,
-				customerList.sort.value
-			),
+		() => customerParams,
 		() => customers
 	);
+	const chequeParams = $derived(
+		chequeListParams(
+			view,
+			customerLeadId,
+			chequeList.search.value,
+			chequeList.filters.filters,
+			chequeList.page?.values,
+			chequeList.sort.value
+		)
+	);
 	const chequeRows = chequesList(
-		() =>
-			chequeListParams(
-				view,
-				customerLeadId,
-				chequeList.search.value,
-				chequeList.filters.filters,
-				chequeList.page?.values,
-				chequeList.sort.value
-			),
+		() => chequeParams,
 		() => cheques
 	);
+	const receiptParams = $derived(
+		receiptListParams(
+			receiptList.filters.filters,
+			{ customerLeadId, orderId },
+			receiptList.search.value,
+			receiptList.sort.value
+		)
+	);
 	const receiptRows = receiptsList(
-		() =>
-			receiptListParams(
-				receiptList.filters.filters,
-				{ customerLeadId, orderId },
-				receiptList.search.value,
-				receiptList.sort.value
-			),
+		() => receiptParams,
 		() => receipts
 	);
 	// the order Go applied is read back, so the menu shows it when the address did not say
@@ -180,8 +199,11 @@
 	const receiptsNarrowed = $derived(
 		receiptList.filters.hasActive || receiptList.search.value !== ''
 	);
+	const slipParams = $derived(
+		depositSlipParams(slipList.filters.filters, slipList.search.value, slipList.sort.value)
+	);
 	const slipRows = depositSlipsList(
-		() => depositSlipParams(slipList.filters.filters, slipList.search.value, slipList.sort.value),
+		() => slipParams,
 		() => slips && canReconcile
 	);
 	dueList.readBack(() => (cheques || slips || customers || receipts ? undefined : dues));
@@ -249,6 +271,7 @@
 		fields={RECEIPTS_LIST.fields}
 		urlFilters={receiptList.filters}
 		sort={receiptList.sort}
+		export={exportReceipt}
 		bind:filtersOpen
 	/>
 {/snippet}
@@ -281,6 +304,51 @@
 {#snippet dueViews()}<SavedViewsMenu list={dueList} />{/snippet}
 {#snippet customerViews()}<SavedViewsMenu list={customerList} />{/snippet}
 
+{#snippet exportDue()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportReceivables(dueParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportCustomers()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportCustomerAccounts(customerParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportCheque()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportCheques(chequeParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportSlips()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportDepositSlips(slipParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportReceipt()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportReceipts(receiptParams, format))}
+	/>
+{/snippet}
+
 {#snippet toolbar()}
 	{#if slips}
 		<ListToolbar
@@ -295,6 +363,7 @@
 			fields={slipFields}
 			urlFilters={slipList.filters}
 			sort={slipList.sort}
+			export={exportSlips}
 			bind:filtersOpen
 		/>
 	{:else if customers}
@@ -311,6 +380,7 @@
 			urlFilters={customerList.filters}
 			pageFilters={customerList.page}
 			sort={customerList.sort}
+			export={exportCustomers}
 			bind:filtersOpen
 		/>
 	{:else if cheques}
@@ -327,6 +397,7 @@
 			urlFilters={chequeList.filters}
 			pageFilters={chequeList.page}
 			sort={chequeList.sort}
+			export={exportCheque}
 			bind:filtersOpen
 		/>
 	{:else}
@@ -343,6 +414,7 @@
 			urlFilters={dueList.filters}
 			pageFilters={dueList.page}
 			sort={dueList.sort}
+			export={exportDue}
 			bind:filtersOpen
 		/>
 	{/if}

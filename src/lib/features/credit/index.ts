@@ -71,3 +71,4 @@ export {
 	type RecordReceiptSheetProps,
 	type RecordRefundSheetProps
 } from './lazy';
+export { exportReceipts } from './api';

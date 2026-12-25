@@ -7,6 +7,7 @@
  * (ADR 0075/0076), before any 409 or 422.
  */
 import { api, type CreatedId } from '#lib/api/client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -218,3 +219,15 @@ export const depositSlip = (id: string, req: SlipDayBody = {}): Promise<DepositS
 /** Clears every still-deposited cheque on the slip but the excepted ones. */
 export const clearSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
 	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/clearances`, req, depositSlipSchema);
+
+/** The Due list's filters and sort, as a file (W1 exports). */
+export const exportReceivables = (params: ListReceivablesParams, format: ExportFormat) =>
+	requestExport('/v1/orders/receivables/export', { ...params, format });
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportCheques = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/orders/cheques/export', { ...filters, format });
+
+export const exportDepositSlips = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/orders/deposit-slips/export', { ...filters, format });

@@ -35,7 +35,10 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import LeadDetail from '../../components/LeadDetail.svelte';
-	import { followUpsList, reminderMutation } from '../../queries';
+	import { exportReminders, followUpsList, reminderMutation } from '../../queries';
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
+	import { EXPORT_ACCESS } from '#lib/config/nav.ts';
 	import { leadSearchParams, searchHint } from '../../search';
 	import { LEADS_NAV_LABEL, leadSectionViews } from '../../views';
 	import { FOLLOW_UP_FILTER_FIELDS } from '../list-config';
@@ -138,7 +141,7 @@
 		if (handedMine) liftMine();
 	}
 
-	const followUps = followUpsList(() =>
+	const followUpParams = $derived(
 		followUpListParams(
 			filters.filters,
 			{ owner: owners.owner, team: owners.team, ...leadSearchParams(search.value) },
@@ -146,6 +149,7 @@
 			{ mine }
 		)
 	);
+	const followUps = followUpsList(() => followUpParams);
 	const names = memberNamesQuery(() => followUps.items.map((r) => r.assigned_to_membership_id));
 	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
 
@@ -165,6 +169,15 @@
 
 {#snippet savedViews()}
 	<SavedViewsMenu list={listState} />
+{/snippet}
+
+{#snippet exportList()}
+	<ExportAction
+		access={EXPORT_ACCESS.leads}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportReminders(followUpParams, format))}
+	/>
 {/snippet}
 
 <svelte:head><title>Follow-ups · Leads · LeadKart</title></svelte:head>
@@ -212,6 +225,7 @@
 						pageFilters={ownerOffered ? pageFilters : undefined}
 						chips={mineChips}
 						sort={listState.sort}
+						export={exportList}
 						bind:filtersOpen
 					/>
 				{/snippet}

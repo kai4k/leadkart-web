@@ -6,6 +6,9 @@
 	 * reads: the filters and sort live in the URL, the typed search, the owners and the team are page state, and a link
 	 * from a lead narrows them to one customer. The route remounts the app per kind.
 	 */
+	import ExportAction from '#lib/components/data/ExportAction.svelte';
+	import { EXPORT_ACCESS } from '#lib/config/nav.ts';
+	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -34,7 +37,7 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { ORDERS_LIST, QUOTATIONS_LIST } from '../list-config';
 	import { orderSectionViews } from '../section-views';
-	import { ordersList, quotationsList } from '../queries';
+	import { exportOrders, exportQuotations, ordersList, quotationsList } from '../queries';
 	import {
 		customerLink,
 		orderListParams,
@@ -83,26 +86,31 @@
 	// a link from a lead narrows the list to that customer; it is not a chip (an id is no label), it has its own row
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
 
+	// the list and its export read the same params
+	const orderParams = $derived(
+		orderListParams(
+			filters.filters,
+			customerLeadId,
+			search.value,
+			owners?.values,
+			listState.sort.value
+		)
+	);
 	const orders = ordersList(
-		() =>
-			orderListParams(
-				filters.filters,
-				customerLeadId,
-				search.value,
-				owners?.values,
-				listState.sort.value
-			),
+		() => orderParams,
 		() => available && kind === 'orders'
 	);
+	const quotationParams = $derived(
+		quotationListParams(
+			filters.filters,
+			customerLeadId,
+			search.value,
+			owners?.values,
+			listState.sort.value
+		)
+	);
 	const quotations = quotationsList(
-		() =>
-			quotationListParams(
-				filters.filters,
-				customerLeadId,
-				search.value,
-				owners?.values,
-				listState.sort.value
-			),
+		() => quotationParams,
 		() => available && kind === 'quotations'
 	);
 	listState.readBack(() => (kind === 'orders' ? orders : quotations));
@@ -165,8 +173,27 @@
 	<SavedViewsMenu list={listState} />
 {/snippet}
 
+{#snippet exportOrderList()}
+	<ExportAction
+		access={EXPORT_ACCESS.orders}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportOrders(orderParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportQuotationList()}
+	<ExportAction
+		access={EXPORT_ACCESS.quotations}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportQuotations(quotationParams, format))}
+	/>
+{/snippet}
+
 {#snippet toolbar()}
 	<ListToolbar
+		export={kind === 'orders' ? exportOrderList : exportQuotationList}
 		views={savedViews}
 		search={{
 			value: search.value,

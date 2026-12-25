@@ -117,6 +117,7 @@ const write = (name: string) => () => ({
 export function queriesStub(actual: { purchaseKeys: unknown }) {
 	return {
 		purchaseKeys: actual.purchaseKeys,
+		SECTION_EXPORTS: {},
 		supplierQuery: () => read('supplier')(),
 		materialQuery: () => read('material')(),
 		orderQuery: () => read('order')(),

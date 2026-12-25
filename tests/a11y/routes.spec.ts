@@ -2632,6 +2632,52 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		for (const route of ['', '/sales-register', '/day-book', '/gstr-1', '/gstr-3b']) {
+			test(`reports${route || ' — the catalogue'}`, async ({ page }) => {
+				await signInAsTier(page, {
+					tier: 'tenant-user',
+					permissions: [
+						'reports.sales.view',
+						'reports.sales.export',
+						'reports.gst.view',
+						'reports.gst.export'
+					]
+				});
+				// GSTR-3B's two tables read one path; Go titles each, and the title names the table's region
+				await registerMocks(
+					[
+						['sales-registers'],
+						['gstr-1-returns'],
+						['gstr-3b-returns'],
+						['gstr-3b-returns', '3.2']
+					].map(([name, section]) => ({
+						method: 'GET' as const,
+						path: `/api/v1/orders/reports/${name}`,
+						...(section && { query: { section } }),
+						status: 200,
+						body: {
+							key: name,
+							title: section ? `${name} ${section}` : name,
+							period: { from: '2026-11-01', to: '2026-11-30' },
+							generated_at: '2026-11-24T05:00:00Z',
+							columns: [
+								{ key: 'number', label: 'Number', kind: 'text', total: false, priority: 1 },
+								{ key: 'value', label: 'Value', kind: 'money', total: true, priority: 1 }
+							],
+							rows: [{ number: 'INV-1', value: 150000 }],
+							totals: { value: 150000 },
+							row_count: 1,
+							has_more: false
+						}
+					}))
+				);
+				await page.goto(`/reports${route}`);
+				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			});
+		}
+
 		// Activity targets: the tree with a member open (meters), and the grid of one month
 		const activityMock = () => ({
 			method: 'GET' as const,
@@ -2736,24 +2782,6 @@ function defineRoutes() {
 				await expectClean(page, 'main');
 			});
 		}
-
-		test('purchase job work — a made export (/purchase/job-work/exports/{id})', async ({
-			page
-		}) => {
-			await signInAsTier(page, BUYER);
-			await registerMocks([
-				{
-					method: 'GET',
-					path: `/api/v1/exports/${RECORD(63)}`,
-					status: 200,
-					body: { status: 'ready', format: 'csv', file_name: 'itc-04.csv', rows: 2 }
-				}
-			]);
-			await page.goto(`/purchase/job-work/exports/${RECORD(63)}`);
-			await expect(page.getByTestId('export-status')).toContainText('itc-04.csv');
-			await page.waitForLoadState('networkidle');
-			await expectClean(page, 'main');
-		});
 
 		test('purchase orders — an order open beside the list', async ({ page }) => {
 			await signInAsTier(page, BUYER);

@@ -3,7 +3,12 @@
  * `app.ts` (its own pages); everything else is imported by its path.
  */
 /** The customer's credit account is Go's orders module: the Payments app and the quotation form both read it. */
-export { customerAccountQuery, customerAccountsList, setCustomerAccountMutation } from './queries';
+export {
+	customerAccountQuery,
+	customerAccountsList,
+	exportCustomerAccounts,
+	setCustomerAccountMutation
+} from './queries';
 /** A consignment note asks whether its order is invoiced. */
 export { orderQuery } from './queries';
 export type { CustomerAccountRow } from './schemas';

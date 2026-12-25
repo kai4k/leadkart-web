@@ -7,6 +7,7 @@
  */
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { toActivity } from '#lib/features/audit/schemas.ts';
@@ -362,3 +363,12 @@ export function bulkReminders(
 ): Promise<BulkChangeResult> {
 	return bulkCall('/v1/crm/leads/reminder-additions', req, commandId);
 }
+
+/** The list's filters and sort, as a file (W1 exports). */
+export const exportLeads = (params: ListLeadsParams, format: ExportFormat) =>
+	requestExport('/v1/crm/leads/export', { ...params, format });
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportReminders = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/crm/reminders/export', { ...filters, format });

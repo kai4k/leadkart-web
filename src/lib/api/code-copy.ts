@@ -339,6 +339,8 @@ const CODES = [
 	'invalid_period',
 	'period_too_long',
 	'invalid_return_period',
+	'company_not_gst_registered',
+	'gstin_mismatch',
 	'invalid_format',
 	'member_not_found',
 	'date_in_future',

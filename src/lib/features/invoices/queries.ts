@@ -47,3 +47,5 @@ export function invoiceQuery(getId: () => string, enabled: () => boolean = () =>
 		enabled: enabled() && Boolean(getId())
 	}));
 }
+
+export { exportInvoices } from './api';

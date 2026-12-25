@@ -1,5 +1,6 @@
 /** TanStack Query hooks for the activity targets, keyed by period. */
 import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
@@ -11,12 +12,17 @@ const keys = {
 	grid: (period: string) => [...queryRoots.activityTargets, period] as const
 };
 
+/** One read per period, shared by the page and its first screen. */
+export const activityGridRead = (period: string, via?: LoadTransport) => ({
+	queryKey: keys.grid(period),
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.getGrid(period, signal, via)
+});
+
 export function activityGridQuery(getPeriod: () => string | null) {
 	return createQuery(() => {
 		const period = getPeriod();
 		return {
-			queryKey: keys.grid(period ?? ''),
-			queryFn: ({ signal }: { signal: AbortSignal }) => api.getGrid(period ?? '', signal),
+			...activityGridRead(period ?? ''),
 			enabled: period !== null,
 			staleTime: 30_000
 		};

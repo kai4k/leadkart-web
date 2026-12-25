@@ -167,13 +167,8 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		},
 		// goods sent for job work that are due back: the challan
 		job_work_challan: (t) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: recordId(t) }),
-		// a file the member asked for is made, or could not be
-		export: (t) => {
-			const id = recordId(t);
-			return id
-				? resolve('/(app)/purchase/job-work/exports/[id=uuid]', { id })
-				: resolve('/(app)/purchase/job-work/[[id=uuid]]', {});
-		},
+		// a file the member asked for: no page, choosing the notice downloads it (`targetExport`)
+		export: () => null,
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),
@@ -209,6 +204,10 @@ const targetPane = (n: NotificationDto): NoticePane | null => {
 	const id = recordId(t);
 	return id ? { key: MEMBER_PANE, id } : null;
 };
+
+/** The export a notice downloads, only when Go sent a UUID. */
+export const targetExport = (n: NotificationDto): string | null =>
+	n.target?.kind === 'export' ? (recordId(n.target) ?? null) : null;
 
 /** Every category opens the page its target names; only the icon, the name and the kind differ. */
 const entry = (icon: LucideIcon, labelKey: string, group: NoticeGroup): CategoryEntry => ({

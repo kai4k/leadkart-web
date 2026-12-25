@@ -40,6 +40,8 @@ export const JOURNEY_SPECS = [
 	'dispatch-list',
 	'document-settings',
 	'drug-licences',
+	'exports',
+	'reports',
 	'follow-ups',
 	'g4e-lifecycle',
 	'gst-rates',

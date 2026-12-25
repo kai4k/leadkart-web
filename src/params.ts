@@ -1,4 +1,5 @@
 import { defineParams } from '@sveltejs/kit/params';
+import type { Gstr1Section } from '#lib/api/generated/contract/orders.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 
 /**
@@ -57,6 +58,27 @@ export const params = defineParams({
 	 * view in the path. "Set targets" is a route of its own (`/reports/targets/set`), guarded by its own permission.
 	 */
 	targetview: oneOf(['month', 'quarter']),
+	/** GSTR-1's sections, as Go names them. */
+	gstr1section: oneOf([
+		'summary',
+		'b2b',
+		'b2cl',
+		'b2cs',
+		'cdnr',
+		'cdnur',
+		'nil',
+		'hsn-b2b',
+		'hsn-b2c',
+		'docs'
+	] satisfies (typeof Gstr1Section.options)[number][]),
+	/** The reports behind one page (the GST returns have their own routes). */
+	reportkey: oneOf([
+		'sales-register',
+		'day-book',
+		'purchase-register',
+		'purchase-lines',
+		'itc-summary'
+	]),
 	/** The views of the Marketplace app (`/marketplace/browse`): a section of its nav, so an open lead or purchase keeps its view in the path. */
 	marketview: oneOf(['browse', 'purchases', 'wallet']),
 	/** The record views of the Supply app (`/supply/queue`). Tiers and Pilots are folders of their own: they take no id. */

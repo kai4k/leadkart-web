@@ -9,6 +9,7 @@
 import { api } from '#lib/api/client.ts';
 import { conflictCodeOnField } from '#lib/api/errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
@@ -54,25 +55,36 @@ import {
 
 // ── Products ────────────────────────────────────────────────────────
 
+/** Go's query for the medicines list and its export: a flag is sent only when on. */
+function productsQuery(params: ListProductsParams) {
+	const { low_stock, quarantined, out_of_stock, own_brand, cursor, page_size, ...filters } = params;
+	return {
+		...filters,
+		low_stock: low_stock ? 'true' : undefined,
+		quarantined: quarantined ? 'true' : undefined,
+		out_of_stock: out_of_stock ? 'true' : undefined,
+		own_brand: own_brand ? 'true' : undefined,
+		...cursorQuery({ cursor, page_size })
+	};
+}
+
 /** One keyset page of products, narrowed and sorted by Go; the answer says which sort it used. */
 export async function listProducts(
 	params: ListProductsParams = {},
 	signal?: AbortSignal
 ): Promise<Page<Product, { sort?: string }>> {
-	const { low_stock, quarantined, out_of_stock, own_brand, cursor, page_size, ...filters } = params;
 	const res = await api.get('/v1/inventory/products', listProductsResponseSchema, {
-		query: {
-			...filters,
-			low_stock: low_stock ? 'true' : undefined,
-			quarantined: quarantined ? 'true' : undefined,
-			out_of_stock: out_of_stock ? 'true' : undefined,
-			own_brand: own_brand ? 'true' : undefined,
-			...cursorQuery({ cursor, page_size })
-		},
+		query: productsQuery(params),
 		signal
 	});
 	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
+
+export const exportProducts = (params: ListProductsParams, format: ExportFormat) =>
+	requestExport('/v1/inventory/products/export', {
+		...productsQuery({ ...params, cursor: undefined, page_size: undefined }),
+		format
+	});
 
 export function getProduct(id: string, signal?: AbortSignal): Promise<Product> {
 	return api.get(`/v1/inventory/products/${seg(id)}`, productSchema, { signal });
@@ -109,22 +121,32 @@ export const reactivateProducts = bulkProducts('/v1/inventory/products/reactivat
 
 // ── Batches ─────────────────────────────────────────────────────────
 
+function batchRegisterQuery(params: ListBatchRegisterParams) {
+	const { has_stock, cursor, page_size, ...filters } = params;
+	return {
+		...filters,
+		has_stock: has_stock ? 'true' : undefined,
+		...cursorQuery({ cursor, page_size })
+	};
+}
+
 /** One keyset page of every batch in the company; the answer says which sort it used. */
 export async function listBatchRegister(
 	params: ListBatchRegisterParams = {},
 	signal?: AbortSignal
 ): Promise<Page<BatchRegisterRow, { sort?: string }>> {
-	const { has_stock, cursor, page_size, ...filters } = params;
 	const res = await api.get('/v1/inventory/batches', listBatchRegisterResponseSchema, {
-		query: {
-			...filters,
-			has_stock: has_stock ? 'true' : undefined,
-			...cursorQuery({ cursor, page_size })
-		},
+		query: batchRegisterQuery(params),
 		signal
 	});
 	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
+
+export const exportBatches = (params: ListBatchRegisterParams, format: ExportFormat) =>
+	requestExport('/v1/inventory/batches/export', {
+		...batchRegisterQuery({ ...params, cursor: undefined, page_size: undefined }),
+		format
+	});
 
 /** One keyset page of every stock change in the company. */
 export async function listMovementRegister(

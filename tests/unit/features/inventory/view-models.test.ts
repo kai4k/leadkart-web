@@ -379,6 +379,12 @@ describe('the ledger', () => {
 		expect(movementLine(m({ type: 'quarantine', quantity: 150 }), nameOf).change).toBe('150');
 	});
 
+	it('a re-batch and a customer return are signed by which way the stock went', () => {
+		expect(movementLine(m({ type: 'rebatch_out', quantity: 5 }), nameOf).change).toBe('−5');
+		expect(movementLine(m({ type: 'rebatch_in', quantity: 5 }), nameOf).change).toBe('+5');
+		expect(movementLine(m({ type: 'customer_return', quantity: 5 }), nameOf).change).toBe('+5');
+	});
+
 	it('an adjustment reads + or - by its direction; its quantity stays positive (C-6)', () => {
 		expect(
 			movementLine(m({ type: 'adjustment', quantity: 4, direction: 'up' }), nameOf).change
