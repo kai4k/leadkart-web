@@ -22,8 +22,8 @@
 #
 # Pins: Chainguard's free tier publishes only `latest` and `latest-dev`, so the digest is the pin. The two stages are
 # one image family from the same build cycle: the same glibc and the same Node (_docker.yml still fails a pair whose
-# Node majors differ; `latest` is Node 26 at this digest), so a native production dependency (adapter-node's rollup
-# brings optional platform binaries) is built against the libc it runs on. The two digests move together in one
+# Node majors differ; `latest` is Node 26 at this digest), so any native production dependency
+# is built against the libc it runs on. The two digests move together in one
 # Dependabot PR (the `docker` ecosystem in .github/dependabot.yml).
 #
 # Health: `node server.ts --healthcheck` probes GET /healthz on PORT (3000) and exits 0 or 1. It never loads
@@ -47,7 +47,8 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --ignore-scripts --allow-remote=root --no-audit --no-fund
 
 COPY . .
-RUN npm run build && npm prune --omit=dev --ignore-scripts --allow-remote=root
+# source maps are not read at run time: left out of the image
+RUN npm run build && find build -name '*.map' -delete && npm prune --omit=dev --ignore-scripts --allow-remote=root
 
 # ===========================================================================
 # Stage 2: runtime
