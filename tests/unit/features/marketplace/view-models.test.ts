@@ -81,11 +81,15 @@ describe('toLeadCard', () => {
 			fakeLead({
 				business_type: 'ThirdParty',
 				medicine_system: 'Ayurvedic',
-				order_value: 'Upto25000'
+				order_value: 'Upto25000',
+				product_ranges: ['Cardiac'],
+				dosage_forms: ['Syrup']
 			}),
 			NOW
 		);
-		expect(c.chips).toEqual(expect.arrayContaining(['Third-party', 'Ayurvedic', 'Up to ₹25,000']));
+		expect(c.chips).toEqual(
+			expect.arrayContaining(['Third-party', 'Ayurvedic', 'Cardiac', 'Syrup', 'Up to ₹25,000'])
+		);
 	});
 });
 
