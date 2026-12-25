@@ -137,8 +137,9 @@ test.describe('Stock: the Import inbox', () => {
 		const sheet = page.getByRole('dialog');
 		await sheet.getByLabel('SKU').fill('PCM-500-B');
 		await sheet.getByRole('button', { name: 'Save and retry' }).click();
-		await expect(sheet).toBeHidden();
-		await expect(detail(page).getByTestId('import-row-outcome')).toContainText('Imported');
+		// the web polls the row for 10 s from the retry's answer: script the flip as soon as the retry is out, before
+		// anything that waits on the page (a slow WebKit runner used the whole window up)
+		await expect.poll(async () => (await sent('POST', PRODUCT_RETRY)).length).toBe(1);
 
 		// Go flips the status a moment after the answer: until the retry has been made the row reads as it was, so the
 		// web's poll is what finds it resolved (the lists and rows are scripted only now)
@@ -148,6 +149,8 @@ test.describe('Stock: the Import inbox', () => {
 			row(landedBatch),
 			list('open')
 		]);
+		await expect(sheet).toBeHidden();
+		await expect(detail(page).getByTestId('import-row-outcome')).toContainText('Imported');
 
 		// the edit first, at the version read; then the retry, in the product's module, at the version the edit made
 		const [patch] = await sent('PATCH', `${INBOX}/${PRODUCT_ID}`);

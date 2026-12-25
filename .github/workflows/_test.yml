@@ -2,9 +2,8 @@ name: _test
 # Reusable workflow — Vitest unit tests with coverage. Called by ci.yml.
 #
 # 804 files as of 2026-12-21 (294 when the 4 shards were picked on 2026-11-24).
-# With coverage the suite takes 3.3 min on a 24-core workstation and ~10 min
-# with --maxWorkers=2 (the 2 vCPUs of a standard runner) — the old single
-# 5-minute job could not finish. So the
+# With coverage the suite takes 3.3 min on a 24-core workstation — the old single
+# 5-minute job could not finish on a runner. So the
 # suite is split in 4 shards (`vitest --shard`), each writing a blob report that
 # carries its coverage; a merge job joins the blobs and applies the coverage
 # thresholds from vitest.config.ts to the WHOLE suite (a shard alone sees a
@@ -44,6 +43,12 @@ jobs:
         with:
           fetch-depth: 0 # the selection diffs against the base branch
       - uses: ./.github/actions/setup
+      - name: Restore Vitest module cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.experimental-vitest-cache
+          key: vitest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '*.config.*') }}-${{ github.sha }}
+          restore-keys: vitest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '*.config.*') }}-
       - name: Select the affected test files (pull requests)
         id: select
         if: github.event_name == 'pull_request'

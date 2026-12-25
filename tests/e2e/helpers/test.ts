@@ -99,7 +99,13 @@ const SPEC_FETCH = () => {
 		if (!headers.has('x-lk-scope-context')) {
 			headers.set('x-lk-scope-context', await window.__e2eContextFingerprint());
 		}
-		return window.fetch(input, { ...init, headers });
+		const response = await window.fetch(input, { ...init, headers });
+		// a body nobody reads leaves the request open, and `settle` then waits out both its 5 s limits
+		void response
+			.clone()
+			.arrayBuffer()
+			.catch(() => {});
+		return response;
 	};
 };
 

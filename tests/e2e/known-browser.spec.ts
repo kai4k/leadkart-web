@@ -56,9 +56,10 @@ test.describe('the known browser', () => {
 		const fingerprint = await currentFingerprint(context);
 		await page.evaluate(
 			([scope]) =>
+				// the body is read: an unread one keeps the request open and the fixture's settle waits out its limits
 				fetch('/api/v1/auth/me/capabilities', {
 					headers: { 'x-device-token': 'forged', 'x-lk-scope-context': scope }
-				}),
+				}).then((r) => r.arrayBuffer().then(() => undefined)),
 			[fingerprint]
 		);
 		const calls = (await listMockCalls()).filter((c) => c.path === '/api/v1/auth/me/capabilities');

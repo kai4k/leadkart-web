@@ -4,22 +4,17 @@
  * must be flagged, and a legal operator sub-barrel import that must not be.
  */
 import { ESLint } from 'eslint';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-const eslint = new ESLint({ cwd: process.cwd() });
+// Only the rule under test runs, so the parser needs no type information: building the project's program took ~30 s.
+const eslint = new ESLint({
+	cwd: process.cwd(),
+	ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports',
+	overrideConfig: { languageOptions: { parserOptions: { projectService: false, project: null } } }
+});
 
-/** Lints `code` AS IF it were an existing component file (the type-aware parser only knows files on disk). */
+/** Lints `code` AS IF it were an existing component file. */
 const HOST = 'src/lib/components/ui/overlay-name.ts';
-
-/**
- * The first `lintText` builds the type-aware parser's program for the whole project (about 10 s alone, past the
- * 20 s test timeout when the full suite runs every worker at once, HP-13). That one-time cost is paid here, once,
- * under a hook timeout sized for a loaded machine; each probe below then lints against the warm program.
- */
-const COLD_START_MS = 90_000;
-beforeAll(async () => {
-	await eslint.lintText('export {};\n', { filePath: HOST });
-}, COLD_START_MS);
 
 async function messages(_label: string, code: string) {
 	const [result] = await eslint.lintText(code, { filePath: HOST });

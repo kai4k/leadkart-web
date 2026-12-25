@@ -60,7 +60,8 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 1 : 0,
-	// CI keeps its shards (_e2e.yml, _e2e-cross-browser.yml) and runs 2 workers in each, one per runner vCPU;
+	// CI keeps its shards (_e2e.yml, _e2e-cross-browser.yml) and runs 2 workers in each: four on the 4-vCPU runner
+	// doubled every test's time (2026-12-26), each worker being a browser plus two node servers;
 	// a local run takes half the logical CPUs (each worker is a browser plus two node servers). `--workers` overrides.
 	workers: process.env.CI ? 2 : '50%',
 	reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
@@ -68,7 +69,8 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		// baseURL is each worker's own BFF, set by the fixture in tests/e2e/helpers/servers.ts
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
-		video: 'retain-on-failure',
+		// CI records only the retry: recording every test to discard the video on a pass costs runner CPU
+		video: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
 		// The production service worker sits between a page and the network: with it, a `page.route` misses the requests
 		// of a controlled page in WebKit and, about 1 % of the time under load, a routed request is aborted in Chromium
 		// (web-ci-linux-report "Visual flake"; web-ci-e2e-report). Blocked for every project by default (e2e, a11y, perf
@@ -110,10 +112,9 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			use: { ...devices['Desktop Chrome'] }
 		},
 		// Gecko and WebKit cost about twice Chromium's CPU per worker: at half the cores the axe scans and the heavy pages
-		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps Firefox's 2 per
-		// shard. WebKit on Linux paints in software (one WebKit takes about three of a runner's four CPUs): two workers
-		// finished a shard no sooner than one (date-pickers + form-surfaces: 282 s against 281 s) and doubled each test's
-		// time, the date-picker tests reaching their 30 s timeout, so a CI WebKit shard runs one (2026-12-03).
+		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI runs 2 per shard,
+		// WebKit too since the runners have 4 vCPUs (2026-12-26: 97 tests per shard, none flaky, about 18 % less
+		// job time than one worker).
 		{
 			name: 'firefox',
 			testDir: './tests/e2e',
@@ -125,7 +126,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			name: 'webkit',
 			testDir: './tests/e2e',
 			testMatch: laneMatch(JOURNEY_SPECS),
-			workers: process.env.CI ? 1 : '25%',
+			workers: process.env.CI ? 2 : '25%',
 			use: { ...devices['Desktop Safari'], viewport: FLOOR_VIEWPORT }
 		},
 		// ── render lane (what a page or component draws, chromium only) ──
