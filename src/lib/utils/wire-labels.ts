@@ -37,3 +37,15 @@ export const leadStageLabel = (stage: string): string => labelOf(LEAD_STAGE_LABE
 
 /** The label of an order state Go named, for a reader that only has the wire string: an unknown state shows as sent. */
 export const orderStateLabel = (state: string): string => labelOf(ORDER_STATE_LABEL, state);
+
+export const CALL_OUTCOME_LABEL = {
+	connected: 'Connected',
+	no_answer: 'No answer',
+	busy: 'Busy',
+	wrong_number: 'Wrong number',
+	not_interested: 'Not interested',
+	interested: 'Interested',
+	callback_requested: 'Callback requested',
+	converted: 'Converted',
+	other: 'Other'
+} as const;

@@ -21,6 +21,8 @@ import type {
 	BulkStageRequest,
 	BulkTemperatureRequest,
 	ChangeStageRequest,
+	CompanyCall,
+	ListCompanyCallsParams,
 	CreateLeadRequest,
 	CreateReminderRequest,
 	CrmLeadDto,
@@ -351,3 +353,15 @@ export const bulkReminderMutation = () =>
 export { exportLeads } from './api';
 
 export { exportReminders } from './api';
+
+/** The company's calls, loaded as the list scrolls. */
+export function companyCallsList(
+	getParams: () => ListCompanyCallsParams
+): InfiniteList<CompanyCall> {
+	return createInfiniteList<CompanyCall>({
+		read: () => ({
+			queryKey: [...leadsKeys.all, 'company-calls', getParams()],
+			queryFn: ({ cursor, signal }) => api.listCompanyCalls({ ...getParams(), cursor }, signal)
+		})
+	});
+}

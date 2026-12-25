@@ -57,6 +57,7 @@ import {
 import { DistributionRulesDto } from '../../src/lib/api/generated/contract/crm';
 import { StockChangeDto } from '../../src/lib/api/generated/contract/schema/StockChangeDto';
 import { StockCountDto } from '../../src/lib/api/generated/contract/schema/StockCountDto';
+import { VerificationCallDto } from '../../src/lib/api/generated/contract/schema/VerificationCallDto';
 import {
 	HolidayDto,
 	DayRegisterResponse,
@@ -1691,6 +1692,33 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/leads');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('leads — the company call list', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/calls',
+					status: 200,
+					body: {
+						items: [
+							{
+								...fake(VerificationCallDto),
+								lead_id: RECORD(2),
+								lead_name: 'Acme Pharma',
+								logged_by_name: 'Anita Sharma'
+							}
+						],
+						has_more: false,
+						next_cursor: ''
+					}
+				}
+			]);
+			await page.goto('/leads/calls');
+			await expect(page.getByRole('link', { name: /Acme Pharma/ })).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

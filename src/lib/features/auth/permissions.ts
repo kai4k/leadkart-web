@@ -206,6 +206,12 @@ export const P = {
 	reportsPurchaseExport: 'reports.purchase.export',
 	reportsSalesView: 'reports.sales.view',
 	reportsSalesExport: 'reports.sales.export',
+	reportsStockView: 'reports.stock.view',
+	reportsStockExport: 'reports.stock.export',
+	reportsDispatchView: 'reports.dispatch.view',
+	reportsDispatchExport: 'reports.dispatch.export',
+	reportsCrmView: 'reports.crm.view',
+	reportsCrmExport: 'reports.crm.export',
 	reportsPerformanceView: 'reports.performance.view',
 	reportsPerformanceViewTeam: 'reports.performance.view_team',
 	analyticsActivityTargetsManage: 'analytics.activity_targets.manage'

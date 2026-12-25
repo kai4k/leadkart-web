@@ -67,6 +67,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/team/settings',
 	'/settings/roles',
 	'/leads',
+	'/leads/calls',
 	// each app's Import inbox (the workbook importer's held rows), by its import permission
 	'/leads/import-inbox',
 	'/leads/rules',
@@ -106,9 +107,11 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/reviews',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/orders',
 				'/reports',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/approvals',
 				'/settings/account'
 			],
@@ -125,6 +128,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/reviews',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/leads/rules',
 				'/orders',
 				'/invoices',
@@ -152,6 +156,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/reviews',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/leads/rules',
 				'/orders',
 				'/invoices',
@@ -175,6 +180,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/daily-reports',
 				'/team/reviews',
 				'/leads',
+				'/leads/calls',
 				'/orders',
 				'/invoices',
 				'/payments',
@@ -199,6 +205,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/tenant',
 				'/team/daily-reports',
 				'/team/reviews',
+				'/reports/activity-targets',
 				'/approvals',
 				'/settings/account'
 			],
@@ -238,6 +245,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/settings',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/leads/import-inbox',
 				'/leads/rules',
 				'/orders',
@@ -309,6 +317,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'/home',
 			'/team/daily-reports',
 			'/team/reviews',
+			'/reports/activity-targets',
 			'/approvals',
 			'/settings/account'
 		]);
@@ -327,6 +336,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'/home',
 			'/team/daily-reports',
 			'/team/reviews',
+			'/reports/activity-targets',
 			'/approvals',
 			'/settings/account'
 		]);

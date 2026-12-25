@@ -47,7 +47,9 @@ export const LEAD_FILTER_FIELDS: FilterBarField[] = [
 		key: 'stage',
 		label: 'Stage',
 		type: 'multi-select',
-		options: leadStageSchema.options.map((s) => ({ value: s, label: STAGE_LABEL[s] }))
+		options: leadStageSchema.options
+			.filter((s) => s !== 'merged')
+			.map((s) => ({ value: s, label: STAGE_LABEL[s] }))
 	},
 	{
 		key: 'temperature',

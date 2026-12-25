@@ -95,7 +95,10 @@ export const EXPORT_ACCESS = {
 	jobwork: anyOf(P.purchaseJobworkExport),
 	salesReports: anyOf(P.reportsSalesExport),
 	gstReports: anyOf(P.reportsGstExport),
-	purchaseReports: anyOf(P.reportsPurchaseExport)
+	purchaseReports: anyOf(P.reportsPurchaseExport),
+	stockReports: anyOf(P.reportsStockExport),
+	dispatchReports: anyOf(P.reportsDispatchExport),
+	crmReports: anyOf(P.reportsCrmExport)
 } as const;
 
 /** Each app's import permission, as Go gates its bulk endpoints: its import pages' guard, and any of them the workbook's. */
@@ -457,6 +460,14 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.crmLeadsRead)
 	},
+	// Go: GET /crm/calls, the calls of members in the caller's lead scope.
+	leadsCalls: {
+		href: '/leads/calls',
+		label: 'Calls',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.crmLeadsRead)
+	},
 	// Leads' Import inbox: the leads and follow-ups a workbook import held to fix (Go: GET /imports/inbox?kind=, retry and
 	// dismiss need crm.leads.import, Administrator tier). Own company only, as Payments' inbox.
 	leadsImportInbox: {
@@ -609,7 +620,15 @@ export const NAV_ROUTES = {
 		label: 'Reports',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.reportsSalesView, P.reportsGstView, P.reportsPurchaseView, P.ordersOrdersRead)
+		access: anyOf(
+			P.reportsSalesView,
+			P.reportsGstView,
+			P.reportsPurchaseView,
+			P.reportsStockView,
+			P.reportsDispatchView,
+			P.reportsCrmView,
+			P.ordersOrdersRead
+		)
 	},
 	reportsSalesRegister: {
 		href: '/reports/sales-register',
@@ -667,6 +686,134 @@ export const NAV_ROUTES = {
 		access: anyOf(P.reportsPurchaseView),
 		hidden: true
 	},
+	reportsSalesLines: {
+		href: '/reports/sales-lines',
+		label: 'Sales lines',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersInvoicesRead),
+		hidden: true
+	},
+	reportsSalesBatches: {
+		href: '/reports/sales-batches',
+		label: 'Sales by batch',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersInvoicesRead),
+		hidden: true
+	},
+	reportsScheduledDrugSales: {
+		href: '/reports/scheduled-drug-sales',
+		label: 'Scheduled drug sales',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersInvoicesRead),
+		hidden: true
+	},
+	reportsCollections: {
+		href: '/reports/collections',
+		label: 'Collections',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersPaymentsRead),
+		hidden: true
+	},
+	reportsReceivableAgeings: {
+		href: '/reports/receivable-ageings',
+		label: 'Receivable ageing',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersPaymentsRead),
+		hidden: true
+	},
+	reportsDiscountsWriteOffs: {
+		href: '/reports/discounts-write-offs',
+		label: 'Discounts and write-offs',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersPaymentsRead),
+		hidden: true
+	},
+	reportsChequeBounces: {
+		href: '/reports/cheque-bounces',
+		label: 'Cheque bounces',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsSalesView, P.ordersPaymentsRead),
+		hidden: true
+	},
+	reportsMsmeOutstandings: {
+		href: '/reports/msme-outstandings',
+		label: 'MSME outstanding',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsPurchaseView),
+		hidden: true
+	},
+	reportsStockSummaries: {
+		href: '/reports/stock-summaries',
+		label: 'Stock summary',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsStockView, P.inventoryStockRead),
+		hidden: true
+	},
+	reportsStockPositions: {
+		href: '/reports/stock-positions',
+		label: 'Stock position',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsStockView, P.inventoryStockRead),
+		hidden: true
+	},
+	reportsNearExpiries: {
+		href: '/reports/near-expiries',
+		label: 'Near expiry',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsStockView, P.inventoryStockRead),
+		hidden: true
+	},
+	reportsDispatchRegisters: {
+		href: '/reports/dispatch-registers',
+		label: 'Dispatch register',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsDispatchView, P.dispatchRead),
+		hidden: true
+	},
+	reportsFunnels: {
+		href: '/reports/funnels',
+		label: 'Lead funnel',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsCrmView, P.crmLeadsRead),
+		hidden: true
+	},
+	reportsLostReasons: {
+		href: '/reports/lost-reasons',
+		label: 'Lost reasons',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsCrmView, P.crmLeadsRead),
+		hidden: true
+	},
+	reportsLeadAgeings: {
+		href: '/reports/lead-ageings',
+		label: 'Lead ageing',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsCrmView, P.crmLeadsRead),
+		hidden: true
+	},
+	reportsHourlyCalls: {
+		href: '/reports/hourly-calls',
+		label: 'Calls by hour',
+		section: 'crm',
+		context: 'own',
+		access: allOf(P.reportsCrmView, P.crmLeadsRead),
+		hidden: true
+	},
 	// Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
 	// members the board lists, so a rep sees their own target and a manager their team's.
 	reportsTargets: {
@@ -686,14 +833,14 @@ export const NAV_ROUTES = {
 		access: anyOf(P.ordersTargetsManage),
 		hidden: true
 	},
-	// Go: GET /analytics/activity-targets needs reports.performance.view or view_team; the PUT
-	// analytics.activity_targets.manage.
+	// Own data needs no permission: Go answers any member with their own row (view_team widens it). The PUT
+	// needs analytics.activity_targets.manage.
 	reportsActivityTargets: {
 		href: '/reports/activity-targets',
 		label: 'Activity targets',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.reportsPerformanceView, P.reportsPerformanceViewTeam)
+		access: AUTHENTICATED
 	},
 	reportsActivityTargetsSet: {
 		href: '/reports/activity-targets/set',
@@ -1036,7 +1183,7 @@ export const APPS: readonly App[] = [
 		key: 'leads',
 		label: 'Leads',
 		context: 'both',
-		routes: ['leads', 'leadsImport', 'leadsImportInbox', 'leadsRules'],
+		routes: ['leads', 'leadsCalls', 'leadsImport', 'leadsImportInbox', 'leadsRules'],
 		phonePriority: 90,
 		// each create is the app's own button's rule (LeadsApp: ACTION.leadManage), landing with ?new=1 (createNewParam)
 		create: [{ label: 'New lead', href: '/leads/all?new=1', access: anyOf(...ACTION.leadManage) }]
@@ -1180,6 +1327,22 @@ export const APPS: readonly App[] = [
 			'reportsPurchaseRegister',
 			'reportsPurchaseLines',
 			'reportsItcSummary',
+			'reportsSalesLines',
+			'reportsSalesBatches',
+			'reportsScheduledDrugSales',
+			'reportsCollections',
+			'reportsReceivableAgeings',
+			'reportsDiscountsWriteOffs',
+			'reportsChequeBounces',
+			'reportsMsmeOutstandings',
+			'reportsStockSummaries',
+			'reportsStockPositions',
+			'reportsNearExpiries',
+			'reportsDispatchRegisters',
+			'reportsFunnels',
+			'reportsLostReasons',
+			'reportsLeadAgeings',
+			'reportsHourlyCalls',
 			'reportsTargets',
 			'reportsTargetsSet',
 			'reportsActivityTargets',

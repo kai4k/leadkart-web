@@ -252,6 +252,31 @@ export type AssignLeadResult = z.output<typeof assignLeadResponseSchema>;
 export type CallLogDto = z.output<typeof LeadCallDto>;
 export const listCallLogsResponseSchema = ListLeadCallsResponse;
 
+/** `GET /crm/calls` (the company's calls). `lead_name` and `notes` are empty for a lead outside the caller's scope. */
+export const listCompanyCallsResponseSchema = z.object({
+	items: z.array(
+		z.object({
+			id: z.string(),
+			lead_id: z.string(),
+			lead_name: z.string(),
+			outcome: z.string(),
+			notes: z.string(),
+			logged_by_name: z.string(),
+			logged_at: z.string()
+		})
+	),
+	has_more: z.boolean(),
+	next_cursor: z.string()
+});
+export type CompanyCall = z.output<typeof listCompanyCallsResponseSchema>['items'][number];
+export interface ListCompanyCallsParams {
+	from: string;
+	to: string;
+	outcome?: string;
+	logged_by?: string;
+	sort?: string;
+}
+
 /** Go's call outcomes (`LogCallRequest.outcome`). */
 const callOutcomeSchema = GoLogCallRequest.shape.outcome;
 export type CallOutcome = z.output<typeof callOutcomeSchema>;

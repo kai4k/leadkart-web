@@ -25,7 +25,13 @@ export function leadSectionViews(
 	inTenantContext = false
 ) {
 	const lists = leadViewsFor(holdsAny).map((v) => ({ href: leadNavHref(v.id), label: v.label }));
-	return listViews('leads', lists, ['leadsImportInbox', 'leadsRules'], caps, inTenantContext);
+	return listViews(
+		'leads',
+		lists,
+		['leadsCalls', 'leadsImportInbox', 'leadsRules'],
+		caps,
+		inTenantContext
+	);
 }
 
 /** The accessible name of the Leads section nav. */

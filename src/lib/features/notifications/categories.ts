@@ -276,23 +276,23 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	),
 	account_security: entry(ShieldCheck, 'notifications.category.account_security', 'account'),
 	leave_request: entry(Calendar, 'notifications.category.leave_request', 'work'),
-	leave_decided: entry(Calendar, 'notifications.category.leave_decided', 'work'),
-	attendance_correction: entry(Clock, 'notifications.category.attendance_correction', 'work'),
+	leave_decided: entry(CircleCheck, 'notifications.category.leave_decided', 'work'),
+	attendance_correction: entry(Calendar, 'notifications.category.attendance_correction', 'work'),
 	attendance_correction_decided: entry(
-		Clock,
+		CircleCheck,
 		'notifications.category.attendance_correction_decided',
 		'work'
 	),
 	daily_report_due: entry(FileText, 'notifications.category.daily_report_due', 'work'),
 	daily_report_returned: entry(FileText, 'notifications.category.daily_report_returned', 'work'),
 	performance_review_shared: entry(
-		TrendingUp,
+		UserCheck,
 		'notifications.category.performance_review_shared',
 		'work'
 	),
 	work_item_review: entry(ListTodo, 'notifications.category.work_item_review', 'work'),
 	work_item_returned: entry(ListTodo, 'notifications.category.work_item_returned', 'work'),
-	work_item_due_soon: entry(AlarmClock, 'notifications.category.work_item_due_soon', 'work')
+	work_item_due_soon: entry(Clock, 'notifications.category.work_item_due_soon', 'work')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */

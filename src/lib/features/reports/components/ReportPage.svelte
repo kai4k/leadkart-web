@@ -145,6 +145,7 @@
 			untrack(() => {
 				toast.error(describeError(error));
 				pageFilters.clear('seller_id');
+				pageFilters.clear('rep');
 			});
 		}
 	});

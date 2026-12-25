@@ -32,8 +32,8 @@ const keys = (c: Parameters<typeof visibleApps>[0], inContext = false) =>
 	visibleApps(c, inContext).map((a) => a.key);
 
 describe('visibleApps', () => {
-	it('a member with no extra permissions sees Home, their own Team records and Settings', () => {
-		expect(keys(caps([]))).toEqual(['home', 'team', 'settings']);
+	it('a member with no extra permissions sees Home, their own Team records, their own targets and Settings', () => {
+		expect(keys(caps([]))).toEqual(['home', 'reports', 'team', 'settings']);
 	});
 
 	it('a tenant admin sees every company app', () => {
@@ -112,7 +112,13 @@ describe('visibleApps', () => {
 	});
 
 	it('LeadKart staff at home see Companies (and People with the platform users permission)', () => {
-		expect(keys(OPERATOR_ONE_PERMISSION)).toEqual(['home', 'team', 'companies', 'settings']);
+		expect(keys(OPERATOR_ONE_PERMISSION)).toEqual([
+			'home',
+			'reports',
+			'team',
+			'companies',
+			'settings'
+		]);
 		expect(keys(SUPER_USER)).toContain('companies');
 		expect(keys(SUPER_USER)).toContain('people');
 	});
@@ -139,8 +145,8 @@ describe('visibleApps', () => {
 		expect(keys(null, true)).toEqual([]);
 	});
 
-	it('the approve permission alone opens nothing beyond the own-records Team app', () => {
-		expect(keys(caps([P.identityRolesApprove]))).toEqual(['home', 'team', 'settings']);
+	it('the approve permission alone opens nothing beyond the own-records apps', () => {
+		expect(keys(caps([P.identityRolesApprove]))).toEqual(['home', 'reports', 'team', 'settings']);
 	});
 });
 

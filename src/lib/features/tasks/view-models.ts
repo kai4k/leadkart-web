@@ -26,8 +26,8 @@ import {
 const STATE_LABEL: Readonly<Record<WorkItem['state'], string>> = {
 	pending: 'Pending',
 	in_progress: 'In progress',
-	overdue: 'Overdue',
 	in_review: 'In review',
+	overdue: 'Overdue',
 	completed: 'Done',
 	cancelled: 'Cancelled'
 };
@@ -93,8 +93,8 @@ export const PRIORITY_LABEL: Readonly<Record<TaskPriority, string>> = {
 const STATE_VARIANT = {
 	pending: 'neutral',
 	in_progress: 'info',
-	overdue: 'danger',
 	in_review: 'warning',
+	overdue: 'danger',
 	completed: 'success',
 	cancelled: 'neutral'
 } as const satisfies Record<TaskState, string>;
