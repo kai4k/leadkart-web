@@ -360,12 +360,13 @@ export const NAV_ROUTES = {
 			P.peopleConfigure
 		)
 	},
+	// Own records are never behind a permission; these screens widen by permission.
 	teamAttendance: {
 		href: '/team/attendance/month',
 		label: 'Attendance',
 		section: 'administration',
 		context: 'own',
-		access: anyOf(P.peopleAttendanceRecord, P.peopleAttendanceReadTeam, P.peopleAttendanceReadAll)
+		access: AUTHENTICATED
 	},
 	teamRegister: {
 		href: '/team/attendance/register',
@@ -379,40 +380,28 @@ export const NAV_ROUTES = {
 		label: 'Corrections',
 		section: 'administration',
 		context: 'own',
-		access: anyOf(
-			P.peopleAttendanceRecord,
-			P.peopleAttendanceReadTeam,
-			P.peopleAttendanceReadAll,
-			P.peopleAttendanceManage,
-			P.peopleAttendanceManageAll
-		)
+		access: AUTHENTICATED
 	},
 	teamSignIns: {
 		href: '/team/attendance/sign-ins',
 		label: 'Sign-ins',
 		section: 'administration',
 		context: 'own',
-		access: anyOf(P.peopleAttendanceRecord)
+		access: AUTHENTICATED
 	},
 	teamLeave: {
 		href: '/team/leave',
 		label: 'Leave',
 		section: 'administration',
 		context: 'own',
-		access: anyOf(
-			P.peopleLeaveApply,
-			P.peopleLeaveReadTeam,
-			P.peopleLeaveReadAll,
-			P.peopleLeaveApprove,
-			P.peopleLeaveApproveAll
-		)
+		access: AUTHENTICATED
 	},
 	teamLeaveBalances: {
 		href: '/team/leave/balances',
 		label: 'Leave balances',
 		section: 'administration',
 		context: 'own',
-		access: anyOf(P.peopleLeaveApply, P.peopleLeaveReadTeam, P.peopleLeaveReadAll)
+		access: AUTHENTICATED
 	},
 	teamToday: {
 		href: '/team/today',
@@ -860,20 +849,20 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.dispatchRead, P.dispatchManage)
 	},
-	// Go: GET /tasks/work-items needs tasks.work_items.read (read_team and read_all widen WHICH tasks).
+	// Own tasks need no permission; read_team and read_all widen which tasks.
 	tasks: {
 		href: '/tasks',
 		label: 'Tasks',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.tasksRead)
+		access: AUTHENTICATED
 	},
 	tasksSeries: {
 		href: '/tasks/series',
 		label: 'Recurring tasks',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.tasksRead)
+		access: AUTHENTICATED
 	},
 	// Marketplace: buy verified leads. One route (`/marketplace/[view]/[[id]]`), so the server guard resolves the app's
 	// root entry (any of its three reads); each view's own permission decides its `SectionNav` tab, and the page's load

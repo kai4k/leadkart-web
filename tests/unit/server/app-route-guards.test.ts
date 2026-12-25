@@ -187,7 +187,12 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(SALES_EXECUTIVE, false)).toEqual(
 			[
 				'/home',
+				'/team/attendance/corrections',
+				'/team/attendance/month',
+				'/team/attendance/sign-ins',
 				'/team/daily-reports',
+				'/team/leave',
+				'/team/leave/balances',
 				'/team/reviews',
 				'/leads',
 				'/leads/[id=uuid]',
@@ -221,7 +226,14 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(persona({ grants: READ_ONLY_GRANTS }), false)).toEqual(
 			[
 				'/home',
+				'/tasks/[[id=uuid]]',
+				'/tasks/series',
+				'/team/attendance/corrections',
+				'/team/attendance/month',
+				'/team/attendance/sign-ins',
 				'/team/daily-reports',
+				'/team/leave',
+				'/team/leave/balances',
 				'/team/reviews',
 				'/leads',
 				'/leads/[id=uuid]',
@@ -261,7 +273,14 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, false)).toEqual(
 			[
 				'/home',
+				'/tasks/[[id=uuid]]',
+				'/tasks/series',
+				'/team/attendance/corrections',
+				'/team/attendance/month',
+				'/team/attendance/sign-ins',
 				'/team/daily-reports',
+				'/team/leave',
+				'/team/leave/balances',
 				'/team/reviews',
 				'/reports/activity-targets',
 				'/reports/activity-targets/[view=targetview]',
@@ -332,7 +351,14 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
 			[
 				'/home',
+				'/tasks/[[id=uuid]]',
+				'/tasks/series',
+				'/team/attendance/corrections',
+				'/team/attendance/month',
+				'/team/attendance/sign-ins',
 				'/team/daily-reports',
+				'/team/leave',
+				'/team/leave/balances',
 				'/team/reviews',
 				'/reports/activity-targets',
 				'/reports/activity-targets/[view=targetview]',

@@ -44,10 +44,6 @@ const leadsList = (items: ReturnType<typeof LEAD>[] = []) => ({
 	body: { items, has_more: false, sort: 'created:desc' }
 });
 
-const countReads = async () =>
-	(await listMockCalls()).filter((c) => c.method === 'GET' && c.path.endsWith('/unread-count'))
-		.length;
-
 const listReads = async () =>
 	(await listMockCalls()).filter((c) => c.method === 'GET' && c.path === NOTIFICATIONS).length;
 
@@ -99,10 +95,9 @@ test.describe('the bell', () => {
 		);
 	});
 
-	test('a caller without the inbox permission gets an inert bell and no read', async ({ page }) => {
+	test('a caller without the inbox permission still reads their own count', async ({ page }) => {
 		await signedIn(page, [unreadCount(3)], withoutInbox('notifications.inbox.read'));
-		await expect(bell(page)).toBeDisabled();
-		expect(await countReads()).toBe(0);
+		await expect(bell(page)).toHaveAccessibleName('Notifications, 3 new');
 	});
 
 	test('opens with the keyboard, is a named dialog, and hands focus back on Escape', async ({

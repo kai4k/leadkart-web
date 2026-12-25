@@ -13,7 +13,12 @@
 	const months = recentMonths(new Date());
 	const reads = $derived(session.canAny(P.peopleAttendanceReadTeam, P.peopleAttendanceReadAll));
 	let month = $state(months[0].value);
-	let box = $state<MonthBox>(session.can(P.peopleAttendanceRecord) ? 'mine' : 'all');
+	let box = $state<MonthBox>(
+		session.can(P.peopleAttendanceRecord) ||
+			!session.canAny(P.peopleAttendanceReadTeam, P.peopleAttendanceReadAll)
+			? 'mine'
+			: 'all'
+	);
 	let q = $state('');
 
 	const list = monthRegisterList(

@@ -13,7 +13,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, Tabs } from '#lib/components/ui/index.ts';
 	import { useUrlTab } from '#lib/hooks/index.ts';
-	import { P, session } from '#lib/features/auth/index.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { taskStateLabel } from '#lib/features/tasks/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 
@@ -38,7 +38,8 @@
 	const loadNoteDialog = () => import('./NoteDialog.svelte');
 	let noting = $state(false);
 
-	const canSeeTasks = $derived(session.canAny(P.tasksRead));
+	// own tasks need no permission; Go refuses the read inside another company
+	const canSeeTasks = $derived(!session.inTenantContext);
 	const tab = useUrlTab('activity', ['activity', 'notes', 'reminders', 'tasks', 'history']);
 	// a `?tab=tasks` link opened by someone who may not read tasks shows the default tab
 	const current = $derived(tab.value === 'tasks' && !canSeeTasks ? 'activity' : tab.value);

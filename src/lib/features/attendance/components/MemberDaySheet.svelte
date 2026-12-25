@@ -13,8 +13,10 @@
 
 	const phone = usePhoneShell();
 	const status = $derived(dayStatus(row.status));
-	// sign-ins are read with attendance.record, and only a manager corrects someone else's day
-	const reads = $derived(session.can(P.peopleAttendanceRecord));
+	// one's own sign-ins need no permission; only a manager corrects someone else's day
+	const reads = $derived(
+		row.member.id === session.principal?.membershipId || session.can(P.peopleAttendanceRecord)
+	);
 	const corrects = $derived(
 		session.canAny(P.peopleAttendanceManage, P.peopleAttendanceManageAll) &&
 			row.member.id !== session.principal?.membershipId &&

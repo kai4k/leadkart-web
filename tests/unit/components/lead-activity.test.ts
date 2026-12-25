@@ -1,17 +1,20 @@
 /**
  * The tabs under a lead (RW2-I7, RW2-M4): every list there has its failed state (a line and "Try again"), not a blank
- * heading, and the Tasks tab is offered and read only with `tasks.work_items.read` (Go's gate on the task list).
+ * heading, and the Tasks tab is offered to everyone but an operator in a company (Go 403s the task list there).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-const held = vi.hoisted(() => ({ set: new Set<string>() }));
+const held = vi.hoisted(() => ({ set: new Set<string>(), inCompany: false }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	session: {
 		canAny: (...p: string[]) => p.some((x) => held.set.has(x)),
 		can: (x: string) => held.set.has(x),
-		principal: { membershipId: 'me' }
+		principal: { membershipId: 'me' },
+		get inTenantContext() {
+			return held.inCompany;
+		}
 	}
 }));
 
@@ -76,6 +79,7 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
 	held.set = new Set([P.crmLeadsRead]);
+	held.inCompany = false;
 	lists.state = {};
 	lists.items = {};
 	lists.searching = {};
@@ -123,14 +127,14 @@ describe('the reminders tab', () => {
 });
 
 describe('the tasks tab', () => {
-	it('is not offered, and the task list is not read, without tasks.work_items.read', () => {
+	it('is not offered, and the task list is not read, by an operator inside a company', () => {
+		held.inCompany = true;
 		render('tasks');
 		expect(triggers()).not.toContain('Tasks');
 		expect(lists.active.tasks()).toBe(false);
 	});
 
-	it('is offered and read with it, and its failure says so', () => {
-		held.set.add(P.tasksRead);
+	it('is offered and read with no task permission, and its failure says so', () => {
 		lists.state = { tasks: 'error' };
 		render('tasks');
 		expect(triggers()).toContain('Tasks');
@@ -139,7 +143,6 @@ describe('the tasks tab', () => {
 	});
 
 	it('an empty first page with more to come is searching, not "No open tasks" (Go §5bu)', () => {
-		held.set.add(P.tasksRead);
 		lists.state = { tasks: 'ready' };
 		lists.searching = { tasks: true };
 		render('tasks');
@@ -148,7 +151,6 @@ describe('the tasks tab', () => {
 	});
 
 	it('names a task state in words', () => {
-		held.set.add(P.tasksRead);
 		lists.state = { tasks: 'ready' };
 		lists.items = {
 			tasks: [
