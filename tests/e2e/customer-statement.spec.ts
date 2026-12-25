@@ -74,8 +74,6 @@ test('the statement shows the balance and prints the same range', async ({ page 
 	await expect(statement.getByTestId('statement-entries')).toContainText('₹600.00 Dr');
 	await expect(statement.getByRole('link', { name: 'Print' })).toHaveAttribute(
 		'href',
-		new RegExp(
-			`/open/documents/customer-statement/${LEAD}\\?variant=print&from=2026-04-01&to=2026-12-24&ctx=`
-		)
+		new RegExp(`/open/documents/customer-statement/${LEAD}\\?from=2026-04-01&to=2026-12-24&ctx=`)
 	);
 });

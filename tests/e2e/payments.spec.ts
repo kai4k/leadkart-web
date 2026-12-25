@@ -619,7 +619,7 @@ test.describe('Payments: deposit slips', () => {
 		// Go prints the slip; nobody outside the company gets a link to it
 		await expect(page.getByRole('link', { name: 'Print' })).toHaveAttribute(
 			'href',
-			new RegExp(`^/open/documents/deposit-slip/${U(60)}[?]variant=print&`)
+			new RegExp(`^/open/documents/deposit-slip/${U(60)}[?]ctx=`)
 		);
 		await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Deposit slip' }).click();
