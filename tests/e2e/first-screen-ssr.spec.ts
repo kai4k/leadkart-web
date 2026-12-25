@@ -14,7 +14,8 @@ import { mintScopeCookie } from './helpers/scope-cookie';
 import { currentFingerprint, SCOPE_CONTEXT_HEADER } from './helpers/scope-fingerprint';
 import { appOrigin } from './helpers/worker-ports';
 import { NO_LEAVER_REPORTS } from './helpers/member-reads';
-import { fakeLead, fakePage, fakeRole } from '../support/fake/playwright.ts';
+import { fake, fakeLead, fakePage, fakeRole } from '../support/fake/playwright.ts';
+import { ActivityTargetsResponse } from '../../src/lib/api/generated/contract/analytics';
 
 /**
  * The first screen comes in the server's HTML (`src/lib/api/first-screen.ts`, owner 2026-12-10): Home's summary and
@@ -84,6 +85,49 @@ test.describe('the first screen in the server HTML', () => {
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByTestId('leads-list').getByText('Mahalaxmi Medical Hall')).toBeVisible();
 		expect(await calls(LEADS)).toBe(before + 1);
+	});
+
+	test.describe('a read keyed by the month', () => {
+		// The server's month is the real one, so the browser's clock has to be too.
+		test.use({ fixedClock: 'off' });
+
+		test('the activity targets of the month are in the document', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['reports.performance.view']
+			});
+			const path = '/api/v1/analytics/activity-targets';
+			await registerMock({
+				method: 'GET',
+				path,
+				status: 200,
+				body: fake(ActivityTargetsResponse, {
+					members: [
+						{
+							membership_id: TEST_TENANT_ID,
+							name: 'Anita Sharma',
+							reports_to: '',
+							depth: 0,
+							targets: {},
+							achieved: {},
+							can_set: false,
+							version: 0
+						}
+					]
+				})
+			});
+
+			const html = await (await page.request.get('/reports/activity-targets/month')).text();
+			expect(html).toContain('>Anita Sharma<');
+
+			const before = await calls(path);
+			await page.goto('/reports/activity-targets/month');
+			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+			await expect(
+				page.getByTestId('activity-targets-list').getByText('Anita Sharma')
+			).toBeVisible();
+			expect(await calls(path)).toBe(before + 1);
+		});
 	});
 
 	for (const [what, status, error] of [
