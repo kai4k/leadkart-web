@@ -213,15 +213,15 @@ describe('the section nav', () => {
 			a.textContent?.trim()
 		);
 
-	it('offers this month and the quarter', () => {
+	it('offers this month, the quarter and the activity targets', () => {
 		open();
-		expect(labels()).toEqual(['This month', 'Quarter']);
+		expect(labels()).toEqual(['This month', 'Quarter', 'Activity targets']);
 	});
 
 	it('offers Set targets only to a caller who manages targets', () => {
 		h.permissions = [P.ordersOrdersRead, P.ordersTargetsManage];
 		open();
-		expect(labels()).toEqual(['This month', 'Quarter', 'Set targets']);
+		expect(labels()).toEqual(['This month', 'Quarter', 'Set targets', 'Activity targets']);
 	});
 });
 
@@ -301,7 +301,8 @@ describe('the toolbar over the tree', () => {
 		expect(hrefs).toEqual([
 			'/reports/targets/month?band=above&sort=name%3Aasc',
 			'/reports/targets/quarter?band=above&sort=name%3Aasc',
-			'/reports/targets/set'
+			'/reports/targets/set',
+			'/reports/activity-targets'
 		]);
 	});
 });

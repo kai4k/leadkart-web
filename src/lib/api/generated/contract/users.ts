@@ -38,6 +38,8 @@ export { BulkImportAnswer } from './schema/BulkImportAnswer';
 export { AssignUserRoleRequest } from './schema/AssignUserRoleRequest';
 export { ReplaceUserPermissionOverridesRequest } from './schema/ReplaceUserPermissionOverridesRequest';
 export { AssignUserManagerRequest } from './schema/AssignUserManagerRequest';
+export { EmployeeDocument } from './schema/EmployeeDocument';
+export { postApiv1usersUserIddocuments_Body } from './schema/postApiv1usersUserIddocuments_Body';
 export { TemporaryPasswordResponse } from './schema/TemporaryPasswordResponse';
 export { ChangeUserEmailRequest } from './schema/ChangeUserEmailRequest';
 export { TransferReportsRequest } from './schema/TransferReportsRequest';

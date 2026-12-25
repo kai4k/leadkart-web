@@ -17,11 +17,16 @@
 		customer_id: string | undefined;
 		seller_id: string | undefined;
 		supplier_id: string | undefined;
+		product_id: string | undefined;
+		rep: string | undefined;
 	}>(
 		{
 			customer_id: { type: 'string', label: 'Customer' },
 			seller_id: { type: 'string', label: 'Sales person', member: true },
-			supplier_id: { type: 'string', label: 'Supplier' }
+			supplier_id: { type: 'string', label: 'Supplier' },
+			// no field of its own: picked by opening a product's row
+			product_id: { type: 'string', label: 'Product' },
+			rep: { type: 'string', label: 'Rep', member: true }
 		},
 		'reports'
 	);
@@ -30,13 +35,17 @@
 	const pickers = {
 		customer_id: CustomerFilterField,
 		seller_id: MemberFilterField,
-		supplier_id: SupplierFilterField
+		supplier_id: SupplierFilterField,
+		rep: MemberFilterField
 	};
 
 	const entry = $derived(REPORTS[params.report]);
 	const picked = $derived(
 		Object.fromEntries(
-			(entry.pickers ?? []).map(({ key }) => [key, pageFilters.values[key as keyof typeof pickers]])
+			(entry.pickers ?? []).map(({ key }) => [
+				key,
+				pageFilters.values[key as keyof typeof pageFilters.values]
+			])
 		)
 	);
 	const query = $derived(

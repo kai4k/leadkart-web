@@ -21,7 +21,11 @@ import { reminderTypeLabel } from '#lib/utils/reminder-type.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
-import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
+import {
+	CALL_OUTCOME_LABEL as CALL_OUTCOMES,
+	LEAD_STAGE_LABEL,
+	leadStageLabel
+} from '#lib/utils/wire-labels.ts';
 import {
 	LEAD_BILLING_FIELDS,
 	leadStageSchema,
@@ -56,7 +60,8 @@ const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 	interested: 'warning',
 	negotiation: 'warning',
 	converted: 'success',
-	lost: 'danger'
+	lost: 'danger',
+	merged: 'neutral'
 };
 export const stageVariant = (stage: LeadStage): BadgeVariant => STAGE_VARIANT[stage];
 
@@ -427,17 +432,7 @@ export function leadListParams(
 
 // ── Calls and reminders ─────────────────────────────────────────────
 
-export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = {
-	connected: 'Connected',
-	no_answer: 'No answer',
-	busy: 'Busy',
-	wrong_number: 'Wrong number',
-	not_interested: 'Not interested',
-	interested: 'Interested',
-	callback_requested: 'Callback requested',
-	converted: 'Converted',
-	other: 'Other'
-};
+export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = CALL_OUTCOMES;
 
 const CALL_OUTCOME_ACCENT: Record<CallOutcome, TimelineItemAccent> = {
 	connected: 'success',

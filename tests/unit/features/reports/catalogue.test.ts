@@ -34,10 +34,11 @@ describe('report catalogue', () => {
 		expect(appHref(reports, caps([P.reportsSalesView]))).toBe('/reports');
 	});
 
-	it('reportkey admits the five keys only', () => {
+	it('reportkey admits the report keys only', () => {
 		for (const key of ['sales-register', 'day-book', 'purchase-register', 'purchase-lines'])
 			expect(admits('reportkey', key)).toBe(true);
-		expect(admits('reportkey', 'itc-summary')).toBe(true);
+		for (const key of ['itc-summary', 'scheduled-drug-sales', 'stock-positions', 'funnels'])
+			expect(admits('reportkey', key)).toBe(true);
 		for (const key of ['gstr-1', 'gstr-3b', 'targets', 'x'])
 			expect(admits('reportkey', key)).toBe(false);
 	});

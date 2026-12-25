@@ -81,6 +81,8 @@ describe('report view model', () => {
 		expect(drillOf(entry, 'document', row({ key: 'cancellation_note' }), url)).toBeUndefined();
 		expect(drillOf(entry, 'customer', row({}), url)).toBeUndefined();
 		expect(drillOf(REPORTS['purchase-lines'], 'item', row({ key: 'x' }), url)).toBeUndefined();
+		// a report with no picker for the id has nowhere to put it: no drill
+		expect(drillOf(entry, 'product', row({ ids: { product_id: 'p1' } }), url)).toBeUndefined();
 	});
 
 	it('rowHref links orders, bills and debit notes', () => {

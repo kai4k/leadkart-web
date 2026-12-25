@@ -64,6 +64,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/team/settings',
 	'/settings/roles',
 	'/leads',
+	'/leads/calls',
 	// each app's Import inbox (the workbook importer's held rows), by its import permission
 	'/leads/import-inbox',
 	'/leads/rules',
@@ -100,9 +101,11 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/orders',
 				'/reports',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/approvals',
 				'/settings/account'
 			],
@@ -117,6 +120,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/leads/rules',
 				'/orders',
 				'/invoices',
@@ -141,6 +145,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/leads/rules',
 				'/orders',
 				'/invoices',
@@ -161,6 +166,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			[
 				'/home',
 				'/leads',
+				'/leads/calls',
 				'/orders',
 				'/invoices',
 				'/payments',
@@ -178,7 +184,14 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			OPERATOR_ONE_PERMISSION,
 			// Go adds identity.tenants.view for platform.tenants.view, so the operator's OWN tenant page
 			// (the platform tenant) is readable too.
-			['/home', '/operator/tenants', '/settings/tenant', '/approvals', '/settings/account'],
+			[
+				'/home',
+				'/operator/tenants',
+				'/settings/tenant',
+				'/reports/activity-targets',
+				'/approvals',
+				'/settings/account'
+			],
 			[
 				'/home',
 				'/operator/tenants',
@@ -212,6 +225,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/settings',
 				'/settings/roles',
 				'/leads',
+				'/leads/calls',
 				'/leads/import-inbox',
 				'/leads/rules',
 				'/orders',
@@ -278,7 +292,12 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 	});
 
 	it('a caller with no permissions still sees the always-available entries', () => {
-		expect(hrefs(caps([]), false)).toEqual(['/home', '/approvals', '/settings/account']);
+		expect(hrefs(caps([]), false)).toEqual([
+			'/home',
+			'/reports/activity-targets',
+			'/approvals',
+			'/settings/account'
+		]);
 	});
 
 	it('never decides on tier, rank, is_super_user or is_platform', () => {
@@ -290,7 +309,12 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			tenant_slug: 'platform',
 			permissions: ['tenant.admin']
 		});
-		expect(hrefs(flags, false)).toEqual(['/home', '/approvals', '/settings/account']);
+		expect(hrefs(flags, false)).toEqual([
+			'/home',
+			'/reports/activity-targets',
+			'/approvals',
+			'/settings/account'
+		]);
 		expect(hrefs(flags, true)).toEqual(['/home', '/settings/account']);
 	});
 

@@ -2776,6 +2776,133 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /api/v1/users/{userId}/documents:
+    get:
+      tags: [users]
+      summary: A member's employee documents, newest first
+      description: |
+        Own documents, or anyone's within reach with `identity.users.employment.manage`. One page of the newest 200;
+        `has_more` says the archive is longer.
+      x-required-permissions: [identity.users.employment.manage]
+      parameters:
+        - { $ref: '#/components/parameters/UserId' }
+        - $ref: '#/components/parameters/XTenantId'
+        - { name: archived, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: The active, or with `archived=true` the archived, documents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/EmployeeDocument' } }
+                  has_more: { type: boolean }
+        '403': { $ref: '#/components/responses/AuthorityForbidden' }
+        '404': { description: "`user_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.archived` is `invalid`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      tags: [users]
+      summary: Attach an uploaded file to a member
+      description: |
+        `file_id` comes from `POST /api/v1/files/employee-documents`. A member keeps at most 50 active documents.
+      x-required-permissions: [identity.users.employment.manage]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/UserId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_id, kind, title]
+              properties:
+                file_id: { type: string, format: uuid }
+                kind: { type: string, enum: [id_proof, address_proof, pan, offer_letter, other] }
+                title: { type: string, maxLength: 120 }
+      responses:
+        '201':
+          description: The new document
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        '403': { $ref: '#/components/responses/AuthorityForbidden' }
+        '404': { description: "`user_not_found` or `file_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`file_already_attached`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`too_many_documents`, or `validation_failed` (`errors.file_id` is `wrong_purpose`, or `errors.kind`, `errors.title`)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/users/{userId}/documents/{documentId}/archivals:
+    post:
+      tags: [users]
+      summary: Archive a member's document (reason required)
+      description: The record and the file are kept. Archiving an archived document changes nothing.
+      x-required-permissions: [identity.users.employment.manage]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/UserId' }
+        - $ref: '#/components/parameters/XTenantId'
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The archived document
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeDocument' }
+        '403': { $ref: '#/components/responses/AuthorityForbidden' }
+        '404': { description: "`user_not_found` or `document_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.reason`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/users/{userId}/documents/{documentId}/export:
+    post:
+      tags: [users]
+      summary: Download a member's document
+      description: |
+        Own documents, or anyone's within reach with `identity.users.employment.manage`. The download is audited.
+        Refused under a tenant scope.
+      x-required-permissions: [identity.users.employment.manage]
+      parameters:
+        - $ref: '#/components/parameters/XCommandId'
+        - { $ref: '#/components/parameters/UserId' }
+        - $ref: '#/components/parameters/XTenantId'
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The file, as an attachment
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { description: "`user_not_found` or `document_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
   /api/v1/users/{userId}/password-resets:
     post:
       tags: [users]
@@ -5698,6 +5825,216 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /api/v1/inventory/reports/stock-summaries:
+    get:
+      x-list-key: reports.stock-summaries
+      tags: [inventory]
+      summary: Stock summary
+      x-required-permissions: [reports.stock.view, inventory.stock.read]
+      description: |
+        Opening, in, out, adjusted and closing quantity over the period from the stock ledger, per product; per batch when `product_id`, `manufacturer` or `group` is given. Values are at each batch's current purchase price.
+        Money needs `purchase.bills.read`, else its cells are empty. `value_known` is false when a stocked batch has no price.
+        The caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string }, description: 'Exact, case-insensitive' }
+        - { name: with_movement, in: query, required: false, schema: { type: boolean }, description: 'Default true: leaves out batches that held and moved nothing' }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['product:asc', 'product:desc', 'batch_number:asc', 'batch_number:desc', 'expiry:asc', 'expiry:desc', 'opening:asc', 'opening:desc', 'in:asc', 'in:desc', 'out:asc', 'out:desc', 'adjusted:asc', 'adjusted:desc', 'closing:asc', 'closing:desc', 'opening_value:asc', 'opening_value:desc', 'closing_value:asc', 'closing_value:desc', 'value_known:asc', 'value_known:desc'] }
+            default: 'product:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [manufacturer, product] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/inventory/reports/stock-summaries/export:
+    post:
+      tags: [inventory]
+      summary: Export Stock summary
+      x-required-permissions: [reports.stock.view, reports.stock.export, inventory.stock.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string }, description: 'Exact, case-insensitive' }
+        - { name: with_movement, in: query, required: false, schema: { type: boolean }, description: 'Default true: leaves out batches that held and moved nothing' }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [manufacturer, product] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/inventory/reports/stock-positions:
+    get:
+      x-list-key: reports.stock-positions
+      tags: [inventory]
+      summary: Stock on a day
+      x-required-permissions: [reports.stock.view, inventory.stock.read]
+      description: |
+        The quantity of each batch at the end of day `to`, from the stock ledger (`from` only bounds the period rules).
+        Money needs `purchase.bills.read`, else its cells are empty. `value_known` is false when a stocked batch has no price.
+        The caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string }, description: 'Exact, case-insensitive' }
+        - { name: expiry_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: expiry_to, in: query, required: false, schema: { type: string, format: date } }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['product:asc', 'product:desc', 'batch_number:asc', 'batch_number:desc', 'expiry:asc', 'expiry:desc', 'closing:asc', 'closing:desc', 'value_cost:asc', 'value_cost:desc', 'value_mrp:asc', 'value_mrp:desc', 'value_known:asc', 'value_known:desc'] }
+            default: 'product:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [manufacturer, product] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/inventory/reports/stock-positions/export:
+    post:
+      tags: [inventory]
+      summary: Export Stock on a day
+      x-required-permissions: [reports.stock.view, reports.stock.export, inventory.stock.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string }, description: 'Exact, case-insensitive' }
+        - { name: expiry_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: expiry_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [manufacturer, product] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/inventory/reports/near-expiries:
+    get:
+      x-list-key: reports.near-expiries
+      tags: [inventory]
+      summary: Near expiry stock
+      x-required-permissions: [reports.stock.view, inventory.stock.read]
+      description: |
+        Batches in stock today that expire on or before `to`, soonest first; `days_left` counts from today. `from` is not used beyond the period rules.
+        Money needs `purchase.bills.read`, else its cells are empty. `value_known` is false when a stocked batch has no price.
+        The caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string }, description: 'Exact, case-insensitive' }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['expiry:asc', 'expiry:desc', 'product:asc', 'product:desc', 'batch_number:asc', 'batch_number:desc', 'days_left:asc', 'days_left:desc', 'quantity:asc', 'quantity:desc', 'quarantined:asc', 'quarantined:desc', 'value_cost:asc', 'value_cost:desc', 'value_mrp:asc', 'value_mrp:desc', 'value_known:asc', 'value_known:desc'] }
+            default: 'expiry:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [expiry_month, manufacturer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/inventory/reports/near-expiries/export:
+    post:
+      tags: [inventory]
+      summary: Export Near expiry stock
+      x-required-permissions: [reports.stock.view, reports.stock.export, inventory.stock.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: product_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string }, description: 'Exact, case-insensitive' }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [expiry_month, manufacturer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/inventory/products:
     post:
       parameters:
@@ -7132,6 +7469,317 @@ paths:
         '409': { description: "`count_wrong_state` or a concurrency conflict", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
   # ===== CRM ============================================================
+  /api/v1/crm/calls:
+    get:
+      x-list-key: crm.calls
+      tags: [crm]
+      summary: List the company's calls
+      x-required-permissions: [crm.leads.read]
+      description: |
+        The calls logged on the days asked by members in the caller's lead scope. Calls on merged leads
+        are included, under the lead they now belong to. lead_id, lead_name and notes are empty for a lead outside the caller's
+        scope, and a lead_id filter naming such a lead is 404 lead_not_found.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: logged_by, in: query, required: false, schema: { type: string, format: uuid }, description: 'A member outside the scope is 404 `member_not_found`' }
+        - { name: outcome, in: query, required: false, schema: { type: string } }
+        - { name: lead_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['logged:desc', 'logged:asc'] }
+            default: 'logged:desc'
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: One page of calls
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, lead_id, lead_name, outcome, notes, logged_by_membership_id, logged_by_name, logged_at]
+                      properties:
+                        id: { type: string, format: uuid }
+                        lead_id: { type: string, format: uuid }
+                        lead_name: { type: string }
+                        outcome: { type: string }
+                        notes: { type: string }
+                        logged_by_membership_id: { type: string, format: uuid }
+                        logged_by_name: { type: string }
+                        logged_at: { type: string, format: date-time }
+                  has_more: { type: boolean }
+                  next_cursor: { type: string }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/funnels:
+    get:
+      x-list-key: reports.crm-funnels
+      tags: [crm]
+      summary: Lead funnel
+      x-required-permissions: [reports.crm.view, crm.leads.read]
+      description: |
+        Leads created in the period, by the furthest stage they reached. Merged leads are excluded. Stage times are recorded from this release on; older leads count only the stages still known.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [purchased, manual, imported] } }
+        - { name: state, in: query, required: false, schema: { type: string }, description: 'GST state code' }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['stage:asc', 'stage:desc', 'reached:asc', 'reached:desc', 'to_next_bps:asc', 'to_next_bps:desc', 'median_days_to_next:asc', 'median_days_to_next:desc', 'lost_here:asc', 'lost_here:desc'] }
+            default: 'stage:asc'
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/funnels/export:
+    post:
+      tags: [crm]
+      summary: Export Lead funnel
+      x-required-permissions: [reports.crm.view, reports.crm.export, crm.leads.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [purchased, manual, imported] } }
+        - { name: state, in: query, required: false, schema: { type: string }, description: 'GST state code' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/lost-reasons:
+    get:
+      x-list-key: reports.lost-reasons
+      tags: [crm]
+      summary: Lost reasons
+      x-required-permissions: [reports.crm.view, crm.leads.read]
+      description: |
+        Leads lost in the period by reason. Merged leads are excluded.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [purchased, manual, imported] } }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['reason:asc', 'reason:desc', 'leads:asc', 'leads:desc', 'share_bps:asc', 'share_bps:desc', 'median_days_to_lose:asc', 'median_days_to_lose:desc'] }
+            default: 'reason:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [rep, source] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/lost-reasons/export:
+    post:
+      tags: [crm]
+      summary: Export Lost reasons
+      x-required-permissions: [reports.crm.view, reports.crm.export, crm.leads.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [purchased, manual, imported] } }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [rep, source] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/lead-ageings:
+    get:
+      x-list-key: reports.lead-ageings
+      tags: [crm]
+      summary: Lead ageing
+      x-required-permissions: [reports.crm.view, crm.leads.read]
+      description: |
+        Open leads created on or before `to`, aged to today by creation or last contact. `from` is required but does not narrow. Merged leads are excluded.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: basis, in: query, required: false, schema: { type: string, enum: [created, last_contact] } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: stage, in: query, required: false, schema: { type: string, enum: [new, contacted, interested, negotiation] } }
+        - { name: temperature, in: query, required: false, schema: { type: string, enum: [hot, warm, cold, dead] } }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [purchased, manual, imported] } }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['bucket:asc', 'bucket:desc', 'open_leads:asc', 'open_leads:desc', 'hot:asc', 'hot:desc', 'never_called:asc', 'never_called:desc'] }
+            default: 'bucket:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [rep, stage] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/lead-ageings/export:
+    post:
+      tags: [crm]
+      summary: Export Lead ageing
+      x-required-permissions: [reports.crm.view, reports.crm.export, crm.leads.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: basis, in: query, required: false, schema: { type: string, enum: [created, last_contact] } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: stage, in: query, required: false, schema: { type: string, enum: [new, contacted, interested, negotiation] } }
+        - { name: temperature, in: query, required: false, schema: { type: string, enum: [hot, warm, cold, dead] } }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [purchased, manual, imported] } }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [rep, stage] } }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/hourly-calls:
+    get:
+      x-list-key: reports.hourly-calls
+      tags: [crm]
+      summary: Calls by hour
+      x-required-permissions: [reports.crm.view, crm.leads.read]
+      description: |
+        Calls logged in the period by weekday and hour in the company's time zone.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: outcome, in: query, required: false, schema: { type: string }, description: 'Outcomes, comma separated' }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['weekday:asc', 'weekday:desc', 'hour:asc', 'hour:desc', 'calls:asc', 'calls:desc', 'connected:asc', 'connected:desc', 'connected_bps:asc', 'connected_bps:desc'] }
+            default: 'weekday:asc'
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/crm/reports/hourly-calls/export:
+    post:
+      tags: [crm]
+      summary: Export Calls by hour
+      x-required-permissions: [reports.crm.view, reports.crm.export, crm.leads.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: rep, in: query, required: false, schema: { type: string }, description: "Membership ids, comma separated; narrows within the caller's lead scope" }
+        - { name: outcome, in: query, required: false, schema: { type: string }, description: 'Outcomes, comma separated' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/crm/leads:
     post:
       tags: [crm]
@@ -8172,6 +8820,9 @@ paths:
         `open` that is not `true` or `false` is 400. A `page_size` that is not a positive integer is
         400 `invalid_page_size`.
 
+        `box=to_review` lists the tasks waiting on the caller's review, `due:asc` only (another sort is 400
+        `sort_not_offered`); `state` and `open` are ignored there. `reviewer` keeps the tasks that member reviews.
+
         `sort` is `due:asc` (default, soonest due first), `created:desc` or `priority:desc` (urgent first; within a
         priority the latest due first). The page answers it, and `cursor` belongs to it (another sort's cursor is 400
         `invalid_cursor`). A read that stops at its scan budget answers a short, even empty, page with `has_more`:
@@ -8187,6 +8838,8 @@ paths:
               - $ref: '#/components/schemas/ListSort'
               - enum: ['due:asc', 'created:desc', 'priority:desc']
             default: 'due:asc'
+          x-view-sorts:
+            to_review: ['due:asc']
         - name: lead_id
           in: query
           required: false
@@ -8196,7 +8849,9 @@ paths:
           required: false
           description: "`true` keeps only open tasks (pending, in_progress, overdue)."
           schema: { type: boolean }
-        - { name: state, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [pending, in_progress, completed, overdue, cancelled] } } }
+        - { name: box, in: query, required: false, schema: { type: string, enum: [to_review] } }
+        - { name: reviewer, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: state, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [pending, in_progress, in_review, completed, overdue, cancelled] } } }
         - { name: type, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [manual, follow_up, custom] } } }
         - { name: priority, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, enum: [low, medium, high, urgent] } } }
         - { name: assignee, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
@@ -8429,6 +9084,276 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /api/v1/tasks/work-items/{workItemId}/submit:
+    post:
+      tags: [tasks]
+      summary: Send a work item to its reviewer
+      description: |
+        Assignee only (403 `not_assignee`), from pending, in_progress or overdue. 409 `review_not_required`. Submitting a task already in review changes nothing.
+      parameters:
+        - { $ref: '#/components/parameters/WorkItemId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitWorkItemRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The updated work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItemDto' }
+        '204': { description: "The write committed but the caller may not read it back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/work-items/{workItemId}/approve:
+    post:
+      tags: [tasks]
+      summary: Approve submitted work
+      description: |
+        The reviewer, or `tasks.work_items.reassign` reach over the assignee (403 `not_reviewer`); never the assignee (403 `self_decision`). 409 `not_in_review`. Completes the task.
+      parameters:
+        - { $ref: '#/components/parameters/WorkItemId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The updated work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItemDto' }
+        '204': { description: "The write committed but the caller may not read it back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/work-items/{workItemId}/return:
+    post:
+      tags: [tasks]
+      summary: Send submitted work back
+      description: |
+        Same callers as approve. `comment` is required (1 to 1000 characters). The task goes back to in_progress.
+      parameters:
+        - { $ref: '#/components/parameters/WorkItemId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The updated work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItemDto' }
+        '204': { description: "The write committed but the caller may not read it back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/work-items/{workItemId}/reviews:
+    get:
+      tags: [tasks]
+      summary: Review history of a work item, oldest first
+      parameters:
+        - { $ref: '#/components/parameters/WorkItemId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListWorkItemReviewsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/series:
+    post:
+      tags: [tasks]
+      summary: Create a recurring task
+      description: |
+        Required: title, assigned_to_membership_id, recurrence, due_minute, starts_on; type is manual (default) or custom.
+        422 `invalid_type`, `no_weekdays`, `invalid_month_day`, `invalid_recurrence`, `end_before_start`, `assignee_not_eligible`, `assignee_inactive`, `reviewer_required`; 403 `self_decision`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskSeriesRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '201':
+          description: Series created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateTaskSeriesResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    get:
+      tags: [tasks]
+      summary: List recurring tasks (cursor-paginated)
+      x-list-key: tasks.series
+      description: |
+        The series the caller's scope reaches, and the ones the caller made.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: sort, in: query, required: false, schema: { allOf: [ { $ref: '#/components/schemas/ListSort' }, { enum: ['next:asc', 'title:asc'] } ], default: 'next:asc' } }
+        - { name: active, in: query, required: false, schema: { type: boolean } }
+        - { name: assignee, in: query, required: false, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: A page of series
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListTaskSeriesResponse' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/series/{seriesId}:
+    get:
+      tags: [tasks]
+      summary: Read a recurring task
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The series
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskSeriesDto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    patch:
+      tags: [tasks]
+      summary: Change a recurring task
+      description: |
+        An absent field is left as it is. Tasks already raised do not change. 404 `series_not_found`.
+        Only the series creator, or `tasks.work_items.reassign` reach over an assignee other than the caller (403 `forbidden`).
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskSeriesRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The updated series
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskSeriesDto' }
+        '204': { description: "The write committed but the caller may not read it back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/series/{seriesId}/pause:
+    post:
+      tags: [tasks]
+      summary: Pause a recurring task
+      description: |
+        Only the series creator, or `tasks.work_items.reassign` reach over an assignee other than the caller (403 `forbidden`).
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The paused series
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskSeriesDto' }
+        '204': { description: "The write committed but the caller may not read it back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/tasks/series/{seriesId}/resume:
+    post:
+      tags: [tasks]
+      summary: Resume a recurring task from the current business day
+      description: |
+        Only the series creator, or `tasks.work_items.reassign` reach over an assignee other than the caller (403 `forbidden`).
+      parameters:
+        - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: The resumed series
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskSeriesDto' }
+        '204': { description: "The write committed but the caller may not read it back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
   /api/v1/tasks/work-items/{workItemId}/complete:
     post:
       tags: [tasks]
@@ -8536,6 +9461,72 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /api/v1/dispatch/reports/dispatch-registers:
+    get:
+      x-list-key: reports.dispatch-registers
+      tags: [Dispatch]
+      summary: Dispatch register
+      x-required-permissions: [reports.dispatch.view, dispatch.consignment_notes.read]
+      description: |
+        One row per consignment note created in the period (company business days), within the caller's orders lead scope. `late` is a note that arrived after its expected day, or has not arrived and that day has passed. Withdrawn notes are listed without boxes and weight, so they stay out of the totals.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: carrier, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, dispatching, dispatch_failed, dispatched, in_transit, delivered, failed, withdrawn] } }
+        - { name: late_only, in: query, required: false, schema: { type: boolean } }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['created:asc', 'created:desc', 'order_number:asc', 'order_number:desc', 'customer:asc', 'customer:desc', 'city:asc', 'city:desc', 'carrier:asc', 'carrier:desc', 'docket:asc', 'docket:desc', 'boxes:asc', 'boxes:desc', 'weight_grams:asc', 'weight_grams:desc', 'packed:asc', 'packed:desc', 'dispatched:asc', 'dispatched:desc', 'expected:asc', 'expected:desc', 'delivered:asc', 'delivered:desc', 'days_in_transit:asc', 'days_in_transit:desc', 'late:asc', 'late:desc', 'status:asc', 'status:desc'] }
+            default: 'created:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [carrier, customer, status] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dispatch/reports/dispatch-registers/export:
+    post:
+      tags: [Dispatch]
+      summary: Export Dispatch register
+      x-required-permissions: [reports.dispatch.view, reports.dispatch.export, dispatch.consignment_notes.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: carrier, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, dispatching, dispatch_failed, dispatched, in_transit, delivered, failed, withdrawn] } }
+        - { name: late_only, in: query, required: false, schema: { type: boolean } }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [carrier, customer, status] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/dispatch/consignment-notes:
     post:
       tags: [dispatch]
@@ -9083,7 +10074,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/TenantNotActive' }
+        '409': { description: "`customer_not_active` — the customer's company was closed (PBI-26); or the tenant is not active. Nothing is written.", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `missing_field` (see the description); otherwise validation (`validation_failed`). Nothing is written.", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { $ref: '#/components/responses/InternalServerError' }
     get:
@@ -10259,6 +11250,475 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`period_too_long` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/sales-lines:
+    get:
+      x-list-key: reports.sales-lines
+      tags: [orders]
+      summary: Sales lines
+      x-required-permissions: [reports.sales.view, orders.invoices.read]
+      description: |
+        Every line of the period's invoices, then every credit line as a negative (scheme taken on the invoice), oldest first. Money adds up to the sales register before round-off.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['date:asc', 'date:desc', 'document:asc', 'document:desc', 'number:asc', 'number:desc', 'customer:asc', 'customer:desc', 'district:asc', 'district:desc', 'place_of_supply:asc', 'place_of_supply:desc', 'seller:asc', 'seller:desc', 'product:asc', 'product:desc', 'sku:asc', 'sku:desc', 'hsn:asc', 'hsn:desc', 'scheme:asc', 'scheme:desc', 'quantity:asc', 'quantity:desc', 'free_quantity:asc', 'free_quantity:desc', 'returned_quantity:asc', 'returned_quantity:desc', 'taxable:asc', 'taxable:desc', 'cgst:asc', 'cgst:desc', 'sgst:asc', 'sgst:desc', 'igst:asc', 'igst:desc', 'total:asc', 'total:desc'] }
+            default: 'date:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, seller, territory, place_of_supply, product, hsn, scheme] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/sales-lines/export:
+    post:
+      tags: [orders]
+      summary: Export Sales lines
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.invoices.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, seller, territory, place_of_supply, product, hsn, scheme] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/sales-batches:
+    get:
+      x-list-key: reports.sales-batches
+      tags: [orders]
+      summary: Sales by batch
+      x-required-permissions: [reports.sales.view, orders.invoices.read]
+      description: |
+        Batches shipped on the period's invoices that stand, and batches returned on the period's notes. No money: a line's value is not split across batches.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['date:asc', 'date:desc', 'number:asc', 'number:desc', 'customer:asc', 'customer:desc', 'product:asc', 'product:desc', 'batch:asc', 'batch:desc', 'expiry:asc', 'expiry:desc', 'quantity:asc', 'quantity:desc', 'returned_quantity:asc', 'returned_quantity:desc'] }
+            default: 'date:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [batch, product, customer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/sales-batches/export:
+    post:
+      tags: [orders]
+      summary: Export Sales by batch
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.invoices.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [batch, product, customer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/scheduled-drug-sales:
+    get:
+      x-list-key: reports.scheduled-drug-sales
+      tags: [orders]
+      summary: Scheduled drug sales (Rule 65)
+      x-required-permissions: [reports.sales.view, orders.invoices.read]
+      description: |
+        Batches supplied of products that carry a drug schedule. Schedule and manufacturer are the product's current ones.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['date:asc', 'date:desc', 'number:asc', 'number:desc', 'customer:asc', 'customer:desc', 'product:asc', 'product:desc', 'batch:asc', 'batch:desc', 'expiry:asc', 'expiry:desc', 'quantity:asc', 'quantity:desc', 'returned_quantity:asc', 'returned_quantity:desc', 'address:asc', 'address:desc', 'drug_licences:asc', 'drug_licences:desc', 'manufacturer:asc', 'manufacturer:desc', 'drug_schedule:asc', 'drug_schedule:desc'] }
+            default: 'date:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [product, batch, customer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/scheduled-drug-sales/export:
+    post:
+      tags: [orders]
+      summary: Export Scheduled drug sales (Rule 65)
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.invoices.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [product, batch, customer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/collections:
+    get:
+      x-list-key: reports.collections
+      tags: [orders]
+      summary: Collections
+      x-required-permissions: [reports.sales.view, orders.payments.read]
+      description: |
+        Money received in the period. Order transfers and cancelled receipts are left out.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['date:asc', 'date:desc', 'number:asc', 'number:desc', 'customer:asc', 'customer:desc', 'method:asc', 'method:desc', 'amount:asc', 'amount:desc', 'applied:asc', 'applied:desc', 'on_account:asc', 'on_account:desc', 'refunded:asc', 'refunded:desc', 'recorded_by:asc', 'recorded_by:desc'] }
+            default: 'date:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, method] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/collections/export:
+    post:
+      tags: [orders]
+      summary: Export Collections
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.payments.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, method] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/receivable-ageings:
+    get:
+      x-list-key: reports.receivable-ageings
+      tags: [orders]
+      summary: Outstanding ageing
+      x-required-permissions: [reports.sales.view, orders.payments.read]
+      description: |
+        The open documents issued in the period, aged as the Due list ages them. `seller_id` is not applied.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['number:asc', 'number:desc', 'customer:asc', 'customer:desc', 'issued:asc', 'issued:desc', 'due:asc', 'due:desc', 'not_due:asc', 'not_due:desc', 'days_1_30:asc', 'days_1_30:desc', 'days_31_60:asc', 'days_31_60:desc', 'days_61_90:asc', 'days_61_90:desc', 'over_90:asc', 'over_90:desc', 'outstanding:asc', 'outstanding:desc'] }
+            default: 'number:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, bucket] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/receivable-ageings/export:
+    post:
+      tags: [orders]
+      summary: Export Outstanding ageing
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.payments.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, bucket] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/discounts-write-offs:
+    get:
+      x-list-key: reports.discounts-write-offs
+      tags: [orders]
+      summary: Discounts and write-offs
+      x-required-permissions: [reports.sales.view, orders.payments.read]
+      description: |
+        Discount and write-off requests raised in the period and what was decided.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['date:asc', 'date:desc', 'kind:asc', 'kind:desc', 'customer:asc', 'customer:desc', 'number:asc', 'number:desc', 'discount:asc', 'discount:desc', 'write_off_asked:asc', 'write_off_asked:desc', 'written_off:asc', 'written_off:desc', 'requested_by:asc', 'requested_by:desc', 'decided_by:asc', 'decided_by:desc', 'state:asc', 'state:desc'] }
+            default: 'date:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, kind, state] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/discounts-write-offs/export:
+    post:
+      tags: [orders]
+      summary: Export Discounts and write-offs
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.payments.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer, kind, state] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/cheque-bounces:
+    get:
+      x-list-key: reports.cheque-bounces
+      tags: [orders]
+      summary: Cheque bounces
+      x-required-permissions: [reports.sales.view, orders.payments.read]
+      description: |
+        Cheques whose bank memo was received in the period, with the Section 138 clock.
+        Narrowed to the caller's lead scope; the caller's own company only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['number:asc', 'number:desc', 'customer:asc', 'customer:desc', 'bank:asc', 'bank:desc', 'amount:asc', 'amount:desc', 'presentation:asc', 'presentation:desc', 'memo_date:asc', 'memo_date:desc', 'reason:asc', 'reason:desc', 'section_138:asc', 'section_138:desc', 'notice_due:asc', 'notice_due:desc', 'notice_sent:asc', 'notice_sent:desc', 'settled:asc', 'settled:desc', 'complaint_filed:asc', 'complaint_filed:desc'] }
+            default: 'number:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/orders/reports/cheque-bounces/export:
+    post:
+      tags: [orders]
+      summary: Export Cheque bounces
+      x-required-permissions: [reports.sales.view, reports.sales.export, orders.payments.read]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: customer_id, in: query, required: false, schema: { type: string, format: uuid }, description: The customer's lead id }
+        - { name: seller_id, in: query, required: false, schema: { type: string, format: uuid }, description: A member among the sellers the caller can see }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [customer] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "`member_not_found`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
         '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/orders/credit-notes/{creditNoteId}:
@@ -12458,7 +13918,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CreditHoldProblem' }
         '500': { $ref: '#/components/responses/InternalServerError' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
+        '422': { description: "`licence_missing` or `licence_expired` — the order has Schedule H, H1 or X goods and the customer has no drug licence on record, or only expired ones (PBI-26). Otherwise validation. Nothing is written.", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
 
   /api/v1/orders/orders/{orderId}/pack:
     post:
@@ -13172,6 +14632,252 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /api/v1/crm/leads/{leadId}/contacts:
+    get:
+      tags: [crm]
+      summary: The other contacts of a lead
+      description: "Deactivated ones included. Single-lead access follows the list rule."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadContactsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [crm]
+      summary: Add a contact
+      description: "Needs crm.leads.manage. Single-lead access follows the list rule."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadContactRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateLeadContactResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: "invalid_body"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/crm/leads/{leadId}/contacts/{contactId}:
+    patch:
+      tags: [crm]
+      summary: Edit a contact (the whole contact is replaced)
+      description: "`contact_not_found` when unknown. Single-lead access follows the list rule."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { name: contactId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadContactRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: "invalid_body"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/crm/leads/{leadId}/contacts/{contactId}/deactivate:
+    post:
+      tags: [crm]
+      summary: Deactivate a contact
+      description: "Contacts are never deleted. Single-lead access follows the list rule."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { name: contactId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '204': { description: Done }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/crm/leads/{leadId}/licences:
+    get:
+      tags: [crm]
+      summary: The lead's drug licences
+      description: "Inactive ones included. Single-lead access follows the list rule."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadLicencesResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [crm]
+      summary: Replace the active drug licences
+      description: "The body is the whole active set; a licence left out is deactivated. Single-lead access follows the list rule."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplaceLeadLicencesRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadLicencesResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: "invalid_body"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/crm/leads/{leadId}/duplicates:
+    get:
+      tags: [crm]
+      summary: Possible duplicates of a lead
+      description: "Matches outside the caller's scope are only counted in hidden_matches."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadDuplicatesResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/crm/lead-duplicates:
+    get:
+      tags: [crm]
+      summary: Possible duplicates of details not yet saved
+      description: "The check the create form runs. Matches outside the caller's scope are only counted."
+      parameters:
+        - { name: phone, in: query, required: false, schema: { type: string } }
+        - { name: gstin, in: query, required: false, schema: { type: string } }
+        - { name: name, in: query, required: false, schema: { type: string } }
+        - { name: city, in: query, required: false, schema: { type: string } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadDuplicatesResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/crm/leads/{leadId}/merge:
+    post:
+      tags: [crm]
+      summary: Merge a duplicate into this lead
+      description: "loser_id moves to stage merged (merged_into_id set); its reminders follow the winner. Answers the winner."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MergeLeadRequest' }
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmLeadDto' }
+        '204': { description: "Committed, but the lead was not read back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "lead_merged, merge_loser_converted or too_many_merged"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/crm/leads/{leadId}/undo-convert:
+    post:
+      tags: [crm]
+      summary: Ask to undo a conversion
+      description: "Sets conversion_undo pending. Orders closes the customer account or refuses (conversion_undo_failed_reason); the lead then changes stage."
+      parameters:
+        - { $ref: '#/components/parameters/LeadId' }
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmLeadDto' }
+        '204': { description: "Committed, but the lead was not read back (ADR 0074)" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "lead_not_converted, conversion_too_old or conversion_undo_pending"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
   /api/v1/crm/leads/{leadId}/reminders:
     post:
       tags: [crm]
@@ -13813,7 +15519,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance, purchase_job_work_return_due, export]
+            enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance, purchase_job_work_return_due, export, leave_request, leave_decided, attendance_correction, attendance_correction_decided, daily_report_due, daily_report_returned, performance_review_shared, work_item_review, work_item_returned, work_item_due_soon]
       responses:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '403': { $ref: '#/components/responses/PasswordChangeRequired' }
@@ -15210,6 +16916,337 @@ paths:
         - $ref: '#/components/parameters/XTenantId'
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LeaveBalanceRegisterResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/people/daily-reports/today:
+    get:
+      tags: [people]
+      summary: The caller's business day and report
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReportTodayDto' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/people/daily-reports:
+    get:
+      tags: [people]
+      summary: Daily reports (cursor-paginated)
+      x-list-key: people.daily_reports
+      description: |
+        `box`: `mine` (default) is the caller's own, `all` is the caller's read scope, `to_review` is the
+        submitted ones the caller may decide.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: sort, in: query, required: false, schema: { allOf: [{ $ref: '#/components/schemas/ListSort' }, { enum: ['date:desc', 'date:asc', 'submitted:desc'] }], default: 'date:desc' } }
+        - { name: box, in: query, required: false, schema: { type: string, enum: [mine, all, to_review] } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, submitted, approved, returned] } }
+        - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: date_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: date_to, in: query, required: false, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListReportsResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      tags: [people]
+      summary: Start the caller's report of a day
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateReportRequest' } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedReportResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'report_date_out_of_range, validation_failed' }
+  /api/v1/people/daily-reports/{dailyReportId}:
+    get:
+      tags: [people]
+      summary: One daily report
+      parameters:
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    patch:
+      tags: [people]
+      summary: Replace the text of the caller's draft or returned report
+      parameters:
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EditReportRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'validation_failed' }
+  /api/v1/people/daily-reports/{dailyReportId}/submit:
+    post:
+      tags: [people]
+      summary: Submit the caller's report and freeze the day's figures
+      parameters:
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '503': { description: 'counts_unavailable' }
+  /api/v1/people/daily-reports/{dailyReportId}/approve:
+    post:
+      tags: [people]
+      summary: Approve a submitted report of another member
+      description: |
+        `403 self_decision` on the own report.
+      parameters:
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DecisionCommentRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'validation_failed' }
+  /api/v1/people/daily-reports/{dailyReportId}/return:
+    post:
+      tags: [people]
+      summary: Return a submitted report with a comment
+      description: |
+        `403 self_decision` on the own report.
+      parameters:
+        - { name: dailyReportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DecisionCommentRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DailyReportDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'validation_failed' }
+  /api/v1/people/reviews:
+    get:
+      tags: [people]
+      summary: Monthly reviews (cursor-paginated)
+      x-list-key: people.reviews
+      description: |
+        `box`: `mine` (default) is the caller's own shared reviews, `team` is the read scope without the caller. A draft is listed only for its reviewer.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: sort, in: query, required: false, schema: { allOf: [{ $ref: '#/components/schemas/ListSort' }, { enum: ['period:desc'] }], default: 'period:desc' } }
+        - { name: box, in: query, required: false, schema: { type: string, enum: [mine, team] } }
+        - { name: month, in: query, required: false, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, shared, acknowledged] } }
+        - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ListReviewsResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      tags: [people]
+      summary: Start a member's review of a month
+      description: |
+        `403 self_decision` on the own month; `404 member_not_found` out of reach.
+      parameters:
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateReviewRequest' } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedReviewResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'period_in_future, validation_failed' }
+  /api/v1/people/reviews/board:
+    get:
+      tags: [people]
+      summary: Members and their review of one month (cursor-paginated)
+      description: |
+        Another reviewer's draft shows `state: draft` without `review_id` or `rating`.
+      x-list-key: people.review_board
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: sort, in: query, required: false, schema: { allOf: [{ $ref: '#/components/schemas/ListSort' }, { enum: ['name:asc', 'state:asc'] }], default: 'name:asc' } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [none, draft, shared, acknowledged] } }
+        - { name: department, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewBoardResponse' } } } }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/people/reviews/{reviewId}:
+    get:
+      tags: [people]
+      summary: One review
+      description: |
+        The member sees it once shared, without `manager_note`. A draft is 404 to everyone but its reviewer.
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    patch:
+      tags: [people]
+      summary: Change a review's content
+      description: |
+        Only its reviewer (403 `not_reviewer`; another's draft is 404).
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReviewContentRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'validation_failed' }
+  /api/v1/people/reviews/{reviewId}/share:
+    post:
+      tags: [people]
+      summary: Share a review with its member
+      description: |
+        Only its reviewer (403 `not_reviewer`; another's draft is 404).
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/people/reviews/{reviewId}/acknowledge:
+    post:
+      tags: [people]
+      summary: Acknowledge the caller's own shared review
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+        - $ref: '#/components/parameters/XCommandId'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DecisionCommentRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '422': { description: 'validation_failed' }
+  /api/v1/people/month-summary:
+    get:
+      tags: [people]
+      summary: "One member's month: attendance, reports and work figures"
+      parameters:
+        - { name: member, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewMonthSummaryDto' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/people/team-today:
+    get:
+      tags: [people]
+      summary: The team's day (cursor-paginated)
+      x-list-key: people.team_today
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: sort, in: query, required: false, schema: { allOf: [{ $ref: '#/components/schemas/ListSort' }, { enum: ['name:asc', 'started:asc', 'calls:desc', 'overdue:desc'] }], default: 'name:asc' } }
+        - { name: date, in: query, required: false, schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { type: string } }
+        - { name: department, in: query, required: false, schema: { type: string } }
+        - { name: manager, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TeamTodayResponse' } } } }
         '400': { $ref: '#/components/responses/ListQueryRefused' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
@@ -17203,6 +19240,72 @@ paths:
         '422': { description: "`period_too_long` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
         '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/purchase/reports/msme-outstandings:
+    get:
+      x-list-key: reports.msme-outstandings
+      tags: [purchase]
+      summary: MSME outstanding (43B(h))
+      x-required-permissions: [reports.purchase.view]
+      description: |
+        Unpaid bills and opening bills of micro and small suppliers dated on or before `to` (`from` is not used): what is owed now. The MSME due date is 15 days after the bill without an agreed term, else the agreed term, never more than 45 days. `at_risk_43bh` is the amount whose MSME date falls on or before the end of the financial year of `to`.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: supplier_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: category, in: query, required: false, schema: { type: string, enum: [micro, small] } }
+        - { name: overdue_only, in: query, required: false, schema: { type: boolean } }
+        - name: sort
+          in: query
+          required: false
+          description: One of the report's columns. A grouped report has only its group and summed columns (`400 invalid_sort`).
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ListSort' }
+              - { enum: ['msme_due:asc', 'msme_due:desc', 'supplier:asc', 'supplier:desc', 'category:asc', 'category:desc', 'udyam:asc', 'udyam:desc', 'bill_number:asc', 'bill_number:desc', 'bill_date:asc', 'bill_date:desc', 'agreed_due:asc', 'agreed_due:desc', 'days_past_msme_due:asc', 'days_past_msme_due:desc', 'outstanding:asc', 'outstanding:desc', 'at_risk_43bh:asc', 'at_risk_43bh:desc'] }
+            default: 'msme_due:asc'
+        - { name: group, in: query, required: false, schema: { type: string, enum: [supplier, category] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/ListQueryRefused' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/purchase/reports/msme-outstandings/export:
+    post:
+      tags: [purchase]
+      summary: Export MSME outstanding (43B(h))
+      x-required-permissions: [reports.purchase.view, reports.purchase.export]
+      description: |
+        The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx, pdf] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: supplier_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: category, in: query, required: false, schema: { type: string, enum: [micro, small] } }
+        - { name: overdue_only, in: query, required: false, schema: { type: boolean } }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [supplier, category] }, description: 'One row per group with the summed columns (`400 invalid_group`)' }
+        - { name: compare, in: query, required: false, schema: { type: string, enum: [previous_period, previous_year] }, description: 'Needs `group` (`400 compare_not_supported`, `invalid_compare`)' }
+      responses:
+        '202':
+          description: The export is queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { description: "`invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: "`period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`)", content: { application/json: { schema: { $ref: '#/components/schemas/RowCapProblem' } } } }
+        '429': { description: "`export_pending_limit` or the rate limit", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/purchase/reports/itc-summaries:
     get:
       tags: [purchase]
@@ -17968,7 +20071,44 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeForbidden' }
         '413': { description: "`file_too_large`: the picture, or its PNG copy, is over 1 MB", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-        '422': { description: "`validation_failed`: `errors.purpose` is `invalid`; `errors.file` is `required`, `unsupported_type`, `too_many_pixels` or `invalid`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.purpose` is `invalid` or `use_employee_document_upload`; `errors.file` is `required`, `unsupported_type`, `too_many_pixels` or `invalid`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/files/employee-documents:
+    post:
+      tags: [documents]
+      summary: Upload an employee document
+      description: |
+        Keeps one employee document for `POST /api/v1/users/{userId}/documents` to attach. `file` is a PDF,
+        PNG or JPEG of at most 5 MB (5,242,880 bytes). A PDF is kept as sent; a picture (at most 8000 px a
+        side) is re-encoded as PNG. The files routes do not serve it: it is downloaded through the employee's
+        export route. Requires `identity.users.employment.manage`. The body may be 5 MB plus 64 KB of
+        multipart envelope.
+      x-required-permissions: [identity.users.employment.manage]
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - $ref: '#/components/parameters/XTenantId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: The new file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeForbidden' }
+        '413': { description: "`file_too_large`: the file, or a picture's PNG copy, is over 5 MB", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`validation_failed`: `errors.file` is `required`, `unsupported_type`, `too_many_pixels` or `invalid`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
@@ -18811,9 +20951,27 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    EmployeeDocument:
+      type: object
+      required: [id, kind, title, content_type, size_bytes, uploaded_by, uploaded_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [id_proof, address_proof, pan, offer_letter, other] }
+        title: { type: string }
+        content_type: { type: string, enum: [application/pdf, image/png, image/jpeg] }
+        size_bytes: { type: integer, format: int64 }
+        uploaded_by:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, description: "membership id; empty for LeadKart staff" }
+            name: { type: string }
+        uploaded_at: { type: string, format: date-time }
+        archived_at: { type: string, format: date-time }
+        archive_reason: { type: string }
     WorkdayPolicyDto:
       type: object
-      required: [version, work_start_minute, late_grace_minutes, half_day_min_minutes, full_day_min_minutes, weekly_off_weekdays, saturday_off_weeks, leave_year_start_month]
+      required: [version, work_start_minute, late_grace_minutes, half_day_min_minutes, full_day_min_minutes, weekly_off_weekdays, saturday_off_weeks, leave_year_start_month, report_mode, report_due_minute]
       properties:
         version: { type: integer, format: int64 }
         work_start_minute: { type: integer }
@@ -18823,6 +20981,8 @@ components:
         weekly_off_weekdays: { type: array, items: { type: integer } }
         saturday_off_weeks: { type: array, items: { type: integer } }
         leave_year_start_month: { type: integer, minimum: 1, maximum: 12 }
+        report_mode: { type: string, enum: [off, optional, required] }
+        report_due_minute: { type: integer, minimum: 0, maximum: 1439 }
         updated_at: { type: string, format: date-time }
     PatchWorkdayPolicyRequest:
       type: object
@@ -18836,6 +20996,8 @@ components:
         weekly_off_weekdays: { type: array, items: { type: integer } }
         saturday_off_weeks: { type: array, items: { type: integer } }
         leave_year_start_month: { type: integer, minimum: 1, maximum: 12 }
+        report_mode: { type: string, enum: [off, optional, required] }
+        report_due_minute: { type: integer, minimum: 0, maximum: 1439 }
     HolidayDto:
       type: object
       required: [id, on_date, name, kind, active]
@@ -18949,6 +21111,216 @@ components:
           properties:
             corrections: { type: array, items: { $ref: '#/components/schemas/CorrectionDto' } }
             sign_ins: { type: array, items: { $ref: '#/components/schemas/SignInDto' } }
+    PeopleDayCounts:
+      type: object
+      required: [calls, calls_connected, leads_touched, leads_converted, follow_ups_due, follow_ups_on_time, follow_ups_late, follow_ups_missed, open_overdue_follow_ups, quotations, orders, orders_paise, collected_paise, tasks_completed]
+      properties:
+        calls: { type: integer, format: int64 }
+        calls_connected: { type: integer, format: int64 }
+        leads_touched: { type: integer, format: int64 }
+        leads_converted: { type: integer, format: int64 }
+        follow_ups_due: { type: integer, format: int64 }
+        follow_ups_on_time: { type: integer, format: int64 }
+        follow_ups_late: { type: integer, format: int64 }
+        follow_ups_missed: { type: integer, format: int64 }
+        open_overdue_follow_ups: { type: integer, format: int64 }
+        quotations: { type: integer, format: int64 }
+        orders: { type: integer, format: int64 }
+        orders_paise: { type: integer, format: int64 }
+        collected_paise: { type: integer, format: int64 }
+        tasks_completed: { type: integer, format: int64 }
+    ReportDecisionDto:
+      type: object
+      required: [outcome, comment, by, by_name, at]
+      properties:
+        outcome: { type: string }
+        comment: { type: string }
+        by: { type: string, format: uuid }
+        by_name: { type: string }
+        at: { type: string, format: date-time }
+    DailyReportDto:
+      type: object
+      required: [id, membership_id, member_name, business_date, notes, plan, state, counts, reviews, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        membership_id: { type: string, format: uuid }
+        member_name: { type: string }
+        business_date: { type: string, format: date }
+        notes: { type: string }
+        plan: { type: string }
+        state: { type: string }
+        submitted_at: { type: string, format: date-time, nullable: true }
+        counts: { nullable: true, allOf: [{ $ref: '#/components/schemas/PeopleDayCounts' }] }
+        counts_unavailable: { type: boolean }
+        reviews: { type: array, items: { $ref: '#/components/schemas/ReportDecisionDto' } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReportTodayDto:
+      type: object
+      required: [business_date, report_mode, report, counts]
+      properties:
+        business_date: { type: string, format: date }
+        report_mode: { type: string }
+        due_at: { type: string, format: date-time, nullable: true }
+        report: { nullable: true, allOf: [{ $ref: '#/components/schemas/DailyReportDto' }] }
+        counts: { nullable: true, allOf: [{ $ref: '#/components/schemas/PeopleDayCounts' }] }
+        counts_unavailable: { type: boolean }
+    CreateReportRequest:
+      type: object
+      required: [date]
+      properties:
+        date: { type: string, format: date }
+        notes: { type: string }
+        plan: { type: string }
+    EditReportRequest:
+      type: object
+      properties:
+        notes: { type: string }
+        plan: { type: string }
+    DecisionCommentRequest:
+      type: object
+      properties:
+        comment: { type: string }
+    CreatedReportResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    ListReportsResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DailyReportDto' } }
+        has_more: { type: boolean }
+        next_cursor: { type: string }
+    ReviewDto:
+      type: object
+      required: [id, membership_id, member_name, month, reviewer_membership_id, reviewer_name, rating, strengths, improvements, goals, state, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        membership_id: { type: string, format: uuid }
+        member_name: { type: string }
+        month: { type: string }
+        reviewer_membership_id: { type: string, format: uuid }
+        reviewer_name: { type: string }
+        rating: { type: integer, nullable: true }
+        strengths: { type: string }
+        improvements: { type: string }
+        goals: { type: string }
+        manager_note: { type: string }
+        state: { type: string }
+        shared_at: { type: string, format: date-time, nullable: true }
+        amended_at: { type: string, format: date-time, nullable: true }
+        acknowledged_at: { type: string, format: date-time, nullable: true }
+        acknowledgement_comment: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReviewContentRequest:
+      type: object
+      properties:
+        rating: { type: integer, nullable: true }
+        strengths: { type: string }
+        improvements: { type: string }
+        goals: { type: string }
+        manager_note: { type: string }
+    CreateReviewRequest:
+      type: object
+      required: [member, month]
+      properties:
+        member: { type: string, format: uuid }
+        month: { type: string }
+        rating: { type: integer, nullable: true }
+        strengths: { type: string }
+        improvements: { type: string }
+        goals: { type: string }
+        manager_note: { type: string }
+    CreatedReviewResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    ListReviewsResponse:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ReviewDto' } }
+        has_more: { type: boolean }
+        next_cursor: { type: string }
+    ReviewBoardRowDto:
+      type: object
+      required: [member, state]
+      properties:
+        member: { $ref: '#/components/schemas/RegisterMemberDto' }
+        state: { type: string }
+        review_id: { type: string, format: uuid }
+        rating: { type: integer, nullable: true }
+    ReviewBoardResponse:
+      type: object
+      required: [month, items, has_more]
+      properties:
+        month: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/ReviewBoardRowDto' } }
+        has_more: { type: boolean }
+        next_cursor: { type: string }
+    ReportTallyDto:
+      type: object
+      required: [submitted, approved, returned, missing]
+      properties:
+        submitted: { type: integer }
+        approved: { type: integer }
+        returned: { type: integer }
+        missing: { type: integer }
+    ReviewMonthSummaryDto:
+      type: object
+      required: [month, attendance, reports, counts]
+      properties:
+        month: { type: string }
+        attendance: { $ref: '#/components/schemas/MonthTotalsDto' }
+        reports: { $ref: '#/components/schemas/ReportTallyDto' }
+        counts: { nullable: true, allOf: [{ $ref: '#/components/schemas/PeopleDayCounts' }] }
+        counts_unavailable: { type: boolean }
+    TeamSummaryDto:
+      type: object
+      required: [working, not_started, on_leave, late, absent, reports_to_review, leave_to_decide, corrections_to_decide, tasks_to_review]
+      properties:
+        working: { type: integer }
+        not_started: { type: integer }
+        on_leave: { type: integer }
+        late: { type: integer }
+        absent: { type: integer }
+        reports_to_review: { type: integer, format: int64 }
+        leave_to_decide: { type: integer, format: int64 }
+        corrections_to_decide: { type: integer, format: int64 }
+        tasks_to_review: { type: integer, format: int64 }
+    TeamTasksDto:
+      type: object
+      required: [open, overdue, in_review]
+      properties:
+        open: { type: integer }
+        overdue: { type: integer }
+        in_review: { type: integer }
+    TeamRowDto:
+      type: object
+      required: [member, status, worked_minutes, counts, tasks]
+      properties:
+        member: { $ref: '#/components/schemas/RegisterMemberDto' }
+        status: { type: string }
+        started_at: { type: string, format: date-time, nullable: true }
+        ended_at: { type: string, format: date-time, nullable: true }
+        worked_minutes: { type: integer }
+        report_state: { type: string }
+        counts: { nullable: true, allOf: [{ $ref: '#/components/schemas/PeopleDayCounts' }] }
+        tasks: { $ref: '#/components/schemas/TeamTasksDto' }
+    TeamTodayResponse:
+      type: object
+      required: [date, summary, items, has_more]
+      properties:
+        date: { type: string, format: date }
+        summary: { $ref: '#/components/schemas/TeamSummaryDto' }
+        items: { type: array, items: { $ref: '#/components/schemas/TeamRowDto' } }
+        has_more: { type: boolean }
+        next_cursor: { type: string }
+        counts_unavailable: { type: boolean }
     RegisterMemberDto:
       type: object
       required: [id, name, designation, department]
@@ -18961,6 +21333,7 @@ components:
       type: object
       required: [member, status, late_minutes, worked_minutes]
       properties:
+        report_state: { type: string }
         member: { $ref: '#/components/schemas/RegisterMemberDto' }
         status: { type: string, enum: [present, late, half_day, absent, on_leave, half_day_leave, holiday, weekly_off, working, not_started, not_ended, not_joined, left] }
         started_at: { type: string, format: date-time }
@@ -18997,6 +21370,16 @@ components:
       properties:
         member: { $ref: '#/components/schemas/RegisterMemberDto' }
         days: { type: array, items: { $ref: '#/components/schemas/MonthDayDto' } }
+        present: { type: integer }
+        late: { type: integer }
+        half_days: { type: integer }
+        absent: { type: integer }
+        leave_days: { type: number }
+        worked_minutes: { type: integer }
+    MonthTotalsDto:
+      type: object
+      required: [present, late, half_days, absent, leave_days, worked_minutes]
+      properties:
         present: { type: integer }
         late: { type: integer }
         half_days: { type: integer }
@@ -21935,7 +24318,10 @@ components:
         id:                          { type: string, format: uuid }
         tenant_id:                   { type: string, format: uuid }
         source:                      { type: string, enum: [purchased, manual, imported], description: '`purchased` when the lead was minted from a marketplace purchase (source_purchase_id is set), `imported` when a workbook import created it (import_id is set), else `manual` (LB-2)' }
-        stage:                       { type: string, enum: [new, contacted, interested, negotiation, converted, lost] }
+        stage:                       { type: string, enum: [new, contacted, interested, negotiation, converted, lost, merged] }
+        merged_into_id:              { type: string, format: uuid, description: 'Of a merged lead.' }
+        conversion_undo:             { type: string, enum: [pending], description: 'Present while an undo waits for Orders.' }
+        conversion_undo_failed_reason: { type: string, description: 'Why the last undo was refused.' }
         temperature:                 { type: string, enum: [hot, warm, cold, dead] }
         contact_name:                { type: string }
         phone_e164:                  { type: [string, 'null'], description: 'BRD §5 — +91 followed by 10 digits. Null only for an imported customer without a phone.' }
@@ -21994,6 +24380,88 @@ components:
         picked from this list, never typed: the sales documents take their place of supply from it. Any
         other value is 422 `state_code_invalid`.
       enum: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '26', '27', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '97']
+
+    LeadContactRequest:
+      type: object
+      required: [name]
+      properties:
+        name:       { type: string }
+        role:       { type: string }
+        phone_e164: { type: string }
+        email:      { type: string }
+
+    LeadContactDto:
+      type: object
+      required: [id, name, active, created_at, updated_at]
+      properties:
+        id:         { type: string, format: uuid }
+        name:       { type: string }
+        role:       { type: string }
+        phone_e164: { type: string }
+        email:      { type: string }
+        active:     { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    LeadContactsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LeadContactDto' } }
+
+    CreateLeadContactResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    LeadLicenceDto:
+      type: object
+      required: [number, forms, active]
+      properties:
+        number:     { type: string }
+        forms:      { type: array, items: { type: string } }
+        valid_from: { type: string, format: date }
+        valid_to:   { type: string, format: date, description: 'Absent when the expiry is unknown.' }
+        active:     { type: boolean }
+
+    ReplaceLeadLicencesRequest:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LeadLicenceDto' } }
+
+    LeadLicencesResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LeadLicenceDto' } }
+
+    DuplicateLeadDto:
+      type: object
+      required: [id, contact_name, stage, reasons]
+      properties:
+        id:                     { type: string, format: uuid }
+        contact_name:           { type: string }
+        phone_e164:             { type: string }
+        city:                   { type: string }
+        gstin:                  { type: string }
+        stage:                  { type: string }
+        assignee_membership_id: { type: string, format: uuid }
+        reasons:                { type: array, items: { type: string } }
+
+    LeadDuplicatesResponse:
+      type: object
+      required: [items, hidden_matches]
+      properties:
+        items:          { type: array, items: { $ref: '#/components/schemas/DuplicateLeadDto' } }
+        hidden_matches: { type: integer }
+
+    MergeLeadRequest:
+      type: object
+      required: [loser_id]
+      properties:
+        loser_id: { type: string, format: uuid }
 
     CreateLeadRequest:
       type: object
@@ -23658,7 +26126,7 @@ components:
         tenant_id:                 { type: string, format: uuid }
         type:                      { type: string, enum: [manual, follow_up, custom] }
         priority:                  { type: string, enum: [low, medium, high, urgent] }
-        state:                     { type: string, enum: [pending, in_progress, completed, overdue, cancelled] }
+        state:                     { type: string, enum: [pending, in_progress, in_review, completed, overdue, cancelled] }
         title:                     { type: string }
         description:               { type: string }
         assigned_to_membership_id: { type: string, format: uuid }
@@ -23674,6 +26142,10 @@ components:
         source_entity_id:          { type: string }
         created_at:                { type: string, format: date-time }
         created_by_membership_id:  { type: string, format: uuid }
+        review_required:           { type: boolean }
+        reviewer_membership_id:    { type: string, format: uuid }
+        remind_before_minutes:     { type: integer, enum: [15, 60, 1440], description: 'Absent for no reminder.' }
+        series_id:                 { type: string, format: uuid, description: 'The recurring task that raised this one.' }
 
     ListWorkItemsResponse:
       type: object
@@ -23697,6 +26169,95 @@ components:
         assigned_to_membership_id: { type: string, format: uuid }
         batch_id:                  { type: string, format: uuid }
         due_at:                    { type: string, format: date-time }
+        review_required:           { type: boolean }
+        reviewer_membership_id:    { type: string, format: uuid, description: 'Defaults to the caller, or to the assignee''s manager for a task given to oneself; else 422 reviewer_required. Never the assignee (403 self_decision).' }
+        remind_before_minutes:     { type: integer, enum: [0, 15, 60, 1440], description: 'Manual and custom tasks with no lead only (422 remind_not_allowed).' }
+
+    SubmitWorkItemRequest:
+      type: object
+      properties:
+        note: { type: string, maxLength: 1000 }
+
+    ReviewDecisionRequest:
+      type: object
+      properties:
+        comment: { type: string, maxLength: 1000 }
+
+    WorkItemReviewDto:
+      type: object
+      required: [decision, by_membership_id, at]
+      properties:
+        decision:         { type: string, enum: [submitted, approved, returned] }
+        by_membership_id: { type: string, format: uuid }
+        comment:          { type: string }
+        at:               { type: string, format: date-time }
+
+    ListWorkItemReviewsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WorkItemReviewDto' } }
+
+    TaskRecurrenceDto:
+      type: object
+      required: [kind]
+      properties:
+        kind:      { type: string, enum: [daily, weekly, monthly] }
+        weekdays:  { type: array, items: { type: integer, minimum: 0, maximum: 6 }, description: 'Weekly only; 0 is Sunday.' }
+        month_day: { type: integer, minimum: 1, maximum: 31, description: 'Monthly only; past the month end, its last day.' }
+
+    TaskSeriesRequest:
+      type: object
+      properties:
+        title:                     { type: string, minLength: 1, maxLength: 200 }
+        description:               { type: string }
+        type:                      { type: string, enum: [manual, custom] }
+        priority:                  { type: string, enum: [low, medium, high, urgent] }
+        assigned_to_membership_id: { type: string, format: uuid }
+        review_required:           { type: boolean }
+        reviewer_membership_id:    { type: string, format: uuid }
+        recurrence:                { $ref: '#/components/schemas/TaskRecurrenceDto' }
+        due_minute:                { type: integer, minimum: 0, maximum: 1439, description: 'Minutes after the business day starts.' }
+        starts_on:                 { type: string, format: date }
+        ends_on:                   { type: string, description: 'YYYY-MM-DD; empty for no end.' }
+
+    TaskSeriesDto:
+      type: object
+      required: [series_id, title, type, priority, assigned_to_membership_id, review_required, recurrence, due_minute, starts_on, next_on, active, created_by_membership_id, created_at]
+      properties:
+        series_id:                 { type: string, format: uuid }
+        title:                     { type: string, minLength: 1, maxLength: 200 }
+        description:               { type: string }
+        type:                      { type: string, enum: [manual, custom] }
+        priority:                  { type: string, enum: [low, medium, high, urgent] }
+        assigned_to_membership_id: { type: string, format: uuid }
+        review_required:           { type: boolean }
+        reviewer_membership_id:    { type: string, format: uuid }
+        recurrence:                { $ref: '#/components/schemas/TaskRecurrenceDto' }
+        due_minute:                { type: integer, minimum: 0, maximum: 1439, description: 'Minutes after the business day starts.' }
+        starts_on:                 { type: string, format: date }
+        ends_on:                   { type: string, description: 'YYYY-MM-DD; empty for no end.' }
+        next_on:                   { type: string, format: date }
+        active:                    { type: boolean }
+        created_by_membership_id:  { type: string, format: uuid }
+        created_at:                { type: string, format: date-time }
+        paused_at:                 { type: string, format: date-time }
+        paused_by_membership_id:   { type: string, format: uuid }
+
+    CreateTaskSeriesResponse:
+      type: object
+      required: [series_id]
+      properties:
+        series_id: { type: string, format: uuid }
+
+    ListTaskSeriesResponse:
+      type: object
+      required: [items, has_more, sort]
+      properties:
+        items:       { type: array, items: { $ref: '#/components/schemas/TaskSeriesDto' } }
+        has_more:    { type: boolean }
+        next_cursor: { type: string }
+        sort:        { type: string, enum: ['next:asc', 'title:asc'] }
 
     CreateWorkItemResponse:
       type: object
@@ -24227,6 +26788,7 @@ components:
       type: object
       required: [id, tenant_id, number_display, customer_lead_id, customer_name, state, revision_number, items, subtotal_paise, tax_paise, grand_total_paise, place_of_supply, company_state_code, cgst_paise, sgst_paise, igst_paise, round_off_paise, created_at]
       properties:
+        licence_warning:  { type: string, enum: [none, expired, expiring_soon, unknown_expiry, missing], description: 'PBI-26: the drug licence standing of the customer, on the single read and every write answer of a quotation with Schedule H, H1 or X goods; absent otherwise. `missing` and `expired` refuse the order confirm.' }
         subtotal_paise:    { type: integer, format: int64, description: 'RW2-1: the current revision''s totals, by the rule the order and the invoice use (PUR-I26: GST by head, see `place_of_supply`)' }
         tax_paise:         { type: integer, format: int64, description: 'cgst + sgst + igst' }
         grand_total_paise: { type: integer, format: int64, description: 'subtotal + tax + round-off' }
@@ -24435,9 +26997,21 @@ components:
                           type: array
                           maxItems: 3
                           items: { $ref: '#/components/schemas/HomePeekRow' }
+            workday:
+              type: object
+              description: 'Every Home, `people.attendance.record`. The caller''s own day: `state` as on `GET /people/attendance/today`, `report_mode` off, optional or required, and `report_state` once a report exists for today.'
+              required: [state, worked_minutes, late, report_mode]
+              properties:
+                state: { type: string }
+                started_at: { type: string, format: date-time }
+                ended_at: { type: string, format: date-time }
+                worked_minutes: { type: integer }
+                late: { type: boolean }
+                report_state: { type: string }
+                report_mode: { type: string, enum: ['off', optional, required] }
             today:
               type: object
-              description: 'All four Homes. The rows come **most urgent first**, a fixed order (the same facts always give the same list): rows flagged `overdue` or `expired` first (red: already past), then the at-risk ones (`late`, `over_24h`, `expiring`), then rows with no flag that carry an `amount_paise` (cheques to deposit, bounced cheques), then the rest; inside a tier the larger `amount_paise` first, and on equal amounts the order the Home lists its kinds in. `count` is how many rows there are, all of them returned: the web shows the first five and opens the rest in a sheet. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `discount_requests`, `write_off_requests` (the approver queue, one row per kind of request, each counting only its own kind; `subject.ref` is the quotation or order number), `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `targets_to_set` (`orders.targets.manage`, from day 25 of the month: the members in the caller''s scope with no target for next month; `id` is the kind), `cheques_to_deposit`, `cheque_notices_due`, `cheques_bounced`); `subject.items` is how many there are. `cheques_bounced` (Owner Home, `orders.payments.read`): the open bounced cheque with the latest date, `subject.items` how many bounced cheques are open and `amount_paise` what they add up to; no flag (a count is neutral). A cheque stale (more than three months past its date) is not counted in `cheques_to_deposit`, a settled bounce is not open, and a notice whose 30 days have run out is not in `cheque_notices_due`. `overdue_to_collect` / `reminders_to_send` leave out an invoice that cheques in hand or at the bank already cover. `parcels_need_note` and `late_deliveries` are counted inside the caller''s orders lead scope. `cheques_to_deposit` (Owner and Accounts Homes, `orders.payments.read`): the in-hand cheque that has waited longest since its date and how many are due to deposit (`amount_paise` is their total); `flag` is `late` (amber) once its date is more than 2 days past and `overdue` (red) within 7 days of going stale (three months from its date). `cheque_notices_due`: the bounced cheque whose Section 138 demand notice has waited longest and how many wait; `subject.days` is the days left to send it (negative once the 30 days after the bank''s return memo have passed), `flag` `late` within 5 days and `overdue` once past.'
+              description: 'All four Homes. The rows come **most urgent first**, a fixed order (the same facts always give the same list): rows flagged `overdue` or `expired` first (red: already past), then the at-risk ones (`late`, `over_24h`, `expiring`), then rows with no flag that carry an `amount_paise` (cheques to deposit, bounced cheques), then the rest; inside a tier the larger `amount_paise` first, and on equal amounts the order the Home lists its kinds in. `count` is how many rows there are, all of them returned: the web shows the first five and opens the rest in a sheet. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `discount_requests`, `write_off_requests` (the approver queue, one row per kind of request, each counting only its own kind; `subject.ref` is the quotation or order number), `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `targets_to_set` (`orders.targets.manage`, from day 25 of the month: the members in the caller''s scope with no target for next month; `id` is the kind), `cheques_to_deposit`, `cheque_notices_due`, `cheques_bounced`); `subject.items` is how many there are. `cheques_bounced` (Owner Home, `orders.payments.read`): the open bounced cheque with the latest date, `subject.items` how many bounced cheques are open and `amount_paise` what they add up to; no flag (a count is neutral). A cheque stale (more than three months past its date) is not counted in `cheques_to_deposit`, a settled bounce is not open, and a notice whose 30 days have run out is not in `cheque_notices_due`. `overdue_to_collect` / `reminders_to_send` leave out an invoice that cheques in hand or at the bank already cover. `parcels_need_note` and `late_deliveries` are counted inside the caller''s orders lead scope. `cheques_to_deposit` (Owner and Accounts Homes, `orders.payments.read`): the in-hand cheque that has waited longest since its date and how many are due to deposit (`amount_paise` is their total); `flag` is `late` (amber) once its date is more than 2 days past and `overdue` (red) within 7 days of going stale (three months from its date). `cheque_notices_due`: the bounced cheque whose Section 138 demand notice has waited longest and how many wait; `subject.days` is the days left to send it (negative once the 30 days after the bank''s return memo have passed), `flag` `late` within 5 days and `overdue` once past. Every Home also carries what waits on the caller''s decision, only when there is something, with `subject.items` how many, ranked with the at-risk rows: `leave_requests_to_decide` (`people.leave.approve` or `approve_all`), `attendance_corrections_to_decide` (`people.attendance.manage` or `manage_all`), `daily_reports_to_review` (`people.reports.review` or `read_all`) and `tasks_to_review` (`tasks.work_items.read`).'
               required: [items, count]
               properties:
                 items: { type: array, items: { $ref: '#/components/schemas/HomeRow' } }
@@ -26285,7 +28859,7 @@ components:
       required: [id, category, title, state, created_at]
       properties:
         id:                 { type: string, format: uuid }
-        category:           { type: string, enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance, purchase_job_work_return_due, export] }
+        category:           { type: string, enum: [lead_assigned, lead_converted, order_confirmed, order_delivered, work_item_assigned, work_item_overdue, stock_expiring, stock_below_reorder, reminder, member_handover, target_set, approval_requested, approval_decided, invoice_due_soon, invoice_overdue, cheque_bounced, purchase_order_overdue, purchase_bill_due, email_change, members_added, member_signed_in_elsewhere, account_security, marketplace_allowance, purchase_job_work_return_due, export, leave_request, leave_decided, attendance_correction, attendance_correction_decided, daily_report_due, daily_report_returned, performance_review_shared, work_item_review, work_item_returned, work_item_due_soon] }
         title:              { type: string }
         body:               { type: string }
         state:              { type: string, enum: [unread, read, dismissed] }
@@ -26317,7 +28891,7 @@ components:
             Absent for a notice with no page (a manual one, or a source this list does not know yet).
           required: [kind]
           properties:
-            kind: { type: string, enum: [lead, leads, lead_batch, lead_handover, work_item, tasks, order, invoice, cheque, approval_request, targets, batch, product, purchase_order, purchase_bill, team, permission_requests, account, email_change_request, staff_email_change_request, team_member, opening_receivable, opening_payable, marketplace, job_work_challan, export] }
+            kind: { type: string, enum: [lead, leads, lead_batch, lead_handover, work_item, tasks, order, invoice, cheque, approval_request, targets, batch, product, purchase_order, purchase_bill, team, permission_requests, account, email_change_request, staff_email_change_request, team_member, opening_receivable, opening_payable, marketplace, job_work_challan, export, leave_request, attendance_correction, daily_report, performance_review, my_day] }
             id:   { type: string, format: uuid }
         created_at:         { type: string, format: date-time }
         read_at:            { type: string, format: date-time }

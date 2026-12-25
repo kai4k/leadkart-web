@@ -10,6 +10,9 @@ import { QuotationDiscount } from './QuotationDiscount';
 
 export const QuotationDto = /*#__PURE__*/ z
 	.object({
+		licence_warning: /*#__PURE__*/ z
+			.enum(['none', 'expired', 'expiring_soon', 'unknown_expiry', 'missing'])
+			.optional(),
 		subtotal_paise: /*#__PURE__*/ z.number().int(),
 		tax_paise: /*#__PURE__*/ z.number().int(),
 		grand_total_paise: /*#__PURE__*/ z.number().int(),

@@ -21,8 +21,12 @@ export const CrmLeadDto = /*#__PURE__*/ z
 			'interested',
 			'negotiation',
 			'converted',
-			'lost'
+			'lost',
+			'merged'
 		]),
+		merged_into_id: /*#__PURE__*/ z.string().uuid().optional(),
+		conversion_undo: /*#__PURE__*/ z.literal('pending').optional(),
+		conversion_undo_failed_reason: /*#__PURE__*/ z.string().optional(),
 		temperature: /*#__PURE__*/ z.enum(['hot', 'warm', 'cold', 'dead']),
 		contact_name: /*#__PURE__*/ z.string(),
 		phone_e164: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),

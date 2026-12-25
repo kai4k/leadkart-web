@@ -7,7 +7,13 @@
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { ListSort } from './schema/ListSort';
-export { sort__11 } from './schema/sort__11';
+export { sort__3 } from './schema/sort__3';
+export { ReportColumn } from './schema/ReportColumn';
+export { ReportRef } from './schema/ReportRef';
+export { Report } from './schema/Report';
+export { RowCapProblem } from './schema/RowCapProblem';
+export { FileCreated } from './schema/FileCreated';
+export { sort__13 } from './schema/sort__13';
 export { CreateConsignmentNoteRequest } from './schema/CreateConsignmentNoteRequest';
 export { CreateConsignmentNoteResponse } from './schema/CreateConsignmentNoteResponse';
 export { EwayBillDto } from './schema/EwayBillDto';
