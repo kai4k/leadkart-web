@@ -635,7 +635,7 @@ test.describe('Purchase writes', () => {
 		});
 	});
 
-	test('a placed purchase order prints and downloads the PDF Go archived', async ({ page }) => {
+	test('a placed purchase order prints the page Go laid out', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: `${P}/orders`, status: 200, body: listOf(order()) },
 			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() }
@@ -647,11 +647,7 @@ test.describe('Purchase writes', () => {
 		const actions = footer(page, 'purchase-order-detail');
 		await expect(actions.getByRole('link', { name: 'Print' })).toHaveAttribute(
 			'href',
-			new RegExp(`/open/documents/purchase-order/${ORDER_ID}\\?variant=print`)
-		);
-		await expect(actions.getByRole('link', { name: 'Download' })).toHaveAttribute(
-			'href',
-			/variant=share&disposition=attachment/
+			new RegExp(`/open/documents/purchase-order/${ORDER_ID}\\?ctx=`)
 		);
 	});
 });

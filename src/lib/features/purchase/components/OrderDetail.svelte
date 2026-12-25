@@ -76,7 +76,7 @@
 	{#snippet children(o)}
 		{@const tone = orderTone(o.state)}
 		{@const steps = orderSteps(o.state)}
-		<!-- a draft has no PDF yet, and a cancelled order is not sent to anyone -->
+		<!-- a draft has no document yet, and a cancelled order is not sent to anyone -->
 		{@const printable = o.state !== 'draft' && o.state !== 'cancelled'}
 		{@const hasActions =
 			mayManage &&

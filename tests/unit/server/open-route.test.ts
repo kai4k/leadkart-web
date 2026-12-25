@@ -29,13 +29,9 @@ function call(
 	} as unknown as Parameters<typeof GET>[0]) as Promise<Response>;
 }
 
-const pdf = () =>
-	new Response('%PDF', {
-		headers: {
-			'content-type': 'application/pdf',
-			'content-disposition': 'inline; filename="PO-1.pdf"',
-			'set-cookie': 'x=1'
-		}
+const page = () =>
+	new Response('<p>PO-1</p>', {
+		headers: { 'content-type': 'text/html; charset=utf-8', 'set-cookie': 'x=1' }
 	});
 
 describe('GET /open/…', () => {
@@ -43,21 +39,18 @@ describe('GET /open/…', () => {
 		vi.clearAllMocks();
 		server.shows.mockReturnValue(true);
 		server.renewing.mockReturnValue(false);
-		server.goFetch.mockImplementation(() => Promise.resolve(pdf()));
+		server.goFetch.mockImplementation(() => Promise.resolve(page()));
 	});
 
-	it('streams the PDF with Go’s type and name, never cached', async () => {
+	it('streams the page, never cached', async () => {
 		const res = await call(`documents/purchase-order/${id}`, {
-			query: 'variant=share&disposition=attachment&ctx=c1&extra=1'
+			query: 'ctx=c1&extra=1'
 		});
 		expect(res.status).toBe(200);
-		expect(res.headers.get('content-type')).toBe('application/pdf');
-		expect(res.headers.get('content-disposition')).toContain('PO-1.pdf');
+		expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
 		expect(res.headers.get('cache-control')).toBe('private, no-store');
 		expect(res.headers.get('set-cookie')).toBeNull();
-		expect(server.goFetch.mock.calls[0]?.[1]).toBe(
-			`/v1/documents/purchase-order/${id}?variant=share&disposition=attachment`
-		);
+		expect(server.goFetch.mock.calls[0]?.[1]).toBe(`/v1/documents/purchase-order/${id}?`);
 	});
 
 	it('reads a stored image from Go’s contents path', async () => {
@@ -76,18 +69,12 @@ describe('GET /open/…', () => {
 		expect(server.goFetch).not.toHaveBeenCalled();
 	});
 
-	it('refuses an unknown variant', async () => {
-		const res = await call(`documents/purchase-order/${id}`, { query: 'variant=x&ctx=c1' });
-		expect(res.status).toBe(404);
-		expect(server.goFetch).not.toHaveBeenCalled();
-	});
-
 	it('passes a period on to Go, and refuses one that is not two days', async () => {
 		await call(`documents/customer-statement/${id}`, {
-			query: 'variant=print&from=2026-04-01&to=2026-12-24&ctx=c1'
+			query: 'from=2026-04-01&to=2026-12-24&ctx=c1'
 		});
 		expect(server.goFetch.mock.calls[0]?.[1]).toBe(
-			`/v1/documents/customer-statement/${id}?variant=print&from=2026-04-01&to=2026-12-24`
+			`/v1/documents/customer-statement/${id}?from=2026-04-01&to=2026-12-24`
 		);
 		const res = await call(`documents/customer-statement/${id}`, { query: 'from=x&ctx=c1' });
 		expect(res.status).toBe(404);
@@ -107,7 +94,7 @@ describe('GET /open/…', () => {
 	});
 
 	it.each([
-		['no fingerprint', 'variant=print', true],
+		['no fingerprint', '', true],
 		['a stale fingerprint', 'ctx=old', false]
 	])('refuses %s', async (_name, query, shows) => {
 		server.shows.mockReturnValue(shows);
@@ -120,7 +107,6 @@ describe('GET /open/…', () => {
 	it.each([
 		[404, 'document_not_found', 404, 'not available'],
 		[409, 'document_not_ready', 409, 'not ready'],
-		[503, 'renderer_unavailable', 503, 'busy'],
 		[500, 'internal', 502, 'could not be fetched']
 	])('words Go’s %i %s', async (status, code, answered, line) => {
 		server.goFetch.mockResolvedValue(
@@ -134,11 +120,10 @@ describe('GET /open/…', () => {
 		expect(res.status).toBe(answered);
 		expect(body).toContain(line);
 		expect(body).not.toContain('secret detail');
-		expect(res.headers.get('retry-after')).toBe(answered === 503 ? '5' : null);
 	});
 
 	it.each([
-		['documents/purchase-order', '', 'text/html'],
+		['documents/purchase-order', '', 'application/pdf'],
 		['documents/purchase-order', '', 'image/png'],
 		['files', '/content', 'image/svg+xml'],
 		['files', '/content', 'application/pdf']
@@ -159,18 +144,20 @@ describe('GET /open/…', () => {
 		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
 	});
 
-	it('gives the PDF no sandbox, which blanks the viewer', async () => {
+	it('sandboxes the page: its own style and inline pictures, nothing else', async () => {
 		const res = await call(`documents/purchase-order/${id}`);
-		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
+		expect(res.headers.get('content-security-policy')).toBe(
+			"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+		);
 		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
 	});
 
 	it('sends only the checked type, never what trails it', async () => {
 		server.goFetch.mockResolvedValue(
-			new Response('%PDF', { headers: { 'content-type': 'application/pdf; x=1, text/html' } })
+			new Response('x', { headers: { 'content-type': 'text/html; x=1, image/svg+xml' } })
 		);
 		const res = await call(`documents/purchase-order/${id}`);
-		expect(res.headers.get('content-type')).toBe('application/pdf');
+		expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
 	});
 
 	it('says so when Go refuses the reader', async () => {

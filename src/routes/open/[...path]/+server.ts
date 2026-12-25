@@ -1,5 +1,5 @@
 /**
- * The one route the browser opens itself for a file Go holds: a document's PDF (Print, Download) and a stored image
+ * The one route the browser opens itself for a file Go holds: a document's printable page and a stored image
  * (an `<img>`). Those requests carry the session cookie but no header of ours, so the proxy at `/api` refuses them;
  * here the checks are, in order: the address is one of two shapes, there is a session, the request is from this site,
  * and `ctx` (the page's context fingerprint) is the context the cookies name now, so a tab that was left behind never
@@ -9,7 +9,7 @@ import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { DOCUMENT_KINDS } from '#lib/features/documents/types.ts';
 import { ACCESS_COOKIE, sessionRenewalPending } from '#lib/server/cookies.ts';
-import { IMAGE_TYPES, PDF_TYPES, streamFile } from '#lib/server/file-stream.ts';
+import { HTML_TYPES, IMAGE_TYPES, streamFile } from '#lib/server/file-stream.ts';
 import { goFetch } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
 import { sameOriginSite } from '#lib/server/same-origin.ts';
@@ -20,7 +20,6 @@ import { isUuid } from '#lib/utils/uuid.ts';
 
 const DOCUMENT = new RegExp(`^documents/(${DOCUMENT_KINDS.join('|')})/([^/]+)$`);
 const FILE = /^files\/([^/]+)\/content$/;
-const PARAMS = { variant: ['print', 'share'], disposition: ['inline', 'attachment'] };
 
 /** Go's path and the types it may answer with, or null for anything that is not exactly one of the two shapes. */
 function target(path: string, search: URLSearchParams): { go: string; types: string[] } | null {
@@ -29,19 +28,13 @@ function target(path: string, search: URLSearchParams): { go: string; types: str
 	const document = DOCUMENT.exec(path);
 	if (!document || !isUuid(document[2])) return null;
 	const query = new URLSearchParams();
-	for (const [name, allowed] of Object.entries(PARAMS)) {
-		const value = search.get(name);
-		if (value === null) continue;
-		if (!allowed.includes(value)) return null;
-		query.set(name, value);
-	}
 	for (const name of ['from', 'to']) {
 		const value = search.get(name);
 		if (value === null) continue;
 		if (!isDateOnly(value)) return null;
 		query.set(name, value);
 	}
-	return { go: `/v1/documents/${document[1]}/${document[2]}?${query}`, types: PDF_TYPES };
+	return { go: `/v1/documents/${document[1]}/${document[2]}?${query}`, types: HTML_TYPES };
 }
 
 export const GET: RequestHandler = async ({ params, url, request, cookies }) => {
@@ -81,13 +74,5 @@ export const GET: RequestHandler = async ({ params, url, request, cookies }) => 
 	if (upstream.status === 403) return plainPage(403, 'You don’t have access to this document.');
 	if (code === 'document_not_ready')
 		return plainPage(409, 'This document is not ready to print yet.');
-	if (code === 'renderer_unavailable') {
-		const wait = upstream.headers.get('retry-after');
-		return plainPage(
-			503,
-			'The document service is busy. Try again in a moment.',
-			wait === null ? {} : { 'retry-after': wait }
-		);
-	}
 	return plainPage(502, 'The document could not be fetched. Try again.');
 };

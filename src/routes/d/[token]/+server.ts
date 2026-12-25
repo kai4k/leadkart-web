@@ -1,11 +1,11 @@
 /**
- * The public share link: whoever holds the token gets the PDF, signed in or not. No session: no cookie is read or
+ * The public share link: whoever holds the token gets the document, signed in or not. No session: no cookie is read or
  * written (hooks skip the refresh under /d/) and the Go call (go.ts `fetchSharedDocument`) sends no Authorization or tenant
  * header. The only thing forwarded is the client address, which Go rate-limits by. Never cached, never indexed,
  * and the token never leaves as a referrer.
  */
 import type { RequestHandler } from './$types';
-import { PDF_TYPES, streamFile } from '#lib/server/file-stream.ts';
+import { HTML_TYPES, streamFile } from '#lib/server/file-stream.ts';
 import { fetchSharedDocument } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
 
@@ -27,7 +27,7 @@ function answer(upstream: Response): Response {
 	}
 	if (upstream.status !== 200) return unavailable();
 	return (
-		streamFile(upstream, PDF_TYPES, PRIVATE) ??
+		streamFile(upstream, HTML_TYPES, PRIVATE) ??
 		plainPage(502, 'The document is not available right now. Try again in a moment.', PRIVATE)
 	);
 }

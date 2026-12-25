@@ -167,13 +167,6 @@
 		};
 	}
 
-	const pdfFile = {
-		key: 'pdf',
-		label: 'PDF',
-		format: 'pdf' as const,
-		request: () => requestReportExport(entry.path, 'pdf', query)
-	};
-
 	// the filters in words, for paper
 	const filterWords = $derived(
 		[
@@ -215,10 +208,7 @@
 				access={entry.exportAccess}
 				{caps}
 				{inTenantContext}
-				files={[
-					...sheetFiles((format) => requestReportExport(entry.path, format, query)),
-					...(framework ? [pdfFile] : [])
-				]}
+				files={sheetFiles((format) => requestReportExport(entry.path, format, query))}
 			/>
 		{/if}
 		{#if !part}

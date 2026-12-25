@@ -174,7 +174,7 @@ describe('purchase order', () => {
 		expect(button(root, 'Cancel order')).toBeUndefined();
 	});
 
-	it('a placed order prints the archived PDF, never the browser page', async () => {
+	it('a placed order prints the page Go laid out', async () => {
 		world.data.order = order('placed');
 		hold();
 		const root = mountIn(OrderDetail, { id: ID });
@@ -188,7 +188,7 @@ describe('purchase order', () => {
 		expect(print.getAttribute('href')).toContain(`documents/purchase-order/${ID}`);
 	});
 
-	it('a draft has no PDF yet', () => {
+	it('a draft has no document yet', () => {
 		world.data.order = order('draft');
 		hold();
 		const root = mountIn(OrderDetail, { id: ID });

@@ -6,19 +6,18 @@ import { z } from 'zod';
 import { seg } from '#lib/utils/path-segment.ts';
 import { api, type DownloadedFile, type QueryParams } from './client.ts';
 
-export type ExportFormat = 'csv' | 'xlsx' | 'json' | 'pdf';
+export type ExportFormat = 'csv' | 'xlsx' | 'json';
 
 const EXPORT_TYPES: Readonly<Record<ExportFormat, string>> = {
 	csv: 'text/csv',
 	xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-	json: 'application/json',
-	pdf: 'application/pdf'
+	json: 'application/json'
 };
 
 const exportAskedSchema = z.object({ id: z.string().uuid() });
 const exportJobSchema = z.object({
 	status: z.enum(['pending', 'ready', 'failed']),
-	format: z.enum(['csv', 'xlsx', 'json', 'pdf']),
+	format: z.enum(['csv', 'xlsx', 'json']),
 	rows: z.number().int(),
 	file_name: z.string().optional(),
 	expires_at: z.string().optional()

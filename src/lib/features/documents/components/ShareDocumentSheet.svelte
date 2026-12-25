@@ -54,7 +54,9 @@
 	<Sheet.Content size="md">
 		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>Share {title} {number}</Sheet.Title>
-			<Sheet.Description>Anyone with the link can open the PDF until it expires.</Sheet.Description>
+			<Sheet.Description>
+				Anyone with the link can open the document until it expires.
+			</Sheet.Description>
 		</Sheet.Header>
 		<Sheet.Body>
 			<div class="stack">

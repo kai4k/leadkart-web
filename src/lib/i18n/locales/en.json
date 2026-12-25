@@ -682,7 +682,6 @@
 			"opening_not_bill": "Goods can be returned only against an opening bill.",
 			"opening_number_missing": "Add the bill number first.",
 			"document_not_ready": "This document is not ready to print yet.",
-			"renderer_unavailable": "The document service is busy. Try again in a moment.",
 			"already_revoked": "This link was already revoked.",
 			"share_link_not_found": "This link is no longer there.",
 			"invalid_email": "That email address is not valid. Check it and try again.",

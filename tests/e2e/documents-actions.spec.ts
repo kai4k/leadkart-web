@@ -5,7 +5,7 @@ import { exact, fake, fakePurchaseOrder } from '../support/fake/playwright';
 import { CreatedShareLinkDto, ShareLinkDto } from '../../src/lib/api/generated/openapi-zod';
 
 /**
- * Print, Download and Share of an archived PDF, on a purchase order: the two links are opened by the browser from the
+ * Print and Share of a document, on a purchase order: the Print link is opened by the browser from the
  * click itself and are answered by the BFF's `/open` route with Go's bytes; a share link is made only on the press.
  */
 
@@ -24,11 +24,8 @@ test.beforeEach(async ({ page }) => {
 			method: 'GET',
 			path: DOCUMENT,
 			status: 200,
-			bodyBase64: Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64'),
-			headers: {
-				'content-type': 'application/pdf',
-				'content-disposition': 'attachment; filename="PO-0001.pdf"'
-			}
+			bodyBase64: Buffer.from('<!doctype html><title>PO-0001</title>').toString('base64'),
+			headers: { 'content-type': 'text/html; charset=utf-8' }
 		},
 		{
 			method: 'GET',
@@ -54,21 +51,15 @@ test.beforeEach(async ({ page }) => {
 	await page.goto(`/purchase/orders/${ORDER_ID}`);
 });
 
-test('Print opens the PDF in a new tab from the click itself', async ({ page, context }) => {
+test('Print opens the page in a new tab from the click itself', async ({ page, context }) => {
 	const answered = context.waitForEvent('response', (r) => r.url().includes('/open/documents/'));
 	const tab = context.waitForEvent('page');
 	await page.getByTestId('document-actions').getByRole('link', { name: 'Print' }).click();
 	await tab;
 	const response = await answered;
 	expect(response.status()).toBe(200);
-	expect(response.headers()['content-type']).toBe('application/pdf');
+	expect(response.headers()['content-type']).toBe('text/html; charset=utf-8');
 	expect(response.headers()['cache-control']).toBe('private, no-store');
-});
-
-test('Download saves the PDF under the name Go gave it', async ({ page }) => {
-	const download = page.waitForEvent('download');
-	await page.getByTestId('document-actions').getByRole('link', { name: 'Download' }).click();
-	expect((await download).suggestedFilename()).toBe('PO-0001.pdf');
 });
 
 test('opening Share makes nothing; a link is made on the press and can be copied', async ({

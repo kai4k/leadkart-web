@@ -2,7 +2,7 @@ import { expect, test } from './helpers/test';
 import { registerMocks } from './helpers/mock';
 
 /**
- * The public share link `/d/<token>`, signed out: the BFF streams Go's PDF with no session, and a link Go no longer
+ * The public share link `/d/<token>`, signed out: the BFF streams Go's page with no session, and a link Go no longer
  * knows is one plain page.
  */
 
@@ -16,11 +16,8 @@ test.beforeEach(async () => {
 			method: 'GET',
 			path: `${GO}/${LIVE}`,
 			status: 200,
-			bodyBase64: Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64'),
-			headers: {
-				'content-type': 'application/pdf',
-				'content-disposition': 'inline; filename="PO-0001.pdf"'
-			}
+			bodyBase64: Buffer.from('<!doctype html><title>PO-0001</title>').toString('base64'),
+			headers: { 'content-type': 'text/html; charset=utf-8' }
 		},
 		{
 			method: 'GET',
@@ -31,10 +28,10 @@ test.beforeEach(async () => {
 	]);
 });
 
-test('a signed-out person opens the PDF from the link', async ({ page }) => {
+test('a signed-out person opens the document from the link', async ({ page }) => {
 	const res = await page.request.get(`/d/${LIVE}`, { maxRedirects: 0 });
 	expect(res.status()).toBe(200);
-	expect(res.headers()['content-type']).toBe('application/pdf');
+	expect(res.headers()['content-type']).toBe('text/html; charset=utf-8');
 	expect(res.headers()['cache-control']).toBe('private, no-store');
 	expect(res.headers()['referrer-policy']).toBe('no-referrer');
 	expect(res.headers()['x-robots-tag']).toBe('noindex');

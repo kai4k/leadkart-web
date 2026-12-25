@@ -26,8 +26,8 @@ describe('customer statement', () => {
 			id: 'lead',
 			period: { from: '2026-04-01', to: '2026-12-24' }
 		};
-		expect(documentHref(source, { variant: 'print' }, 'c1')).toBe(
-			'/open/documents/customer-statement/lead?variant=print&from=2026-04-01&to=2026-12-24&ctx=c1'
+		expect(documentHref(source, 'c1')).toBe(
+			'/open/documents/customer-statement/lead?from=2026-04-01&to=2026-12-24&ctx=c1'
 		);
 	});
 });

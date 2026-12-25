@@ -21,16 +21,8 @@ const id = '11111111-2222-4333-8444-555555555555';
 const source = { kind: 'purchase-order', id } as const;
 
 describe('document addresses', () => {
-	it('prints the print variant and carries the page context', () => {
-		expect(documentHref(source, { variant: 'print' }, 'abc')).toBe(
-			`/open/documents/purchase-order/${id}?variant=print&ctx=abc`
-		);
-	});
-
-	it('downloads the share variant as an attachment', () => {
-		expect(documentHref(source, { variant: 'share', disposition: 'attachment' }, 'abc')).toBe(
-			`/open/documents/purchase-order/${id}?variant=share&disposition=attachment&ctx=abc`
-		);
+	it('addresses the printable page and carries the page context', () => {
+		expect(documentHref(source, 'abc')).toBe(`/open/documents/purchase-order/${id}?ctx=abc`);
 	});
 
 	it('addresses a stored image', () => {

@@ -84,9 +84,9 @@ const UNGUARDED: Record<string, string> = {
 	'api/client-errors/+server.ts':
 		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.',
 	'open/[...path]/+server.ts':
-		'Streams a document PDF or a stored image for a link or an <img>: its own ordered checks (session, Sec-Fetch-Site, scope fingerprint from the ctx parameter) before goFetch; proven by open-route.test.ts.',
+		'Streams a printable document or a stored image for a link or an <img>: its own ordered checks (session, Sec-Fetch-Site, scope fingerprint from the ctx parameter) before goFetch; proven by open-route.test.ts.',
 	'd/[token]/+server.ts':
-		"Public shared document: no session, no cookie; streams Go's PDF for a token; proven by shared-document.test.ts."
+		"Public shared document: no session, no cookie; streams Go's page for a token; proven by shared-document.test.ts."
 };
 
 /**
@@ -370,7 +370,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A session only waiting on its refresh is not sent to sign-in.',
 		'src/lib/server/file-stream.ts#IMAGE_TYPES': 'The types a stored file may answer with: data.',
-		'src/lib/server/file-stream.ts#PDF_TYPES': 'The type a document may answer with: data.',
+		'src/lib/server/file-stream.ts#HTML_TYPES': 'The type a document may answer with: data.',
 		'src/lib/server/file-stream.ts#streamFile':
 			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
 		'src/lib/server/go.ts#goFetch': 'The one GET to Go: a document or a file.',
@@ -381,7 +381,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/scope.ts#readOperatorScope': 'The operator scope that fingerprint covers.'
 	},
 	'd/[token]/+server.ts': {
-		'src/lib/server/file-stream.ts#PDF_TYPES': 'The type a share link may answer with: data.',
+		'src/lib/server/file-stream.ts#HTML_TYPES': 'The type a share link may answer with: data.',
 		'src/lib/server/file-stream.ts#streamFile':
 			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
 		'src/lib/server/go.ts#fetchSharedDocument':
@@ -760,14 +760,14 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Customer statement (PBI-15, 2026-12-24), read in full: a document address may also carry `from` and `to`,
 	// forwarded to the same single GET only when isDateOnly (else 404 without a call). No cookie read or written
 	// anew, no new header. Hash by scratch sha256 script (CRLF normalised).
-	'open/[...path]/+server.ts': '72860c1dfd0c754826dcfb0d',
+	'open/[...path]/+server.ts': '483d832dc4074727f5f0eb90',
 	// New (W1 documents, public share link): GET only; the token shape is checked before any call; the call to
 	// Go through go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; no-store, noindex, no-referrer.
 	// Read in full after prettier.
 	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
 	// default-src none CSP); a Go refusal and a closed tab have their own answers. Same single GET, no cookie written, no new header
 	// forwarded. Hash by scratch sha256 script (CRLF normalised), not from a failure.
-	'd/[token]/+server.ts': 'fe7edd218bce0b4ac4b866c0'
+	'd/[token]/+server.ts': '7fdc00851fe38e1b9e6451d3'
 };
 
 /**

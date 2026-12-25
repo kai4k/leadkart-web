@@ -5,18 +5,12 @@ import { seg } from '#lib/utils/path-segment.ts';
 import type { DocumentRef } from './types';
 
 /**
- * The address of a document's PDF on the BFF's `/open` route, for a link the browser follows itself. `scopeContext` is
- * the page's fingerprint: the route refuses a link from a page that no longer shows the company it was drawn for.
- * Print is Go's print variant; a download is the share variant as an attachment.
+ * The address of a document's printable page on the BFF's `/open` route, for a link the browser follows itself.
+ * `scopeContext` is the page's fingerprint: the route refuses a link from a page that no longer shows the company it
+ * was drawn for.
  */
-export function documentHref(
-	source: DocumentRef,
-	opts: { variant: 'print' | 'share'; disposition?: 'attachment' },
-	scopeContext: string
-): string {
-	const query = new URLSearchParams({ variant: opts.variant, ...source.period });
-	if (opts.disposition) query.set('disposition', opts.disposition);
-	query.set('ctx', scopeContext);
+export function documentHref(source: DocumentRef, scopeContext: string): string {
+	const query = new URLSearchParams({ ...source.period, ctx: scopeContext });
 	return `/open/documents/${source.kind}/${seg(source.id)}?${query}`;
 }
 

@@ -1,4 +1,4 @@
-/** Gateway of a document's share links. The PDF itself is a link to `/open`, never a call. */
+/** Gateway of a document's share links. The document itself is a link to `/open`, never a call. */
 import { api } from '#lib/api/client.ts';
 import {
 	CreatedShareLinkDto,

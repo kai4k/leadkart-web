@@ -25,20 +25,16 @@ function call(value = token) {
 	} as unknown as Parameters<typeof GET>[0]) as Promise<Response>;
 }
 
-const pdf = () =>
-	new Response('%PDF', {
-		headers: {
-			'content-type': 'application/pdf',
-			'content-disposition': 'inline; filename="PO-1.pdf"',
-			'set-cookie': 'x=1'
-		}
+const page = () =>
+	new Response('<p>PO-1</p>', {
+		headers: { 'content-type': 'text/html; charset=utf-8', 'set-cookie': 'x=1' }
 	});
 
 describe('GET /d/[token]', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.stubGlobal('fetch', go);
-		go.mockImplementation(() => Promise.resolve(pdf()));
+		go.mockImplementation(() => Promise.resolve(page()));
 		forwarded.set.mockImplementation((headers: Headers, read: () => string) =>
 			headers.set('x-forwarded-for', read())
 		);
@@ -52,29 +48,35 @@ describe('GET /d/[token]', () => {
 		}
 	);
 
-	it('streams the PDF, never stored, never indexed, with no referrer', async () => {
+	it('streams the page, never stored, never indexed, with no referrer', async () => {
 		const res = await call();
 		expect(res.status).toBe(200);
-		expect(await res.text()).toBe('%PDF');
-		expect(res.headers.get('content-type')).toBe('application/pdf');
-		expect(res.headers.get('content-disposition')).toContain('PO-1.pdf');
+		expect(await res.text()).toBe('<p>PO-1</p>');
+		expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
 		expect(res.headers.get('cache-control')).toBe('private, no-store');
 		expect(res.headers.get('x-robots-tag')).toBe('noindex');
 		expect(res.headers.get('referrer-policy')).toBe('no-referrer');
 		expect(go.mock.calls[0]?.[0]).toBe(`http://go.test/api/v1/shared-documents/${token}`);
 	});
 
-	it.each(['text/html', 'image/svg+xml'])('answers 502 for %s, never the bytes', async (type) => {
-		go.mockResolvedValue(new Response('<script>x</script>', { headers: { 'content-type': type } }));
-		const res = await call();
-		expect(res.status).toBe(502);
-		expect(await res.text()).not.toContain('<script>');
-		expect(res.headers.get('referrer-policy')).toBe('no-referrer');
-	});
+	it.each(['application/pdf', 'image/svg+xml'])(
+		'answers 502 for %s, never the bytes',
+		async (type) => {
+			go.mockResolvedValue(
+				new Response('<script>x</script>', { headers: { 'content-type': type } })
+			);
+			const res = await call();
+			expect(res.status).toBe(502);
+			expect(await res.text()).not.toContain('<script>');
+			expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+		}
+	);
 
-	it('gives the PDF no sandbox, which blanks the viewer', async () => {
+	it('sandboxes the page', async () => {
 		const res = await call();
-		expect(res.headers.get('content-security-policy')).toBe("default-src 'none'");
+		expect(res.headers.get('content-security-policy')).toBe(
+			"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+		);
 	});
 
 	it('sends the client address, never a cookie or Authorization, and sets no cookie', async () => {
