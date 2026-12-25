@@ -582,6 +582,8 @@
 			"invoices": "Invoices",
 			"reportsTargets": "Targets",
 			"reportsTargetsSet": "Set targets",
+			"reportsActivityTargets": "Activity targets",
+			"reportsActivityTargetsSet": "Set activity targets",
 			"payments": "Payments",
 			"paymentsImport": "Import",
 			"paymentsImportCustomers": "Import customers",
@@ -1798,6 +1800,7 @@
 			"post:/purchase/debit-notes/{}/retry": "Retried a debit note",
 			"post:/purchase/job-work-challans": "Sent packing material to a job worker",
 			"post:/purchase/job-work-returns/export": "Asked for the ITC-04 return as a file",
+			"put:/analytics/activity-targets/{}": "Set activity targets",
 			"post:/inventory/products/export": "Asked for the medicines list as a file",
 			"post:/inventory/batches/export": "Asked for the batch list as a file",
 			"post:/crm/leads/export": "Asked for the leads list as a file",
@@ -2171,13 +2174,61 @@
 		"generated": "Generated {at}",
 		"filters": "Filters: {filters}"
 	},
+	"activityTargets": {
+		"pageTitle": "Activity targets · LeadKart",
+		"views": {
+			"label": "Activity targets views",
+			"view": "{view, select, month {This month} quarter {Quarter} set {Set targets} other {Activity targets}}",
+			"sales": "Sales targets"
+		},
+		"metric": "{metric, select, calls {Calls} connected_calls {Connected calls} new_customers {New customers} collections_paise {Collections} quotations {Quotations} orders {Orders} other {{metric}}}",
+		"row": {
+			"met": "{met} of {set} targets met",
+			"noTarget": "No target set"
+		},
+		"empty": {
+			"title": "Nothing to show yet",
+			"description": "You and your team appear here with their activity."
+		},
+		"pick": {
+			"title": "Pick a member",
+			"description": "Their targets and what they achieved open here."
+		},
+		"detail": {
+			"title": "Activity",
+			"ofTarget": "{achieved} of {target}",
+			"noTarget": "{achieved}, no target"
+		},
+		"set": {
+			"heading": "Activity targets for {month}",
+			"earlier": "Earlier month",
+			"copy": "Copy last month",
+			"member": "Member",
+			"cell": "{metric} for {name}",
+			"none": "None",
+			"caption": "Activity targets of the members you set targets for",
+			"emptyTitle": "Nobody to set targets for",
+			"emptyDescription": "The members you set targets for appear here.",
+			"save": "Save targets",
+			"saved": "Targets saved",
+			"failed": "The targets could not be saved. Try again.",
+			"conflict": "A target changed since you opened this page. The numbers are reloaded and your changes are kept: save again to apply them over the new numbers.",
+			"discard": {
+				"title": "Discard your changes?",
+				"description": "Changes that are not saved are lost when you switch month.",
+				"confirm": "Discard and switch",
+				"cancel": "Keep editing"
+			}
+		}
+	},
 	"targets": {
 		"app": "Reports",
 		"search": "Search targets by name",
 		"pageTitle": "Targets · LeadKart",
 		"views": {
 			"label": "Targets views",
-			"view": "{view, select, month {This month} quarter {Quarter} set {Set targets} other {Targets}}"
+			"view": "{view, select, month {This month} quarter {Quarter} set {Set targets} other {Targets}}",
+			"activity": "Activity targets"
 		},
 		"quarter": "Q{quarter} FY {start}-{end}",
 		"basis": "{basis, select, billed {Billed, net of returns} booked {Orders booked} other {{basis}}}",

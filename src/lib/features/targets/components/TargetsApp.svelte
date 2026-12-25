@@ -65,16 +65,27 @@
 	const board = targetsBoardQuery(() => (view === 'set' ? null : range));
 	const maySet = $derived(canSee(session.capabilities, NAV_ROUTES.reportsTargetsSet));
 
-	const sections = $derived(
-		TARGET_VIEWS.filter((v) => v !== 'set' || maySet).map((v) => ({
+	const activity = $derived(
+		canSee(session.capabilities, NAV_ROUTES.reportsActivityTargets)
+			? [
+					{
+						href: resolve('/(app)/reports/activity-targets'),
+						label: $_('targets.views.activity')
+					}
+				]
+			: []
+	);
+	const sections = $derived([
+		...TARGET_VIEWS.filter((v) => v !== 'set' || maySet).map((v) => ({
 			// month and quarter read the same list, so the band and sort in the query go along
 			href:
 				v === 'set'
 					? resolve('/(app)/reports/targets/set')
 					: resolve('/(app)/reports/targets/[view=targetview]', { view: v }) + page.url.search,
 			label: $_('targets.views.view', { values: { view: v } })
-		}))
-	);
+		})),
+		...activity
+	]);
 
 	const selection = createPaneSelection('targets');
 	const open = $derived(board.data?.nodes.find((n) => n.membership_id === selection.id));

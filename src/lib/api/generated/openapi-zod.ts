@@ -612,6 +612,9 @@ import { CreatedShareLinkDto } from './contract/schema/CreatedShareLinkDto';
 import { ReplayedShareLinkDto } from './contract/schema/ReplayedShareLinkDto';
 import { ShareLinkDto } from './contract/schema/ShareLinkDto';
 import { ShareLinkListDto } from './contract/schema/ShareLinkListDto';
+import { ActivityTargetsMember } from './contract/schema/ActivityTargetsMember';
+import { ActivityTargetsResponse } from './contract/schema/ActivityTargetsResponse';
+import { SetActivityTargetsRequest } from './contract/schema/SetActivityTargetsRequest';
 import { ExportFormat } from './contract/schema/ExportFormat';
 import { Gstr1Section } from './contract/schema/Gstr1Section';
 import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceRequiredProblem';
@@ -1226,6 +1229,9 @@ export {
 	ReplayedShareLinkDto,
 	ShareLinkDto,
 	ShareLinkListDto,
+	ActivityTargetsMember,
+	ActivityTargetsResponse,
+	SetActivityTargetsRequest,
 	ExportFormat,
 	Gstr1Section,
 	CompanyChoiceRequiredProblem,
@@ -1841,6 +1847,9 @@ export const schemas = {
 	ReplayedShareLinkDto,
 	ShareLinkDto,
 	ShareLinkListDto,
+	ActivityTargetsMember,
+	ActivityTargetsResponse,
+	SetActivityTargetsRequest,
 	ExportFormat,
 	Gstr1Section,
 	CompanyChoiceRequiredProblem,
@@ -1859,6 +1868,171 @@ export interface GeneratedEndpoint {
 }
 
 export const endpoints: readonly GeneratedEndpoint[] = [
+	{
+		method: 'get',
+		path: '/api/v1/analytics/activity-targets',
+		alias: 'getApiv1analyticsactivityTargets',
+		description: `Members in reporting-forest preorder with their monthly targets and what they achieved, both
+keyed by metric (&#x60;calls&#x60;, &#x60;connected_calls&#x60;, &#x60;new_customers&#x60;, &#x60;collections_paise&#x60;,
+&#x60;quotations&#x60;, &#x60;orders&#x60;); a metric with no value is absent. &#x60;reports.performance.view&#x60; sees the
+caller only, &#x60;view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. A quarter
+(&#x60;YYYY-Qn&#x60;, Indian financial year) sums its three months and cannot be saved.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'period',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ActivityTargetsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/analytics/activity-targets/:periodId',
+		alias: 'putApiv1analyticsactivityTargetsPeriodId',
+		description: `Up to 500 members for one month in one transaction. A metric with a value is set, &#x60;null&#x60;
+clears it, a metric not named stays. &#x60;version&#x60; is the row&#x27;s version when read (0 for none); a
+plan identical to the stored one changes nothing. Never the caller; otherwise the members
+under them in the reporting tree, or for &#x60;tenant.admin&#x60; every member they strictly outrank.
+Answers &#x60;200&#x60; with the grid of the month, or &#x60;204&#x60; when the caller may not read it.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetActivityTargetsRequest
+			},
+			{
+				name: 'periodId',
+				type: 'Path',
+				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ActivityTargetsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_membership_id&#x60;, &#x60;invalid_body&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;self_modification_forbidden&#x60;, or the tenant scope is read-only`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60; (the body names the &#x60;membership_id&#x60;); nothing is written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;version_conflict&#x60; (the body names the &#x60;membership_id&#x60; and &#x60;current_version&#x60;); nothing is written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_target_plan&#x60; (unknown metric, negative value, a member twice), &#x60;too_many_plans&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
 	{
 		method: 'post',
 		path: '/api/v1/auth/change-password',
@@ -43194,6 +43368,7 @@ Optional filters (ADR 0076 A3), combined with AND: &#x60;actor&#x60; is a member
 				schema: z
 					.array(
 						z.enum([
+							'analytics',
 							'companysettings',
 							'crm',
 							'dispatch',

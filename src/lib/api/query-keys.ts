@@ -36,6 +36,7 @@ export const queryRoots = {
 	/** Requests to change a member's sign-in email: the caller's own, a company's queue, LeadKart staff's queue. */
 	emailChangeRequests: ['email-change-requests'],
 	/** The sales-target boards, by range of months, and the version history of a member-month. */
+	activityTargets: ['activity-targets'] as const,
 	targets: ['targets'],
 	/** Orders' discount and write-off approval requests (the Approvals app's Discounts and Write-offs sections). */
 	approvals: ['approvals'],

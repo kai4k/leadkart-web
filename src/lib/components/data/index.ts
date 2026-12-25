@@ -13,7 +13,7 @@
  *
  * Nearly every app reads this barrel, and a Svelte component module is never tree-shaken, so every piece here loads
  * in the chunks all apps share. A piece only one app renders, or only the catalogue, is imported by its own file
- * (tests/unit/contract/component-barrels-one-reader.test.ts): RowActionsMenu (Stock), MoneyCell (the targets grid),
+ * (tests/unit/contract/component-barrels-one-reader.test.ts): RowActionsMenu (Stock), MoneyCell (the targets grids),
  * WidgetGrid (Home), IdentityCell (the catalogue), EditableCell (the import wizard).
  */
 export { default as Toolbar } from './Toolbar.svelte';
