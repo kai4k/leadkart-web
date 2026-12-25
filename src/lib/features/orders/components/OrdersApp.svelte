@@ -37,7 +37,7 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { ORDERS_LIST, QUOTATIONS_LIST } from '../list-config';
 	import { orderSectionViews } from '../section-views';
-	import { exportOrders, ordersList, quotationsList } from '../queries';
+	import { exportOrders, exportQuotations, ordersList, quotationsList } from '../queries';
 	import {
 		customerLink,
 		orderListParams,
@@ -100,15 +100,17 @@
 		() => orderParams,
 		() => available && kind === 'orders'
 	);
+	const quotationParams = $derived(
+		quotationListParams(
+			filters.filters,
+			customerLeadId,
+			search.value,
+			owners?.values,
+			listState.sort.value
+		)
+	);
 	const quotations = quotationsList(
-		() =>
-			quotationListParams(
-				filters.filters,
-				customerLeadId,
-				search.value,
-				owners?.values,
-				listState.sort.value
-			),
+		() => quotationParams,
 		() => available && kind === 'quotations'
 	);
 	listState.readBack(() => (kind === 'orders' ? orders : quotations));
@@ -180,9 +182,18 @@
 	/>
 {/snippet}
 
+{#snippet exportQuotationList()}
+	<ExportAction
+		access={EXPORT_ACCESS.quotations}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportQuotations(quotationParams, format))}
+	/>
+{/snippet}
+
 {#snippet toolbar()}
 	<ListToolbar
-		export={kind === 'orders' ? exportOrderList : undefined}
+		export={kind === 'orders' ? exportOrderList : exportQuotationList}
 		views={savedViews}
 		search={{
 			value: search.value,

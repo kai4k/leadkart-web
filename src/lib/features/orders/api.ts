@@ -323,3 +323,8 @@ export const exportOrders = (params: ListOrdersParams, format: ExportFormat) =>
 
 export const exportCustomerAccounts = (params: ListCustomerAccountsParams, format: ExportFormat) =>
 	requestExport('/v1/orders/customer-accounts/export', { ...params, format });
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportQuotations = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/orders/quotations/export', { ...filters, format });

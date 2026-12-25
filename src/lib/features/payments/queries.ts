@@ -416,4 +416,4 @@ export const noticeChequeMutation = () =>
 		'Notice recorded'
 	);
 
-export { exportReceivables } from './api';
+export { exportReceivables, exportCheques, exportDepositSlips } from './api';

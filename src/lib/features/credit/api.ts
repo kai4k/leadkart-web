@@ -5,6 +5,7 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { NetworkError } from '#lib/api/errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { orAlreadyDone } from '#lib/api/not-pending.ts';
@@ -342,3 +343,8 @@ export const dismissOrderEffect = (
 			)
 		)
 	);
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportReceipts = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/orders/receipts/export', { ...filters, format });

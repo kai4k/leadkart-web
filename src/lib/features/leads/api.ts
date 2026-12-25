@@ -367,3 +367,8 @@ export function bulkReminders(
 /** The list's filters and sort, as a file (W1 exports). */
 export const exportLeads = (params: ListLeadsParams, format: ExportFormat) =>
 	requestExport('/v1/crm/leads/export', { ...params, format });
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportReminders = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/crm/reminders/export', { ...filters, format });

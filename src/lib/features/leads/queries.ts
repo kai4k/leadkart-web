@@ -349,3 +349,5 @@ export const bulkReminderMutation = () =>
 	bulkChangeMutation<BulkRemindersRequest>(api.bulkReminders);
 
 export { exportLeads } from './api';
+
+export { exportReminders } from './api';

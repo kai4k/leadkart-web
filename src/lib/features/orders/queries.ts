@@ -450,4 +450,4 @@ export function approveQuotationMutation() {
 	});
 }
 
-export { exportOrders, exportCustomerAccounts } from './api';
+export { exportOrders, exportQuotations, exportCustomerAccounts } from './api';

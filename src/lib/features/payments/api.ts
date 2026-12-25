@@ -223,3 +223,11 @@ export const clearSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSli
 /** The Due list's filters and sort, as a file (W1 exports). */
 export const exportReceivables = (params: ListReceivablesParams, format: ExportFormat) =>
 	requestExport('/v1/orders/receivables/export', { ...params, format });
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportCheques = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/orders/cheques/export', { ...filters, format });
+
+export const exportDepositSlips = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/orders/deposit-slips/export', { ...filters, format });

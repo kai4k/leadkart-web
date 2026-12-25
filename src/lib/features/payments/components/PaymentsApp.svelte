@@ -29,6 +29,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
 		loadRecordReceiptSheet,
+		exportReceipts,
 		receiptState,
 		receiptsList
 	} from '#lib/features/credit/index.ts';
@@ -48,7 +49,14 @@
 	import { bankAccountsQuery } from '#lib/features/company-settings/index.ts';
 	import { nameMemberFilters } from '#lib/features/users/index.ts';
 	import { customerAccountsList, exportCustomerAccounts } from '#lib/features/orders/index.ts';
-	import { chequesList, depositSlipsList, exportReceivables, receivablesList } from '../queries';
+	import {
+		chequesList,
+		depositSlipsList,
+		exportCheques,
+		exportDepositSlips,
+		exportReceivables,
+		receivablesList
+	} from '../queries';
 	import {
 		CHEQUES_LIST,
 		CUSTOMERS_LIST,
@@ -160,26 +168,30 @@
 		() => customerParams,
 		() => customers
 	);
+	const chequeParams = $derived(
+		chequeListParams(
+			view,
+			customerLeadId,
+			chequeList.search.value,
+			chequeList.filters.filters,
+			chequeList.page?.values,
+			chequeList.sort.value
+		)
+	);
 	const chequeRows = chequesList(
-		() =>
-			chequeListParams(
-				view,
-				customerLeadId,
-				chequeList.search.value,
-				chequeList.filters.filters,
-				chequeList.page?.values,
-				chequeList.sort.value
-			),
+		() => chequeParams,
 		() => cheques
 	);
+	const receiptParams = $derived(
+		receiptListParams(
+			receiptList.filters.filters,
+			{ customerLeadId, orderId },
+			receiptList.search.value,
+			receiptList.sort.value
+		)
+	);
 	const receiptRows = receiptsList(
-		() =>
-			receiptListParams(
-				receiptList.filters.filters,
-				{ customerLeadId, orderId },
-				receiptList.search.value,
-				receiptList.sort.value
-			),
+		() => receiptParams,
 		() => receipts
 	);
 	// the order Go applied is read back, so the menu shows it when the address did not say
@@ -187,8 +199,11 @@
 	const receiptsNarrowed = $derived(
 		receiptList.filters.hasActive || receiptList.search.value !== ''
 	);
+	const slipParams = $derived(
+		depositSlipParams(slipList.filters.filters, slipList.search.value, slipList.sort.value)
+	);
 	const slipRows = depositSlipsList(
-		() => depositSlipParams(slipList.filters.filters, slipList.search.value, slipList.sort.value),
+		() => slipParams,
 		() => slips && canReconcile
 	);
 	dueList.readBack(() => (cheques || slips || customers || receipts ? undefined : dues));
@@ -256,6 +271,7 @@
 		fields={RECEIPTS_LIST.fields}
 		urlFilters={receiptList.filters}
 		sort={receiptList.sort}
+		export={exportReceipt}
 		bind:filtersOpen
 	/>
 {/snippet}
@@ -306,6 +322,33 @@
 	/>
 {/snippet}
 
+{#snippet exportCheque()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportCheques(chequeParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportSlips()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportDepositSlips(slipParams, format))}
+	/>
+{/snippet}
+
+{#snippet exportReceipt()}
+	<ExportAction
+		access={EXPORT_ACCESS.payments}
+		caps={session.capabilities}
+		inTenantContext={session.inTenantContext}
+		files={sheetFiles((format) => exportReceipts(receiptParams, format))}
+	/>
+{/snippet}
+
 {#snippet toolbar()}
 	{#if slips}
 		<ListToolbar
@@ -320,6 +363,7 @@
 			fields={slipFields}
 			urlFilters={slipList.filters}
 			sort={slipList.sort}
+			export={exportSlips}
 			bind:filtersOpen
 		/>
 	{:else if customers}
@@ -353,6 +397,7 @@
 			urlFilters={chequeList.filters}
 			pageFilters={chequeList.page}
 			sort={chequeList.sort}
+			export={exportCheque}
 			bind:filtersOpen
 		/>
 	{:else}

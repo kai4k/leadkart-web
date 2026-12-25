@@ -25,7 +25,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { EXPORT_ACCESS, NAV_ROUTES, canSee } from '#lib/config/nav.ts';
+	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		createContactText,
@@ -47,7 +47,7 @@
 	import { planReorder, type ReorderPlan } from '../bulk-reorder';
 	import type { PaymentsMeta } from '../schemas';
 	import { SUPPLIER_PAYMENTS_LIST, paymentListParams, supplierPaymentFields } from '../list-config';
-	import { exportPayables, sectionRows, supplierOptionsQuery } from '../queries';
+	import { SECTION_EXPORTS, sectionRows, supplierOptionsQuery } from '../queries';
 	import {
 		filterFields,
 		filterUrlKeys,
@@ -86,6 +86,8 @@
 	// rebuilt with the page. The filters live in the URL (Go's own query names), so a link keeps them.
 	// svelte-ignore state_referenced_locally
 	const filterDefs = SECTION_FILTERS[section];
+	// svelte-ignore state_referenced_locally
+	const fileExport = SECTION_EXPORTS[section];
 	// svelte-ignore state_referenced_locally
 	const supplierKeys = supplierFilterKeys(section);
 	// the payments list is the framework's: its sorts, filters and search come from its config; the others keep the
@@ -240,13 +242,15 @@
 	{/if}
 {/snippet}
 
-{#snippet exportPayableList()}
-	<ExportAction
-		access={EXPORT_ACCESS.purchasePayments}
-		caps={session.capabilities}
-		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportPayables(listParams, format))}
-	/>
+{#snippet exportList()}
+	{#if fileExport}
+		<ExportAction
+			access={fileExport.access}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+			files={sheetFiles((format) => fileExport.run(listParams, format))}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet recordRow(r: PurchaseRowVm)}
@@ -306,7 +310,7 @@
 						: meta.empty}
 				>
 					{#snippet toolbar()}
-						{#if searchable || filterDefs.length > 0}
+						{#if searchable || filterDefs.length > 0 || fileExport}
 							<ListToolbar
 								views={savedViews}
 								search={searchable
@@ -321,7 +325,7 @@
 								{fields}
 								{urlFilters}
 								sort={listState?.sort}
-								export={section === 'payables' ? exportPayableList : undefined}
+								export={fileExport ? exportList : undefined}
 								bind:filtersOpen
 							/>
 						{/if}

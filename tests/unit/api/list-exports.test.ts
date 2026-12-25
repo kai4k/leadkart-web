@@ -3,10 +3,30 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { exportBatches, exportProducts } from '#lib/features/inventory/api.ts';
 import { exportInvoices } from '#lib/features/invoices/api.ts';
-import { exportLeads } from '#lib/features/leads/api.ts';
-import { exportCustomerAccounts, exportOrders } from '#lib/features/orders/api.ts';
-import { exportReceivables } from '#lib/features/payments/api.ts';
-import { exportPayables } from '#lib/features/purchase/api.ts';
+import { exportLeads, exportReminders } from '#lib/features/leads/api.ts';
+import {
+	exportCustomerAccounts,
+	exportOrders,
+	exportQuotations
+} from '#lib/features/orders/api.ts';
+import {
+	exportReceivables,
+	exportCheques,
+	exportDepositSlips
+} from '#lib/features/payments/api.ts';
+import {
+	exportPayables,
+	exportSuppliers,
+	exportPurchaseOrders,
+	exportGoodsReceipts,
+	exportBills,
+	exportDebitNotes,
+	exportSupplierPayments,
+	exportMaterials,
+	exportJobWorkChallans
+} from '#lib/features/purchase/api.ts';
+
+import { exportReceipts } from '#lib/features/credit/api.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,7 +47,32 @@ describe('the list export gateways', () => {
 		],
 		['exportOrders', '/v1/orders/orders/export', () => exportOrders(q, 'csv')],
 		['exportReceivables', '/v1/orders/receivables/export', () => exportReceivables(q, 'csv')],
-		['exportPayables', '/v1/purchase/payables/export', () => exportPayables(q, 'csv')]
+		['exportPayables', '/v1/purchase/payables/export', () => exportPayables(q, 'csv')],
+		['exportQuotations', '/v1/orders/quotations/export', () => exportQuotations(q, 'csv')],
+		['exportCheques', '/v1/orders/cheques/export', () => exportCheques(q, 'csv')],
+		['exportDepositSlips', '/v1/orders/deposit-slips/export', () => exportDepositSlips(q, 'csv')],
+		['exportReceipts', '/v1/orders/receipts/export', () => exportReceipts(q, 'csv')],
+		['exportReminders', '/v1/crm/reminders/export', () => exportReminders(q, 'csv')],
+		['exportSuppliers', '/v1/purchase/suppliers/export', () => exportSuppliers(q, 'csv')],
+		['exportPurchaseOrders', '/v1/purchase/orders/export', () => exportPurchaseOrders(q, 'csv')],
+		[
+			'exportGoodsReceipts',
+			'/v1/purchase/goods-receipts/export',
+			() => exportGoodsReceipts(q, 'csv')
+		],
+		['exportBills', '/v1/purchase/bills/export', () => exportBills(q, 'csv')],
+		['exportDebitNotes', '/v1/purchase/debit-notes/export', () => exportDebitNotes(q, 'csv')],
+		[
+			'exportSupplierPayments',
+			'/v1/purchase/payments/export',
+			() => exportSupplierPayments(q, 'csv')
+		],
+		['exportMaterials', '/v1/purchase/materials/export', () => exportMaterials(q, 'csv')],
+		[
+			'exportJobWorkChallans',
+			'/v1/purchase/job-work-challans/export',
+			() => exportJobWorkChallans(q, 'csv')
+		]
 	])('%s posts the list filters and the format', async (_name, path, run) => {
 		const fetch = vi.fn(() =>
 			Promise.resolve(

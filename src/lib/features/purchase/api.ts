@@ -332,3 +332,29 @@ export const askItc04Export = (from: string, to: string, table: Itc04Table) =>
 /** What is under its reorder level and not on order, with its last supplier (the lowest stock first, 100 of each kind). */
 export const reorderSuggestions = async (signal?: AbortSignal): Promise<ReorderSuggestion[]> =>
 	(await api.get('/v1/purchase/reorder-suggestions', reorderSchema, { signal })).items;
+
+// ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
+
+export const exportSuppliers = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/suppliers/export', { ...filters, format });
+
+export const exportPurchaseOrders = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/orders/export', { ...filters, format });
+
+export const exportGoodsReceipts = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/goods-receipts/export', { ...filters, format });
+
+export const exportBills = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/bills/export', { ...filters, format });
+
+export const exportDebitNotes = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/debit-notes/export', { ...filters, format });
+
+export const exportSupplierPayments = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/payments/export', { ...filters, format });
+
+export const exportMaterials = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/materials/export', { ...filters, format });
+
+export const exportJobWorkChallans = (filters: object, format: ExportFormat) =>
+	requestExport('/v1/purchase/job-work-challans/export', { ...filters, format });

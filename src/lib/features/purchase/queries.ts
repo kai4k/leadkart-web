@@ -16,6 +16,7 @@ import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { CommandIds } from '#lib/utils/command-ids.ts';
 import { plural } from '#lib/utils/format.ts';
+import { EXPORT_ACCESS, type AccessRule } from '#lib/config/nav.ts';
 import * as api from './api';
 import { orderEach, type SupplierOrder } from './bulk-reorder';
 import type {
@@ -676,4 +677,17 @@ export function billPreviewQuery(
 	}, client);
 }
 
-export { exportPayables } from './api';
+/** The sections whose list can be taken out as a file, each with who may; Reorder is worked out, not a list. */
+export const SECTION_EXPORTS: Partial<
+	Record<PurchaseSection, { access: AccessRule; run: typeof api.exportPayables }>
+> = {
+	orders: { access: EXPORT_ACCESS.purchaseOrders, run: api.exportPurchaseOrders },
+	receipts: { access: EXPORT_ACCESS.purchaseOrders, run: api.exportGoodsReceipts },
+	bills: { access: EXPORT_ACCESS.bills, run: api.exportBills },
+	payables: { access: EXPORT_ACCESS.purchasePayments, run: api.exportPayables },
+	payments: { access: EXPORT_ACCESS.purchasePayments, run: api.exportSupplierPayments },
+	returns: { access: EXPORT_ACCESS.bills, run: api.exportDebitNotes },
+	suppliers: { access: EXPORT_ACCESS.suppliers, run: api.exportSuppliers },
+	materials: { access: EXPORT_ACCESS.materials, run: api.exportMaterials },
+	'job-work': { access: EXPORT_ACCESS.jobwork, run: api.exportJobWorkChallans }
+};
