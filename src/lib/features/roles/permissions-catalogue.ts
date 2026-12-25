@@ -483,6 +483,21 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 
 	// --- Reports ---
+	{
+		name: 'reports.performance.view',
+		description: 'View their own activity and activity targets',
+		group: 'reports'
+	},
+	{
+		name: 'reports.performance.view_team',
+		description: 'View the activity and activity targets of everyone under them',
+		group: 'reports'
+	},
+	{
+		name: 'analytics.activity_targets.manage',
+		description: 'Set the monthly activity targets of the members in your team',
+		group: 'analytics'
+	},
 	{ name: 'reports.sales.view', description: 'Read the sales reports', group: 'reports' },
 	{
 		name: 'reports.sales.export',

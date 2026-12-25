@@ -69,6 +69,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/inventory/counts',
 	'/inventory/import-inbox',
 	'/reports/targets',
+	'/reports/activity-targets',
 	'/dispatch',
 	'/tasks',
 	...PURCHASE_PAGES,
@@ -115,6 +116,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/inventory',
 				'/inventory/counts',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/tasks',
 				'/approvals',
 				'/settings/account'
@@ -135,6 +137,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/invoices',
 				'/payments',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/tasks',
 				'/approvals',
 				'/settings/account'
@@ -152,6 +155,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/invoices',
 				'/payments',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/tasks',
 				'/approvals',
 				'/settings/account'
@@ -201,6 +205,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/inventory/counts',
 				'/inventory/import-inbox',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/dispatch',
 				'/tasks',
 				...PURCHASE_PAGES,

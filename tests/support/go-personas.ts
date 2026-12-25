@@ -178,7 +178,9 @@ const ordersRead = [
 // Which orders a role SEES is its permissions (ADR 0075): none = its own leads', team = plus everyone under it, all = the company's.
 const ordersTeamScope = [P.ordersQuotationsReadTeam, P.ordersOrdersReadTeam];
 // The team-scope roles also set their reports' monthly sales targets (role_catalog.go `targetsSet`).
-const targetsSet = [P.ordersTargetsManage];
+const targetsSet = [P.ordersTargetsManage, P.analyticsActivityTargetsManage];
+const activityOwn = [P.reportsPerformanceView];
+const activityTeam = [P.reportsPerformanceView, P.reportsPerformanceViewTeam];
 // The accounts roles read and record payments on every order of the company.
 const accountsRead = [
 	P.ordersOrdersRead,
@@ -324,6 +326,7 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersRead,
 			...ordersTeamScope,
 			...targetsSet,
+			...activityTeam,
 			P.ordersDiscountsApprove,
 			P.ordersQuotationsOverrideRate,
 			...purchaseView
@@ -340,6 +343,7 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersFull,
 			...ordersTeamScope,
 			...targetsSet,
+			...activityTeam,
 			...directory,
 			...approver,
 			...crmManager,
@@ -410,6 +414,7 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersExec,
 			...ordersTeamScope,
 			...targetsSet,
+			...activityTeam,
 			P.ordersDiscountsApprove,
 			P.ordersQuotationsOverrideRate
 		]
@@ -417,7 +422,7 @@ const SPECS: Record<string, SeededRole> = {
 	'Office Executive': { level: 50, grants: tasksMember },
 	'Sales Executive': {
 		level: 50,
-		grants: [...reportsSalesView, ...tasksMember, ...ordersExec, ...crmExec]
+		grants: [...reportsSalesView, ...activityOwn, ...tasksMember, ...ordersExec, ...crmExec]
 	},
 	'Accounts Executive': {
 		level: 50,

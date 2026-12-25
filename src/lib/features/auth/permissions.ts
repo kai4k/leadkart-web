@@ -192,7 +192,10 @@ export const P = {
 	reportsPurchaseView: 'reports.purchase.view',
 	reportsPurchaseExport: 'reports.purchase.export',
 	reportsSalesView: 'reports.sales.view',
-	reportsSalesExport: 'reports.sales.export'
+	reportsSalesExport: 'reports.sales.export',
+	reportsPerformanceView: 'reports.performance.view',
+	reportsPerformanceViewTeam: 'reports.performance.view_team',
+	analyticsActivityTargetsManage: 'analytics.activity_targets.manage'
 } as const;
 
 /**

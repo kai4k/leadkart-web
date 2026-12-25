@@ -2631,6 +2631,53 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// Activity targets: the tree with a member open (meters), and the grid of one month
+		const ACTIVITY_MOCK = {
+			method: 'GET' as const,
+			path: '/api/v1/analytics/activity-targets',
+			status: 200,
+			body: {
+				period: calendarAt(new Date(FAKE_NOW)).thisMonth,
+				months: [calendarAt(new Date(FAKE_NOW)).thisMonth],
+				members: [
+					{
+						membership_id: RECORD(61),
+						name: 'Anita Sharma',
+						reports_to: '',
+						depth: 0,
+						can_set: true,
+						version: 1,
+						targets: { calls: 100, collections_paise: 500000 },
+						achieved: { calls: 40, collections_paise: 600000, orders: 3 }
+					}
+				]
+			}
+		};
+
+		test('reports — activity targets, a member open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['reports.performance.view']
+			});
+			await registerMocks([ACTIVITY_MOCK]);
+			await page.goto('/reports/activity-targets/month');
+			await page.getByRole('button', { name: /Anita Sharma/ }).click();
+			await expect(page.getByTestId('activity-target-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('reports — set activity targets', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['reports.performance.view', 'analytics.activity_targets.manage']
+			});
+			await registerMocks([ACTIVITY_MOCK]);
+			await page.goto('/reports/activity-targets/set');
+			await expect(page.getByTestId('set-activity-targets')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		// Purchase: every section's list, and a record open beside it (Payables and Job work show their summary)
 		const BUYER: SignInOpts = {
 			tier: 'tenant-admin',
