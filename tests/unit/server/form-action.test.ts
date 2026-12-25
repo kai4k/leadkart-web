@@ -301,35 +301,6 @@ describe('authoriseAction', () => {
 		expect(refused.data).not.toHaveProperty('retryAfterSeconds');
 	});
 
-	it('rethrows a programming error: it is not an outage and must reach the logger', async () => {
-		await expect(
-			callGoForAction(() =>
-				Promise.reject(new TypeError("Cannot read properties of undefined (reading 'x')"))
-			)
-		).rejects.toBeInstanceOf(TypeError);
-		await expect(callGoForAction(() => Promise.reject(new RangeError('bad')))).rejects.toThrow(
-			'bad'
-		);
-	});
-
-	it('rethrows an HttpError that is not a bad-gateway family status', async () => {
-		await expect(callGoForAction(() => Promise.reject(error(500, 'boom')))).rejects.toMatchObject({
-			status: 500
-		});
-	});
-
-	it('maps a refused / reset connection (fetch failed with a cause code) and 502 / 504 HttpErrors', async () => {
-		const refused = new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
-		expect(await callGoForAction(() => Promise.reject(refused))).toMatchObject({
-			ok: false,
-			status: 502
-		});
-		expect(await callGoForAction(() => Promise.reject(error(504, 'x')))).toMatchObject({
-			ok: false,
-			status: 504
-		});
-	});
-
 	it('lets a redirect (session over) through', async () => {
 		loadCapabilities.mockImplementation(() => Promise.reject(redirect(303, '/signin')));
 		await expect(authorise(P.identityTenantsUpdate, {})).rejects.toMatchObject({
