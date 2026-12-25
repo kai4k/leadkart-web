@@ -271,7 +271,7 @@ describe('moving stock', () => {
 	const types = (batchOver = {}) => movementOptions(b(batchOver)).map((o) => o.value);
 
 	it('a live batch with free stock may take stock in, out, or be set apart', () => {
-		expect(types()).toEqual(['inbound', 'outbound', 'adjustment', 'quarantine']);
+		expect(types()).toEqual(['inbound', 'outbound', 'adjustment', 'quarantine', 'rebatch']);
 	});
 
 	it('only stock set apart may be released, written off or returned to the maker', () => {
@@ -282,7 +282,8 @@ describe('moving stock', () => {
 			'quarantine',
 			'release_quarantine',
 			'write_off',
-			'return_to_maker'
+			'return_to_maker',
+			'rebatch'
 		]);
 	});
 
@@ -291,7 +292,8 @@ describe('moving stock', () => {
 			'adjustment',
 			'quarantine',
 			'write_off',
-			'return_to_maker'
+			'return_to_maker',
+			'rebatch'
 		]);
 		expect(types({ quantity_available: 0, quantity_on_hand: 0 })).toEqual([
 			'inbound',
@@ -341,6 +343,20 @@ describe('moving stock', () => {
 		expect(
 			stockChangeBody('b1', 'write_off', { ...form, type: 'write_off', direction: 'up' })
 		).toEqual({ batch_id: 'b1', type: 'write_off', quantity: 3, reason: 'Count' });
+	});
+
+	it('moving units to the right batch is asked for and names that batch', () => {
+		const form = { type: 'rebatch' as const, quantity: 3, reason: 'Misread', source_reference: '' };
+		expect(needsApproval('rebatch')).toBe(true);
+		expect(stockChangeBody('b1', 'rebatch', { ...form, target_batch_id: 'b2' })).toEqual({
+			batch_id: 'b1',
+			type: 'rebatch',
+			target_batch_id: 'b2',
+			quantity: 3,
+			reason: 'Misread'
+		});
+		expect(logMovementFormSchema.safeParse(form).success).toBe(false);
+		expect(logMovementFormSchema.safeParse({ ...form, target_batch_id: 'b2' }).success).toBe(true);
 	});
 
 	it('the form needs a direction for an adjustment', () => {

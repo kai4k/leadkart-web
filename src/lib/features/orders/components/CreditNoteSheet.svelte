@@ -1,11 +1,12 @@
 <script lang="ts">
 	/**
-	 * Issue a credit note on an order's invoice (GOR-I6): the invoice lines it credits and, for each, the value before GST
-	 * (the packs returned at the line's sale rate, or a correction). Go works out each line's CGST, SGST or IGST on the
+	 * Issue a credit note on an order's invoice (GOR-I6), a return or a value correction: the invoice lines it credits and,
+	 * for each, the value before GST. A return names the shipped batch, the packs and their condition (Go puts saleable
+	 * packs back into stock and holds expired or damaged ones). Go works out each line's CGST, SGST or IGST on the
 	 * invoice's place of supply and stamps its HSN and rate; the browser never works out tax. What each line still
 	 * stands for is the invoice less the notes already issued, so lines are offered only once BOTH are read (loading,
 	 * failed with a retry, or no invoice, each said as such). A line past what it still stands for, or named twice, is
-	 * refused on that line (the form's `lines`, `line-errors.ts`).
+	 * refused on that line's first row (the form's `lines`, `line-errors.ts`).
 	 */
 	import { onLines } from '#lib/api/on-field.ts';
 	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
@@ -22,7 +23,12 @@
 		type CreditNoteLineForm,
 		type Invoice
 	} from '../schemas';
-	import { creditLineChoices, creditLineForm, toCreditNoteBody } from '../view-models';
+	import {
+		creditLineChoices,
+		creditLineForm,
+		creditSentRow,
+		toCreditNoteBody
+	} from '../view-models';
 
 	type Props = {
 		orderId: string;
@@ -50,12 +56,23 @@
 			key: 'packs',
 			label: 'Packs returned',
 			kind: 'integer',
-			min: 0,
+			min: 1,
 			max: (l) => l.qty,
-			optional: true,
+			when: (l) => Boolean(l.batch_id),
 			hint: "Fills the value at the line's sale rate",
 			// returned packs at the line's sale rate are the value credited; a correction is typed as the value
 			onChange: (l) => (l.value_rupees = paiseToRupees((l.packs ?? 0) * l.rate_paise))
+		},
+		{
+			key: 'condition',
+			label: 'Condition',
+			kind: 'select',
+			when: (l) => Boolean(l.batch_id),
+			options: [
+				{ value: 'saleable', label: 'Saleable' },
+				{ value: 'expired', label: 'Expired' },
+				{ value: 'damaged', label: 'Damaged' }
+			]
 		}
 	];
 	const subOf = (l: CreditNoteLineForm) => `${formatMoney(l.open_paise)} left to credit`;
@@ -67,8 +84,8 @@
 	bind:open
 	{onOpenChange}
 	size="lg"
-	title="Issue credit note"
-	description="Credits lines of the invoice by their value before GST. The GST on each line is worked out on the invoice's place of supply."
+	title="Credit note or return"
+	description="Credits lines of the invoice by their value before GST, for goods returned or a correction. The GST on each line is worked out on the invoice's place of supply."
 	submitLabel="Issue credit note"
 	schema={creditNoteFormSchema}
 	initial={() => ({ reason: '', lines: [] })}
@@ -76,8 +93,7 @@
 		try {
 			await mutation.mutateAsync({ id: orderId, req: toCreditNoteBody(v) });
 		} catch (e) {
-			// the lines are sent in their order: Go's `lines[i]` is the form's line i
-			throw onLines(e, 'lines');
+			throw onLines(e, 'lines', (sent) => creditSentRow(v, sent));
 		}
 	}}
 	formId="credit-note-form"
@@ -107,7 +123,10 @@
 								<LineAdder
 									label="Add a line of the invoice"
 									placeholder="Choose an invoice line"
-									options={choices.filter((c) => !form.values.lines.some((l) => l.line === c.line))}
+									options={choices.filter(
+										(c) =>
+											c.batch_id || !form.values.lines.some((l) => !l.batch_id && l.line === c.line)
+									)}
 									onAdd={(picked) => {
 										const c = choices.find((x) => x.value === picked);
 										if (c) form.values.lines = [...form.values.lines, creditLineForm(c)];

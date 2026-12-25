@@ -354,6 +354,12 @@ const CODES = [
 	'state_code_invalid',
 	'credit_note_exceeds_invoice',
 	'credit_note_invalid',
+	// goods returned against a credit note
+	'return_exceeds_shipped',
+	'batch_not_on_line',
+	'goods_not_dispatched',
+	'opening_not_bill',
+	'opening_number_missing',
 	// documents from Go: the PDF, its renderer, its share links
 	'document_not_ready',
 	'renderer_unavailable',

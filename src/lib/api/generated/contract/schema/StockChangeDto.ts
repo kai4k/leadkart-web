@@ -10,7 +10,7 @@ export const StockChangeDto = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
 		state: /*#__PURE__*/ z.enum(['pending', 'approved', 'rejected', 'withdrawn']),
-		type: /*#__PURE__*/ z.enum(['write_off', 'adjustment']),
+		type: /*#__PURE__*/ z.enum(['write_off', 'adjustment', 'rebatch']),
 		direction: /*#__PURE__*/ z.enum(['up', 'down']).optional(),
 		quantity: /*#__PURE__*/ z.number().int().gte(1),
 		reason: /*#__PURE__*/ z.string(),
@@ -21,6 +21,14 @@ export const StockChangeDto = /*#__PURE__*/ z
 				expiry_date: /*#__PURE__*/ z.string()
 			})
 			.passthrough(),
+		target_batch: /*#__PURE__*/ z
+			.object({
+				id: /*#__PURE__*/ z.string().uuid(),
+				number: /*#__PURE__*/ z.string(),
+				expiry_date: /*#__PURE__*/ z.string()
+			})
+			.passthrough()
+			.optional(),
 		product: /*#__PURE__*/ z
 			.object({
 				id: /*#__PURE__*/ z.string().uuid(),

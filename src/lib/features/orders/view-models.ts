@@ -225,11 +225,15 @@ export const taxSummaryRows = (lines: Invoice['tax_lines']): TableCell[][] =>
 
 // ── Credit notes by line and head (GOR-I6) ──────────────────────────
 
-/** An invoice line a credit note may still credit: what it is, how many at what rate, and what it still stands for. */
+/**
+ * An invoice line a credit note may still credit: what it is, how many at what rate, and what it still stands for.
+ * With a `batch_id` it is goods returned from that batch, `qty` the packs the batch shipped.
+ */
 export interface CreditLineChoice {
 	value: string;
 	label: string;
 	line: number;
+	batch_id?: string;
 	qty: number;
 	rate_paise: number;
 	open_paise: number;
@@ -248,16 +252,25 @@ export function creditLineChoices(
 	const credited = new Map<number, number>();
 	for (const l of notes.flatMap((n) => n.lines))
 		credited.set(l.line, (credited.get(l.line) ?? 0) + l.taxable_value_paise);
-	return invoice.items
-		.map((item, line) => ({
+	return invoice.items.flatMap((item, line) => {
+		const value: CreditLineChoice = {
 			value: String(line),
 			label: `${itemName(item)} · ${item.quantity} × ${formatMoney(item.unit_sale_paise)}`,
 			line,
 			qty: item.quantity,
 			rate_paise: item.unit_sale_paise,
 			open_paise: item.quantity * item.unit_sale_paise - (credited.get(line) ?? 0)
-		}))
-		.filter((c) => c.open_paise > 0);
+		};
+		if (value.open_paise <= 0) return [];
+		const returns = (item.batches ?? []).map((b) => ({
+			...value,
+			value: `${line}:${b.batch_id}`,
+			label: `${itemName(item)} · return batch ${b.batch_number} (${b.quantity} shipped)`,
+			batch_id: b.batch_id,
+			qty: b.quantity
+		}));
+		return [value, ...returns];
+	});
 }
 
 /** A picked line as the form holds it: nothing returned or credited yet. */
@@ -267,15 +280,40 @@ export const creditLineForm = (c: CreditLineChoice): CreditNoteLineForm => ({
 	qty: c.qty,
 	rate_paise: c.rate_paise,
 	open_paise: c.open_paise,
+	batch_id: c.batch_id,
+	condition: 'saleable',
 	packs: undefined,
 	value_rupees: 0
 });
 
-/** Go's body: the reason, and each line by its place on the invoice with its taxable value in paise. */
-export const toCreditNoteBody = (v: CreditNoteForm): MintCreditNoteBody => ({
-	reason: v.reason,
-	lines: v.lines.map((l) => ({ line: l.line, taxable_value_paise: rupeesToPaise(l.value_rupees) }))
-});
+/**
+ * Go's body: the reason, and each invoice line once (Go refuses a line named twice) with its taxable value in paise and
+ * the batches its goods came back from. Lines go in the order of their first row (`creditSentRow`).
+ */
+export function toCreditNoteBody(v: CreditNoteForm): MintCreditNoteBody {
+	const lines = new Map<
+		number,
+		MintCreditNoteBody['lines'][number] & { taxable_value_paise: number }
+	>();
+	for (const l of v.lines) {
+		const sent = lines.get(l.line) ?? { line: l.line, taxable_value_paise: 0 };
+		sent.taxable_value_paise += rupeesToPaise(l.value_rupees);
+		if (l.batch_id)
+			(sent.returns ??= []).push({
+				batch_id: l.batch_id,
+				qty: l.packs ?? 0,
+				condition: l.condition
+			});
+		lines.set(l.line, sent);
+	}
+	return { reason: v.reason, lines: [...lines.values()] };
+}
+
+/** The form row a sent line's refusal is said on: the first row of the `sent`-th invoice line. */
+export function creditSentRow(v: CreditNoteForm, sent: number): number {
+	const line = [...new Set(v.lines.map((l) => l.line))][sent];
+	return v.lines.findIndex((l) => l.line === line);
+}
 
 /** A credit note's lines, printed as Go stamped them: the item and its HSN, the rate and each head. */
 export const CREDIT_NOTE_COLUMNS: readonly TableColumn[] = [
@@ -294,7 +332,13 @@ export const creditNoteRows = (
 	note.lines.map((l) => {
 		const item = items[l.line];
 		return [
-			{ text: item ? itemName(item) : `Line ${l.line + 1}`, sub: `HSN ${l.hsn_code}` },
+			{
+				text: item ? itemName(item) : `Line ${l.line + 1}`,
+				sub: [
+					`HSN ${l.hsn_code}`,
+					...l.returns.map((r) => `${r.qty} returned, ${r.condition}`)
+				].join(' · ')
+			},
 			formatBps(l.gst_rate_bps),
 			formatMoney(l.taxable_value_paise),
 			formatMoney(l.cgst_paise),

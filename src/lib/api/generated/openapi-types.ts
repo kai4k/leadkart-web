@@ -15602,6 +15602,10 @@ export interface paths {
 						| 'write_off'
 						| 'return_to_maker'
 						| 'purchase_reversal'
+						| 'rebatch_out'
+						| 'rebatch_in'
+						| 'customer_return'
+						| 'customer_return_quarantine'
 					)[];
 					product_id?: string;
 					batch_id?: string;
@@ -17240,7 +17244,11 @@ export interface paths {
 						| 'release_quarantine'
 						| 'write_off'
 						| 'return_to_maker'
-						| 'purchase_reversal';
+						| 'purchase_reversal'
+						| 'rebatch_out'
+						| 'rebatch_in'
+						| 'customer_return'
+						| 'customer_return_quarantine';
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -18146,7 +18154,11 @@ export interface paths {
 						| 'release_quarantine'
 						| 'write_off'
 						| 'return_to_maker'
-						| 'purchase_reversal';
+						| 'purchase_reversal'
+						| 'rebatch_out'
+						| 'rebatch_in'
+						| 'customer_return'
+						| 'customer_return_quarantine';
 				};
 				header?: {
 					/**
@@ -18504,8 +18516,11 @@ export interface paths {
 		};
 		put?: never;
 		/**
-		 * Ask to write stock off or adjust it
+		 * Ask to write stock off, adjust it or re-batch it
 		 * @description Requires `inventory.stock.manage`. Records the request; no stock moves until another member approves it.
+		 *     `type: rebatch` moves free units to `target_batch_id`, an existing batch of the same product (add it first,
+		 *     with no stock). Units set apart or reserved must be released first. Units arriving in a batch past its
+		 *     printed expiry are quarantined. A debit note then names the new batch.
 		 */
 		post: {
 			parameters: {
@@ -18609,7 +18624,7 @@ export interface paths {
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `validation_failed`, `direction_required`, `invalid_direction` or `direction_not_allowed` */
+				/** @description `validation_failed`, `direction_required`, `invalid_direction`, `direction_not_allowed` or `not_same_product` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -28813,6 +28828,169 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/opening-receivables/{openingReceivableId}/credit-notes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Credit note for goods returned against an opening bill
+		 * @description Goods billed before the books began here came back. An opening bill has no invoice lines, so each
+		 *     line names the product, its batch, the units, their condition and the taxable value credited per
+		 *     unit. The line is taxed on the product's HSN and GST rate and the states recorded now; the note
+		 *     takes a number in the credit-note series. The notes on one bill never add up to more than its
+		 *     `bill_amount_paise`, or `open_paise` when the old books had no bill amount. The goods go back to
+		 *     stock: saleable units to their batch, expired or damaged ones (and any past the printed expiry) to
+		 *     quarantine. The note reduces what the bill still owes and is listed on the opening receivable
+		 *     (`credit_notes`); it has no printed document and `GET /orders/credit-notes/{id}` answers 404.
+		 *     Outside the caller's lead scope: 404 `opening_receivable_not_found`. Gate `orders.orders.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MintOpeningCreditNoteRequest'];
+				};
+			};
+			responses: {
+				/** @description Credit note minted (its id and gapless number) */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MintCreditNoteResponse'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_receivable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `opening_not_bill` — a difference, on-account receipt or credit; `opening_number_missing` — fill the bill number first (PATCH); `number_series_full`; `tenant_not_active` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `credit_note_exceeds_invoice` — the notes on the bill would pass its amount; `credit_note_limit_reached`; `credit_note_invalid` — `errors: {"lines[i].<field>": [code]}` for an unknown product, no HSN or GST rate, a batch of another product, a bad condition, quantity or unit value; `missing_field` — the company or customer state is not recorded; `reason_too_long`; `reason_invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/opening-receivables/{openingReceivableId}': {
 		parameters: {
 			query?: never;
@@ -37636,6 +37814,14 @@ export interface paths {
 		 *     line the invoice does not have, named twice, or with no value is `422
 		 *     credit_note_invalid` on the same field. The check counts the notes already issued
 		 *     and runs under a lock, so two concurrent notes cannot both fit.
+		 *
+		 *     Goods coming back: a line may carry `returns` (batch, units, condition), one entry per batch and
+		 *     condition. The order must be dispatched (`409 goods_not_dispatched`). The units of a batch returned
+		 *     on a line, earlier notes included, never pass the units shipped from it (`422
+		 *     return_exceeds_shipped`); a batch the line did not ship from is `422 batch_not_on_line`. Both point
+		 *     at `lines[i].returns[j].<field>`. Omit `taxable_value_paise` to credit the returned units' share of
+		 *     the line (billed and free units together). Saleable units go back to their batch; expired or damaged
+		 *     ones, and any past the printed expiry, go to quarantine, a moment after the note (by event).
 		 */
 		post: {
 			parameters: {
@@ -37743,7 +37929,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `tenant_not_active` — the company is suspended (see TenantNotActive); `number_series_full` — the company's credit-note series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is minted; a shorter `doc.credit_note_prefix` leaves room for more. */
+				/** @description `goods_not_dispatched` — the note returns goods of an order not yet dispatched; `tenant_not_active` — the company is suspended (see TenantNotActive); `number_series_full` — the company's credit-note series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is minted; a shorter `doc.credit_note_prefix` leaves room for more. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -37752,7 +37938,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `credit_note_exceeds_invoice` — the notes on the invoice, this one included, would pass its grand total; `credit_note_limit_reached` — the invoice already carries 50 credit notes (the most allowed); `reason_too_long` — over 1000 characters; `credit_note_invalid` — a field is invalid; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				/** @description `credit_note_exceeds_invoice` — the notes on the invoice, this one included, would pass its grand total; `return_exceeds_shipped` / `batch_not_on_line` — see above; `credit_note_limit_reached` — the invoice already carries 50 credit notes (the most allowed); `reason_too_long` — over 1000 characters; `credit_note_invalid` — a field is invalid; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -60764,7 +60950,11 @@ export interface components {
 				| 'release_quarantine'
 				| 'write_off'
 				| 'return_to_maker'
-				| 'purchase_reversal';
+				| 'purchase_reversal'
+				| 'rebatch_out'
+				| 'rebatch_in'
+				| 'customer_return'
+				| 'customer_return_quarantine';
 			/**
 			 * Format: int64
 			 * @description Signed delta; Outbound is negative.
@@ -60821,12 +61011,17 @@ export interface components {
 			/** Format: uuid */
 			batch_id: string;
 			/** @enum {string} */
-			type: 'write_off' | 'adjustment';
+			type: 'write_off' | 'adjustment' | 'rebatch';
 			/**
-			 * @description Required for an adjustment, refused for a write-off.
+			 * @description Required for an adjustment, refused otherwise.
 			 * @enum {string}
 			 */
 			direction?: 'up' | 'down';
+			/**
+			 * Format: uuid
+			 * @description Required for a rebatch, refused otherwise.
+			 */
+			target_batch_id?: string;
 			/** Format: int64 */
 			quantity: number;
 			reason: string;
@@ -60844,13 +61039,21 @@ export interface components {
 			/** @enum {string} */
 			state: 'pending' | 'approved' | 'rejected' | 'withdrawn';
 			/** @enum {string} */
-			type: 'write_off' | 'adjustment';
+			type: 'write_off' | 'adjustment' | 'rebatch';
 			/** @enum {string} */
 			direction?: 'up' | 'down';
 			/** Format: int64 */
 			quantity: number;
 			reason: string;
 			batch: {
+				/** Format: uuid */
+				id: string;
+				number: string;
+				/** Format: date */
+				expiry_date: string;
+			};
+			/** @description Only for a rebatch. */
+			target_batch?: {
 				/** Format: uuid */
 				id: string;
 				number: string;
@@ -63175,10 +63378,41 @@ export interface components {
 				line: number;
 				/**
 				 * Format: int64
-				 * @description taxable value credited on the line, before tax; at most what the line still stands for
+				 * @description taxable value credited on the line, before tax; at most what the line still stands for. Required without `returns`; with them, omit to credit the returned units' share of the line
 				 */
-				taxable_value_paise: number;
+				taxable_value_paise?: number;
+				/** @description goods coming back; omit for a price correction */
+				returns?: components['schemas']['CreditNoteReturnDto'][];
 			}[];
+		};
+		MintOpeningCreditNoteRequest: {
+			reason: string;
+			lines: {
+				/** Format: uuid */
+				product_id: string;
+				/**
+				 * Format: uuid
+				 * @description a batch of the product
+				 */
+				batch_id: string;
+				/** Format: int64 */
+				qty: number;
+				/** @enum {string} */
+				condition: 'saleable' | 'expired' | 'damaged';
+				/**
+				 * Format: int64
+				 * @description taxable value credited per unit, before tax
+				 */
+				unit_taxable_paise: number;
+			}[];
+		};
+		CreditNoteReturnDto: {
+			/** Format: uuid */
+			batch_id: string;
+			/** Format: int64 */
+			qty: number;
+			/** @enum {string} */
+			condition: 'saleable' | 'expired' | 'damaged';
 		};
 		MintCreditNoteResponse: {
 			/** Format: uuid */
@@ -63356,6 +63590,8 @@ export interface components {
 			created_at: string;
 			/** @description What the import left missing: `bill_number` for a bill imported without one (it blocks nothing; fill it with PATCH). Empty otherwise. */
 			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description Credit notes for goods returned against this bill, oldest first. */
+			credit_notes: components['schemas']['CreditNoteDto'][];
 		};
 		/** @description What the company owed a supplier at the cut-over to LeadKart, imported from its old books (lane OA round 1). */
 		OpeningPayableDto: {
@@ -64009,10 +64245,16 @@ export interface components {
 		CreditNoteDto: {
 			/** Format: uuid */
 			id: string;
-			/** Format: uuid */
-			order_id: string;
-			/** Format: uuid */
-			invoice_id: string;
+			/**
+			 * Format: uuid
+			 * @description absent for a note against an opening bill
+			 */
+			order_id?: string;
+			/**
+			 * Format: uuid
+			 * @description absent for a note against an opening bill
+			 */
+			invoice_id?: string;
 			/** @description gapless, e.g. CDN/26-27/00001 (the company prefix, the short financial year, at most 16 characters) */
 			number_display: string;
 			/** @enum {string} */
@@ -64062,6 +64304,8 @@ export interface components {
 			sgst_paise: number;
 			/** Format: int64 */
 			igst_paise: number;
+			/** @description units taken back; empty for a price correction */
+			returns: components['schemas']['CreditNoteReturnDto'][];
 		};
 		ListCreditNotesResponse: {
 			/** @description `true` when the `page_size` bound cut the list */

@@ -17,8 +17,13 @@ export const stockChangeState = defineStatusMap<StockChange['state']>({
 	withdrawn: { label: 'Withdrawn', variant: 'neutral' }
 });
 
-export const stockChangeKind = (c: Pick<StockChange, 'type'>): string =>
-	c.type === 'write_off' ? 'Stock write-off' : 'Stock adjustment';
+const KIND: Readonly<Record<StockChange['type'], string>> = {
+	write_off: 'Stock write-off',
+	adjustment: 'Stock adjustment',
+	rebatch: 'Batch correction'
+};
+
+export const stockChangeKind = (c: Pick<StockChange, 'type'>): string => KIND[c.type];
 
 export const stockChangeTitle = (c: StockChange): string =>
 	`${stockChangeKind(c)} · ${c.product.name} ${c.batch.number}`.trim();

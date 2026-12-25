@@ -27,6 +27,8 @@ import {
 	ReceivableDetailDto as GoReceivableDetail,
 	ReceivableDto as GoReceivable,
 	OpeningReceivableDto as GoOpeningReceivable,
+	MintCreditNoteResponse,
+	type MintOpeningCreditNoteRequest,
 	type SetDepositSlipChequesRequest,
 	type RecordChequeRequest,
 	RecordChequeSeriesResponse,
@@ -57,6 +59,27 @@ export type ReceivableDetail = z.output<typeof receivableDetailSchema>;
  * negative `open_paise` is an opening credit (an advance received).
  */
 export const openingReceivableSchema = GoOpeningReceivable;
+
+export const openingCreditNoteResponseSchema = MintCreditNoteResponse;
+
+/** A return against an opening bill: there is no invoice to read, so each line names the batch and its value. */
+export const openingReturnFormSchema = z.object({
+	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000),
+	lines: z
+		.array(
+			z.object({
+				product_id: z.string(),
+				batch_id: z.string(),
+				label: z.string(),
+				qty: z.number({ error: 'form.required' }).int().min(1, 'form.required'),
+				condition: z.enum(['saleable', 'expired', 'damaged']),
+				unit_value_rupees: z.number({ error: 'form.required' }).positive('form.required')
+			})
+		)
+		.min(1, 'form.required')
+});
+export type OpeningReturnForm = z.output<typeof openingReturnFormSchema>;
+export type OpeningReturnBody = z.input<typeof MintOpeningCreditNoteRequest>;
 export type OpeningReceivable = z.output<typeof openingReceivableSchema>;
 export const listReceivablesResponseSchema = GoListReceivablesResponse;
 export type ReceivableStatus = ReceivableDto['status'];

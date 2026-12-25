@@ -72,6 +72,7 @@
 			<DescriptionList
 				items={[
 					{ label: 'Batch', value: c.batch.number },
+					{ label: 'Move to batch', value: c.target_batch?.number },
 					{ label: 'Packs', value: stockChangePacks(c) },
 					{
 						label: 'Value at cost',

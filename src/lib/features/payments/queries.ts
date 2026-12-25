@@ -22,6 +22,7 @@ import type {
 	ListDepositSlipsParams,
 	ListReceivablesParams,
 	LogReminderBody,
+	OpeningReturnBody,
 	ReceivableDto,
 	RecordChequeBody,
 	RecordChequeSeriesBody,
@@ -289,6 +290,15 @@ export const fillOpeningBillNumberMutation = () =>
 		writes: (v, opening) => [[paymentsKeys.opening(v.id), opening]],
 		invalidate: () => [paymentsKeys.receivableLists(), queryRoots.completeness],
 		successToast: 'Bill number added',
+		inlineErrors: true
+	});
+
+/** A return moves stock and what the customer owes, on every screen that shows either. */
+export const mintOpeningCreditNoteMutation = () =>
+	createResourceMutation({
+		fn: (v: { id: string; req: OpeningReturnBody }) => api.mintOpeningCreditNote(v.id, v.req),
+		invalidate: () => [paymentsKeys.all, queryRoots.orders, queryRoots.inventory],
+		successToast: (_v, r) => (r ? `Credit note ${r.number_display} issued` : 'Credit note issued'),
 		inlineErrors: true
 	});
 

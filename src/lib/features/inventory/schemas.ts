@@ -303,13 +303,18 @@ const LOGGABLE_MOVEMENTS = [
 	'quarantine',
 	'release_quarantine',
 	'write_off',
-	'return_to_maker'
-] as const satisfies readonly MovementType[];
+	'return_to_maker',
+	// not a movement: a request to move units to the right batch (Go writes rebatch_out and rebatch_in)
+	'rebatch'
+] as const satisfies readonly (MovementType | 'rebatch')[];
 export type LoggableMovement = (typeof LOGGABLE_MOVEMENTS)[number];
 
 /** An adjustment says which way the count moves; the quantity stays positive (Go: `direction_required`). */
 const ADJUSTMENT_DIRECTIONS = ['up', 'down'] as const;
 const ADJUSTMENT = 'adjustment';
+
+const hasTargetWhenMoving = (v: { type: string; target_batch_id?: string }) =>
+	v.type !== 'rebatch' || Boolean(v.target_batch_id);
 
 const hasDirectionWhenAdjusting = (v: { type: string; direction?: string }) =>
 	v.type !== ADJUSTMENT || v.direction !== undefined;
@@ -318,6 +323,7 @@ export const logMovementFormSchema = z
 	.object({
 		type: z.enum(LOGGABLE_MOVEMENTS, 'form.required'),
 		direction: z.enum(ADJUSTMENT_DIRECTIONS).optional(),
+		target_batch_id: z.string().optional(),
 		quantity: z
 			.number('form.required')
 			.int('form.errors.wholeNumber')
@@ -326,7 +332,11 @@ export const logMovementFormSchema = z
 		reason: requiredText(500, 'form.errors.reasonRequired'),
 		source_reference: optionalText(200)
 	})
-	.refine(hasDirectionWhenAdjusting, { path: ['direction'], message: 'form.required' });
+	.refine(hasDirectionWhenAdjusting, { path: ['direction'], message: 'form.required' })
+	.refine(hasTargetWhenMoving, {
+		path: ['target_batch_id'],
+		message: 'form.required'
+	});
 export type LogMovementForm = z.output<typeof logMovementFormSchema>;
 export type LogMovementBody = z.input<typeof LogMovementRequest>;
 export type StockChangeBody = z.input<typeof RequestStockChangeRequest>;

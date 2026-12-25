@@ -54,7 +54,14 @@ const invoice = () =>
 	fakeInvoice({
 		id: U(30),
 		order_id: U(10),
-		items: [fakeOrderLine({ description: 'Amoxil 500', quantity: 10, unit_sale_paise: 12_500 })]
+		items: [
+			fakeOrderLine({
+				description: 'Amoxil 500',
+				quantity: 10,
+				unit_sale_paise: 12_500,
+				batches: []
+			})
+		]
 	});
 function render(inv: Q = ready(invoice()), notes: Q = ready([])) {
 	component = mount(CreditNoteSheet as never, {
