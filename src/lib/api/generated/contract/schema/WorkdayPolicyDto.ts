@@ -15,6 +15,7 @@ export const WorkdayPolicyDto = /*#__PURE__*/ z
 		full_day_min_minutes: /*#__PURE__*/ z.number().int(),
 		weekly_off_weekdays: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int()),
 		saturday_off_weeks: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int()),
+		leave_year_start_month: /*#__PURE__*/ z.number().int().gte(1).lte(12),
 		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

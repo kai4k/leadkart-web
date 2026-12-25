@@ -2678,6 +2678,57 @@ function defineRoutes() {
 			});
 		}
 
+		test('reports — grouped and compared', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['reports.sales.view', 'reports.sales.export']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/reports/sales-registers',
+					status: 200,
+					body: {
+						key: 'sales-register',
+						title: 'Sales register',
+						period: { from: '2026-11-01', to: '2026-11-30' },
+						compare_period: { from: '2026-10-01', to: '2026-10-31' },
+						generated_at: '2026-11-24T05:00:00Z',
+						group: 'customer',
+						columns: [
+							{ key: 'customer', label: 'Customer', kind: 'text', total: false, priority: 1 },
+							{
+								key: 'total',
+								label: 'Total',
+								kind: 'money',
+								total: true,
+								priority: 1,
+								compare: true
+							}
+						],
+						rows: [
+							{
+								key: RECORD(1),
+								ids: { customer_lead_id: RECORD(1) },
+								customer: 'Acme Pharma',
+								total: 150000,
+								compare: { total: 120000 },
+								delta_bps: { total: 2500 }
+							}
+						],
+						totals: { total: 150000 },
+						compare_totals: { total: 120000 },
+						row_count: 1,
+						has_more: false
+					}
+				}
+			]);
+			await page.goto('/reports/sales-register?group=customer&compare=previous_period');
+			await expect(page.getByRole('button', { name: 'Acme Pharma' })).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		// Activity targets: the tree with a member open (meters), and the grid of one month
 		const activityMock = () => ({
 			method: 'GET' as const,

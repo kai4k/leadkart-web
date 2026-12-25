@@ -20,6 +20,7 @@ export { Report } from './schema/Report';
 export { RowCapProblem } from './schema/RowCapProblem';
 export { FileCreated } from './schema/FileCreated';
 export { sort__17 } from './schema/sort__17';
+export { sort__18 } from './schema/sort__18';
 export { BulkRetryRequest } from './schema/BulkRetryRequest';
 export { BulkRetryAnswer } from './schema/BulkRetryAnswer';
 export { ImportCreditPreviewDto } from './schema/ImportCreditPreviewDto';

@@ -11,5 +11,7 @@ export const ReportColumn = /*#__PURE__*/ z.object({
 	label: /*#__PURE__*/ z.string(),
 	kind: /*#__PURE__*/ z.enum(['text', 'date', 'money', 'quantity', 'rate', 'flag']),
 	total: /*#__PURE__*/ z.boolean(),
-	priority: /*#__PURE__*/ z.number().int().gte(1).lte(3)
+	priority: /*#__PURE__*/ z.number().int().gte(1).lte(3),
+	sortable: /*#__PURE__*/ z.boolean().optional(),
+	compare: /*#__PURE__*/ z.boolean().optional()
 });

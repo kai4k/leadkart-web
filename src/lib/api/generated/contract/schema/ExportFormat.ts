@@ -6,4 +6,4 @@
  */
 import { z } from 'zod';
 
-export const ExportFormat = /*#__PURE__*/ z.enum(['csv', 'xlsx', 'json']);
+export const ExportFormat = /*#__PURE__*/ z.enum(['csv', 'xlsx', 'json', 'pdf']);

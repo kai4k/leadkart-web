@@ -12,6 +12,8 @@ vi.mock('$app/state', async () => {
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
+const goto = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('#lib/features/reports/queries.ts', () => ({ reportQuery: () => h.query }));
 vi.mock('#lib/features/reports/queries', () => ({ reportQuery: () => h.query }));
 vi.mock('#lib/layouts/shell-bottom-slot.svelte.ts', async (importOriginal) => ({
@@ -21,7 +23,7 @@ vi.mock('#lib/layouts/shell-bottom-slot.svelte.ts', async (importOriginal) => ({
 
 import ReportPage from '#lib/features/reports/components/ReportPage.svelte';
 import type { ReportEntry } from '#lib/features/reports/view-models.ts';
-import { salesReport } from '../features/reports/fixture';
+import { groupedReport, salesReport } from '../features/reports/fixture';
 
 const entry: ReportEntry = {
 	key: 'sales-register',
@@ -42,7 +44,7 @@ afterEach(async () => {
 	h.phone = false;
 });
 
-function render(state: { data?: unknown; error?: unknown }) {
+function render(state: { data?: unknown; error?: unknown }, shown: ReportEntry = entry) {
 	h.query = {
 		data: state.data,
 		error: state.error ?? null,
@@ -54,7 +56,7 @@ function render(state: { data?: unknown; error?: unknown }) {
 	component = mount(ReportPage, {
 		target: document.body,
 		props: {
-			entry,
+			entry: shown,
 			query: {},
 			caps: { effective_permissions: [] } as never,
 			inTenantContext: false
@@ -88,6 +90,17 @@ describe('ReportPage', () => {
 		const body = render({ data: salesReport(0) });
 		expect(body.textContent).toContain('Nothing in this period');
 		expect(body.textContent).toContain('Export');
+	});
+
+	it.each([false, true])('a grouped row opens its records (phone: %s)', (phone) => {
+		h.phone = phone;
+		const body = render({ data: groupedReport() });
+		expect(body.textContent).toContain('Compared with 1 Oct 2026 to 31 Oct 2026');
+		const open = [...body.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('Acme Pharma')
+		);
+		open!.click();
+		expect(goto).toHaveBeenLastCalledWith('/reports/sales-register');
 	});
 
 	it('draws a table on a wide screen and cards of priority-1 columns on a phone', () => {
