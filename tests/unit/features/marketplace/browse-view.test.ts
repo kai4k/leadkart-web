@@ -67,6 +67,8 @@ describe('the lead card', () => {
 			exclusive: false,
 			buyers: 3,
 			sale_limit: 6,
+			product_ranges: ['Cardiac'],
+			dosage_forms: ['Syrup'],
 			quote: { pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 25000 }
 		});
 		app = mount(LeadCard, { target: host(), props: { card: toLeadCard(lead), href: '/x' } });
@@ -77,6 +79,10 @@ describe('the lead card', () => {
 		expect(text).toContain('Free');
 		expect(text).toContain('₹250');
 		expect(text).toContain('3 of 6 bought');
+		// every fact the buyer filtered by, none dropped from the row
+		expect(document.querySelector('[data-testid="lead-facts"]')?.textContent).toContain(
+			'Cardiac · Syrup'
+		);
 	});
 });
 

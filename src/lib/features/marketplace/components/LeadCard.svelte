@@ -23,10 +23,12 @@
 
 <ListRow {href} {onclick} {current}>
 	{#snippet title()}{card.title}{/snippet}
-	{#snippet sub()}{cardSub(card)}{/snippet}
-	{#snippet meta()}{[card.slots.text, card.verifiedAgo, ...card.chips.slice(0, 2)].join(
-			' · '
-		)}{/snippet}
+	{#snippet sub()}
+		{cardSub(card)}
+		<!-- what the buyer can filter by is never cut off -->
+		<span class="block whitespace-normal" data-testid="lead-facts">{card.chips.join(' · ')}</span>
+	{/snippet}
+	{#snippet meta()}{[card.slots.text, card.verifiedAgo].join(' · ')}{/snippet}
 	{#snippet amount()}
 		<span class="font-medium" data-testid="lead-quote">
 			{card.quote.text}
