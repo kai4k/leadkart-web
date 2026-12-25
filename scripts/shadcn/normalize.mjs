@@ -48,7 +48,9 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export function iconExports() {
 	const src = readFileSync(join(ROOT, 'src/lib/icons/index.ts'), 'utf8');
 	const names = new Set();
-	for (const m of src.matchAll(/export\s*\{([^}]*)\}\s*from\s*['"]@lucide\/svelte['"]/g))
+	for (const m of src.matchAll(
+		/export\s*\{([^}]*)\}\s*from\s*['"]@lucide\/svelte(?:\/icons\/[\w-]+)?['"]/g
+	))
 		for (const part of m[1].split(',')) {
 			const item = part
 				.trim()
