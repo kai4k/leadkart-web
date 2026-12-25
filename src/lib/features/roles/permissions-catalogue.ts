@@ -516,6 +516,24 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Download the purchase reports as a file',
 		group: 'reports'
 	},
+	{ name: 'reports.stock.view', description: 'Read the stock reports', group: 'reports' },
+	{
+		name: 'reports.stock.export',
+		description: 'Download the stock reports as a file',
+		group: 'reports'
+	},
+	{ name: 'reports.dispatch.view', description: 'Read the dispatch reports', group: 'reports' },
+	{
+		name: 'reports.dispatch.export',
+		description: 'Download the dispatch reports as a file',
+		group: 'reports'
+	},
+	{ name: 'reports.crm.view', description: 'Read the lead and call reports', group: 'reports' },
+	{
+		name: 'reports.crm.export',
+		description: 'Download the lead and call reports as a file',
+		group: 'reports'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

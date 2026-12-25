@@ -183,6 +183,12 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 			}),
 		staff_email_change_request: (t) =>
 			resolve('/(app)/operator/email-change-requests/[[id=uuid]]', { id: recordId(t) }),
+		// the People screens these open are not built yet (PBI-31 web)
+		leave_request: () => null,
+		attendance_correction: () => null,
+		daily_report: () => null,
+		performance_review: () => null,
+		my_day: () => null,
 		permission_requests: () =>
 			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
 				box: 'queue',
@@ -255,7 +261,25 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 		'notifications.category.member_signed_in_elsewhere',
 		'account'
 	),
-	account_security: entry(ShieldCheck, 'notifications.category.account_security', 'account')
+	account_security: entry(ShieldCheck, 'notifications.category.account_security', 'account'),
+	leave_request: entry(Calendar, 'notifications.category.leave_request', 'work'),
+	leave_decided: entry(CircleCheck, 'notifications.category.leave_decided', 'work'),
+	attendance_correction: entry(Calendar, 'notifications.category.attendance_correction', 'work'),
+	attendance_correction_decided: entry(
+		CircleCheck,
+		'notifications.category.attendance_correction_decided',
+		'work'
+	),
+	daily_report_due: entry(FileText, 'notifications.category.daily_report_due', 'work'),
+	daily_report_returned: entry(FileText, 'notifications.category.daily_report_returned', 'work'),
+	performance_review_shared: entry(
+		UserCheck,
+		'notifications.category.performance_review_shared',
+		'work'
+	),
+	work_item_review: entry(ListTodo, 'notifications.category.work_item_review', 'work'),
+	work_item_returned: entry(ListTodo, 'notifications.category.work_item_returned', 'work'),
+	work_item_due_soon: entry(Clock, 'notifications.category.work_item_due_soon', 'work')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */

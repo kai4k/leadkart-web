@@ -21,6 +21,7 @@ import {
 const STATE_LABEL: Readonly<Record<WorkItem['state'], string>> = {
 	pending: 'Pending',
 	in_progress: 'In progress',
+	in_review: 'In review',
 	overdue: 'Overdue',
 	completed: 'Done',
 	cancelled: 'Cancelled'
@@ -87,6 +88,7 @@ export const PRIORITY_LABEL: Readonly<Record<TaskPriority, string>> = {
 const STATE_VARIANT = {
 	pending: 'neutral',
 	in_progress: 'info',
+	in_review: 'warning',
 	overdue: 'danger',
 	completed: 'success',
 	cancelled: 'neutral'
@@ -104,6 +106,7 @@ export const taskOptions = <K extends string>(labels: Readonly<Record<K, string>
 export const STATE_OPTIONS = taskOptions({
 	pending: STATE_LABEL.pending,
 	in_progress: STATE_LABEL.in_progress,
+	in_review: STATE_LABEL.in_review,
 	completed: STATE_LABEL.completed,
 	overdue: STATE_LABEL.overdue,
 	cancelled: STATE_LABEL.cancelled

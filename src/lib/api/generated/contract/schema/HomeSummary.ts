@@ -138,6 +138,17 @@ export const HomeSummary = /*#__PURE__*/ z
 							.optional()
 					})
 					.passthrough(),
+				workday: /*#__PURE__*/ z
+					.object({
+						state: /*#__PURE__*/ z.string(),
+						started_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+						ended_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+						worked_minutes: /*#__PURE__*/ z.number().int(),
+						late: /*#__PURE__*/ z.boolean(),
+						report_state: /*#__PURE__*/ z.string().optional(),
+						report_mode: /*#__PURE__*/ z.enum(['off', 'optional', 'required'])
+					})
+					.passthrough(),
 				today: /*#__PURE__*/ z
 					.object({ items: /*#__PURE__*/ z.array(HomeRow), count: /*#__PURE__*/ z.number().int() })
 					.passthrough(),

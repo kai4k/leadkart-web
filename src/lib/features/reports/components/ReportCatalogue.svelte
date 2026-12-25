@@ -13,7 +13,14 @@
 			title: 'reports.groups.sales',
 			cards: [
 				{ route: 'reportsSalesRegister', about: 'reports.about.reportsSalesRegister' },
-				{ route: 'reportsDayBook', about: 'reports.about.reportsDayBook' }
+				{ route: 'reportsDayBook', about: 'reports.about.reportsDayBook' },
+				{ route: 'reportsSalesLines', about: 'reports.about.reportsSalesLines' },
+				{ route: 'reportsSalesBatches', about: 'reports.about.reportsSalesBatches' },
+				{ route: 'reportsScheduledDrugSales', about: 'reports.about.reportsScheduledDrugSales' },
+				{ route: 'reportsCollections', about: 'reports.about.reportsCollections' },
+				{ route: 'reportsReceivableAgeings', about: 'reports.about.reportsReceivableAgeings' },
+				{ route: 'reportsDiscountsWriteOffs', about: 'reports.about.reportsDiscountsWriteOffs' },
+				{ route: 'reportsChequeBounces', about: 'reports.about.reportsChequeBounces' }
 			]
 		},
 		{
@@ -28,7 +35,31 @@
 			cards: [
 				{ route: 'reportsPurchaseRegister', about: 'reports.about.reportsPurchaseRegister' },
 				{ route: 'reportsPurchaseLines', about: 'reports.about.reportsPurchaseLines' },
-				{ route: 'reportsItcSummary', about: 'reports.about.reportsItcSummary' }
+				{ route: 'reportsItcSummary', about: 'reports.about.reportsItcSummary' },
+				{ route: 'reportsMsmeOutstandings', about: 'reports.about.reportsMsmeOutstandings' }
+			]
+		},
+		{
+			title: 'reports.groups.stock',
+			cards: [
+				{ route: 'reportsStockSummaries', about: 'reports.about.reportsStockSummaries' },
+				{ route: 'reportsStockPositions', about: 'reports.about.reportsStockPositions' },
+				{ route: 'reportsNearExpiries', about: 'reports.about.reportsNearExpiries' }
+			]
+		},
+		{
+			title: 'reports.groups.dispatch',
+			cards: [
+				{ route: 'reportsDispatchRegisters', about: 'reports.about.reportsDispatchRegisters' }
+			]
+		},
+		{
+			title: 'reports.groups.crm',
+			cards: [
+				{ route: 'reportsFunnels', about: 'reports.about.reportsFunnels' },
+				{ route: 'reportsLostReasons', about: 'reports.about.reportsLostReasons' },
+				{ route: 'reportsLeadAgeings', about: 'reports.about.reportsLeadAgeings' },
+				{ route: 'reportsHourlyCalls', about: 'reports.about.reportsHourlyCalls' }
 			]
 		},
 		{

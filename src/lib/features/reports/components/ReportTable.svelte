@@ -50,8 +50,8 @@
 	);
 	// every row has a record behind it, or none of them is a link
 	const href = $derived(
-		view.rows.every((row) => row.ref)
-			? (row: ReportRowView) => (row.ref ? rowHref(row.ref) : '')
+		view.rows.every((row) => row.ref && rowHref(row.ref))
+			? (row: ReportRowView) => (row.ref && rowHref(row.ref)) || ''
 			: undefined
 	);
 	const hidden = { 1: '', 2: 'hidden md:table-cell', 3: 'hidden lg:table-cell' };

@@ -94,7 +94,10 @@ describe('ReportPage', () => {
 
 	it.each([false, true])('a grouped row opens its records (phone: %s)', (phone) => {
 		h.phone = phone;
-		const body = render({ data: groupedReport() });
+		const body = render(
+			{ data: groupedReport() },
+			{ ...entry, pickers: [{ key: 'customer_id', label: 'Customer' }] }
+		);
 		expect(body.textContent).toContain('Compared with 1 Oct 2026 to 31 Oct 2026');
 		const open = [...body.querySelectorAll('button')].find((b) =>
 			b.textContent?.includes('Acme Pharma')

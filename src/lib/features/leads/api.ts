@@ -21,6 +21,7 @@ import {
 	createReminderResponseSchema,
 	crmLeadDtoSchema,
 	listCallLogsResponseSchema,
+	listCompanyCallsResponseSchema,
 	listLeadAssignmentsResponseSchema,
 	listLeadHistoryResponseSchema,
 	listLeadNotesResponseSchema,
@@ -36,6 +37,8 @@ import {
 	type BulkStageRequest,
 	type BulkTemperatureRequest,
 	type CallLogDto,
+	type CompanyCall,
+	type ListCompanyCallsParams,
 	type ChangeStageRequest,
 	type CreateLeadRequest,
 	type CreateReminderRequest,
@@ -372,3 +375,18 @@ export const exportLeads = (params: ListLeadsParams, format: ExportFormat) =>
 
 export const exportReminders = (filters: object, format: ExportFormat) =>
 	requestExport('/v1/crm/reminders/export', { ...filters, format });
+
+/** One keyset page of the calls logged on the days asked, by members in the caller's lead scope. */
+export async function listCompanyCalls(
+	params: ListCompanyCallsParams & CursorParams,
+	signal?: AbortSignal
+): Promise<Page<CompanyCall>> {
+	const { cursor, page_size, ...filters } = params;
+	return toPage(
+		await api.get('/v1/crm/calls', listCompanyCallsResponseSchema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
+	);
+}

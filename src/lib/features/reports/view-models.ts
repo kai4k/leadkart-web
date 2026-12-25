@@ -21,7 +21,23 @@ export type ReportPath =
 	| '/v1/orders/reports/gstr-3b-returns'
 	| '/v1/purchase/reports/purchase-registers'
 	| '/v1/purchase/reports/purchase-lines'
-	| '/v1/purchase/reports/itc-summaries';
+	| '/v1/purchase/reports/itc-summaries'
+	| '/v1/orders/reports/sales-lines'
+	| '/v1/orders/reports/sales-batches'
+	| '/v1/orders/reports/scheduled-drug-sales'
+	| '/v1/orders/reports/collections'
+	| '/v1/orders/reports/receivable-ageings'
+	| '/v1/orders/reports/discounts-write-offs'
+	| '/v1/orders/reports/cheque-bounces'
+	| '/v1/purchase/reports/msme-outstandings'
+	| '/v1/inventory/reports/stock-summaries'
+	| '/v1/inventory/reports/stock-positions'
+	| '/v1/inventory/reports/near-expiries'
+	| '/v1/dispatch/reports/dispatch-registers'
+	| '/v1/crm/reports/funnels'
+	| '/v1/crm/reports/lost-reasons'
+	| '/v1/crm/reports/lead-ageings'
+	| '/v1/crm/reports/hourly-calls';
 
 export type ReportKey =
 	| 'sales-register'
@@ -30,12 +46,28 @@ export type ReportKey =
 	| 'gstr-3b'
 	| 'purchase-register'
 	| 'purchase-lines'
-	| 'itc-summary';
+	| 'itc-summary'
+	| 'sales-lines'
+	| 'sales-batches'
+	| 'scheduled-drug-sales'
+	| 'collections'
+	| 'receivable-ageings'
+	| 'discounts-write-offs'
+	| 'cheque-bounces'
+	| 'msme-outstandings'
+	| 'stock-summaries'
+	| 'stock-positions'
+	| 'near-expiries'
+	| 'dispatch-registers'
+	| 'funnels'
+	| 'lost-reasons'
+	| 'lead-ageings'
+	| 'hourly-calls';
 
 export interface ReportEntry {
 	key: ReportKey;
 	route: NavRouteKey;
-	group: 'sales' | 'gst' | 'purchase';
+	group: 'sales' | 'gst' | 'purchase' | 'stock' | 'dispatch' | 'crm';
 	path: ReportPath;
 	exportAccess: AccessRule;
 	presets: readonly PeriodPresetKey[];
@@ -69,7 +101,22 @@ export const REPORT_URL_FILTERS: UrlFiltersSchema<Record<string, string | undefi
 	rate_bps: { type: 'string', label: 'GST rate' },
 	item_kind: { type: 'string', label: 'Item' },
 	group: { type: 'string', label: 'Group by' },
-	compare: { type: 'string', label: 'Compare with' }
+	compare: { type: 'string', label: 'Compare with' },
+	category: { type: 'string', label: 'MSME category' },
+	overdue_only: { type: 'string', label: 'Overdue only' },
+	manufacturer: { type: 'string', label: 'Manufacturer' },
+	with_movement: { type: 'string', label: 'Only batches that moved' },
+	expiry_from: { type: 'string', label: 'Expiry from' },
+	expiry_to: { type: 'string', label: 'Expiry to' },
+	carrier: { type: 'string', label: 'Carrier' },
+	status: { type: 'string', label: 'Status' },
+	late_only: { type: 'string', label: 'Late only' },
+	source: { type: 'string', label: 'Source' },
+	state: { type: 'string', label: 'State' },
+	basis: { type: 'string', label: 'Age counted from' },
+	stage: { type: 'string', label: 'Stage' },
+	temperature: { type: 'string', label: 'Temperature' },
+	outcome: { type: 'string', label: 'Outcome' }
 };
 
 /** What this report's bar accepts from the URL. */
@@ -117,7 +164,15 @@ const DRILLS: Record<string, { key: string; id?: string }> = {
 	supplier: { key: 'supplier_id', id: 'supplier_id' },
 	place_of_supply: { key: 'place_of_supply' },
 	document: { key: 'kind' },
-	rate: { key: 'rate_bps' }
+	rate: { key: 'rate_bps' },
+	product: { key: 'product_id', id: 'product_id' },
+	rep: { key: 'rep', id: 'rep_membership_id' },
+	category: { key: 'category' },
+	manufacturer: { key: 'manufacturer' },
+	carrier: { key: 'carrier' },
+	status: { key: 'status' },
+	source: { key: 'source' },
+	stage: { key: 'stage' }
 };
 
 /** What a grouped row opens: the same report ungrouped, narrowed to it. None where no filter takes the group. */
@@ -128,7 +183,8 @@ export function drillOf(
 	params: URLSearchParams
 ) {
 	const drill = DRILLS[group];
-	if (!drill) return undefined;
+	// an id the report takes no filter for would be dropped, opening the whole report
+	if (!drill || (drill.id && !entry.pickers?.some((p) => p.key === drill.key))) return undefined;
 	const ids = row.values.ids as Record<string, string> | undefined;
 	const value = drill.id ? ids?.[drill.id] : String(row.values.key ?? '');
 	if (!value || (!drill.id && !reportAccept(entry)[drill.key]?.(value))) return undefined;
