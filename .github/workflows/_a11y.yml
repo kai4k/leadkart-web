@@ -14,7 +14,7 @@ name: _a11y
 #
 # Sharded like _e2e.yml (every worker has its own mock + BFF, so the scans share no state). Every route is scanned
 # in the light scheme; the other six schemes scan a sample (contrast for every theme combination is checked by
-# scripts/arch/check-token-contrast). The suite grows with every route: if a shard nears 7 min, raise `total`.
+# scripts/arch/check-token-contrast). The suite grows with every route: if a shard nears 11 min, raise `total`.
 
 on:
   workflow_call:

@@ -5,9 +5,9 @@ name: _e2e-cross-browser
 # Same Playwright image, same build artifact, same sharding pattern as _e2e.yml; cross-browser is
 # the JOURNEY lane alone (tests/e2e/lanes.ts): the render and bff lanes run chromium once, in _e2e.yml.
 #
-# Sizing: WebKit paints in software on Linux, runs ~2.7x Chromium and takes one worker a shard
-# (playwright.config.ts says why); Firefox runs two. The journey lane is about 440 tests (2026-12-24): 10 WebKit
-# shards and 4 Firefox shards, at most the free tier's 20 concurrent jobs together.
+# Sizing: the journey lane is about 485 tests (2026-12-26), 2 workers a shard: 3 Firefox shards and 5 WebKit
+# shards. A push to main then starts 20 jobs at once after the build (4 unit, 4 e2e, a11y, these 8, visual,
+# docker, lighthouse), which is the free tier's concurrency limit: one more job and the two browsers queue.
 # Each browser lists its own shards below, every shard of its total (a missing one would silently drop tests). If a
 # WebKit shard nears 10 min, add shards to WebKit's list and raise its total; Firefox's likewise past 12 min.
 
