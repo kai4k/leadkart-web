@@ -17,12 +17,13 @@ interface Step {
 	env?: Record<string, string>;
 }
 interface Job {
-	needs?: string;
+	if?: string;
 	permissions?: Record<string, string>;
 	steps?: Step[];
 	env?: Record<string, string>;
 }
 interface Workflow {
+	name?: string;
 	on: Record<string, unknown>;
 	permissions?: Record<string, string>;
 	env?: Record<string, string>;
@@ -52,25 +53,37 @@ describe('release.yml', () => {
 		}
 	});
 
-	it('runs on a release tag and on main', () => {
-		const on = workflow(RELEASE).on as { push: { tags: string[]; branches: string[] } };
-		expect(on.push.tags).toEqual(['v*.*.*']);
-		expect(on.push.branches).toEqual(['main']);
+	it('runs on a release tag, and on main only when CI has finished there', () => {
+		const on = workflow(RELEASE).on as {
+			push: Record<string, unknown>;
+			workflow_run: Record<string, unknown>;
+		};
+		expect(on.push).toEqual({ tags: ['v*.*.*'] });
+		expect(on.workflow_run).toEqual({
+			workflows: [workflow('.github/workflows/ci.yml').name],
+			types: ['completed'],
+			branches: ['main']
+		});
 	});
 
-	it('publishes nothing before a push or dispatch CI run of the same commit is green', () => {
+	it('publishes nothing unless a push or dispatch CI run of that commit is green', () => {
+		const image = workflow(RELEASE).jobs.image;
+		expect(image?.if?.trim()).toBe(
+			"github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')"
+		);
+		// a tag does not come from workflow_run, so it looks its run up before anything is built
+		const check = image?.steps?.find((s) => s.run?.includes('gh run list'));
+		expect(check?.if).toBe("github.event_name == 'push'");
+		expect(check?.run).toContain('--workflow ci.yml --commit "$RELEASE_SHA"');
+		expect(check?.run).toContain('.event != "pull_request" and .conclusion == "success"');
+		expect(check?.run).toContain('exit 1');
+	});
+
+	it('builds the commit CI passed, not main as it is by then', () => {
 		const w = workflow(RELEASE);
-		expect(w.jobs.image?.needs).toBe('ci');
-		const wait = w.jobs.ci?.steps?.[0]?.run;
-		expect(wait).toContain('--workflow ci.yml --commit "$GITHUB_SHA"');
-		expect(wait).toContain('select(.event != "pull_request")');
-		expect(wait).toContain('exit 1');
-	});
-
-	it('skips on main exactly the pushes CI skips', () => {
-		type Push = { on: { push: { 'paths-ignore': string[] } } };
-		const ignored = (path: string) => (workflow(path) as unknown as Push).on.push['paths-ignore'];
-		expect(ignored(RELEASE)).toEqual(ignored('.github/workflows/ci.yml'));
+		expect(w.env?.RELEASE_SHA).toBe('${{ github.event.workflow_run.head_sha || github.sha }}');
+		expect(w.jobs.image?.steps?.[0]?.with?.ref).toBe('${{ env.RELEASE_SHA }}');
+		expect(read(RELEASE)).not.toContain('GITHUB_SHA');
 	});
 
 	it('publishes leadkart-web with sha tags and never latest', () => {
@@ -85,7 +98,7 @@ describe('release.yml', () => {
 		expect(tags).toEqual([
 			'type=semver,pattern={{version}}',
 			'type=semver,pattern={{major}}.{{minor}}',
-			'type=sha,prefix=sha-,format=short',
+			'type=raw,value=sha-${{ steps.sha.outputs.short }}',
 			"type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}"
 		]);
 		// metadata-action adds `latest` to a semver release unless told not to
@@ -107,7 +120,7 @@ describe('release.yml', () => {
 	it('a version tag ships only a commit already on main (review M2)', () => {
 		const all = steps(workflow(RELEASE));
 		const check = all.findIndex((s) =>
-			s.run?.includes('git merge-base --is-ancestor "${GITHUB_SHA}" origin/main')
+			s.run?.includes('git merge-base --is-ancestor "${RELEASE_SHA}" origin/main')
 		);
 		expect(check).toBeGreaterThan(-1);
 		expect(workflow(RELEASE).jobs.image?.steps?.[0]?.with?.['fetch-depth']).toBe(0);
@@ -172,9 +185,9 @@ describe('release.yml', () => {
 	it('grants nothing by default and each job only what it needs', () => {
 		const w = workflow(RELEASE);
 		expect(w.permissions).toEqual({});
-		expect(Object.keys(w.jobs)).toEqual(['ci', 'image']);
-		expect(w.jobs.ci?.permissions).toEqual({ actions: 'read' });
+		expect(Object.keys(w.jobs)).toEqual(['image']);
 		expect(w.jobs.image?.permissions).toEqual({
+			actions: 'read',
 			contents: 'read',
 			packages: 'write',
 			'id-token': 'write',
