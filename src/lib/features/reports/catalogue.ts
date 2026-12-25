@@ -15,6 +15,56 @@ const select = (key: string, label: string, options: [string, string][]): Filter
 	options: options.map(([value, text]) => ({ value, label: text }))
 });
 
+/** Report contract v1: group, compare, and the saved-view list key with Go's column keys. */
+const framework = (
+	listKey: string,
+	groups: [string, string][],
+	columns: string,
+	totals: string
+) => ({
+	framework: { listKey, columns: columns.split(' '), totals: totals.split(' ') },
+	grouping: [
+		select('group', 'Group by', groups),
+		select('compare', 'Compare with', [
+			['previous_period', 'Previous period'],
+			['previous_year', 'Previous year']
+		])
+	]
+});
+
+const salesRegister = framework(
+	'reports.sales-register',
+	[
+		['customer', 'Customer'],
+		['seller', 'Seller'],
+		['place_of_supply', 'Place of supply'],
+		['document', 'Document']
+	],
+	'date document number customer gstin place_of_supply seller taxable cgst sgst igst round_off total',
+	'taxable cgst sgst igst round_off total'
+);
+
+const purchaseRegister = framework(
+	'reports.purchase-register',
+	[
+		['supplier', 'Supplier'],
+		['document', 'Document'],
+		['rate', 'GST rate']
+	],
+	'date document number supplier gstin supplier_state invoice_number rate taxable cgst sgst igst tax itc_eligible itc held tcs',
+	'taxable cgst sgst igst tax itc tcs'
+);
+
+const purchaseLines = framework(
+	'reports.purchase-lines',
+	[
+		['item', 'Item'],
+		['hsn', 'HSN']
+	],
+	'date supplier drug_licence invoice_number item hsn batch mfg expiry qty free_qty rate taxable tax',
+	'qty free_qty taxable tax'
+);
+
 const sales = {
 	group: 'sales',
 	path: '/v1/orders/reports/sales-registers',
@@ -65,6 +115,8 @@ const gst = {
 export const REPORTS: Record<ReportKey, ReportEntry> = {
 	'sales-register': {
 		...sales,
+		framework: salesRegister.framework,
+		filters: [...sales.filters, ...salesRegister.grouping],
 		key: 'sales-register',
 		route: 'reportsSalesRegister',
 		defaultPreset: 'this-month'
@@ -97,8 +149,10 @@ export const REPORTS: Record<ReportKey, ReportEntry> = {
 				['eligible', 'Eligible'],
 				['ineligible', 'Ineligible']
 			]),
-			{ key: 'rate_bps', label: 'GST rate', type: 'select', options: [...GST_SLAB_OPTIONS] }
-		]
+			{ key: 'rate_bps', label: 'GST rate', type: 'select', options: [...GST_SLAB_OPTIONS] },
+			...purchaseRegister.grouping
+		],
+		framework: purchaseRegister.framework
 	},
 	'purchase-lines': {
 		...purchase,
@@ -109,8 +163,10 @@ export const REPORTS: Record<ReportKey, ReportEntry> = {
 			select('item_kind', 'Item', [
 				['product', 'Product'],
 				['material', 'Material']
-			])
-		]
+			]),
+			...purchaseLines.grouping
+		],
+		framework: purchaseLines.framework
 	},
 	'itc-summary': {
 		...gst,

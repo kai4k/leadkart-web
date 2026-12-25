@@ -6,7 +6,10 @@
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { toast } from 'svelte-sonner';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import type { ResolvedPathname } from '$app/types';
 	import { ApiError, describeError } from '#lib/api/errors.ts';
 	import ExportAction from '#lib/components/data/ExportAction.svelte';
 	import FilterBar, {
@@ -19,18 +22,23 @@
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { canSee, NAV_ROUTES, type Caps } from '#lib/config/nav.ts';
 	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
+	import { createListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import type { PageFilters } from '#lib/hooks/use-page-filters.svelte.ts';
 	import { createUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import type { ViewSource } from '#lib/features/saved-views/source.ts';
+	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { requestReportExport, type QueryParams } from '../api';
 	import { reportQuery } from '../queries';
 	import {
+		drillOf,
 		periodField,
 		REPORT_URL_FILTERS,
 		reportAccept,
 		toReportView,
-		type ReportEntry
+		type ReportEntry,
+		type ReportRowView
 	} from '../view-models';
 	import ReportCards from './ReportCards.svelte';
 	import ReportPrint from './ReportPrint.svelte';
@@ -70,6 +78,32 @@
 	// the page is keyed by its entry, so the URL schema is fixed for its life
 	const accept = untrack(() => reportAccept(entry));
 	const urlFilters = createUrlFilters(REPORT_URL_FILTERS, { accept });
+	const framework = untrack(() => entry.framework);
+	// ':asc' is Go's own order: the default, never written to the URL
+	const sort = createListSort({
+		options: ['', ...(framework?.columns ?? [])].flatMap((key) =>
+			(key ? (['asc', 'desc'] as const) : (['asc'] as const)).map((dir) => ({
+				value: `${key}:${dir}` as const,
+				label: key
+			}))
+		)
+	});
+	// the saved-views menu reads a list; a report has no search box and no layout
+	const viewSource = untrack(() =>
+		framework
+			? ({
+					config: {
+						key: framework.listKey,
+						fields: [periodField(entry), ...entry.filters],
+						saved: { url: ['from', 'to', ...entry.filters.map((f) => f.key)] }
+					},
+					filters: urlFilters,
+					page: pageFilters,
+					search: { value: '' },
+					sort
+				} as unknown as ViewSource['list'])
+			: undefined
+	);
 	const phone = usePhoneShell();
 	let filtersOpen = $state(false);
 	// one sheet whose table scrolls inside (screen fit); open filters, or GSTR-3B's second table, take the natural height
@@ -91,7 +125,8 @@
 					]
 				: []
 		),
-		...entry.filters
+		// compare needs a group (Go's compare_not_supported)
+		...entry.filters.filter((f) => f.key !== 'compare' || query.group)
 	]);
 
 	const report = reportQuery(() => ({ path: entry.path, query }));
@@ -114,6 +149,31 @@
 		}
 	});
 
+	function drill(row: ReportRowView) {
+		const group = report.data?.group;
+		const opened = group
+			? drillOf(entry, group, row, new URLSearchParams(page.url.search))
+			: undefined;
+		if (!opened) return undefined;
+		return async () => {
+			const { picked, search } = opened;
+			const next = search.size > 0 ? `?${search}` : '';
+			await goto(`${page.url.pathname}${next}` as ResolvedPathname);
+			// after the navigation, so Back does not bring the pick to the grouped report
+			if (picked && pageFilters) {
+				pageFilters.name(picked.value, String(row.values[group as string]));
+				pageFilters.set(picked.key, picked.value);
+			}
+		};
+	}
+
+	const pdfFile = {
+		key: 'pdf',
+		label: 'PDF',
+		format: 'pdf' as const,
+		request: () => requestReportExport(entry.path, 'pdf', query)
+	};
+
 	// the filters in words, for paper
 	const filterWords = $derived(
 		[
@@ -134,11 +194,18 @@
 		{#if report.data}
 			{@const view = toReportView(report.data)}
 			<span class="body-sm text-muted-foreground">
-				{view.periodLabel} · {$_('reports.generated', { values: { at: view.generatedLabel } })}
+				{view.periodLabel} ·
+				{#if view.compareLabel}
+					{$_('reports.comparedWith', { values: { period: view.compareLabel } })} ·
+				{/if}
+				{$_('reports.generated', { values: { at: view.generatedLabel } })}
 			</span>
 		{/if}
 	{/snippet}
 	{#snippet actions()}
+		{#if viewSource}
+			<SavedViewsMenu list={viewSource} />
+		{/if}
 		{#if part}
 			<!-- the first report's buttons cover the page -->
 		{:else if extraActions}
@@ -148,7 +215,10 @@
 				access={entry.exportAccess}
 				{caps}
 				{inTenantContext}
-				files={sheetFiles((format) => requestReportExport(entry.path, format, query))}
+				files={[
+					...sheetFiles((format) => requestReportExport(entry.path, format, query)),
+					...(framework ? [pdfFile] : [])
+				]}
 			/>
 		{/if}
 		{#if !part}
@@ -186,10 +256,17 @@
 					{@const view = toReportView(data)}
 					<ReportTotals {view} />
 					{#if phone.current}
-						<ReportCards {view} />
+						<ReportCards {view} drill={view.group ? drill : undefined} />
 					{:else}
 						<div data-fit-fill={fit || undefined}>
-							<ReportTable {view} sortable={entry.sortable ?? true} />
+							<ReportTable
+								{view}
+								sortable={entry.sortable ?? true}
+								drill={view.group ? drill : undefined}
+								onSort={framework
+									? (next) => sort.set(next ? `${next.id}:${next.desc ? 'desc' : 'asc'}` : ':asc')
+									: undefined}
+							/>
 						</div>
 					{/if}
 					<ReportPrint {view} filters={filterWords} />

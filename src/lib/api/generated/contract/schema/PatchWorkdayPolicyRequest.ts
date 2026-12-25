@@ -14,6 +14,7 @@ export const PatchWorkdayPolicyRequest = /*#__PURE__*/ z
 		half_day_min_minutes: /*#__PURE__*/ z.number().int().optional(),
 		full_day_min_minutes: /*#__PURE__*/ z.number().int().optional(),
 		weekly_off_weekdays: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int()).optional(),
-		saturday_off_weeks: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int()).optional()
+		saturday_off_weeks: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int()).optional(),
+		leave_year_start_month: /*#__PURE__*/ z.number().int().gte(1).lte(12).optional()
 	})
 	.passthrough();

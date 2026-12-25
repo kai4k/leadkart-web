@@ -9,6 +9,11 @@
 
 <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
 	{#each totals as total (total.key)}
-		<StatCard label={total.label} value={total.text} timeframe={view.periodLabel} />
+		<StatCard
+			label={total.label}
+			value={total.text}
+			timeframe={view.periodLabel}
+			comparison={total.was}
+		/>
 	{/each}
 </div>

@@ -1616,6 +1616,19 @@
 			"patch:/people/holidays/{}": "Renamed a holiday",
 			"post:/people/holidays/{}/deactivate": "Removed a holiday",
 			"post:/people/holidays/{}/reactivate": "Restored a holiday",
+			"post:/people/attendance-corrections": "Asked for an attendance correction",
+			"post:/people/attendance-corrections/{}/approve": "Approved an attendance correction",
+			"post:/people/attendance-corrections/{}/reject": "Rejected an attendance correction",
+			"post:/people/attendance-corrections/{}/cancel": "Withdrew an attendance correction",
+			"post:/people/leave-types": "Added a leave type",
+			"patch:/people/leave-types/{}": "Changed a leave type",
+			"post:/people/leave-types/{}/deactivate": "Removed a leave type",
+			"post:/people/leave-types/{}/reactivate": "Restored a leave type",
+			"post:/people/leave-requests": "Applied for leave",
+			"post:/people/leave-requests/{}/approve": "Approved a leave request",
+			"post:/people/leave-requests/{}/reject": "Rejected a leave request",
+			"post:/people/leave-requests/{}/cancel": "Cancelled a leave request",
+			"post:/people/leave-adjustments": "Adjusted a leave balance",
 			"post:/crm/leads": "Added a lead",
 			"patch:/crm/leads/{}": "Updated a lead",
 			"post:/crm/leads/{}/assign": "Assigned a lead",
@@ -2122,6 +2135,7 @@
 		}
 	},
 	"reports": {
+		"comparedWith": "Compared with {period}",
 		"companySettings": "Open company settings",
 		"returns": {
 			"kind": "Return type",

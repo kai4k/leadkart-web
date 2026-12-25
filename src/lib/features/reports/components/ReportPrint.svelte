@@ -11,6 +11,9 @@
 <div data-print-document {@attach portal}>
 	<h2 class="heading-md">{view.title}</h2>
 	<p>{view.periodLabel}</p>
+	{#if view.compareLabel}<p>
+			{$_('reports.comparedWith', { values: { period: view.compareLabel } })}
+		</p>{/if}
 	{#if filters}<p>{$_('reports.filters', { values: { filters } })}</p>{/if}
 	<p>{$_('reports.generated', { values: { at: view.generatedLabel } })}</p>
 	<Table.Root>

@@ -46,6 +46,8 @@ export interface ReportEntry {
 	pickers?: { key: string; label: string }[];
 	/** false where Go's order is the answer (GSTR-3B boxes, ITC months) */
 	sortable?: boolean;
+	/** report contract v1: Go sorts, groups and compares; views are saved under `listKey` */
+	framework?: { listKey: string; columns: string[]; totals: string[] };
 }
 
 export const periodField = (entry: ReportEntry): FilterBarField => ({
@@ -65,7 +67,9 @@ export const REPORT_URL_FILTERS: UrlFiltersSchema<Record<string, string | undefi
 	registered: { type: 'string', label: 'Customer GSTIN' },
 	itc: { type: 'string', label: 'Input tax credit' },
 	rate_bps: { type: 'string', label: 'GST rate' },
-	item_kind: { type: 'string', label: 'Item' }
+	item_kind: { type: 'string', label: 'Item' },
+	group: { type: 'string', label: 'Group by' },
+	compare: { type: 'string', label: 'Compare with' }
 };
 
 /** What this report's bar accepts from the URL. */
@@ -92,7 +96,47 @@ export function reportParams(
 	const own = Object.fromEntries(entry.filters.map((f) => [f.key, url[f.key]]));
 	for (const [key, value] of Object.entries({ ...own, ...picked, from, to }))
 		if (value) out[key] = value;
+	if (!out.group) delete out.compare;
+	// a sort the grouping has no column for is not sent: Go refuses it
+	const sort = params.get('sort') ?? '';
+	const [column = '', dir] = sort.split(':');
+	const sortable = out.group
+		? [out.group, ...(entry.framework?.totals ?? [])]
+		: (entry.framework?.columns ?? []);
+	if ((dir === 'asc' || dir === 'desc') && sortable.includes(column)) out.sort = sort;
 	return out;
+}
+
+/** Query keys that shape a report rather than narrow it: a drill down drops them. */
+const SHAPE_KEYS = ['group', 'compare', 'sort'];
+
+/** The filter each grouping drills into; `ids` names the groups picked in page state, never the URL. */
+const DRILLS: Record<string, { key: string; id?: string }> = {
+	customer: { key: 'customer_id', id: 'customer_lead_id' },
+	seller: { key: 'seller_id', id: 'membership_id' },
+	supplier: { key: 'supplier_id', id: 'supplier_id' },
+	place_of_supply: { key: 'place_of_supply' },
+	document: { key: 'kind' },
+	rate: { key: 'rate_bps' }
+};
+
+/** What a grouped row opens: the same report ungrouped, narrowed to it. None where no filter takes the group. */
+export function drillOf(
+	entry: ReportEntry,
+	group: string,
+	row: Pick<ReportRowView, 'values'>,
+	params: URLSearchParams
+) {
+	const drill = DRILLS[group];
+	if (!drill) return undefined;
+	const ids = row.values.ids as Record<string, string> | undefined;
+	const value = drill.id ? ids?.[drill.id] : String(row.values.key ?? '');
+	if (!value || (!drill.id && !reportAccept(entry)[drill.key]?.(value))) return undefined;
+	const search = new URLSearchParams(params);
+	for (const key of SHAPE_KEYS) search.delete(key);
+	if (drill.id) return { search, picked: { key: drill.key, value } };
+	search.set(drill.key, value);
+	return { search, picked: undefined };
 }
 
 function cellText(column: Pick<ReportColumnDto, 'kind'>, value: unknown): string {
@@ -114,11 +158,30 @@ export interface ReportRowView {
 	text: Record<string, string>;
 }
 
+const periodWords = ({ from, to }: { from: string; to: string }) =>
+	from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`;
+
+/** "was ₹80, +25%"; Go sends no percentage when the earlier value is 0. */
+function changeText(column: ReportColumnDto, values: Record<string, unknown>): string {
+	const before = (values.compare as Record<string, number> | undefined)?.[column.key];
+	if (before === undefined) return '';
+	const bps = (values.delta_bps as Record<string, number | null> | undefined)?.[column.key];
+	const change =
+		typeof bps === 'number'
+			? `${bps > 0 ? '+' : ''}${formatBps(bps)}`
+			: values[column.key] !== 0
+				? 'New'
+				: '';
+	return [`was ${cellText(column, before)}`, change].filter(Boolean).join(', ');
+}
+
 export function toReportView(report: ReportDto) {
-	const { from, to } = report.period;
 	return {
 		title: report.title,
-		periodLabel: from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`,
+		periodLabel: periodWords(report.period),
+		compareLabel: report.compare_period ? periodWords(report.compare_period) : undefined,
+		group: report.group,
+		sort: report.sort,
 		generatedLabel: formatDateTime(report.generated_at),
 		columns: report.columns,
 		rows: report.rows.map((row, index): ReportRowView => {
@@ -127,7 +190,13 @@ export function toReportView(report: ReportDto) {
 				id: String(index),
 				ref: row.ref,
 				values,
-				text: Object.fromEntries(report.columns.map((c) => [c.key, cellText(c, values[c.key])]))
+				text: Object.fromEntries(
+					report.columns.map((c) => {
+						const now = cellText(c, values[c.key]);
+						const change = c.compare ? changeText(c, values) : '';
+						return [c.key, change ? `${now} (${change})` : now];
+					})
+				)
 			};
 		}),
 		totals: report.columns
@@ -136,7 +205,11 @@ export function toReportView(report: ReportDto) {
 				key: c.key,
 				label: c.label,
 				priority: c.priority,
-				text: cellText(c, report.totals[c.key])
+				text: cellText(c, report.totals[c.key]),
+				was:
+					report.compare_totals?.[c.key] === undefined
+						? undefined
+						: `was ${cellText(c, report.compare_totals[c.key])}`
 			})),
 		count: report.row_count
 	};
