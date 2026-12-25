@@ -67,6 +67,11 @@ export const P = {
 	peopleAttendanceManage: 'people.attendance.manage',
 	peopleAttendanceManageAll: 'people.attendance.manage_all',
 	peopleAttendanceExport: 'people.attendance.export',
+	peopleLeaveApply: 'people.leave.apply',
+	peopleLeaveReadTeam: 'people.leave.read_team',
+	peopleLeaveReadAll: 'people.leave.read_all',
+	peopleLeaveApprove: 'people.leave.approve',
+	peopleLeaveApproveAll: 'people.leave.approve_all',
 	peopleConfigure: 'people.configure',
 
 	// Roles.

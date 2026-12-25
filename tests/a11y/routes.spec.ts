@@ -57,7 +57,13 @@ import {
 import { DistributionRulesDto } from '../../src/lib/api/generated/contract/crm';
 import { StockChangeDto } from '../../src/lib/api/generated/contract/schema/StockChangeDto';
 import { StockCountDto } from '../../src/lib/api/generated/contract/schema/StockCountDto';
-import { HolidayDto, WorkdayPolicyDto } from '../../src/lib/api/generated/contract/people';
+import {
+	HolidayDto,
+	DayRegisterResponse,
+	LeaveBalancesResponse,
+	MonthRegisterResponse,
+	WorkdayPolicyDto
+} from '../../src/lib/api/generated/contract/people';
 import {
 	FAKE_NOW,
 	fake,
@@ -1129,6 +1135,12 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
+					path: '/api/v1/people/leave-types',
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
 					path: '/api/v1/people/holidays',
 					status: 200,
 					body: {
@@ -1154,6 +1166,7 @@ function defineRoutes() {
 						full_day_min_minutes: 480,
 						weekly_off_weekdays: [0],
 						saturday_off_weeks: [2, 4],
+						leave_year_start_month: 4,
 						version: 0
 					})
 				}
@@ -1164,6 +1177,53 @@ function defineRoutes() {
 			await page.goto('/team/settings');
 			await expect(page.getByRole('heading', { name: 'Workday rules' }).first()).toBeVisible();
 			await expectClean(page, 'main');
+		});
+
+		test('team attendance and leave', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'people.attendance.record',
+					'people.attendance.manage',
+					'people.attendance.read_all',
+					'people.leave.apply',
+					'people.leave.approve_all',
+					'people.leave.read_all',
+					'people.configure'
+				]
+			});
+			const empty = { items: [], has_more: false };
+			await registerMocks(
+				(
+					[
+						['attendance-corrections', empty],
+						['attendance-registers', fake(DayRegisterResponse, empty)],
+						['attendance-month-summaries', fake(MonthRegisterResponse, empty)],
+						['sign-ins', empty],
+						['leave-requests', empty],
+						['leave-types', empty],
+						['leave-balances', fake(LeaveBalancesResponse, { types: [], balances: [] })],
+						['leave-balance-registers', { ...empty, year: 2026, types: [] }]
+					] as const
+				).map(([name, body]) => ({
+					method: 'GET' as const,
+					path: `/api/v1/people/${name}`,
+					status: 200,
+					body
+				}))
+			);
+			for (const [route, heading] of [
+				['/team/attendance/month', /attendance/i],
+				['/team/attendance/register', /register/i],
+				['/team/attendance/corrections', /corrections/i],
+				['/team/attendance/sign-ins', /sign-in/i],
+				['/team/leave', /leave/i],
+				['/team/leave/balances', /balances/i]
+			] as const) {
+				await page.goto(route);
+				await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+				await expectClean(page, 'main');
+			}
 		});
 
 		test('users — a member open, every tab', async ({ page }) => {

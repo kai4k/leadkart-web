@@ -41,6 +41,12 @@ export type AppKey =
 	| 'team'
 	| 'teamHolidays'
 	| 'teamSettings'
+	| 'teamAttendance'
+	| 'teamRegister'
+	| 'teamCorrections'
+	| 'teamSignIns'
+	| 'teamLeave'
+	| 'teamLeaveBalances'
 	| 'settings'
 	| 'companies'
 	| 'people';
@@ -346,6 +352,60 @@ export const NAV_ROUTES = {
 			P.peopleAttendanceManage,
 			P.peopleConfigure
 		)
+	},
+	teamAttendance: {
+		href: '/team/attendance/month',
+		label: 'Attendance',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.peopleAttendanceRecord, P.peopleAttendanceReadTeam, P.peopleAttendanceReadAll)
+	},
+	teamRegister: {
+		href: '/team/attendance/register',
+		label: 'Day register',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.peopleAttendanceReadTeam, P.peopleAttendanceReadAll)
+	},
+	teamCorrections: {
+		href: '/team/attendance/corrections',
+		label: 'Corrections',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(
+			P.peopleAttendanceRecord,
+			P.peopleAttendanceReadTeam,
+			P.peopleAttendanceReadAll,
+			P.peopleAttendanceManage,
+			P.peopleAttendanceManageAll
+		)
+	},
+	teamSignIns: {
+		href: '/team/attendance/sign-ins',
+		label: 'Sign-ins',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.peopleAttendanceRecord)
+	},
+	teamLeave: {
+		href: '/team/leave',
+		label: 'Leave',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(
+			P.peopleLeaveApply,
+			P.peopleLeaveReadTeam,
+			P.peopleLeaveReadAll,
+			P.peopleLeaveApprove,
+			P.peopleLeaveApproveAll
+		)
+	},
+	teamLeaveBalances: {
+		href: '/team/leave/balances',
+		label: 'Leave balances',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.peopleLeaveApply, P.peopleLeaveReadTeam, P.peopleLeaveReadAll)
 	},
 	teamSettings: {
 		href: '/team/settings',
@@ -1091,7 +1151,20 @@ export const APPS: readonly App[] = [
 		key: 'team',
 		label: 'Team',
 		context: 'own',
-		routes: ['team', 'teamImport', 'roles', 'teamHolidays', 'teamSettings', 'roleNew'],
+		routes: [
+			'team',
+			'teamImport',
+			'roles',
+			'teamAttendance',
+			'teamRegister',
+			'teamCorrections',
+			'teamSignIns',
+			'teamLeave',
+			'teamLeaveBalances',
+			'teamHolidays',
+			'teamSettings',
+			'roleNew'
+		],
 		phonePriority: 50,
 		links: [
 			{

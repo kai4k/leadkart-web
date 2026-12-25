@@ -90,6 +90,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/company-settings/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
+			'src/lib/features/leave/**',
 			DEV
 		]
 	},
@@ -207,7 +208,12 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'data:ActiveListSection': {
 		file: 'data/ActiveListSection.svelte',
 		// the lists of records switched off, never deleted: bank accounts, GST rates, holidays
-		readers: ['src/lib/features/company-settings/**', 'src/lib/features/workday/**', DEV]
+		readers: [
+			'src/lib/features/company-settings/**',
+			'src/lib/features/workday/**',
+			'src/lib/features/leave/**',
+			DEV
+		]
 	},
 	'data:RowActionsMenu': {
 		file: 'data/RowActionsMenu.svelte',

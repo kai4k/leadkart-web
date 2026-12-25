@@ -4,7 +4,7 @@
 	 * offs. Changing them needs `people.configure`.
 	 */
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { FormDialog, TextField } from '#lib/components/form/index.ts';
+	import { FormDialog, Select, TextField } from '#lib/components/form/index.ts';
 	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import DescriptionList from '#lib/components/ui/DescriptionList.svelte';
@@ -14,6 +14,7 @@
 	import { rulesFormSchema } from '../schemas';
 	import {
 		clockOf,
+		MONTHS,
 		rulesForm,
 		rulesPatch,
 		SATURDAY_WEEKS,
@@ -55,7 +56,8 @@
 					{ label: 'Half day from', value: `${policy.half_day_min_minutes} minutes` },
 					{ label: 'Full day from', value: `${policy.full_day_min_minutes} minutes` },
 					{ label: 'Weekly off', value: weekdayNames(policy.weekly_off_weekdays) },
-					{ label: 'Saturdays off', value: saturdayNames(policy.saturday_off_weeks) }
+					{ label: 'Saturdays off', value: saturdayNames(policy.saturday_off_weeks) },
+					{ label: 'Leave year starts', value: MONTHS[policy.leave_year_start_month - 1]?.label }
 				]}
 			/>
 			<FormDialog
@@ -91,6 +93,16 @@
 							error={form.errors[name]}
 						/>
 					{/each}
+					<Select
+						label="Leave year starts"
+						name="leave_year_start_month"
+						bind:value={
+							() => form.values.leave_year_start_month ?? '',
+							(v) => (form.values.leave_year_start_month = v)
+						}
+						options={MONTHS}
+						error={form.errors.leave_year_start_month}
+					/>
 					<CheckboxGroup
 						label="Weekly off"
 						options={days}

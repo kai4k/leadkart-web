@@ -28,6 +28,7 @@ export const rulesFormSchema = z.object({
 	late_grace_minutes: minutes(1439),
 	half_day_min_minutes: minutes(1439),
 	full_day_min_minutes: minutes(1439),
+	leave_year_start_month: z.string().regex(/^([1-9]|1[0-2])$/, 'form.required'),
 	weekly_off_weekdays: z.array(z.string()),
 	saturday_off_weeks: z.array(z.string())
 });

@@ -12,7 +12,8 @@ describe('workday rules form', () => {
 			half_day_min_minutes: 240,
 			full_day_min_minutes: 480,
 			weekly_off_weekdays: [0],
-			saturday_off_weeks: [4, 2]
+			saturday_off_weeks: [4, 2],
+			leave_year_start_month: 4
 		});
 		expect(clockOf(5)).toBe('00:05');
 		expect(rulesForm(policy).work_start).toBe('09:30');
@@ -23,7 +24,8 @@ describe('workday rules form', () => {
 			half_day_min_minutes: 240,
 			full_day_min_minutes: 480,
 			weekly_off_weekdays: [0],
-			saturday_off_weeks: [2, 4]
+			saturday_off_weeks: [2, 4],
+			leave_year_start_month: 4
 		});
 	});
 });
