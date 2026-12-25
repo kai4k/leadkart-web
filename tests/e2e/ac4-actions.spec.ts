@@ -187,16 +187,16 @@ test.describe('Try again', () => {
 		await open(page, `/orders/orders/${ORDER}`);
 		const pane = page.getByTestId('order-detail');
 		await expect(pane.getByTestId('order-progress')).toBeVisible();
-		// the step is done by the time it is read again
+		await pane.getByRole('button', { name: 'Try again' }).click();
+		await expect.poll(async () => (await posts('/stock-releases/retry')).length).toBe(1);
+		// the step is done by the time it is read again; swapped only now, the page's own poll would read it first
 		await registerMock({
 			method: 'GET',
 			path: `${O}/orders/${ORDER}`,
 			status: 200,
-			body: order({ state: 'cancelled' }),
-			times: 1
+			body: order({ state: 'cancelled' })
 		});
-		await pane.getByRole('button', { name: 'Try again' }).click();
-		await expect.poll(async () => (await posts('/stock-releases/retry')).length).toBe(1);
+		await expect(pane.getByTestId('order-progress')).toBeHidden();
 		await expect(pane.getByTestId('order-error')).toHaveCount(0);
 		await expect(page.getByRole('status').filter({ hasText: /could not|failed/i })).toHaveCount(0);
 	});
