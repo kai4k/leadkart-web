@@ -94,7 +94,7 @@ export interface LeadCard {
 	/** when it was last verified, as words ("17 days ago") */
 	verifiedWhen: string;
 	gstVerified: boolean;
-	/** profile facts as short words: business, medicine system, order value, timeline, licence, GST */
+	/** the facts a company can filter by: business, medicine system, ranges, dosage forms, order value, timeline, licence, GST */
 	chips: string[];
 }
 
@@ -112,6 +112,8 @@ const profileChips = (l: MarketplaceLead): string[] =>
 	[
 		profileLabel(BUSINESS_TYPE_LABEL, l.business_type),
 		profileLabel(MEDICINE_SYSTEM_LABEL, l.medicine_system),
+		...(l.product_ranges ?? []),
+		...(l.dosage_forms ?? []),
 		profileLabel(ORDER_VALUE_LABEL, l.order_value),
 		profileLabel(BUY_TIMELINE_LABEL, l.buy_timeline),
 		l.has_drug_licence ? 'Drug licence' : undefined,
