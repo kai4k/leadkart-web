@@ -5,13 +5,11 @@
 	import { portal } from '#lib/utils/portal.ts';
 	import { isNumeric, type ReportView } from '../view-models';
 
-	let { view, company, filters }: { view: ReportView; company?: string; filters: string } =
-		$props();
+	let { view, filters }: { view: ReportView; filters: string } = $props();
 </script>
 
 <div data-print-document {@attach portal}>
-	{#if company}<p class="heading-sm">{company}</p>{/if}
-	<h1 class="heading-md">{view.title}</h1>
+	<h2 class="heading-md">{view.title}</h2>
 	<p>{view.periodLabel}</p>
 	{#if filters}<p>{$_('reports.filters', { values: { filters } })}</p>{/if}
 	<p>{$_('reports.generated', { values: { at: view.generatedLabel } })}</p>

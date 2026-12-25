@@ -1,10 +1,10 @@
 /** A report is read with GET and exported with POST on the same path plus `/export` (ADR 0092, 0094). */
 import { api, type LoadTransport, type QueryParams } from '#lib/api/client.ts';
+import type { ReportPath } from './view-models';
 import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { reportSchema } from './schemas';
 
 export type { QueryParams };
-export type ReportPath = `/v1/${string}`;
 
 export const getReport = (
 	path: ReportPath,

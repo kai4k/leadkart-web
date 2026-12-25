@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** A report on a phone: each row's priority-1 columns as one list row. */
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { rowHref, type ReportView } from '../view-models';
+	import { rowHref } from '../row-href';
+	import type { ReportView } from '../view-models';
 
 	let { view }: { view: ReportView } = $props();
 

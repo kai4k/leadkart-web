@@ -4,7 +4,8 @@ vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 
-import { rowHref, sortValueOf, toReportView } from '#lib/features/reports/view-models.ts';
+import { rowHref } from '#lib/features/reports/row-href.ts';
+import { sortValueOf, toReportView } from '#lib/features/reports/view-models.ts';
 import { salesReport } from './fixture';
 
 describe('report view model', () => {

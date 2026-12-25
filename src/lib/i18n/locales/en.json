@@ -586,7 +586,15 @@
 			"paymentsImport": "Import",
 			"paymentsImportCustomers": "Import customers",
 			"paymentsImportOpenBills": "Import open bills",
-			"leadsImport": "Import leads"
+			"leadsImport": "Import leads",
+			"reportsCatalogue": "Reports",
+			"reportsSalesRegister": "Sales register",
+			"reportsDayBook": "Day book",
+			"reportsGstr1": "GSTR-1",
+			"reportsGstr3b": "GSTR-3B",
+			"reportsItcSummary": "ITC summary",
+			"reportsPurchaseRegister": "Purchase register",
+			"reportsPurchaseLines": "Purchase lines"
 		}
 	},
 	"errors": {
@@ -750,6 +758,8 @@
 			"invalid_period": "Check the dates: the start must be on or before the end.",
 			"period_too_long": "That period is too long. Choose a shorter one.",
 			"invalid_return_period": "Choose a valid return month or quarter.",
+			"company_not_gst_registered": "This company has no GSTIN on its profile.",
+			"gstin_mismatch": "This period has invoices under more than one GSTIN: file it in parts.",
 			"invalid_format": "That file type is not available. Choose another.",
 			"member_not_found": "That team member is not in your list.",
 			"impersonation_not_allowed": "Not available during an impersonation session.",
@@ -2109,6 +2119,53 @@
 		}
 	},
 	"reports": {
+		"companySettings": "Open company settings",
+		"returns": {
+			"kind": "Return type",
+			"month": "Month",
+			"quarter": "Quarter",
+			"period": "Return period"
+		},
+		"gstr1": {
+			"label": "GSTR-1 sections",
+			"sections": {
+				"summary": "Summary",
+				"b2b": "B2B",
+				"b2cl": "B2C large",
+				"b2cs": "B2C small",
+				"cdnr": "Credit notes (registered)",
+				"cdnur": "Credit notes (unregistered)",
+				"nil": "Nil rated",
+				"hsn-b2b": "HSN (B2B)",
+				"hsn-b2c": "HSN (B2C)",
+				"docs": "Documents"
+			},
+			"files": {
+				"json": "Portal JSON",
+				"csv": "Offline tool CSV, {section}",
+				"xlsx": "Excel, every section"
+			}
+		},
+		"gstr3b": {
+			"part31": "GSTR-3B: 3.1 Outward supplies",
+			"part32": "3.2 Inter-state supplies to unregistered persons",
+			"files": {
+				"csv31": "CSV, table 3.1",
+				"csv32": "CSV, table 3.2",
+				"xlsx": "Excel, both tables"
+			}
+		},
+		"groups": { "sales": "Sales", "gst": "GST", "purchase": "Purchase", "team": "Team" },
+		"about": {
+			"reportsSalesRegister": "Every invoice and credit note with its tax.",
+			"reportsDayBook": "Today's sales documents in one list.",
+			"reportsGstr1": "Outward supplies by section, with the portal and offline files.",
+			"reportsGstr3b": "The monthly summary of tax on supplies and input tax credit.",
+			"reportsPurchaseRegister": "Bills and debit notes with their input tax.",
+			"reportsPurchaseLines": "What was bought, line by line.",
+			"reportsItcSummary": "Input tax credit month by month.",
+			"reportsTargets": "Each member's sales target and what they have reached."
+		},
 		"print": "Print",
 		"empty": "Nothing in this period",
 		"generated": "Generated {at}",

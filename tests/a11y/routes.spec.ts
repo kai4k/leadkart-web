@@ -2631,6 +2631,45 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		for (const route of ['', '/sales-register', '/day-book', '/gstr-1', '/gstr-3b']) {
+			test(`reports${route || ' — the catalogue'}`, async ({ page }) => {
+				await signInAsTier(page, {
+					tier: 'tenant-user',
+					permissions: [
+						'reports.sales.view',
+						'reports.sales.export',
+						'reports.gst.view',
+						'reports.gst.export'
+					]
+				});
+				await registerMocks(
+					['sales-registers', 'gstr-1-returns', 'gstr-3b-returns'].map((name) => ({
+						method: 'GET' as const,
+						path: `/api/v1/orders/reports/${name}`,
+						status: 200,
+						body: {
+							key: name,
+							title: name,
+							period: { from: '2026-11-01', to: '2026-11-30' },
+							generated_at: '2026-11-24T05:00:00Z',
+							columns: [
+								{ key: 'number', label: 'Number', kind: 'text', total: false, priority: 1 },
+								{ key: 'value', label: 'Value', kind: 'money', total: true, priority: 1 }
+							],
+							rows: [{ number: 'INV-1', value: 150000 }],
+							totals: { value: 150000 },
+							row_count: 1,
+							has_more: false
+						}
+					}))
+				);
+				await page.goto(`/reports${route}`);
+				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			});
+		}
+
 		// Purchase: every section's list, and a record open beside it (Payables and Job work show their summary)
 		const BUYER: SignInOpts = {
 			tier: 'tenant-admin',

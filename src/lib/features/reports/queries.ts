@@ -1,7 +1,8 @@
 import { createQuery } from '@tanstack/svelte-query';
 import type { LoadTransport, QueryParams } from '#lib/api/client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
-import { getReport, type ReportPath } from './api';
+import { getReport } from './api';
+import type { ReportPath } from './view-models';
 
 /** One read per path and query, shared by the page and its first screen. */
 export const reportRead = (path: ReportPath, query: QueryParams, via?: LoadTransport) => ({

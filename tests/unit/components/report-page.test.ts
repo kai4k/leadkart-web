@@ -65,6 +65,15 @@ function render(state: { data?: unknown; error?: unknown }) {
 }
 
 describe('ReportPage', () => {
+	it.each(['company_not_gst_registered', 'gstin_mismatch'])(
+		'%s shows the tray, not the error block',
+		(code) => {
+			const body = render({ error: new ApiError(422, 'trace', code) });
+			expect(body.querySelector('[data-slot="alert"]')).not.toBeNull();
+			expect(body.textContent).not.toContain('Try again');
+		}
+	);
+
 	it('shows the tray, not a table, on report_too_large', () => {
 		const body = render({
 			error: Object.assign(new ApiError(422, 'trace', 'report_too_large'), {

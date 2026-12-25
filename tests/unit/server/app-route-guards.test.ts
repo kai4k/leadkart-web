@@ -201,6 +201,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/payments/[view=paymentview]/[[id=uuid]]',
 				// what a customer owed before LeadKart, opened from the Due list (workbook importer)
 				'/payments/due/opening/[id=uuid]',
+				'/reports',
+				'/reports/[report=reportkey]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				...ACCOUNT,
@@ -222,6 +224,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/approvals',
 				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
 				'/approvals/[id=uuid]',
+				'/reports',
+				'/reports/[report=reportkey]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				'/settings/roles/[[id=uuid]]',

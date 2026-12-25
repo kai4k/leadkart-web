@@ -3,13 +3,8 @@
 	import { DataTable, type DataTableColumn } from '#lib/components/data/data-table/index.ts';
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { StatusPill } from '#lib/components/ui/index.ts';
-	import {
-		isNumeric,
-		rowHref,
-		sortValueOf,
-		type ReportRowView,
-		type ReportView
-	} from '../view-models';
+	import { isNumeric, sortValueOf, type ReportRowView, type ReportView } from '../view-models';
+	import { rowHref } from '../row-href';
 
 	let { view, sortable = true }: { view: ReportView; sortable?: boolean } = $props();
 
