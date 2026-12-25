@@ -1,0 +1,97 @@
+/** ReportPage over a faked read: the too-large tray, the empty period and the phone cards. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+import { ApiError } from '#lib/api/errors.ts';
+
+const h = vi.hoisted(() => ({ phone: false, query: {} as Record<string, unknown> }));
+
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	return { page: createReactiveUrlPage(new URL('http://localhost/reports/sales-register')) };
+});
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
+}));
+vi.mock('#lib/features/reports/queries.ts', () => ({ reportQuery: () => h.query }));
+vi.mock('#lib/features/reports/queries', () => ({ reportQuery: () => h.query }));
+vi.mock('#lib/layouts/shell-bottom-slot.svelte.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	usePhoneShell: () => ({ current: h.phone })
+}));
+
+import ReportPage from '#lib/features/reports/components/ReportPage.svelte';
+import type { ReportEntry } from '#lib/features/reports/view-models.ts';
+import { salesReport } from '../features/reports/fixture';
+
+const entry: ReportEntry = {
+	key: 'sales-register',
+	route: 'reportsTargets',
+	group: 'sales',
+	path: '/v1/orders/reports/sales-registers',
+	exportAccess: { kind: 'authenticated' },
+	presets: ['last-month'],
+	defaultPreset: 'last-month',
+	filters: []
+};
+
+let component: Record<string, unknown> | undefined;
+afterEach(async () => {
+	if (component) await unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+	h.phone = false;
+});
+
+function render(state: { data?: unknown; error?: unknown }) {
+	h.query = {
+		data: state.data,
+		error: state.error ?? null,
+		isPending: false,
+		isError: !!state.error,
+		isFetching: false,
+		refetch: vi.fn()
+	};
+	component = mount(ReportPage, {
+		target: document.body,
+		props: {
+			entry,
+			query: {},
+			caps: { effective_permissions: [] } as never,
+			inTenantContext: false
+		}
+	});
+	flushSync();
+	return document.body;
+}
+
+describe('ReportPage', () => {
+	it('shows the tray, not a table, on report_too_large', () => {
+		const body = render({
+			error: Object.assign(new ApiError(422, 'trace', 'report_too_large'), {
+				copyValues: { max_rows: '5000' }
+			})
+		});
+		expect(body.textContent).toContain('choose a shorter period');
+		expect(body.querySelector('table')).toBeNull();
+	});
+
+	it('shows EmptyState for zero rows and still offers Export', () => {
+		const body = render({ data: salesReport(0) });
+		expect(body.textContent).toContain('Nothing in this period');
+		expect(body.textContent).toContain('Export');
+	});
+
+	it('draws a table on a wide screen and cards of priority-1 columns on a phone', () => {
+		const wide = render({ data: salesReport() });
+		expect(wide.querySelector('main table, table')).not.toBeNull();
+		void unmount(component!);
+		component = undefined;
+		document.body.innerHTML = '';
+		h.phone = true;
+		const body = render({ data: salesReport() });
+		const list = body.querySelector('ul[aria-label="Sales register"]');
+		expect(list?.textContent).toContain('INV-1');
+		expect(list?.textContent).toContain('₹1,500.00');
+		expect(list?.textContent).not.toContain('18 Nov 2026');
+	});
+});

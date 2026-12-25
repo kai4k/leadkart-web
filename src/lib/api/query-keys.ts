@@ -14,6 +14,8 @@ export const queryRoots = {
 	people: ['people'],
 	crmLeads: ['crm-leads'],
 	orders: ['orders'],
+	/** every report read */
+	reports: ['report'],
 	/** Receivables (what customers owe) and the cheque register: a clearance writes payments on orders. */
 	payments: ['payments'],
 	tasks: ['tasks'],

@@ -2108,6 +2108,12 @@
 			"characters": "Use plain letters, numbers and punctuation only."
 		}
 	},
+	"reports": {
+		"print": "Print",
+		"empty": "Nothing in this period",
+		"generated": "Generated {at}",
+		"filters": "Filters: {filters}"
+	},
 	"targets": {
 		"app": "Reports",
 		"search": "Search targets by name",
