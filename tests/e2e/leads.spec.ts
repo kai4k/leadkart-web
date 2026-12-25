@@ -499,7 +499,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		});
 	});
 
-	test('the Tasks tab lists the open tasks about the lead, only with task read', async ({
+	test('the Tasks tab lists the open tasks about the lead, also without task read', async ({
 		page
 	}) => {
 		await registerMocks([
@@ -533,7 +533,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		expect(new URLSearchParams(read!.query).get('lead_id')).toBe(U(1));
 
 		await open(page, `/leads/all/${U(1)}`);
-		await expect(page.getByRole('tab', { name: 'Tasks' })).toHaveCount(0);
+		await expect(page.getByRole('tab', { name: 'Tasks' })).toBeVisible();
 	});
 });
 

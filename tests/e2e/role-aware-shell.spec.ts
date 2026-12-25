@@ -71,9 +71,10 @@ test.describe('Role-aware shell — happy paths', () => {
 		await expect(page.getByText('Nothing to show yet')).toBeVisible();
 		await expect(page.locator('[data-widget]')).toHaveCount(0);
 
-		// a new member: Home, Team (their own reports and reviews), Reports (their own targets) and Settings
+		// a new member: Home, their own Tasks, Team (reports and reviews), Reports (targets) and Settings
 		const dock = page.getByRole('navigation', { name: 'Apps' });
-		await expect(dock.getByRole('link')).toHaveCount(4);
+		await expect(dock.getByRole('link')).toHaveCount(5);
+		await expect(dock.getByRole('link', { name: 'Tasks' })).toBeVisible();
 		await expect(dock.getByRole('link', { name: 'Home' })).toBeVisible();
 		await expect(dock.getByRole('link', { name: 'Reports' })).toHaveAttribute(
 			'href',
