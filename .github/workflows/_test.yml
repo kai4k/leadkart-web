@@ -44,6 +44,12 @@ jobs:
         with:
           fetch-depth: 0 # the selection diffs against the base branch
       - uses: ./.github/actions/setup
+      - name: Restore Vitest module cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.experimental-vitest-cache
+          key: vitest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '*.config.*') }}-${{ github.sha }}
+          restore-keys: vitest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '*.config.*') }}-
       - name: Select the affected test files (pull requests)
         id: select
         if: github.event_name == 'pull_request'

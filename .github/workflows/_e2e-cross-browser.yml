@@ -31,20 +31,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: firefox, shard: 1, total: 4 }
-          - { browser: firefox, shard: 2, total: 4 }
-          - { browser: firefox, shard: 3, total: 4 }
-          - { browser: firefox, shard: 4, total: 4 }
-          - { browser: webkit, shard: 1, total: 10 }
-          - { browser: webkit, shard: 2, total: 10 }
-          - { browser: webkit, shard: 3, total: 10 }
-          - { browser: webkit, shard: 4, total: 10 }
-          - { browser: webkit, shard: 5, total: 10 }
-          - { browser: webkit, shard: 6, total: 10 }
-          - { browser: webkit, shard: 7, total: 10 }
-          - { browser: webkit, shard: 8, total: 10 }
-          - { browser: webkit, shard: 9, total: 10 }
-          - { browser: webkit, shard: 10, total: 10 }
+          - { browser: firefox, shard: 1, total: 3 }
+          - { browser: firefox, shard: 2, total: 3 }
+          - { browser: firefox, shard: 3, total: 3 }
+          - { browser: webkit, shard: 1, total: 5 }
+          - { browser: webkit, shard: 2, total: 5 }
+          - { browser: webkit, shard: 3, total: 5 }
+          - { browser: webkit, shard: 4, total: 5 }
+          - { browser: webkit, shard: 5, total: 5 }
     steps:
       - uses: actions/checkout@v7
 

@@ -62,7 +62,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 	retries: process.env.CI ? 1 : 0,
 	// CI keeps its shards (_e2e.yml, _e2e-cross-browser.yml) and runs 2 workers in each, one per runner vCPU;
 	// a local run takes half the logical CPUs (each worker is a browser plus two node servers). `--workers` overrides.
-	workers: process.env.CI ? 2 : '50%',
+	workers: process.env.CI ? 4 : '50%',
 	reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
 	use: {
 		// baseURL is each worker's own BFF, set by the fixture in tests/e2e/helpers/servers.ts
@@ -125,7 +125,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			name: 'webkit',
 			testDir: './tests/e2e',
 			testMatch: laneMatch(JOURNEY_SPECS),
-			workers: process.env.CI ? 1 : '25%',
+			workers: process.env.CI ? 2 : '25%',
 			use: { ...devices['Desktop Safari'], viewport: FLOOR_VIEWPORT }
 		},
 		// ── render lane (what a page or component draws, chromium only) ──

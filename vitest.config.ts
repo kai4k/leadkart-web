@@ -32,6 +32,8 @@ export default defineConfig({
 		// over 5 s (app-server-files layout-reset self-tests failed with it at --maxWorkers=2). 20 s is a ceiling
 		// for a slow machine, not a budget: a hung test still fails.
 		testTimeout: 20_000,
+		// keeps transformed modules on disk (CI restores them, _test.yml); without it every run compiles the app again
+		experimental: { fsModuleCache: true },
 		// Two projects, so each test runs in the environment its code runs in:
 		//   server: tests/unit/server/** (BFF modules), tests/unit/contract/** and tests/unit/scripts/**
 		//           (read files / run build scripts, no DOM), and tests/unit/{live,e2e-mock}/** (the

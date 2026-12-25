@@ -35,8 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-        total: [2]
+        shard: [1]
+        total: [1]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
