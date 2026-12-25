@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { CORRECTION_PANE } from '../panes';
 	/**
 	 * Attendance corrections: one's own, the ones waiting on a manager and every one in reach, each beside its
 	 * list. A correction is never opened by id in the address: the pane is state.
@@ -25,11 +27,14 @@
 		...(decides ? [{ value: 'to_decide', label: 'To decide' }] : []),
 		...(reads ? [{ value: 'all', label: 'All requests' }] : [])
 	]);
-	let box = $state<CorrectionBox>('mine');
+	// Home's queue line opens this box
+	let box = $state<CorrectionBox>(
+		page.url.searchParams.get('box') === 'to_decide' ? 'to_decide' : 'mine'
+	);
 	let asking = $state(false);
 
 	const corrections = correctionList(() => box);
-	const selection = createPaneSelection('attendance-correction');
+	const selection = createPaneSelection(CORRECTION_PANE);
 </script>
 
 <PageHeader title="Corrections" />

@@ -57,7 +57,17 @@ const dispatchPeek = {
 	]
 };
 
+/** The caller's own day: the tallest card Go can send (a required report, a day under way). */
+const workday: HomeWidgets['workday'] = {
+	state: 'working',
+	started_at: at('09:12'),
+	worked_minutes: 200,
+	late: false,
+	report_mode: 'required'
+};
+
 const owner: HomeWidgets = {
+	workday,
 	campus: {
 		stations: [
 			{ key: 'leads', count: 12, attention: 0, queue: queue(11, 3, 0) },
@@ -257,6 +267,7 @@ const owner: HomeWidgets = {
 };
 
 const office: HomeWidgets = {
+	workday,
 	campus: {
 		stations: [
 			{ key: 'orders', count: 11, attention: 3, queue: queue(7, 3, 0) },
@@ -317,6 +328,7 @@ const office: HomeWidgets = {
 };
 
 const rep: HomeWidgets = {
+	workday,
 	// Go's rep kinds: the follow-ups to call, and (a team lead's, from the 25th) the targets to set
 	today: {
 		count: 2,
@@ -385,6 +397,7 @@ const rep: HomeWidgets = {
 };
 
 const accounts: HomeWidgets = {
+	workday,
 	payments_age: owner.payments_age,
 	// the cheque register at a glance (Go: a counter at zero is still sent; the card leaves it out)
 	cheques: {

@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
 	me: { membershipId: '', rank: 5, impersonating: false, superUser: false }
 }));
 
+// its own queries need a QueryClient; the panel is covered on its own
+vi.mock('#lib/features/employee-documents/index.ts', () => ({ EmployeeDocumentsPanel: () => {} }));
 vi.mock('#lib/features/users/queries.ts', () => ({
 	userDetailQuery: () => ({
 		get data() {

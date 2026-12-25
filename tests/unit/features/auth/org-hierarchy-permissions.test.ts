@@ -87,10 +87,9 @@ describe('visibleApps follows the permissions', () => {
 		expect(k).not.toContain('leads');
 	});
 
-	it('an Accounts Executive sees Orders but not Team or Leads', () => {
+	it('an Accounts Executive sees Orders and Team (own reports and reviews) but not Leads', () => {
 		const k = keys({ roles: ['Accounts Executive'] });
-		expect(k).toContain('orders');
-		expect(k).not.toContain('team');
+		expect(k).toEqual(expect.arrayContaining(['orders', 'team']));
 		expect(k).not.toContain('leads');
 	});
 });

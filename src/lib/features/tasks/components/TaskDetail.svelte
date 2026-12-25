@@ -24,14 +24,24 @@
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import {
+		approveTaskMutation,
 		cancelTaskMutation,
 		completeTaskMutation,
+		returnTaskMutation,
+		submitTaskMutation,
 		startTaskMutation,
 		taskQuery
 	} from '../queries';
 	import { REASON_MAX_BYTES, type WorkItem } from '../schemas';
-	import { PRIORITY_LABEL, taskActions, taskStateBadge, TYPE_LABEL } from '../view-models';
+	import {
+		PRIORITY_LABEL,
+		TASK_REFUSED,
+		taskActions,
+		taskStateBadge,
+		TYPE_LABEL
+	} from '../view-models';
 	import ReassignTaskDialog from './ReassignTaskDialog.svelte';
+	import ReviewHistory from './ReviewHistory.svelte';
 	import TaskHistoryDialog from './TaskHistoryDialog.svelte';
 
 	let { id }: { id: string } = $props();
@@ -56,6 +66,39 @@
 	const start = startTaskMutation();
 	const complete = completeTaskMutation();
 	const cancel = cancelTaskMutation();
+	const reviews = {
+		submit: createCommandSubmit(submitTaskMutation()),
+		approve: createCommandSubmit(approveTaskMutation()),
+		return: createCommandSubmit(returnTaskMutation())
+	};
+	const REVIEW_DIALOG = {
+		submit: {
+			title: 'Submit for review',
+			confirm: 'Submit',
+			label: 'Note (optional)',
+			variant: 'default'
+		},
+		approve: {
+			title: 'Approve',
+			confirm: 'Approve',
+			label: 'Comment (optional)',
+			variant: 'default'
+		},
+		return: {
+			title: 'Return the task',
+			confirm: 'Return',
+			label: 'What to change (required)',
+			variant: 'danger'
+		}
+	} as const;
+	/** Which review move is being confirmed. */
+	let reviewing = $state<keyof typeof REVIEW_DIALOG>('submit');
+	const reviewDialog = createDialogState();
+	function review(move: keyof typeof REVIEW_DIALOG) {
+		reviewing = move;
+		reviewDialog.show();
+	}
+	const me = $derived(session.principal?.membershipId ?? '');
 	const submitStart = createCommandSubmit(start);
 	const submitComplete = createCommandSubmit(complete);
 	const submitCancel = createCommandSubmit(cancel);
@@ -128,7 +171,11 @@
 <QueryState {query} noun="task" notFound="This task doesn't exist or you don't have access.">
 	{#snippet children(task)}
 		{@const status = taskStateBadge(task.state)}
-		{@const moves = taskActions(task.state, can)}
+		{@const moves = taskActions(task.state, can, {
+			required: task.review_required ?? false,
+			mine: task.assigned_to_membership_id === me,
+			reviewer: task.reviewer_membership_id === me
+		})}
 		<DetailPane testId="task-detail" footer={moves.length > 0 ? taskFooter : undefined}>
 			{#snippet title()}{task.title}{/snippet}
 			{#snippet meta()}<p>{$_('pages.task.title')} · {formatDateTime(task.created_at)}</p>{/snippet}
@@ -141,6 +188,10 @@
 					Who has held it
 				</Button>
 			</div>
+
+			{#if task.review_required}
+				<ReviewHistory taskId={task.id} />
+			{/if}
 
 			<LinkedRecords label="Related records" items={related(task)} />
 		</DetailPane>
@@ -158,6 +209,15 @@
 				{/if}
 				{#if moves.includes('complete')}
 					<Button onclick={() => completeDialog.show()}>Mark done</Button>
+				{/if}
+				{#if moves.includes('submit')}
+					<Button onclick={() => review('submit')}>Submit for review</Button>
+				{/if}
+				{#if moves.includes('return')}
+					<Button variant="secondary" onclick={() => review('return')}>Return</Button>
+				{/if}
+				{#if moves.includes('approve')}
+					<Button onclick={() => review('approve')}>Approve</Button>
 				{/if}
 			</span>
 		{/snippet}
@@ -200,6 +260,27 @@
 	}}
 	onConfirm={async (reason) => {
 		await submitCancel({ id, reason });
+	}}
+/>
+
+<ReasonConfirmDialog
+	bind:open={reviewDialog.open}
+	onOpenChange={reviewDialog.onOpenChange}
+	title={REVIEW_DIALOG[reviewing].title}
+	variant={REVIEW_DIALOG[reviewing].variant}
+	confirmLabel={REVIEW_DIALOG[reviewing].confirm}
+	reasonLabel={REVIEW_DIALOG[reviewing].label}
+	reasonRequired={reviewing === 'return'}
+	reasonMaxLength={REASON_MAX_BYTES}
+	reasonMaxBytes={REASON_MAX_BYTES}
+	messages={{
+		failed: TASK_REFUSED,
+		forbidden: 'You cannot do this to this task.',
+		notFound: "This task doesn't exist or you don't have access.",
+		conflict: 'The task changed meanwhile. Check it and try again.'
+	}}
+	onConfirm={async (reason) => {
+		await reviews[reviewing]({ id, reason });
 	}}
 />
 

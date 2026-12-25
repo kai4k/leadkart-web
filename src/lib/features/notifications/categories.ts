@@ -44,6 +44,10 @@ import {
 	Wallet,
 	type LucideIcon
 } from '#lib/icons/index.ts';
+import { CORRECTION_PANE } from '#lib/features/attendance/index.ts';
+import { REPORT_PANE } from '#lib/features/daily-reports/index.ts';
+import { LEAVE_PANE } from '#lib/features/leave/index.ts';
+import { REVIEW_PANE } from '#lib/features/reviews/index.ts';
 import { MEMBER_PANE } from '#lib/features/users/index.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { KnownCategory, NotificationDto } from './schemas.ts';
@@ -130,6 +134,12 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 			return id ? resolve('/(app)/tasks/[[id=uuid]]', { id }) : null;
 		},
 		tasks: () => resolve('/(app)/tasks/[[id=uuid]]', {}),
+		// People records open beside their list as page state (`TARGET_PANES`): their ids never go into a path
+		leave_request: () => resolve('/(app)/team/leave'),
+		attendance_correction: () => resolve('/(app)/team/attendance/corrections'),
+		daily_report: () => resolve('/(app)/team/daily-reports'),
+		performance_review: () => resolve('/(app)/team/reviews'),
+		my_day: () => resolve('/(app)/home'),
 		// a marketplace notice (an allowance alert): the wallet, where the allowance and its charges show
 		marketplace: () =>
 			resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view: 'wallet' }),
@@ -183,12 +193,6 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 			}),
 		staff_email_change_request: (t) =>
 			resolve('/(app)/operator/email-change-requests/[[id=uuid]]', { id: recordId(t) }),
-		// the People screens these open are not built yet (PBI-31 web)
-		leave_request: () => null,
-		attendance_correction: () => null,
-		daily_report: () => null,
-		performance_review: () => null,
-		my_day: () => null,
 		permission_requests: () =>
 			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
 				box: 'queue',
@@ -203,12 +207,21 @@ const targetHref = (n: NotificationDto): string | null => {
 	return TARGET_LINKS[t.kind](t, n);
 };
 
-/** The member a `team_member` notice opens in Team, only when Go sent a UUID. */
+/** The kinds whose record opens as page state on the page their link names, by that page's pane key. */
+const TARGET_PANES: Partial<Record<TargetKind, string>> = {
+	team_member: MEMBER_PANE,
+	leave_request: LEAVE_PANE,
+	attendance_correction: CORRECTION_PANE,
+	daily_report: REPORT_PANE,
+	performance_review: REVIEW_PANE
+};
+
+/** The record a notice opens in a pane, only when Go sent a UUID. */
 const targetPane = (n: NotificationDto): NoticePane | null => {
 	const t = n.target;
-	if (t?.kind !== 'team_member') return null;
-	const id = recordId(t);
-	return id ? { key: MEMBER_PANE, id } : null;
+	const key = t && TARGET_PANES[t.kind];
+	const id = t && recordId(t);
+	return key && id ? { key, id } : null;
 };
 
 /** The export a notice downloads, only when Go sent a UUID. */

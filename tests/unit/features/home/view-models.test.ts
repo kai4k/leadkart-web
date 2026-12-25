@@ -74,6 +74,7 @@ describe('visibleBoard', () => {
 		expect(keysOf('owner', homeSummary('owner').widgets)).toEqual([
 			'campus',
 			'today',
+			'workday',
 			'approvals',
 			'payments_age',
 			'sales_target',
@@ -119,7 +120,7 @@ describe('visibleBoard', () => {
 		const board = visibleBoard('owner', homeSummary('owner').widgets, false);
 		expect(board.world).toBeUndefined();
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
-			['today', 'approvals'],
+			['today', 'workday', 'approvals'],
 			['payments_age', 'sales_target', 'orders_month'],
 			['purchase', 'data_completeness', 'top_products'],
 			['team_performance', 'recent_activity']
@@ -131,6 +132,7 @@ describe('visibleBoard', () => {
 		// used to require a subset and hid what Go had sent.
 		const summary = homeSummary('owner', [
 			'today',
+			'workday',
 			'payments_age',
 			'approvals',
 			'sales_target',
@@ -155,6 +157,7 @@ describe('visibleBoard', () => {
 	it('puts the rep’s next stop and reminders first, and what accounts is owed first', () => {
 		expect(keysOf('rep', homeSummary('rep').widgets)).toEqual([
 			'next_visit',
+			'workday',
 			'today',
 			'my_reminders',
 			'follow_ups',
@@ -165,6 +168,7 @@ describe('visibleBoard', () => {
 			'payments_age',
 			'cheques',
 			'payment_reminders',
+			'workday',
 			'today',
 			'collections',
 			'invoices_to_raise',

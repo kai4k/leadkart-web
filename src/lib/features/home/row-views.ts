@@ -108,7 +108,11 @@ const TODAY_APP: Record<string, AppKey> = {
 	targets_to_set: 'reports',
 	cheques_to_deposit: 'payments',
 	cheque_notices_due: 'payments',
-	cheques_bounced: 'payments'
+	cheques_bounced: 'payments',
+	leave_requests_to_decide: 'team',
+	attendance_corrections_to_decide: 'team',
+	daily_reports_to_review: 'team',
+	tasks_to_review: 'tasks'
 };
 
 /**
@@ -123,7 +127,11 @@ const TODAY_TO: Partial<Record<string, HomeLinkKey>> = {
 	overdue_to_collect: 'overdueInvoices',
 	cheques_to_deposit: 'chequesToDeposit',
 	cheque_notices_due: 'chequesBounced',
-	cheques_bounced: 'chequesBounced'
+	cheques_bounced: 'chequesBounced',
+	leave_requests_to_decide: 'leaveToApprove',
+	attendance_corrections_to_decide: 'correctionsToDecide',
+	daily_reports_to_review: 'reportsToReview',
+	tasks_to_review: 'tasksToReview'
 };
 
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */

@@ -248,7 +248,10 @@ describe('the forms', () => {
 		return {
 			...pick(typed, ['title', 'description', 'type', 'priority', 'assigned_to_membership_id']),
 			due_date: '2026-12-21',
-			due_time: '10:00'
+			due_time: '10:00',
+			review_required: false,
+			reviewer_membership_id: '',
+			remind_before_minutes: '0' as const
 		};
 	};
 
@@ -296,6 +299,9 @@ describe('lengths are counted in bytes, as Go counts them', () => {
 			assigned_to_membership_id: U(1),
 			due_date: '2026-12-21',
 			due_time: '10:00',
+			review_required: false,
+			reviewer_membership_id: '',
+			remind_before_minutes: '0',
 			...patch
 		}).success;
 
@@ -333,7 +339,10 @@ describe('the writes carry their command id', () => {
 				priority: 'low',
 				assigned_to_membership_id: U(1),
 				due_date: '2026-12-21',
-				due_time: '10:00'
+				due_time: '10:00',
+				review_required: false,
+				reviewer_membership_id: '',
+				remind_before_minutes: '0'
 			})
 		);
 		await expect(createWorkItem(body, 'cmd-1')).resolves.toMatchObject({ work_item_id: U(3) });

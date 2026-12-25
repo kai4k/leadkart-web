@@ -1,16 +1,21 @@
 /** Pure display shapes for tasks: the list screen and a leaver's handover. No async, no DOM. */
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { formatDateTime } from '#lib/utils/format.ts';
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 import {
 	OPEN_STATES,
 	type BulkReassignResult,
 	type CreateTaskForm,
 	type CreateTaskRequest,
+	type CreateTaskSeriesRequest,
+	type SeriesForm,
+	type TaskSeries,
 	type ListTasksParams,
 	type TaskPriority,
 	type TaskState,
 	type TaskType,
+	type WorkItemReview,
 	type OpenState,
 	type TaskCounts,
 	type TaskCountsParams,
@@ -208,32 +213,153 @@ export function taskRow(task: WorkItem, holder: string) {
 	};
 }
 
-export type TaskAction = 'start' | 'complete' | 'reassign' | 'cancel';
+export type TaskAction =
+	'start' | 'complete' | 'submit' | 'approve' | 'return' | 'reassign' | 'cancel';
 
-/** Go's state machine: start from pending; complete, reassign and cancel while the task is open. */
+/** What a reviewed task adds: who the caller is to it. */
+export interface TaskReview {
+	required: boolean;
+	/** the caller holds the task */
+	mine: boolean;
+	/** the caller is its reviewer */
+	reviewer: boolean;
+}
+
+/**
+ * Go's state machine: start from pending; complete, reassign and cancel while the task is open. A task that needs
+ * review is submitted by its holder instead of completed; in review, its reviewer (or whoever may reassign it) but
+ * never its holder approves or returns it.
+ */
 export function taskActions(
 	state: TaskState,
-	can: { manage: boolean; reassign: boolean }
+	can: { manage: boolean; reassign: boolean },
+	review: TaskReview = { required: false, mine: false, reviewer: false }
 ): TaskAction[] {
-	if (!(OPEN_STATES as readonly string[]).includes(state)) return [];
+	const inReview = state === 'in_review';
+	const working = (OPEN_STATES as readonly string[]).includes(state);
+	if (!inReview && !working) return [];
+	const decides = inReview && !review.mine && (review.reviewer || can.reassign);
 	const offered: [TaskAction, boolean][] = [
 		['start', can.manage && state === 'pending'],
-		['complete', can.manage],
+		['complete', can.manage && working && !review.required],
+		['submit', can.manage && working && review.required && review.mine],
+		['approve', decides],
+		['return', decides],
 		['reassign', can.reassign],
 		['cancel', can.manage]
 	];
 	return offered.filter(([, ok]) => ok).map(([action]) => action);
 }
 
+/** A reminder is for manual or custom work (Go: `remind_not_allowed`). */
+export const mayRemind = (type: TaskType): boolean => type !== 'follow_up';
+
+export const REMIND_OPTIONS = [
+	{ value: '0', label: 'None' },
+	{ value: '15', label: '15 minutes before' },
+	{ value: '60', label: '1 hour before' },
+	{ value: '1440', label: '1 day before' }
+];
+
 export function createTaskRequest({
 	due_date,
 	due_time,
 	description,
+	review_required,
+	reviewer_membership_id,
+	remind_before_minutes,
 	...form
 }: CreateTaskForm): CreateTaskRequest {
+	const remind = Number(remind_before_minutes) as 0 | 15 | 60 | 1440;
 	return {
 		...form,
 		...(description ? { description } : {}),
+		...(review_required ? { review_required } : {}),
+		...(review_required && reviewer_membership_id ? { reviewer_membership_id } : {}),
+		...(remind && mayRemind(form.type) ? { remind_before_minutes: remind } : {}),
 		due_at: businessInstant(due_date, due_time)
+	};
+}
+
+// ── Recurring tasks ─────────────────────────────────────────────────
+
+const REVIEW_WORD: Record<WorkItemReview['decision'], string> = {
+	submitted: 'Submitted',
+	approved: 'Approved',
+	returned: 'Returned'
+};
+
+export const reviewItems = (reviews: WorkItemReview[], name: (id: string) => string) =>
+	reviews.map((r) => ({
+		label: `${REVIEW_WORD[r.decision]} by ${name(r.by_membership_id)} · ${formatDateTime(r.at)}`,
+		value: r.comment || '—'
+	}));
+
+export const seriesRow = (series: TaskSeries, holder: string) => ({
+	id: series.series_id,
+	title: series.title,
+	sub: `${holder} · ${seriesRule(series)}`,
+	meta: series.active ? `Next on ${formatDate(series.next_on)}` : '',
+	stateLabel: series.active ? 'Active' : 'Paused',
+	stateVariant: (series.active ? 'success' : 'secondary') as BadgeVariant
+});
+
+/** 0 is Sunday, as Go counts. */
+export const WEEKDAYS = [
+	'Sunday',
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday'
+];
+
+const clock = (minute: number) =>
+	`${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+const ordinal = (n: number) =>
+	`${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+
+const listed = (words: string[]) =>
+	words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
+
+/** "Every Monday and Thursday, due 18:00". */
+export function seriesRule({
+	recurrence,
+	due_minute
+}: Pick<TaskSeries, 'recurrence' | 'due_minute'>) {
+	const { kind, weekdays = [], month_day = 1 } = recurrence;
+	const when = {
+		daily: 'Every day',
+		weekly: `Every ${listed([...weekdays].sort().map((d) => WEEKDAYS[d]))}`,
+		monthly:
+			month_day === 31
+				? 'On the last day of each month'
+				: `On the ${ordinal(month_day)} of each month`
+	}[kind];
+	return `${when}, due ${clock(due_minute)}`;
+}
+
+export function seriesRequest(form: SeriesForm): CreateTaskSeriesRequest {
+	const [hours, minutes] = form.due_time.split(':').map(Number);
+	return {
+		title: form.title,
+		type: form.type,
+		priority: form.priority,
+		assigned_to_membership_id: form.assigned_to_membership_id,
+		...(form.description ? { description: form.description } : {}),
+		review_required: form.review_required,
+		...(form.review_required && form.reviewer_membership_id
+			? { reviewer_membership_id: form.reviewer_membership_id }
+			: {}),
+		recurrence: {
+			kind: form.kind,
+			...(form.kind === 'weekly' ? { weekdays: form.weekdays.map(Number) } : {}),
+			...(form.kind === 'monthly' && form.month_day !== null ? { month_day: form.month_day } : {})
+		},
+		due_minute: hours * 60 + minutes,
+		starts_on: form.starts_on,
+		...(form.ends_on ? { ends_on: form.ends_on } : {})
 	};
 }

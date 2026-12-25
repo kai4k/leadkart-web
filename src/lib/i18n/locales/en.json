@@ -629,7 +629,11 @@
 			"reportsHourlyCalls": "Calls by hour",
 			"reportsItcSummary": "ITC summary",
 			"reportsPurchaseRegister": "Purchase register",
-			"reportsPurchaseLines": "Purchase lines"
+			"reportsPurchaseLines": "Purchase lines",
+			"teamToday": "Today",
+			"teamReports": "Daily reports",
+			"teamReviews": "Reviews",
+			"tasksSeries": "Recurring tasks"
 		}
 	},
 	"errors": {
@@ -918,7 +922,6 @@
 			"invalid_lead_id": "One of the selected leads could not be read. Reload the list and select again.",
 			"invalid_due_at": "Pick a day and a time for the follow-up.",
 			"notes_too_long": "The note is too long. Keep it to 2000 characters.",
-
 			"reason_required": "Give a reason: it is kept on the record.",
 			"same_assignee": "Pick a different person: the work is already with them.",
 			"invalid_page_size": "That page size isn't allowed. Reload the page.",
@@ -980,7 +983,9 @@
 		"tooLong": "This is too long.",
 		"tooShort": "This is too short.",
 		"textTooLong": "Use at most {max, plural, one {# character} other {# characters}}.",
-		"lineItems": { "remove": "Remove {item}" },
+		"lineItems": {
+			"remove": "Remove {item}"
+		},
 		"billNumber": {
 			"title": "Add bill number",
 			"description": "{party}'s bill from the old books. Once added, the number cannot be changed.",
@@ -993,7 +998,7 @@
 		"invalidCharacters": "Remove line breaks, tabs and invisible characters.",
 		"errors": {
 			"consentRequired": "The buyer must say yes before you can verify.",
-			"discountRange": "Enter a percentage from 0 to 50.",
+			"discountRange": "Enter a discount from 0 to 99.99%.",
 			"endAfterStart": "The end must be after the start.",
 			"reasonRequired": "Reason is required.",
 			"chequeNumber": "The cheque number is 6 digits.",
@@ -1098,7 +1103,6 @@
 			"ownerRequired": "Pick the new owner.",
 			"pickPerson": "Pick at least one person.",
 			"reasonTooShort": "Give a reason of at least 10 characters.",
-			"discountRange": "Enter a discount from 0 to 99.99%.",
 			"slugCharacters": "Use lowercase letters, digits and dashes only, starting and ending with a letter or digit.",
 			"slugDoubleHyphen": "Use single dashes only, never two in a row.",
 			"itemsRequired": "Add at least one line item.",
@@ -1222,7 +1226,11 @@
 			"byTime": "{period, select, morning {Good morning, {name}} afternoon {Good afternoon, {name}} evening {Good evening, {name}} other {Hello, {name}}}",
 			"there": "there"
 		},
-		"view": { "label": "Home shows", "world": "The world", "widgets": "Widgets only" },
+		"view": {
+			"label": "Home shows",
+			"world": "The world",
+			"widgets": "Widgets only"
+		},
 		"empty": {
 			"title": "Nothing to show yet",
 			"description": "Home fills in as your role gets work: leads, orders, stock or payments."
@@ -1252,8 +1260,8 @@
 			"more": "{n} more to do",
 			"sheetTitle": "To do today",
 			"line": {
-				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} discount_requests {{n, plural, one {# discount} other {# discounts}} to approve} write_off_requests {{n, plural, one {# write-off} other {# write-offs}} to approve} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order awaits} other {# orders await}} an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} cheques_to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} cheque_notices_due {{n, plural, one {# demand notice} other {# demand notices}} to send} cheques_bounced {{n, plural, one {# bounced cheque is} other {# bounced cheques are}} open} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
-				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} discount_requests {Oldest: {name}, {ref}} write_off_requests {Oldest: {name}, {ref}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} cheques_to_deposit {{amount} · Oldest: {name}, {place} · {ref}} cheque_notices_due {Oldest: {name} · {ref}, {days, plural, =0 {last day to send it} one {# day left} other {# days left}}} cheques_bounced {{amount} · Latest: {name} · {ref}} targets_to_set {Set them under Reports} other {}}"
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} discount_requests {{n, plural, one {# discount} other {# discounts}} to approve} write_off_requests {{n, plural, one {# write-off} other {# write-offs}} to approve} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order awaits} other {# orders await}} an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} cheques_to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} cheque_notices_due {{n, plural, one {# demand notice} other {# demand notices}} to send} cheques_bounced {{n, plural, one {# bounced cheque is} other {# bounced cheques are}} open} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} leave_requests_to_decide {{n, plural, one {# leave request} other {# leave requests}} to decide} attendance_corrections_to_decide {{n, plural, one {# attendance correction} other {# attendance corrections}} to decide} daily_reports_to_review {{n, plural, one {# daily report} other {# daily reports}} to review} tasks_to_review {{n, plural, one {# task} other {# tasks}} to review} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} discount_requests {Oldest: {name}, {ref}} write_off_requests {Oldest: {name}, {ref}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} cheques_to_deposit {{amount} · Oldest: {name}, {place} · {ref}} cheque_notices_due {Oldest: {name} · {ref}, {days, plural, =0 {last day to send it} one {# day left} other {# days left}}} cheques_bounced {{amount} · Latest: {name} · {ref}} targets_to_set {Set them under Reports} leave_requests_to_decide {Waiting for your answer} attendance_corrections_to_decide {Waiting for your answer} daily_reports_to_review {From your team} tasks_to_review {Done and waiting for your approval} other {}}"
 			}
 		},
 		"approvals": {
@@ -1436,11 +1444,37 @@
 		"platform": {
 			"noun": "the company counts",
 			"timeframe": "Right now",
-			"companies": { "label": "Companies", "hint": "All signed up" },
-			"active": { "label": "Active", "hint": "Open for business" },
-			"suspended": { "label": "Suspended", "hint": "Needs an operator" },
-			"people": { "label": "People", "hint": "Across all companies" },
-			"members": { "label": "Active members", "hint": "Not switched off" }
+			"companies": {
+				"label": "Companies",
+				"hint": "All signed up"
+			},
+			"active": {
+				"label": "Active",
+				"hint": "Open for business"
+			},
+			"suspended": {
+				"label": "Suspended",
+				"hint": "Needs an operator"
+			},
+			"people": {
+				"label": "People",
+				"hint": "Across all companies"
+			},
+			"members": {
+				"label": "Active members",
+				"hint": "Not switched off"
+			}
+		},
+		"workday": {
+			"title": "Your day",
+			"state": "{state, select, not_started {Not started} working {Working} ended {Day ended} other {}}",
+			"since": "Started {time} · {worked} worked",
+			"notStarted": "You have not started your day.",
+			"late": "Late",
+			"report": "Daily report: {state, select, draft {draft} submitted {submitted} approved {approved} returned {returned} other {not started}}{required, select, true { (required)} other {}}",
+			"start": "Start day",
+			"end": "End day",
+			"openReport": "Daily report"
 		}
 	},
 	"purchase": {
@@ -1653,45 +1687,32 @@
 			"post:/inventory/adjustment-requests/{}/reject": "Rejected a stock change",
 			"post:/inventory/adjustment-requests/{}/cancel": "Withdrew a stock change request",
 			"post:/inventory/stock-counts": "Started a stock count",
-			"put:/inventory/stock-counts/{}/lines": "Typed stock count quantities",
+			"put:/inventory/stock-counts/{}/lines": "Saved counted quantities",
 			"post:/inventory/stock-counts/{}/submissions": "Sent a stock count for approval",
-			"post:/inventory/stock-counts/{}/reject": "Sent a stock count back",
+			"post:/inventory/stock-counts/{}/reject": "Rejected a stock count",
 			"post:/inventory/stock-counts/{}/approve": "Approved a stock count",
 			"post:/inventory/stock-counts/{}/cancel": "Cancelled a stock count",
-			"post:/crm/leads/{}/reopen": "Reopened a lead",
-			"patch:/people/workday-rules": "Changed the working day rules",
-			"post:/people/attendance-day-starts": "Started their day",
-			"post:/people/attendance-day-ends": "Ended their day",
+			"post:/crm/leads/{}/reopen": "Reopened a lost lead",
+			"patch:/people/workday-rules": "Changed the workday rules",
+			"post:/people/attendance-day-starts": "Started the work day",
+			"post:/people/attendance-day-ends": "Ended the work day",
 			"post:/people/attendance-corrections": "Asked for an attendance correction",
 			"post:/people/attendance-corrections/{}/approve": "Approved an attendance correction",
 			"post:/people/attendance-corrections/{}/reject": "Rejected an attendance correction",
 			"post:/people/attendance-corrections/{}/cancel": "Withdrew an attendance correction",
 			"post:/people/leave-types": "Added a leave type",
-			"post:/people/leave-types/{}/deactivate": "Stopped a leave type",
-			"post:/people/leave-types/{}/reactivate": "Restored a leave type",
-			"post:/people/leave-requests": "Applied for leave",
-			"post:/people/leave-requests/{}/approve": "Approved leave",
-			"post:/people/leave-requests/{}/reject": "Rejected leave",
-			"post:/people/leave-requests/{}/cancel": "Cancelled leave",
-			"patch:/people/leave-types/{}": "Changed a leave type",
-			"post:/people/leave-adjustments": "Adjusted a leave balance",
-			"post:/people/holidays": "Added a holiday",
-			"patch:/people/holidays/{}": "Renamed a holiday",
-			"post:/people/holidays/{}/deactivate": "Removed a holiday",
-			"post:/people/holidays/{}/reactivate": "Restored a holiday",
-			"post:/people/attendance-corrections": "Asked for an attendance correction",
-			"post:/people/attendance-corrections/{}/approve": "Approved an attendance correction",
-			"post:/people/attendance-corrections/{}/reject": "Rejected an attendance correction",
-			"post:/people/attendance-corrections/{}/cancel": "Withdrew an attendance correction",
-			"post:/people/leave-types": "Added a leave type",
-			"patch:/people/leave-types/{}": "Changed a leave type",
 			"post:/people/leave-types/{}/deactivate": "Removed a leave type",
 			"post:/people/leave-types/{}/reactivate": "Restored a leave type",
 			"post:/people/leave-requests": "Applied for leave",
 			"post:/people/leave-requests/{}/approve": "Approved a leave request",
 			"post:/people/leave-requests/{}/reject": "Rejected a leave request",
 			"post:/people/leave-requests/{}/cancel": "Cancelled a leave request",
+			"patch:/people/leave-types/{}": "Changed a leave type",
 			"post:/people/leave-adjustments": "Adjusted a leave balance",
+			"post:/people/holidays": "Added a holiday",
+			"patch:/people/holidays/{}": "Renamed a holiday",
+			"post:/people/holidays/{}/deactivate": "Removed a holiday",
+			"post:/people/holidays/{}/reactivate": "Restored a holiday",
 			"post:/crm/leads": "Added a lead",
 			"patch:/crm/leads/{}": "Updated a lead",
 			"post:/crm/leads/{}/assign": "Assigned a lead",
@@ -1726,20 +1747,14 @@
 			"post:/orders/approvals/bulk-approve": "Approved several discount or write-off requests",
 			"post:/orders/quotations/{}/reject": "Rejected a quotation",
 			"patch:/orders/opening-receivables/{}": "Added the bill number of a customer's opening bill",
-			"post:/orders/opening-receivables/{}/credit-notes": "Took goods back against a customer's opening bill",
+			"post:/orders/opening-receivables/{}/credit-notes": "Recorded goods returned on an opening bill",
 			"post:/orders/invoices/{}/due-date-changes": "Changed an invoice's due date",
 			"post:/orders/invoices/{}/reminders": "Logged a payment reminder for an invoice",
 			"post:/orders/deposit-slips": "Made a deposit slip",
-			"post:/crm/leads/{}/reopen": "Reopened a lost lead",
 			"post:/saved-views": "Saved a list view",
 			"patch:/saved-views/{}": "Changed a saved view",
 			"post:/saved-views/{}/archivals": "Removed a saved view",
 			"put:/saved-view-defaults": "Chose the view a list opens with",
-			"patch:/people/workday-rules": "Changed the workday rules",
-			"post:/people/holidays": "Added a holiday",
-			"patch:/people/holidays/{}": "Renamed a holiday",
-			"post:/people/holidays/{}/deactivate": "Removed a holiday",
-			"post:/people/holidays/{}/reactivate": "Restored a holiday",
 			"post:/purchase/bills/{}/cancellations": "Cancelled a supplier bill",
 			"put:/orders/deposit-slips/{}/cheques": "Changed the cheques on a deposit slip",
 			"post:/orders/deposit-slips/{}/deposits": "Deposited a slip at the bank",
@@ -1792,14 +1807,6 @@
 			"post:/orders/credit-applications/{}/reversals": "Reversed a credit application",
 			"post:/crm/reminders/{}/reschedule": "Rescheduled a follow-up",
 			"post:/crm/leads/{}/lose": "Marked a lead as lost",
-			"post:/inventory/stock-counts": "Started a stock count",
-			"put:/inventory/stock-counts/{}/lines": "Typed stock count quantities",
-			"post:/inventory/stock-counts/{}/submissions": "Sent a stock count for approval",
-			"post:/inventory/stock-counts/{}/reject": "Sent a stock count back",
-			"post:/inventory/stock-counts/{}/approve": "Approved a stock count",
-			"post:/inventory/stock-counts/{}/cancel": "Cancelled a stock count",
-			"post:/people/attendance-day-starts": "Started their working day",
-			"post:/people/attendance-day-ends": "Ended their working day",
 			"post:/crm/leads/{}/reminders": "Added a reminder to a lead",
 			"post:/crm/customers/bulk": "Imported customers",
 			"post:/inventory/products/deactivations": "Made products inactive",
@@ -1904,15 +1911,6 @@
 			"post:/purchase/reports/purchase-registers/export": "Asked for the purchase register as a file",
 			"post:/purchase/reports/purchase-lines/export": "Asked for the purchase lines report as a file",
 			"post:/purchase/reports/itc-summaries/export": "Asked for the ITC summary as a file",
-			"post:/inventory/stock-counts": "Started a stock count",
-			"put:/inventory/stock-counts/{}/lines": "Saved counted quantities",
-			"post:/inventory/stock-counts/{}/submissions": "Sent a stock count for approval",
-			"post:/inventory/stock-counts/{}/reject": "Rejected a stock count",
-			"post:/inventory/stock-counts/{}/approve": "Approved a stock count",
-			"post:/inventory/stock-counts/{}/cancel": "Cancelled a stock count",
-			"post:/orders/opening-receivables/{}/credit-notes": "Recorded goods returned on an opening bill",
-			"post:/people/attendance-day-starts": "Started the work day",
-			"post:/people/attendance-day-ends": "Ended the work day",
 			"post:/purchase/job-work-challans/{}/receipts": "Recorded a receipt from a job worker",
 			"patch:/imports/inbox/{}": "Edited an import inbox row",
 			"post:/imports/inbox/{}/dismiss": "Dismissed an import inbox row",
@@ -2303,7 +2301,7 @@
 			"reportsChequeBounces": "Returned cheques with charges and totals; the Cheques list is for working.",
 			"reportsMsmeOutstandings": "What is unpaid to micro and small suppliers, with the 43B(h) risk.",
 			"reportsStockSummaries": "Opening, movement and closing stock for a period.",
-			"reportsStockPositions": "On hand and value at current batch cost on any day; the Batches list is today\u2019s working view.",
+			"reportsStockPositions": "On hand and value at current batch cost on any day; the Batches list is today’s working view.",
 			"reportsNearExpiries": "Stock expiring within a window, valued; the Batches list sorts by expiry for working.",
 			"reportsDispatchRegisters": "Every consignment note with transit days and lateness; the Dispatch list is for working.",
 			"reportsFunnels": "How many leads reach each stage, and where they are lost.",

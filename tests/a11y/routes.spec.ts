@@ -65,6 +65,8 @@ import {
 	MonthRegisterResponse,
 	WorkdayPolicyDto
 } from '../../src/lib/api/generated/contract/people';
+import { ReportTodayDto } from '../../src/lib/api/generated/contract/schema/ReportTodayDto';
+import { TeamTodayResponse } from '../../src/lib/api/generated/contract/schema/TeamTodayResponse';
 import {
 	FAKE_NOW,
 	fake,
@@ -1220,6 +1222,48 @@ function defineRoutes() {
 				['/team/attendance/sign-ins', /sign-in/i],
 				['/team/leave', /leave/i],
 				['/team/leave/balances', /balances/i]
+			] as const) {
+				await page.goto(route);
+				await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+				await expectClean(page, 'main');
+			}
+		});
+
+		test('team day, reports, reviews and recurring tasks', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'people.reports.submit',
+					'people.reports.review',
+					'people.reports.read_all',
+					'people.reports.export',
+					'tasks.read',
+					'tasks.write'
+				]
+			});
+			const empty = { items: [], has_more: false };
+			await registerMocks(
+				(
+					[
+						['people/daily-reports', empty],
+						['people/daily-reports/today', fake(ReportTodayDto)],
+						['people/reviews', empty],
+						['people/reviews/board', { ...empty, month: '2026-03' }],
+						['people/team-today', fake(TeamTodayResponse, empty)],
+						['tasks/series', { ...empty, sort: 'next:asc' }]
+					] as const
+				).map(([path, body]) => ({
+					method: 'GET' as const,
+					path: `/api/v1/${path}`,
+					status: 200,
+					body
+				}))
+			);
+			for (const [route, heading] of [
+				['/team/daily-reports', /daily reports/i],
+				['/team/reviews', /reviews/i],
+				['/team/today', /team today/i],
+				['/tasks/series', /recurring|series/i]
 			] as const) {
 				await page.goto(route);
 				await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();

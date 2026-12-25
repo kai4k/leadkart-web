@@ -60,22 +60,27 @@
 
 	// only a person who reads beyond their own tasks has a team to switch from
 	const teamOffered = $derived(session.canAny(P.tasksReadTeam, P.tasksReadAll));
-	const mine = $derived(teamOffered && page.url.searchParams.get('view') === 'my');
+	const view = $derived(page.url.searchParams.get('view'));
+	const toReview = $derived(view === 'to-review');
+	const mine = $derived(teamOffered && view === 'my');
 	const counts = taskCountsQuery(() => taskCountsParams(teamOffered, mine));
 
 	// Go searches a task's members only for a person who may reassign, so the people fields need that right
-	const peopleOffered = $derived(!mine && session.canAny(...ACTION.taskReassign));
+	const peopleOffered = $derived(!mine && !toReview && session.canAny(...ACTION.taskReassign));
 	const people = $derived(peopleOffered ? listState.page : undefined);
 	nameMemberFilters(() => people);
 	const fields = $derived(taskListFields(peopleOffered ? memberField : undefined));
 
 	const tasks = tasksList(() =>
-		taskListParams(
-			listState.filters.filters,
-			// my own id goes to Go only, never into the page's URL
-			mine ? { assignee: [session.principal?.membershipId ?? ''] } : people?.values,
-			listState.sort.value
-		)
+		toReview
+			? // Go sorts the review queue one way and it takes no filters
+				{ box: 'to_review', sort: 'due:asc' }
+			: taskListParams(
+					listState.filters.filters,
+					// my own id goes to Go only, never into the page's URL
+					mine ? { assignee: [session.principal?.membershipId ?? ''] } : people?.values,
+					listState.sort.value
+				)
 	);
 	listState.readBack(() => tasks);
 	const open = $derived(openOnly(listState.filters.filters));
@@ -120,6 +125,9 @@
 			<Badge variant={c.key === 'overdue' ? 'danger' : 'secondary'} size="sm">{c.label}</Badge>
 		{/each}
 	{/snippet}
+	{#snippet actions()}
+		<Button variant="secondary" size="sm" href={resolve('/(app)/tasks/series')}>Recurring</Button>
+	{/snippet}
 </PageHeader>
 
 <div data-app-fit>
@@ -132,38 +140,40 @@
 				noun="tasks"
 				testId="tasks-list"
 				rowKey={(t) => t.id}
-				empty={{
-					...taskListEmpty({ narrowed, open }),
-					clear: narrowed ? listState.clear : undefined
-				}}
+				empty={toReview
+					? { title: 'Nothing to review', description: 'Work sent for your review shows here.' }
+					: { ...taskListEmpty({ narrowed, open }), clear: narrowed ? listState.clear : undefined }}
 				action={mayCreate ? newTask : undefined}
 			>
 				{#snippet toolbar()}
 					<ListToolbar
-						views={savedViews}
-						{fields}
+						views={toReview ? undefined : savedViews}
+						fields={toReview ? [] : fields}
 						urlFilters={listState.filters}
 						pageFilters={people}
-						sort={listState.sort}
+						sort={toReview ? undefined : listState.sort}
 						bind:filtersOpen
 					>
 						{#snippet status()}
-							{#if teamOffered}
+							<StatusChips
+								label="Whose tasks"
+								allLabel={teamOffered ? 'Team tasks' : 'My tasks'}
+								options={[
+									...(teamOffered ? [{ value: 'my', label: 'My tasks' }] : []),
+									{ value: 'to-review', label: 'To review' }
+								]}
+								value={toReview ? 'to-review' : mine ? 'my' : null}
+								onChange={showView}
+							/>
+							{#if !toReview}
 								<StatusChips
-									label="Whose tasks"
-									allLabel="Team tasks"
-									options={[{ value: 'my', label: 'My tasks' }]}
-									value={mine ? 'my' : null}
-									onChange={showView}
+									label="Which tasks"
+									options={[{ value: 'open', label: 'Open' }]}
+									value={open ? 'open' : null}
+									onChange={(choice) =>
+										listState.filters.setMany(openChoicePatch(choice, listState.filters.filters))}
 								/>
 							{/if}
-							<StatusChips
-								label="Which tasks"
-								options={[{ value: 'open', label: 'Open' }]}
-								value={open ? 'open' : null}
-								onChange={(choice) =>
-									listState.filters.setMany(openChoicePatch(choice, listState.filters.filters))}
-							/>
 						{/snippet}
 					</ListToolbar>
 				{/snippet}

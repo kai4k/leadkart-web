@@ -187,6 +187,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(SALES_EXECUTIVE, false)).toEqual(
 			[
 				'/home',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/leads',
 				'/leads/[id=uuid]',
 				'/leads/calls',
@@ -209,7 +211,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				...ACCOUNT,
-				'/tasks/[[id=uuid]]'
+				'/tasks/[[id=uuid]]',
+				'/tasks/series'
 			].sort()
 		);
 	});
@@ -218,6 +221,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(persona({ grants: READ_ONLY_GRANTS }), false)).toEqual(
 			[
 				'/home',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/leads',
 				'/leads/[id=uuid]',
 				'/leads/calls',
@@ -256,9 +261,10 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, false)).toEqual(
 			[
 				'/home',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/reports/activity-targets',
 				'/reports/activity-targets/[view=targetview]',
-
 				// Go adds identity.tenants.view for platform.tenants.view: the operator's own tenant page.
 				'/settings/tenant',
 				'/settings/tenant/activity',
@@ -326,9 +332,10 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
 			[
 				'/home',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/reports/activity-targets',
 				'/reports/activity-targets/[view=targetview]',
-
 				'/approvals',
 				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
 				'/approvals/[id=uuid]',

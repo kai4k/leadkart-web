@@ -9,6 +9,11 @@ import {
 	BulkReassignWorkItemsResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
+	CreateTaskSeriesResponse,
+	ListTaskSeriesResponse,
+	ListWorkItemReviewsResponse,
+	TaskSeriesDto,
+	type TaskSeriesRequest,
 	DashboardResponse,
 	type ReassignWorkItemRequest,
 	WorkItemDto as workItemDtoSchema,
@@ -76,6 +81,8 @@ export interface ListTasksParams {
 	due_to?: string;
 	assignee?: string[];
 	team?: string;
+	/** only what waits on the caller's review (`due:asc` only) */
+	box?: 'to_review';
 	/** `due:asc` (default), `created:desc` or `priority:desc` */
 	sort?: string;
 	cursor?: string;
@@ -93,7 +100,11 @@ export const createTaskSchema = z.object({
 	priority: CreateWorkItemRequest.shape.priority.unwrap(),
 	assigned_to_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
 	due_date: z.string().min(1, 'form.required'),
-	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required')
+	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
+	review_required: z.boolean(),
+	/** blank: Go names the assigner or the assignee's manager */
+	reviewer_membership_id: z.string(),
+	remind_before_minutes: z.enum(['0', '15', '60', '1440'])
 });
 export type CreateTaskForm = z.output<typeof createTaskSchema>;
 export type CreateTaskRequest = z.input<typeof CreateWorkItemRequest>;
@@ -105,3 +116,41 @@ export const reassignTaskSchema = z.object({
 	reason: optionalText(REASON_MAX_BYTES).optional()
 });
 export type ReassignTaskRequest = z.input<typeof ReassignWorkItemRequest>;
+
+// ── Review ──────────────────────────────────────────────────────────
+
+export const workItemReviewsSchema = ListWorkItemReviewsResponse;
+export type WorkItemReview = z.output<typeof workItemReviewsSchema>['items'][number];
+
+// ── Recurring tasks ─────────────────────────────────────────────────
+
+export const taskSeriesSchema = TaskSeriesDto;
+export type TaskSeries = z.output<typeof taskSeriesSchema>;
+export const listTaskSeriesSchema = ListTaskSeriesResponse;
+export const createTaskSeriesResponseSchema = CreateTaskSeriesResponse;
+export type CreateTaskSeriesRequest = z.input<typeof TaskSeriesRequest>;
+
+export const seriesSchema = z
+	.object({
+		title: requiredText(200, 'form.required'),
+		description: optionalText(4000).optional(),
+		type: z.enum(['manual', 'custom']),
+		priority: CreateWorkItemRequest.shape.priority.unwrap(),
+		assigned_to_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
+		review_required: z.boolean(),
+		reviewer_membership_id: z.string(),
+		kind: z.enum(['daily', 'weekly', 'monthly']),
+		/** 0 is Sunday */
+		weekdays: z.array(z.string()),
+		month_day: z.number().int().gte(1).lte(31).nullable(),
+		due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
+		starts_on: z.string().min(1, 'form.required'),
+		ends_on: z.string()
+	})
+	.superRefine((v, ctx) => {
+		if (v.kind === 'weekly' && v.weekdays.length === 0)
+			ctx.addIssue({ code: 'custom', path: ['weekdays'], message: 'form.required' });
+		if (v.kind === 'monthly' && v.month_day === null)
+			ctx.addIssue({ code: 'custom', path: ['month_day'], message: 'form.required' });
+	});
+export type SeriesForm = z.output<typeof seriesSchema>;

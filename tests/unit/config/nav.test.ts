@@ -61,6 +61,9 @@ const OWN_ALL_TENANT_PAGES = [
 	'/team/attendance/sign-ins',
 	'/team/leave',
 	'/team/leave/balances',
+	'/team/today',
+	'/team/daily-reports',
+	'/team/reviews',
 	'/team/settings',
 	'/settings/roles',
 	'/leads',
@@ -80,6 +83,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/reports/activity-targets',
 	'/dispatch',
 	'/tasks',
+	'/tasks/series',
 	...PURCHASE_PAGES,
 	'/purchase/import-inbox',
 	'/approvals',
@@ -99,6 +103,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/settings/tenant',
 				'/settings/users',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/settings/roles',
 				'/leads',
 				'/leads/calls',
@@ -118,6 +124,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/marketplace',
 				'/settings/users',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/settings/roles',
 				'/leads',
 				'/leads/calls',
@@ -131,6 +139,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/targets',
 				'/reports/activity-targets',
 				'/tasks',
+				'/tasks/series',
 				'/approvals',
 				'/settings/account'
 			],
@@ -143,6 +152,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			[
 				'/home',
 				'/settings/users',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/settings/roles',
 				'/leads',
 				'/leads/calls',
@@ -154,6 +165,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/targets',
 				'/reports/activity-targets',
 				'/tasks',
+				'/tasks/series',
 				'/approvals',
 				'/settings/account'
 			],
@@ -165,6 +177,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			SALES_EXECUTIVE,
 			[
 				'/home',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/leads',
 				'/leads/calls',
 				'/orders',
@@ -174,6 +188,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/targets',
 				'/reports/activity-targets',
 				'/tasks',
+				'/tasks/series',
 				'/approvals',
 				'/settings/account'
 			],
@@ -188,6 +203,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/operator/tenants',
 				'/settings/tenant',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/reports/activity-targets',
 				'/approvals',
 				'/settings/account'
@@ -222,6 +239,9 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/attendance/sign-ins',
 				'/team/leave',
 				'/team/leave/balances',
+				'/team/today',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/team/settings',
 				'/settings/roles',
 				'/leads',
@@ -240,6 +260,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/activity-targets',
 				'/dispatch',
 				'/tasks',
+				'/tasks/series',
 				...PURCHASE_PAGES,
 				'/purchase/import-inbox',
 				'/approvals',
@@ -294,6 +315,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 	it('a caller with no permissions still sees the always-available entries', () => {
 		expect(hrefs(caps([]), false)).toEqual([
 			'/home',
+			'/team/daily-reports',
+			'/team/reviews',
 			'/reports/activity-targets',
 			'/approvals',
 			'/settings/account'
@@ -311,6 +334,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 		});
 		expect(hrefs(flags, false)).toEqual([
 			'/home',
+			'/team/daily-reports',
+			'/team/reviews',
 			'/reports/activity-targets',
 			'/approvals',
 			'/settings/account'

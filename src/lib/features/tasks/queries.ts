@@ -14,6 +14,7 @@ import { reassignAllTasks } from './service';
 import type {
 	BulkReassignResult,
 	CreateTaskRequest,
+	CreateTaskSeriesRequest,
 	ListTasksParams,
 	ReassignTaskRequest,
 	TaskCountsParams,
@@ -28,7 +29,11 @@ const taskKeys = {
 	of: (assignee: string) => [...taskKeys.all, 'of', assignee] as const,
 	summary: (assignee: string) => [...taskKeys.all, 'summary', assignee] as const,
 	assignments: (taskId: string) => [...taskKeys.all, 'assignments', taskId] as const,
-	counts: () => [...taskKeys.all, 'counts'] as const
+	counts: () => [...taskKeys.all, 'counts'] as const,
+	reviews: (taskId: string) => [...taskKeys.all, 'reviews', taskId] as const,
+	seriesLists: () => [...taskKeys.all, 'series'] as const,
+	seriesList: (active: boolean | undefined) => [...taskKeys.seriesLists(), { active }] as const,
+	seriesDetail: (id: string) => [...taskKeys.all, 'series-detail', id] as const
 };
 
 /** Every page of the open tasks held by `getAssignee()` (read reactively), loaded as the list scrolls. */
@@ -148,6 +153,7 @@ const taskMoved = (id: string, task: WorkItem | null) => [
 	[...taskKeys.all, 'summary'],
 	taskKeys.counts(),
 	taskKeys.assignments(id),
+	taskKeys.reviews(id),
 	...(task && !task.lead_id ? [] : [queryRoots.crmLeads])
 ];
 
@@ -193,3 +199,81 @@ export const reassignTaskMutation = () =>
 		'Task reassigned',
 		true
 	);
+
+export const submitTaskMutation = () =>
+	taskMoveMutation(
+		({ id, reason, commandId }: MoveVars & { reason: string }) =>
+			api.submitWorkItem(id, reason, commandId),
+		'Sent for review',
+		true
+	);
+
+export const approveTaskMutation = () =>
+	taskMoveMutation(
+		({ id, reason, commandId }: MoveVars & { reason: string }) =>
+			api.approveWorkItem(id, reason, commandId),
+		'Task approved',
+		true
+	);
+
+export const returnTaskMutation = () =>
+	taskMoveMutation(
+		({ id, reason, commandId }: MoveVars & { reason: string }) =>
+			api.returnWorkItem(id, reason, commandId),
+		'Task returned',
+		true
+	);
+
+export function taskReviewsQuery(getId: () => string) {
+	return createQuery(() => {
+		const id = getId();
+		return {
+			queryKey: taskKeys.reviews(id),
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.listWorkItemReviews(id, signal),
+			enabled: Boolean(id)
+		};
+	});
+}
+
+export function taskSeriesList(getActive: () => boolean | undefined) {
+	return createInfiniteList({
+		read: () => {
+			const active = getActive();
+			return {
+				queryKey: taskKeys.seriesList(active),
+				queryFn: ({ cursor, signal }) => api.listTaskSeries({ active, cursor }, signal)
+			};
+		}
+	});
+}
+
+export function taskSeriesQuery(getId: () => string) {
+	return createQuery(() => {
+		const id = getId();
+		return {
+			queryKey: taskKeys.seriesDetail(id),
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.getTaskSeries(id, signal),
+			enabled: Boolean(id)
+		};
+	});
+}
+
+export function createTaskSeriesMutation() {
+	return createResourceMutation({
+		fn: ({ commandId, ...body }: CreateTaskSeriesRequest & { commandId: string }) =>
+			api.createTaskSeries(body, commandId),
+		invalidate: () => [taskKeys.seriesLists()],
+		successToast: 'Recurring task added',
+		inlineErrors: true
+	});
+}
+
+export function taskSeriesActiveMutation() {
+	return createResourceMutation({
+		fn: ({ id, active, commandId }: MoveVars & { active: boolean }) =>
+			api.setTaskSeriesActive(id, active, commandId),
+		writes: ({ id }, series) => [[taskKeys.seriesDetail(id), series]],
+		invalidate: () => [taskKeys.seriesLists()],
+		invalidateOnError: ({ id }) => [taskKeys.seriesDetail(id), taskKeys.seriesLists()]
+	});
+}

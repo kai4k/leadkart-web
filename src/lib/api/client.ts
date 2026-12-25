@@ -422,6 +422,11 @@ export const api = {
 		const file = (await send('GET', path, undefined, opts, false, true)) as DownloadedFile;
 		return { blob: new Blob([file.blob], { type }), name: file.name };
 	},
+	/** `getFile` for an export Go serves as a POST (it records who downloaded). */
+	postFile: async (path: string, type: string, opts?: RequestOptions): Promise<DownloadedFile> => {
+		const file = (await send('POST', path, undefined, opts, false, true)) as DownloadedFile;
+		return { blob: new Blob([file.blob], { type }), name: file.name };
+	},
 	post: voidCall('POST'),
 	put: voidCall('PUT'),
 	patch: voidCall('PATCH'),

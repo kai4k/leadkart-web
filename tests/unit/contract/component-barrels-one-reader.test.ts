@@ -23,6 +23,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/imports/**',
 			'src/lib/components/form/ImageField.svelte',
 			'src/lib/features/company-settings/**',
+			'src/lib/features/employee-documents/**',
 			DEV
 		]
 	},
@@ -35,6 +36,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/payments/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/workday/**',
+			'src/lib/features/tasks/**',
 			DEV
 		]
 	},
@@ -91,6 +93,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
 			'src/lib/features/leave/**',
+			'src/lib/features/tasks/**',
 			DEV
 		]
 	},
@@ -155,7 +158,12 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'data:WidgetGrid': {
 		file: 'data/WidgetGrid.svelte',
 		// the Home board, and the tiles of "Complete your data" (Home's own page)
-		readers: ['src/lib/features/home/**', 'src/lib/features/completeness/**', DEV]
+		readers: [
+			'src/lib/features/home/**',
+			'src/lib/features/completeness/**',
+			'src/lib/features/team-today/**',
+			DEV
+		]
 	},
 	// what an import left out of a record (workbook importer): the record panes of Stock, Leads, Purchase and the
 	// company settings (Leads, Purchase and the settings fetch it lazily), and an opening bill without its number (Payments, through OpeningBillGaps)
