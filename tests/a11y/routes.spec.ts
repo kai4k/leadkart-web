@@ -1250,7 +1250,7 @@ function defineRoutes() {
 						['people/reviews', empty],
 						['people/reviews/board', { ...empty, month: '2026-03' }],
 						['people/team-today', fake(TeamTodayResponse, empty)],
-						['tasks/series', empty]
+						['tasks/series', { ...empty, sort: 'next:asc' }]
 					] as const
 				).map(([path, body]) => ({
 					method: 'GET' as const,

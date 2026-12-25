@@ -50,6 +50,7 @@ test.describe('Home per role', () => {
 			.toEqual([
 				'campus',
 				'today',
+				'workday',
 				'approvals',
 				'payments_age',
 				'sales_target',
@@ -84,8 +85,9 @@ test.describe('Home per role', () => {
 	}) => {
 		await home(page, OWNER);
 		const today = page.locator('[data-widget="today"]');
-		const rowsOnCard = await today.locator('a[href]').count();
 		const more = today.getByRole('button', { name: '6 more to do' });
+		await expect(more).toBeVisible();
+		const rowsOnCard = await today.locator('a[href]').count();
 		await more.click();
 		const sheet = page.getByRole('dialog', { name: 'To do today' });
 		await expect(sheet).toBeVisible();
@@ -144,7 +146,7 @@ test.describe('Home per role', () => {
 		await home(page, OFFICE);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['campus', 'today', 'on_the_road', 'packing_progress', 'stock_alerts']);
+			.toEqual(['campus', 'today', 'on_the_road', 'workday', 'packing_progress', 'stock_alerts']);
 		const packing = page.locator('[data-widget="packing_progress"]');
 		await expect(packing).toContainText('9 of 16');
 		await expect(packing).not.toContainText('Nothing to pack');
@@ -159,7 +161,15 @@ test.describe('Home per role', () => {
 		await home(page, REP);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['next_visit', 'today', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
+			.toEqual([
+				'next_visit',
+				'workday',
+				'today',
+				'my_reminders',
+				'follow_ups',
+				'target',
+				'my_orders'
+			]);
 		await expect(page.locator('[data-widget="my_reminders"]')).toContainText(
 			'Callback · Confirm the Azee 250 order'
 		);
@@ -181,6 +191,7 @@ test.describe('Home per role', () => {
 				'payments_age',
 				'cheques',
 				'payment_reminders',
+				'workday',
 				'today',
 				'collections',
 				'invoices_to_raise'

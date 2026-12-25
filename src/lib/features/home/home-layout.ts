@@ -130,8 +130,8 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 	office: {
 		world: slot('campus', 'home'),
 		lanes: [
-			[slot('today', 'home'), slot('workday', 'team'), slot('purchase', 'purchase')],
-			[slot('on_the_road', 'dispatch')],
+			[slot('today', 'home'), slot('purchase', 'purchase')],
+			[slot('on_the_road', 'dispatch'), slot('workday', 'team')],
 			[slot('packing_progress', 'stock')],
 			[slot('stock_alerts', 'stock')]
 		],
@@ -148,8 +148,8 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 	},
 	accounts: {
 		lanes: [
-			[slot('payments_age', 'payments'), slot('workday', 'team'), slot('cheques', 'payments')],
-			[slot('payment_reminders', 'payments')],
+			[slot('payments_age', 'payments'), slot('cheques', 'payments')],
+			[slot('payment_reminders', 'payments'), slot('workday', 'team')],
 			[slot('today', 'home'), slot('collections', 'payments')],
 			[slot('invoices_to_raise', 'orders'), slot('purchase', 'purchase')]
 		],

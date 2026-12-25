@@ -1,12 +1,13 @@
 /**
  * Routes the mock Go API answers on its own, when a spec registered no fixture for them: saved list views (every
- * list that offers them reads them on mount, and they are stateful), bulk approve and the sign-in captcha's challenge. A registered fixture wins.
+ * list that offers them reads them on mount, and they are stateful), a member's documents, bulk approve and the sign-in captcha's challenge. A registered fixture wins.
  * Shapes follow leadkart-go `api/openapi.yaml`.
  */
 
 const MEMBERSHIP_ID = '00000000-0000-4000-8000-0000000000aa';
 const VIEWS = '/api/v1/saved-views';
 const ONE_VIEW = /^\/api\/v1\/saved-views\/([^/]+)$/;
+const DOCUMENTS = /^\/api\/v1\/users\/[^/]+\/documents$/;
 const ARCHIVAL = /^\/api\/v1\/saved-views\/([^/]+)\/archivals$/;
 
 /** @typedef {{id:string,list_key:string,name:string,visibility:string,payload:unknown,updated_at:string,archived:boolean}} View */
@@ -57,6 +58,9 @@ export function createBuiltIns() {
 		// Go without a captcha key: a sign-in goes through without one (a spec that wants it registers a challenge)
 		if (method === 'GET' && pathname === '/api/v1/auth/login/challenges')
 			return refusal(404, 'captcha_not_configured');
+		// every open member reads their documents: none, unless a spec registers some
+		if (method === 'GET' && DOCUMENTS.test(pathname))
+			return { status: 200, body: { items: [], has_more: false } };
 		if (method === 'GET' && pathname === VIEWS)
 			return { status: 200, body: listOf(search.get('list_key') ?? '') };
 		if (method === 'POST' && pathname === VIEWS) {

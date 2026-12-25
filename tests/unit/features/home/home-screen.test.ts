@@ -292,9 +292,9 @@ describe('Home for the other roles', () => {
 		await render(ACCOUNTS_EXECUTIVE, homeSummary('accounts'));
 		expect(cards()).toEqual([
 			'payments_age',
-			'workday',
 			'cheques',
 			'payment_reminders',
+			'workday',
 			'today',
 			'collections',
 			'invoices_to_raise',
@@ -342,7 +342,7 @@ describe('Home for the other roles', () => {
 			dispatchOnly as Capabilities,
 			homeSummary('office', ['today', 'packing_progress'])
 		);
-		expect(cards()).toEqual(['campus', 'workday', 'on_the_road', 'stock_alerts']);
+		expect(cards()).toEqual(['campus', 'on_the_road', 'workday', 'stock_alerts']);
 	});
 
 	it('a 403 is no longer a quiet empty Home: Go answers 200 with no widgets, so a refusal is said as one', async () => {

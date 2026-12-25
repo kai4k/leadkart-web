@@ -2,12 +2,11 @@
 	/** The team's day: the headline counts, one row per member and the member's figures beside it. */
 	import ListPane from '#lib/components/data/ListPane.svelte';
 	import StatusListRow from '#lib/components/data/StatusListRow.svelte';
-	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { DatePicker, Select } from '#lib/components/form/index.ts';
-	import { DescriptionList, EmptyState, StatCard } from '#lib/components/ui/index.ts';
+	import { DescriptionList, EmptyState } from '#lib/components/ui/index.ts';
 	import { dayStatus } from '#lib/features/attendance/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import { Inbox } from '#lib/icons/index.ts';
@@ -36,19 +35,21 @@
 	const day = $derived(filter.date || businessDay(new Date()));
 </script>
 
-<PageHeader title="Team today" />
+<PageHeader title="Team today" description={filter.date ? formatDate(filter.date) : 'Today'} />
 
+<!-- A strip, not KPI tiles: nine tiles leave the list no room on a one-sheet page. -->
 {#if team.meta}
-	<WidgetGrid>
+	<dl
+		class="material-tray rounded-card mb-3 flex flex-wrap gap-x-6 gap-y-1 px-4 py-2"
+		data-testid="team-summary"
+	>
 		{#each summaryTiles(team.meta) as tile (tile.key)}
-			<StatCard
-				class="@min-pane-2/widgets:col-span-2"
-				label={tile.label}
-				value={tile.value}
-				timeframe={filter.date ? formatDate(filter.date) : 'Today'}
-			/>
+			<div class="flex items-baseline gap-2">
+				<dt class="body-sm text-muted-foreground">{tile.label}</dt>
+				<dd class="h6 m-0 tabular-nums">{tile.value}</dd>
+			</div>
 		{/each}
-	</WidgetGrid>
+	</dl>
 {/if}
 
 <div data-app-fit>

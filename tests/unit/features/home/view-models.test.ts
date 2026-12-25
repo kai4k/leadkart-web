@@ -166,9 +166,9 @@ describe('visibleBoard', () => {
 		]);
 		expect(keysOf('accounts', homeSummary('accounts').widgets)).toEqual([
 			'payments_age',
-			'workday',
 			'cheques',
 			'payment_reminders',
+			'workday',
 			'today',
 			'collections',
 			'invoices_to_raise',
