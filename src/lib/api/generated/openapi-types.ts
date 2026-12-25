@@ -4088,6 +4088,7 @@ export interface paths {
 					to?: string;
 					/** @description Keep the events of these modules (repeated). A write's module is its route's, an event's its action prefix. */
 					module?: (
+						| 'analytics'
 						| 'companysettings'
 						| 'crm'
 						| 'dispatch'
@@ -15254,6 +15255,136 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/inventory/products/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the medicine list
+		 * @description Asks for every medicine `GET /inventory/products` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Columns: name, SKU, category, HSN, GST rate, pack, dosage form, schedule, sale rate, on hand,
+		 *     reorder level, status. `sort=stock_value:desc` also needs `purchase.bills.read`.
+		 *     Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's
+		 *     own company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/** @description Which records the list returns (ADR 0073: records are made inactive, never deleted). Default `active`; anything else than `active`, `inactive` or `all` is 400 `invalid_status_filter`. */
+					status?: components['parameters']['StatusFilter'];
+					/** @description Exact match on `dosage_form`, case-insensitive, trimmed. Repeat the parameter for several values (at most 25, `too_many_values`). Too long: 400 `invalid_query` naming it `too_long`. */
+					dosage_form?: string[];
+					/** @description Exact match on `manufacturer`, case-insensitive, trimmed. Repeat the parameter for several values (at most 25, `too_many_values`). Too long: 400 `invalid_query` naming it `too_long`. */
+					manufacturer?: string[];
+					/** @description Case-insensitive substring of "sku name", trimmed. */
+					search?: string;
+					/** @description Exact match on `product_category`, case-insensitive, trimmed. Repeat the parameter for several categories (at most 25, `too_many_values`). 400 `invalid_query`, `errors.category`: `too_long` (over 64 characters), `invalid_characters` (holds the NUL character). */
+					category?: string[];
+					/** @description `true`: only products with `reorder_level` above 0 whose `stock_on_hand` is below it (the rule of the daily reorder alert; a product with `reorder_level` 0 is never low on stock). `false` or absent: no filter. Any other value: 400 `invalid_query`, `errors.low_stock: [invalid_type]`. */
+					low_stock?: 'true' | 'false';
+					/** @description C-7, the "Held back" view: `true` keeps only products with units set apart in quarantine (`stock_quarantined` above 0), filtered in SQL before the keyset page is cut and found through a partial index over the few batches that hold quarantined units. `false` or absent: no filter. Any other value: 400 `invalid_query`, `errors.quarantined: [invalid_type]`. */
+					quarantined?: 'true' | 'false';
+					/** @description Only products with a SELLABLE batch holding stock whose LAST SELLABLE DAY (not the printed expiry) is on or before the business day plus this many days; the bound is inclusive. 400 `invalid_query`, `errors.expiring_within_days`: `invalid_type` (not an integer), `too_small` (below 0), `too_large` (above 36500). */
+					expiring_within_days?: number;
+					/** @description Only the products on one of these entries of the company drug schedule list; repeat for several. A value that is not an id: 400 `invalid_filter`. */
+					schedule?: string[];
+					/** @description Only the products on one of these entries of the company GST rate list; repeat for several. A value that is not an id: 400 `invalid_filter`. */
+					gst_rate?: string[];
+					/** @description Only the products whose `hsn_code` starts with these digits. Anything else, or a repeated parameter: 400 `invalid_filter`. */
+					hsn?: string;
+					/** @description `true`: only products with no sellable unit. Any value but `true` or `false`: 400 `invalid_filter`. */
+					out_of_stock?: boolean;
+					/** @description `true`: only the company's own brands. Any value but `true` or `false`: 400 `invalid_filter`. */
+					own_brand?: boolean;
+					/** @description Only the products with that gap (workbook importer): a product field the product misses, or `batch.<field>`: the product has a batch that misses it. `drug_schedule` answers no product unless the company requires a schedule. Any other value: 400 `invalid_missing_filter`. */
+					missing?:
+						| 'dosage_form'
+						| 'pack_size'
+						| 'hsn_code'
+						| 'gst_rate'
+						| 'drug_schedule'
+						| 'batch.batch_number'
+						| 'batch.expiry_date'
+						| 'batch.mrp'
+						| 'batch.purchase_price'
+						| 'batch.manufacturer_name'
+						| 'batch.manufacturing_licence_number'
+						| 'batch.opening_stock';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/inventory/products/bulk': {
 		parameters: {
 			query?: never;
@@ -15705,6 +15836,105 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the batch register
+		 * @description Asks for every batch `GET /inventory/batches` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Columns: medicine, batch number, manufactured, expiry, last sellable day, manufacturer, licence, on
+		 *     hand, reserved, not for sale, available, unsellable, MRP, purchase price, value at MRP, value at
+		 *     cost, received. Purchase price and value at cost are blank without `purchase.bills.read`.
+		 *     Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's
+		 *     own company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					product_id?: string;
+					status?: 'sellable' | 'quarantined' | 'expired' | 'all';
+					has_stock?: boolean;
+					expiring_within_days?: number;
+					expiry_from?: string;
+					expiry_to?: string;
+					maker?: string;
+					q?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -20581,6 +20811,148 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the lead list
+		 * @description Asks for every row the list `GET /crm/leads` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors, and follows
+		 *     the caller's lead scope (ADR 0075). `sort` is taken too, default `created:desc`. Columns: name,
+		 *     mobile, city, district, state, pincode, business type, medicine system, stage, temperature, owner,
+		 *     assigned on, GSTIN, drug licence numbers, source, created on, converted on, lost reason. An Indian
+		 *     mobile is written as its ten digits. Gates `crm.leads.read` and `crm.leads.export`. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					stage?: ('new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost')[];
+					temperature?: ('hot' | 'warm' | 'cold' | 'dead')[];
+					/** @description Where the lead came from (LB-2). `purchased`: minted from a marketplace purchase; `imported`: by a workbook import; `manual`: entered by hand. */
+					source?: ('purchased' | 'manual' | 'imported')[];
+					city?: string[];
+					district?: string[];
+					/** @description A GST state code (`GstStateCode`). */
+					state?: string[];
+					pincode?: string[];
+					business_type?: ('PCD' | 'ThirdParty')[];
+					medicine_system?: ('Allopathic' | 'Ayurvedic')[];
+					product_range?: string[];
+					dosage_form?: string[];
+					name?: string;
+					phone?: string;
+					gstin?: string;
+					created_from?: string;
+					created_to?: string;
+					converted_from?: string;
+					converted_to?: string;
+					last_contacted_from?: string;
+					last_contacted_to?: string;
+					not_contacted_since?: string;
+					follow_up?: 'overdue' | 'today' | 'week' | 'none';
+					has_phone?: boolean;
+					has_gst?: boolean;
+					has_drug_licence?: boolean;
+					/** @description A member id, or `none` for the unassigned pool; repeatable. */
+					owner?: string[];
+					/** @description A member id; the leads of that member and everyone under them. */
+					team?: string;
+					/**
+					 * @description `left` is the handover queue (ADR 0076): the leads held by members who have
+					 *     left, within the caller's scope (every leaver of the company for an all-scope
+					 *     caller, the leavers of the team for a team lead, none otherwise). Any other value is 400
+					 *     `invalid_assignee_status`. Not with `owner=none`.
+					 */
+					assignee_status?: 'left';
+					/**
+					 * @description The id of a handover (a leaver's `UserDto.handover.id`) or of a bulk call (its
+					 *     `batch_id`): lists the leads that batch moved, "the book X left", wherever they sit
+					 *     now, within the caller's scope (ADR 0077). Combines with the other filters; not with
+					 *     `owner=none` (400 `invalid_filter`); not a UUID is 400 `invalid_filter`.
+					 */
+					handover?: string;
+					/**
+					 * @description Keeps the customers (leads at stage `converted`) missing this field (a gap
+					 *     `missing_fields` names). Any other value is 400 `invalid_missing_filter`.
+					 */
+					missing?: 'phone' | 'pincode' | 'address' | 'state_code' | 'owner';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
 			};
 		};
 		delete?: never;
@@ -26950,6 +27322,106 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/quotations/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the quotations
+		 * @description Asks for every row `GET /orders/quotations` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, made on, customer, status, revision, items, subtotal, tax, total. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors; `sort` is taken too. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					status?: ('draft' | 'approved' | 'rejected')[];
+					owner?: string[];
+					team?: string;
+					amount_min?: number;
+					amount_max?: number;
+					needs_approval?: boolean;
+					number?: string;
+					customer_lead_id?: string;
+					customer?: string;
+					placed_from?: string;
+					placed_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/quotations/{quotationId}': {
 		parameters: {
 			query?: never;
@@ -28717,6 +29189,109 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/receivables/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the receivables (due) list
+		 * @description Asks for every row the list `GET /orders/receivables` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors, and follows
+		 *     the caller's orders lead scope (ADR 0075). `sort` is taken too: `due:asc` (default), `outstanding:desc`, `outstanding:asc` or `issued:desc`. Columns: invoice number, invoice date, customer, due date, days overdue, total, received, outstanding, last reminder.
+		 *     Gates `orders.payments.read` and `orders.payments.export`. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation session
+		 *     (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					owner?: string[];
+					team?: string;
+					issued_from?: string;
+					issued_to?: string;
+					outstanding_min?: number;
+					outstanding_max?: number;
+					cheque_in_hand?: boolean;
+					number?: string;
+					status?: 'not_due' | 'due_soon' | 'due_today' | 'overdue';
+					missing?: 'bill_number';
+					bucket?: 'not_due' | '1-30' | '31-60' | '61-90' | '90+';
+					customer_lead_id?: string;
+					customer?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/receivables/{invoiceId}': {
 		parameters: {
 			query?: never;
@@ -29416,6 +29991,102 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/invoices/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the issued tax invoices
+		 * @description Asks for every row `GET /orders/invoices` would show for these filters and this caller's lead scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, invoice date, customer, customer GSTIN, place of
+		 *     supply, taxable value, CGST, SGST, IGST, round off, total, due on, outstanding, status. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					number?: string;
+					customer?: string;
+					customer_lead_id?: string;
+					issued_from?: string;
+					issued_to?: string;
+					status?: 'open' | 'overdue' | 'paid' | 'cancelled';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/invoices/{invoiceId}': {
 		parameters: {
 			query?: never;
@@ -29520,6 +30191,544 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/reports/gstr-1-returns': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * GSTR-1, one section
+		 * @description The company's outward return for a calendar month or quarter, under the offline tool's column names;
+		 *     money in paise, rates in basis points. Company wide: no lead scope. The GSTIN is the one the period's
+		 *     invoices were issued under. The caller's own company only (`403 tenant_scope_not_supported` inside an
+		 *     operator scope).
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					/** @description `summary` when absent */
+					section?: components['schemas']['Gstr1Section'];
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The section */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				/** @description `invalid_period` or `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `gstin_mismatch` (the period's invoices name more than one GSTIN) or `company_not_gst_registered` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				422: components['responses']['ReportRefused'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/reports/gstr-1-returns/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export GSTR-1
+		 * @description The return as a file built by a job (ADR 0094). `json` is the portal file (gstin, fp, sections; money in
+		 *     rupees with two decimals). `csv` is one section as the offline tool's import template (`section` required,
+		 *     not `summary`; the nil section is the `exemp` sheet). `xlsx` has one sheet per section under the screen's
+		 *     columns. Never an impersonation session. Every call leaves one `api.export` audit row.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'json' | 'csv' | 'xlsx';
+					from: string;
+					to: string;
+					/** @description Used by `csv` only */
+					section?: components['schemas']['Gstr1Section'];
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter` or `invalid_format` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `gstin_mismatch` or `company_not_gst_registered` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `invalid_return_period` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/reports/gstr-3b-returns': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * GSTR-3B outward, table 3.1 or 3.2
+		 * @description Tables 3.1 and 3.2 from the same rows as GSTR-1, net of the period's credit notes; money in paise. 3.1 rows
+		 *     (b), (d) and (e) are zero: sales record no zero-rated, reverse-charge or non-GST supply. 3.2 lists
+		 *     unregistered persons only. Company wide: no lead scope. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope).
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					/** @description `3.1` when absent */
+					section?: '3.1' | '3.2';
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The table */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				/** @description `invalid_period` or `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `gstin_mismatch` or `company_not_gst_registered` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				422: components['responses']['ReportRefused'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/reports/gstr-3b-returns/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export GSTR-3B outward
+		 * @description The tables as a file built by a job (ADR 0094). `csv` is one table (`section` required); `xlsx` holds both.
+		 *     Never an impersonation session. Every call leaves one `api.export` audit row.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					from: string;
+					to: string;
+					/** @description Used by `csv` only */
+					section?: '3.1' | '3.2';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter` or `invalid_format` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `gstin_mismatch` or `company_not_gst_registered` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `invalid_return_period` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/reports/sales-registers': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Sales register
+		 * @description Every invoice and credit note issued in the period, oldest first, credit notes negative, narrowed to the
+		 *     caller's lead scope. The day book is a one-day period. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope).
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					/** @description The customer's lead id */
+					customer_id?: string;
+					/** @description A member among the sellers the caller can see */
+					seller_id?: string;
+					/** @description `credit_note` includes cancellation notes */
+					kind?: 'invoice' | 'credit_note';
+					/** @description GST state code */
+					place_of_supply?: string;
+					/** @description Whether the customer has a GSTIN */
+					registered?: boolean;
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				/** @description `invalid_period` or `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/reports/sales-registers/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the sales register
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query and `format`. Never an impersonation session. Every call leaves one `api.export` audit row.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					from: string;
+					to: string;
+					/** @description The customer's lead id */
+					customer_id?: string;
+					/** @description A member among the sellers the caller can see */
+					seller_id?: string;
+					/** @description `credit_note` includes cancellation notes */
+					kind?: 'invoice' | 'credit_note';
+					/** @description GST state code */
+					place_of_supply?: string;
+					/** @description Whether the customer has a GSTIN */
+					registered?: boolean;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter` or `invalid_format` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -30148,6 +31357,100 @@ export interface paths {
 				};
 				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/deposit-slips/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the deposit slips
+		 * @description Asks for every row `GET /orders/deposit-slips` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, made on, bank account, status, deposit on, cheques, total. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors; `sort` is taken too. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					bank_account?: string[];
+					state?: ('draft' | 'deposited')[];
+					date_from?: string;
+					date_to?: string;
+					number?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -30812,6 +32115,104 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/customer-accounts/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the customers list
+		 * @description Asks for every row the list `GET /orders/customer-accounts` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors, and follows
+		 *     the caller's orders lead scope (ADR 0075). `sort` is taken too: `oldest_due:asc` (default) or `outstanding:desc`. Columns: customer, credit limit, terms in days, on hold, outstanding, overdue, credit to apply.
+		 *     Gates `orders.payments.read` and `orders.payments.export`. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation session
+		 *     (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					owner?: string[];
+					team?: string;
+					hold?: 'auto' | 'on' | 'off';
+					over_limit?: boolean;
+					has_overdue?: boolean;
+					customer?: string;
+					phone?: string;
+					gstin?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -32026,6 +33427,106 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/receipts/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the receipts
+		 * @description Asks for every row `GET /orders/receipts` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, received on, customer, method, reference, amount, on account, refunded, order number, status. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors; `sort` is taken too. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					status?: (
+						'cancelled' | 'pending' | 'held' | 'applied' | 'unapplied' | 'partly_applied'
+					)[];
+					method?: (
+						'upi' | 'neft' | 'rtgs' | 'imps' | 'cash' | 'card_offline' | 'order_transfer'
+					)[];
+					received_from?: string;
+					received_to?: string;
+					q?: string;
+					customer_lead_id?: string;
+					order_id?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -34409,6 +35910,112 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/cheques/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the cheques
+		 * @description Asks for every row `GET /orders/cheques` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, customer, bank, drawer, amount, cheque date, received on, status, deposited on, cleared on, bounced on. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors; `sort` is taken too. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					view?:
+						| 'to_deposit'
+						| 'post_dated'
+						| 'stale'
+						| 'in_clearing'
+						| 'bounced'
+						| 'cleared'
+						| 'returned'
+						| 'settled';
+					cheque_from?: string;
+					cheque_to?: string;
+					amount_min?: number;
+					amount_max?: number;
+					bank?: string;
+					number?: string;
+					customer_lead_id?: string;
+					customer?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/cheque-series': {
 		parameters: {
 			query?: never;
@@ -36042,6 +37649,121 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/orders/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the orders list
+		 * @description Asks for every row the list `GET /orders/orders` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors, and follows
+		 *     the caller's orders lead scope (ADR 0075). `sort` is taken too: `placed:desc` (default), `placed:asc`, `amount:desc` or `amount:asc`. Columns: order number, date placed, customer, status, items, total.
+		 *     Gates `orders.orders.read` and `orders.orders.export`. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation session
+		 *     (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					status?: (
+						| 'quotation_draft'
+						| 'quotation_approved'
+						| 'token_paid'
+						| 'confirmed'
+						| 'packed'
+						| 'invoiced'
+						| 'dispatching'
+						| 'dispatched'
+						| 'delivered'
+						| 'complete'
+						| 'cancelled'
+					)[];
+					owner?: string[];
+					team?: string;
+					amount_min?: number;
+					amount_max?: number;
+					invoiced?: boolean;
+					dispatched?: boolean;
+					number?: string;
+					customer_lead_id?: string;
+					customer?: string;
+					placed_from?: string;
+					placed_to?: string;
+					stock?: 'short';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -40416,6 +42138,105 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/reminders/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the follow-ups worklist
+		 * @description Asks for every row `GET /crm/reminders` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: lead, mobile, city, type, due date, due time, assigned to, notes. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors; `sort` is taken too. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					due?: 'overdue' | 'today' | 'upcoming';
+					due_from?: string;
+					due_to?: string;
+					type?: ('callback' | 'mature_lead' | 'manual' | 'first_call')[];
+					owner?: string[];
+					team?: string;
+					phone?: string;
+					name?: string;
+					responsible?: 'me';
+					lead_id?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -45274,6 +47095,110 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/suppliers/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the suppliers
+		 * @description Asks for every row `GET /purchase/suppliers` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: name, kind, gstin, state code, phone, payment terms days, msme category, active, missing fields. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
+					active?: 'active' | 'inactive';
+					kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
+					missing?: 'state' | 'drug_licence' | 'mfg_licence';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/suppliers/bulk': {
 		parameters: {
 			query?: never;
@@ -47363,6 +49288,96 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/materials/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the materials
+		 * @description Asks for every row `GET /purchase/materials` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: name, unit, hsn, gst rate, reorder level, on hand, active. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					active?: 'active' | 'inactive';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/materials/options': {
 		parameters: {
 			query?: never;
@@ -48525,6 +50540,119 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/orders/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the purchase orders
+		 * @description Asks for every row `GET /purchase/orders` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, date, supplier, state, expected on, total. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
+					view?:
+						| 'open'
+						| 'awaiting'
+						| 'draft'
+						| 'placed'
+						| 'part_received'
+						| 'received'
+						| 'short_closed'
+						| 'cancelled';
+					supplier_id?: string;
+					date_from?: string;
+					date_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/orders/{orderId}': {
 		parameters: {
 			query?: never;
@@ -49505,6 +51633,112 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/goods-receipts/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the goods receipts
+		 * @description Asks for every row `GET /purchase/goods-receipts` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, received on, supplier, supplier ref, billing, status. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
+					status?: 'pending' | 'received' | 'failed' | 'cancelling' | 'cancelled';
+					to_bill?: boolean;
+					supplier_id?: string;
+					date_from?: string;
+					date_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/goods-receipts/{receiptId}': {
 		parameters: {
 			query?: never;
@@ -50311,6 +52545,111 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/bills/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the purchase bills
+		 * @description Asks for every row `GET /purchase/bills` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, invoice number, supplier, bill date, due on, review, status, total, outstanding. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
+					status?: 'live' | 'cancelled';
+					supplier_id?: string;
+					bill_from?: string;
+					bill_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -51148,6 +53487,101 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/payments/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the supplier payments
+		 * @description Asks for every row `GET /purchase/payments` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, paid on, supplier, method, reference, amount, on account, cancelled. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092). `sort` is taken too.
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					status?: ('cancelled' | 'applied' | 'unapplied' | 'partly_applied')[];
+					method?: ('neft' | 'rtgs' | 'upi' | 'cheque' | 'cash')[];
+					paid_from?: string;
+					paid_to?: string;
+					q?: string;
+					supplier_id?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -52447,6 +54881,583 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/reports/purchase-registers': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Purchase register
+		 * @description Every live bill dated in the period, one row per GST rate, and every issued debit note raised in it, negative,
+		 *     in date order. A bill held for review is listed and flagged. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope).
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					supplier_id?: string;
+					kind?: 'bill' | 'debit_note';
+					itc?: 'eligible' | 'ineligible';
+					/** @description A GST slab in basis points; 0 is exempt */
+					rate_bps?: number;
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				/** @description `invalid_period` or `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/reports/purchase-registers/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the purchase register
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query and `format`. Never an impersonation session. Every call leaves one `api.export` audit row.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					from: string;
+					to: string;
+					supplier_id?: string;
+					kind?: 'bill' | 'debit_note';
+					itc?: 'eligible' | 'ineligible';
+					/** @description A GST slab in basis points; 0 is exempt */
+					rate_bps?: number;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter` or `invalid_format` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/reports/purchase-lines': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Purchase lines (Rule 65)
+		 * @description One row per line of every live bill dated in the period, in date order: the supplier and drug licence, the
+		 *     supplier's invoice, the item, HSN, the receipt line's batch, MFG, expiry and free quantity, quantity, rate,
+		 *     taxable value and tax (the Rule 65 purchase record). A line billed in parts shows the receipt line's free
+		 *     quantity on each bill. The caller's own company only (`403 tenant_scope_not_supported` inside an operator scope).
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					supplier_id?: string;
+					item_kind?: 'product' | 'material';
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				/** @description `invalid_period` or `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/reports/purchase-lines/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the purchase lines
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query and `format`. Never an impersonation session. Every call leaves one `api.export` audit row.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					from: string;
+					to: string;
+					supplier_id?: string;
+					item_kind?: 'product' | 'material';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter` or `invalid_format` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/reports/itc-summaries': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * ITC summary by month
+		 * @description For each month of the period with a bill or debit note: the bills' taxable value, the eligible tax by head,
+		 *     the tax reversed by debit notes and the net input tax credit. The caller's own company only
+		 *     (`403 tenant_scope_not_supported` inside an operator scope).
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				/** @description `invalid_period` or `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/reports/itc-summaries/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the ITC summary
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query and `format`. Never an impersonation session. Every call leaves one `api.export` audit row.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					from: string;
+					to: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter` or `invalid_format` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/payables/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export what the company owes
+		 * @description Asks for every row `GET /purchase/payables` would show for these filters, as a CSV or XLSX file
+		 *     built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then `GET /api/v1/exports/{id}/file`.
+		 *     Columns: kind, supplier, bill number, supplier invoice, bill date, due on, days overdue, ageing
+		 *     bucket, total, outstanding, supplier credit. Takes the list's own query parameters (not `cursor` or
+		 *     `page_size`) with the same errors. The caller's own company only (`403 tenant_scope_not_supported`
+		 *     inside an operator scope), never an impersonation session (`403 impersonation_not_allowed`). Every
+		 *     call leaves one `api.export` audit row (ADR 0092). The same ask while it is pending answers the
+		 *     pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					missing?: 'bill_number';
+					bucket?: 'not_due' | '1_15' | '16_30' | '31_60' | 'over_60';
+					supplier_id?: string;
+					as_of?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/payables/ageing-buckets': {
 		parameters: {
 			query?: never;
@@ -52808,6 +55819,108 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/debit-notes/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the debit notes
+		 * @description Asks for every row `GET /purchase/debit-notes` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, date, supplier, reason, supplier credit ref, status, amount. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
+					supplier_id?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -53471,6 +56584,110 @@ export interface paths {
 					};
 				};
 				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/job-work-challans/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the job-work challans
+		 * @description Asks for every row `GET /purchase/job-work-challans` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: number, challan date, job worker, state, value. Takes the
+		 *     list's own query parameters (not `cursor` or `page_size`) with the same errors. The caller's own
+		 *     company only (`403 tenant_scope_not_supported` inside an operator scope), never an impersonation
+		 *     session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row (ADR 0092).
+		 *     The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). Bills and goods receipts first try
+					 *     the supplier's own invoice number: text holding a digit that STARTS some documents' numbers keeps those
+					 *     documents (over 200 is 400 `search_too_broad`). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
+					return_due?: 'soon' | 'overdue';
+					open?: boolean;
+					job_worker_id?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -56309,6 +59526,303 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/analytics/activity-targets': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The activity-target grid of one month or quarter
+		 * @description Members in reporting-forest preorder with their monthly targets and what they achieved, both
+		 *     keyed by metric (`calls`, `connected_calls`, `new_customers`, `collections_paise`,
+		 *     `quotations`, `orders`); a metric with no value is absent. `reports.performance.view` sees the
+		 *     caller only, `view_team` also everyone under them, `tenant.admin` the company. A quarter
+		 *     (`YYYY-Qn`, Indian financial year) sums its three months and cannot be saved.
+		 */
+		get: {
+			parameters: {
+				query: {
+					/** @description YYYY-MM or YYYY-Qn. */
+					period: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The grid */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ActivityTargetsResponse'];
+					};
+				};
+				/** @description `invalid_period` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/activity-targets/{periodId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/**
+		 * Save a month's activity targets (the grid, all or nothing)
+		 * @description Up to 500 members for one month in one transaction. A metric with a value is set, `null`
+		 *     clears it, a metric not named stays. `version` is the row's version when read (0 for none); a
+		 *     plan identical to the stored one changes nothing. Never the caller; otherwise the members
+		 *     under them in the reporting tree, or for `tenant.admin` every member they strictly outrank.
+		 *     Answers `200` with the grid of the month, or `204` when the caller may not read it.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description The month, YYYY-MM. */
+					periodId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SetActivityTargetsRequest'];
+				};
+			};
+			responses: {
+				/** @description The grid of that month */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ActivityTargetsResponse'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_period`, `invalid_membership_id`, `invalid_body` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `self_modification_forbidden`, or the tenant scope is read-only */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `member_not_found` (the body names the `membership_id`); nothing is written */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict` (the body names the `membership_id` and `current_version`); nothing is written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `invalid_target_plan` (unknown metric, negative value, a member twice), `too_many_plans` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -56666,12 +60180,12 @@ export interface components {
 			reason?: string;
 			/**
 			 * Format: int64
-			 * @description Present only on a version conflict, where it is the version to reload: `409 settings_version_conflict` (the stored commerce policy version, `PATCH /company/commerce-settings`) and `409 tenant_version_conflict` (the company's `TenantDto.version`, the five `PATCH /tenants/{tenantId}/...` section saves sent with a stale `expected_version`) and `409 target_version_conflict` (the stored version of the sales-target plan named by `membership_id`). Absent everywhere else.
+			 * @description Present only on a version conflict, where it is the version to reload: `409 settings_version_conflict` (the stored commerce policy version, `PATCH /company/commerce-settings`) and `409 tenant_version_conflict` (the company's `TenantDto.version`, the five `PATCH /tenants/{tenantId}/...` section saves sent with a stale `expected_version`) and `409 target_version_conflict` (the stored version of the sales-target plan named by `membership_id`) and `409 version_conflict` of `PUT /analytics/activity-targets/{periodId}` (the stored version of the plan named by `membership_id`). Absent everywhere else.
 			 */
 			current_version?: number;
 			/**
 			 * Format: uuid
-			 * @description Only on `409 target_version_conflict`, `404 member_not_found` and `422 member_not_eligible` of the two `PUT /sales-targets` saves: the member whose plan is at fault.
+			 * @description Only on `409 target_version_conflict`, `404 member_not_found` and `422 member_not_eligible` of the two `PUT /sales-targets` saves, and `404 member_not_found` and `409 version_conflict` of `PUT /analytics/activity-targets/{periodId}`: the member whose plan is at fault.
 			 */
 			membership_id?: string;
 			/**
@@ -62709,6 +66223,37 @@ export interface components {
 			/** @description Replaces the product lines; omitted keeps them. */
 			lines?: components['schemas']['SetSalesTargetLine'][];
 			expected_version: number;
+		};
+		ActivityTargetsResponse: {
+			period: string;
+			months: string[];
+			members: components['schemas']['ActivityTargetsMember'][];
+		};
+		ActivityTargetsMember: {
+			/** Format: uuid */
+			membership_id: string;
+			name: string;
+			/** @description Empty at the top of the tree. */
+			reports_to: string;
+			depth: number;
+			can_set: boolean;
+			version: number;
+			targets: {
+				[key: string]: number;
+			};
+			achieved: {
+				[key: string]: number;
+			};
+		};
+		SetActivityTargetsRequest: {
+			plans: {
+				/** Format: uuid */
+				membership_id: string;
+				version: number;
+				targets: {
+					[key: string]: number | null;
+				};
+			}[];
 		};
 		SetSalesTargetsRequest: {
 			/** @description Required of the Owner and Admin tier for a past month. */

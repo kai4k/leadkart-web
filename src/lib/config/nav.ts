@@ -531,6 +531,23 @@ export const NAV_ROUTES = {
 		access: anyOf(P.ordersTargetsManage),
 		hidden: true
 	},
+	// Go: GET /analytics/activity-targets needs reports.performance.view or view_team; the PUT
+	// analytics.activity_targets.manage.
+	reportsActivityTargets: {
+		href: '/reports/activity-targets',
+		label: 'Activity targets',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsPerformanceView, P.reportsPerformanceViewTeam)
+	},
+	reportsActivityTargetsSet: {
+		href: '/reports/activity-targets/set',
+		label: 'Set activity targets',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.analyticsActivityTargetsManage),
+		hidden: true
+	},
 	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
 	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
 	// Own company only: an operator inside a company has Home, Leads, Orders, Stock and Companies (spec 6.5).
@@ -986,7 +1003,12 @@ export const APPS: readonly App[] = [
 		key: 'reports',
 		label: 'Reports',
 		context: 'own',
-		routes: ['reportsTargets', 'reportsTargetsSet'],
+		routes: [
+			'reportsTargets',
+			'reportsTargetsSet',
+			'reportsActivityTargets',
+			'reportsActivityTargetsSet'
+		],
 		phonePriority: 45
 	},
 	{

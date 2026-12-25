@@ -6,8 +6,8 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
-export { postApiv1files_Body } from './schema/postApiv1files_Body';
 export { FileCreated } from './schema/FileCreated';
+export { postApiv1files_Body } from './schema/postApiv1files_Body';
 export { FileDto } from './schema/FileDto';
 export { postApiv1documentsKindIdSourceIdshareLinks_Body } from './schema/postApiv1documentsKindIdSourceIdshareLinks_Body';
 export { CreatedShareLinkDto } from './schema/CreatedShareLinkDto';
