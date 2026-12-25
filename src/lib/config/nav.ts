@@ -806,14 +806,14 @@ export const NAV_ROUTES = {
 		access: anyOf(P.ordersTargetsManage),
 		hidden: true
 	},
-	// Go: GET /analytics/activity-targets needs reports.performance.view or view_team; the PUT
-	// analytics.activity_targets.manage.
+	// Own data needs no permission: Go answers any member with their own row (view_team widens it). The PUT
+	// needs analytics.activity_targets.manage.
 	reportsActivityTargets: {
 		href: '/reports/activity-targets',
 		label: 'Activity targets',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.reportsPerformanceView, P.reportsPerformanceViewTeam)
+		access: AUTHENTICATED
 	},
 	reportsActivityTargetsSet: {
 		href: '/reports/activity-targets/set',

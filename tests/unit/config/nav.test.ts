@@ -105,6 +105,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/orders',
 				'/reports',
 				'/reports/targets',
+				'/reports/activity-targets',
 				'/approvals',
 				'/settings/account'
 			],
@@ -183,7 +184,14 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			OPERATOR_ONE_PERMISSION,
 			// Go adds identity.tenants.view for platform.tenants.view, so the operator's OWN tenant page
 			// (the platform tenant) is readable too.
-			['/home', '/operator/tenants', '/settings/tenant', '/approvals', '/settings/account'],
+			[
+				'/home',
+				'/operator/tenants',
+				'/settings/tenant',
+				'/reports/activity-targets',
+				'/approvals',
+				'/settings/account'
+			],
 			[
 				'/home',
 				'/operator/tenants',
@@ -284,7 +292,12 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 	});
 
 	it('a caller with no permissions still sees the always-available entries', () => {
-		expect(hrefs(caps([]), false)).toEqual(['/home', '/approvals', '/settings/account']);
+		expect(hrefs(caps([]), false)).toEqual([
+			'/home',
+			'/reports/activity-targets',
+			'/approvals',
+			'/settings/account'
+		]);
 	});
 
 	it('never decides on tier, rank, is_super_user or is_platform', () => {
@@ -296,7 +309,12 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			tenant_slug: 'platform',
 			permissions: ['tenant.admin']
 		});
-		expect(hrefs(flags, false)).toEqual(['/home', '/approvals', '/settings/account']);
+		expect(hrefs(flags, false)).toEqual([
+			'/home',
+			'/reports/activity-targets',
+			'/approvals',
+			'/settings/account'
+		]);
 		expect(hrefs(flags, true)).toEqual(['/home', '/settings/account']);
 	});
 

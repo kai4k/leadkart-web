@@ -230,6 +230,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/approvals/[id=uuid]',
 				'/reports',
 				'/reports/[report=reportkey]',
+				'/reports/activity-targets',
+				'/reports/activity-targets/[view=targetview]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				'/settings/roles/[[id=uuid]]',
@@ -254,6 +256,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, false)).toEqual(
 			[
 				'/home',
+				'/reports/activity-targets',
+				'/reports/activity-targets/[view=targetview]',
+
 				// Go adds identity.tenants.view for platform.tenants.view: the operator's own tenant page.
 				'/settings/tenant',
 				'/settings/tenant/activity',
@@ -321,6 +326,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
 			[
 				'/home',
+				'/reports/activity-targets',
+				'/reports/activity-targets/[view=targetview]',
+
 				'/approvals',
 				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
 				'/approvals/[id=uuid]',
