@@ -193,7 +193,8 @@ describe('the tabs', () => {
 	it('a tab opens the app on the first page this viewer can open (appHref), not on a page they are refused', () => {
 		const member = persona({});
 		const apps = visibleApps(member, false);
-		render({ apps, caps: member });
+		// the two apps alone: a member holds more apps than the bar has tabs
+		render({ apps: apps.filter((a) => a.key === 'home' || a.key === 'settings'), caps: member });
 		const settings = apps.find((a) => a.key === 'settings')!;
 		const link = bar().querySelector<HTMLAnchorElement>('a[data-app="settings"]')!;
 		expect(link.getAttribute('href')).toBe(appHref(settings, member, false));

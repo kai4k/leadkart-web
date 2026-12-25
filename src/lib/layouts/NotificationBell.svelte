@@ -4,8 +4,8 @@
 	 * closes when a notice has taken the person to its page. The bell lives in the persistent top bar, so a
 	 * client-side navigation never remounts it: each navigation re-reads the count when it has gone stale (at
 	 * most one read per `staleTime`, only while the person moves about; no timer), and the same key serves every
-	 * observer. Without a session, while a forced password change is pending, or without the inbox permission
-	 * (Go answers each of those 403) the bell is the inert one and reads nothing.
+	 * observer. Without a session or while a forced password change is pending (Go answers each 403) the bell
+	 * is the inert one and reads nothing. Your own inbox needs no permission.
 	 */
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -21,9 +21,7 @@
 	// Go answers every notification route 403 `password_change_required` until the forced change is made, and the
 	// shell is still drawn then: the bell waits, inert, like a signed-out one
 	const live = $derived(
-		session.isAuthenticated &&
-			session.capabilities?.must_change_password !== true &&
-			session.can(P.notificationsRead)
+		session.isAuthenticated && session.capabilities?.must_change_password !== true
 	);
 	// Dismiss, Mark all read and mark-read-on-open are Go's `notifications.inbox.manage`
 	const canManage = $derived(session.can(P.notificationsManage));

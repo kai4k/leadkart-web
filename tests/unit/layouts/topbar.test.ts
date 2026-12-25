@@ -392,12 +392,12 @@ describe('search, bell and user', () => {
 		unread.value = undefined;
 	});
 
-	it('is inert and reads nothing without the inbox read permission', async () => {
+	it("reads one's own count with no permission", async () => {
 		denied.names.add('notifications.inbox.read');
 		unread.value = 3;
 		await render();
-		expect(target.querySelector<HTMLButtonElement>('[data-slot="bell"]')!.disabled).toBe(true);
-		expect(unread.getEnabled!()).toBe(false);
+		expect(target.querySelector<HTMLButtonElement>('[data-slot="bell"]')!.disabled).toBe(false);
+		expect(unread.getEnabled!()).toBe(true);
 		denied.names.clear();
 		unread.value = undefined;
 	});
