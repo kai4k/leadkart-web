@@ -9,6 +9,12 @@ import {
 	bulkReassignResponseSchema,
 	createTaskResponseSchema,
 	workItemSchema,
+	workItemReviewsSchema,
+	taskSeriesSchema,
+	listTaskSeriesSchema,
+	createTaskSeriesResponseSchema,
+	type CreateTaskSeriesRequest,
+	type TaskSeries,
 	handoverSummarySchema,
 	listWorkItemsResponseSchema,
 	workItemAssignmentsResponseSchema,
@@ -129,3 +135,49 @@ export const cancelWorkItem = (id: string, reason: string, commandId: string) =>
 /** An open task moves to another member (422 `assignee_not_eligible` outside what the caller may hand work to). */
 export const reassignWorkItem = (id: string, body: ReassignTaskRequest, commandId: string) =>
 	transition(`/v1/tasks/work-items/${seg(id)}/reassign`, body, commandId);
+
+/** The holder sends work to its reviewer. */
+export const submitWorkItem = (id: string, note: string, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/submit`, note ? { note } : {}, commandId);
+
+export const approveWorkItem = (id: string, comment: string, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/approve`, comment ? { comment } : {}, commandId);
+
+/** Back to the holder, with the comment Go requires. */
+export const returnWorkItem = (id: string, comment: string, commandId: string) =>
+	transition(`/v1/tasks/work-items/${seg(id)}/return`, { comment }, commandId);
+
+export async function listWorkItemReviews(id: string, signal?: AbortSignal) {
+	const res = await api.get(`/v1/tasks/work-items/${seg(id)}/reviews`, workItemReviewsSchema, {
+		signal
+	});
+	return res.items;
+}
+
+export async function listTaskSeries(
+	params: CursorParams & { active?: boolean } = {},
+	signal?: AbortSignal
+): Promise<Page<TaskSeries>> {
+	const { cursor, page_size, active } = params;
+	return toPage(
+		await api.get('/v1/tasks/series', listTaskSeriesSchema, {
+			query: { active, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
+	);
+}
+
+export const getTaskSeries = (id: string, signal?: AbortSignal) =>
+	api.get(`/v1/tasks/series/${seg(id)}`, taskSeriesSchema, { signal });
+
+export const createTaskSeries = (body: CreateTaskSeriesRequest, commandId: string) =>
+	api.postJson('/v1/tasks/series', body, createTaskSeriesResponseSchema, command(commandId));
+
+export const setTaskSeriesActive = (id: string, active: boolean, commandId: string) =>
+	api.postResource(
+		active ? `/v1/tasks/series/${seg(id)}/resume` : `/v1/tasks/series/${seg(id)}/pause`,
+		{},
+		taskSeriesSchema,
+		command(commandId)
+	);

@@ -22,7 +22,10 @@
 	let { ids, commandIds, open = $bindable(false), onOpenChange, onDone }: Props = $props();
 
 	const mutation = bulkStageMutation();
-	const options = Object.entries(STAGE_LABEL).map(([value, label]) => ({ value, label }));
+	// a lead becomes merged by merging it, never by setting its stage
+	const options = Object.entries(STAGE_LABEL)
+		.filter(([value]) => value !== 'merged')
+		.map(([value, label]) => ({ value, label }));
 </script>
 
 <BulkChangeDialog

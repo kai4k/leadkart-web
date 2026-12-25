@@ -61,6 +61,7 @@
 		type MemberActionKey
 	} from '../view-models';
 	import { employmentTypeLabel } from '../view-models-team';
+	import { EmployeeDocumentsPanel } from '#lib/features/employee-documents/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
 	import MarkAsLeftDialog from './MarkAsLeftDialog.svelte';
@@ -329,6 +330,10 @@
 							>
 								<Icon icon={Edit} size="xs" /> Edit employment
 							</Button>
+						{/if}
+
+						{#if may.employment || member.membership_id === session.principal?.membershipId}
+							<EmployeeDocumentsPanel member={member.membership_id} />
 						{/if}
 
 						{#if member.handover}

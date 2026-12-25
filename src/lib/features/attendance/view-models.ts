@@ -9,6 +9,7 @@ import {
 	plural
 } from '#lib/utils/format.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
+import { dayStatus, hours } from '#lib/utils/day-figures.ts';
 import type {
 	Correction,
 	CorrectionBody,
@@ -31,22 +32,6 @@ export const correctionState = defineStatusMap<Correction['state']>({
 	approved: { label: 'Approved', variant: 'success' },
 	rejected: { label: 'Rejected', variant: 'danger' },
 	cancelled: { label: 'Withdrawn', variant: 'neutral' }
-});
-
-export const dayStatus = defineStatusMap<DayRow['status']>({
-	present: { label: 'Present', variant: 'success' },
-	late: { label: 'Late', variant: 'warning' },
-	half_day: { label: 'Half day', variant: 'warning' },
-	absent: { label: 'Absent', variant: 'danger' },
-	on_leave: { label: 'On leave', variant: 'info' },
-	half_day_leave: { label: 'Half-day leave', variant: 'info' },
-	holiday: { label: 'Holiday', variant: 'neutral' },
-	weekly_off: { label: 'Weekly off', variant: 'neutral' },
-	working: { label: 'Working', variant: 'info' },
-	not_started: { label: 'Not started', variant: 'neutral' },
-	not_ended: { label: 'Not ended', variant: 'warning' },
-	not_joined: { label: 'Not joined', variant: 'neutral' },
-	left: { label: 'Left', variant: 'neutral' }
 });
 
 /** The month grid's short code per day status; a day with no status yet is a dot. */
@@ -72,9 +57,6 @@ export const monthDayCell = (day: MonthRow['days'][number]) => {
 		label: `${formatDate(day.date)}: ${day.status ? status.label + leave : 'to come'}`
 	};
 };
-
-export const hours = (minutes: number): string =>
-	`${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 
 export const monthTotals = (r: MonthRow | MonthSummary): string =>
 	[
@@ -131,3 +113,5 @@ export const correctionBody = (
 	ended_at: v.end ? businessInstant(v.business_date, v.end) : undefined,
 	reason: v.reason.trim()
 });
+
+export { dayStatus, hours };

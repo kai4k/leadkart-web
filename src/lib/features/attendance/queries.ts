@@ -123,3 +123,12 @@ export const rejectCorrectionMutation = () =>
 
 export const cancelCorrectionMutation = () =>
 	decision((v: { id: string }) => api.cancelCorrection(v.id), 'Request withdrawn');
+
+/** Start or end the day from Home; the summary that drew the card is read again. */
+export function dayStampMutation() {
+	return createResourceMutation({
+		fn: (stamp: 'start' | 'end') => (stamp === 'start' ? api.startDay() : api.endDay()),
+		invalidate: () => [queryRoots.home, root],
+		invalidateOnError: () => [queryRoots.home]
+	});
+}

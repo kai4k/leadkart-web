@@ -21,6 +21,8 @@ export type HomeLinkKey =
 	| 'emailChangeApprovals'
 	| 'invoicesToRaise'
 	| 'followUpsToday'
+	| 'dailyReport'
+	| keyof typeof PEOPLE_LINKS
 	| PaymentLinkKey
 	| PurchaseLinkKey;
 
@@ -32,6 +34,14 @@ const PURCHASE_LINKS = {
 	purchaseMaterials: NAV_ROUTES.purchaseMaterials
 } as const;
 type PurchaseLinkKey = keyof typeof PURCHASE_LINKS;
+
+/** The people queues a Home line opens, each under its page's own rule. */
+const PEOPLE_LINKS = {
+	leaveToApprove: ['teamLeave', '?box=to_decide'],
+	correctionsToDecide: ['teamCorrections', '?box=to_decide'],
+	reportsToReview: ['teamReports', '?box=to_review'],
+	tasksToReview: ['tasks', '?view=to-review']
+} as const;
 
 /** The sets of the Payments app a Home card or row opens: the overdue invoices and the cheque lists. */
 const PAYMENT_LINKS = {
@@ -83,6 +93,17 @@ export function appLinksOf(
 			});
 			links[key] = query ? `${path}?${query}` : path;
 		}
+	}
+	for (const [key, [route, query]] of Object.entries(PEOPLE_LINKS) as [
+		keyof typeof PEOPLE_LINKS,
+		(typeof PEOPLE_LINKS)[keyof typeof PEOPLE_LINKS]
+	][]) {
+		if (canSee(caps, NAV_ROUTES[route], inTenantContext)) {
+			links[key] = `${NAV_ROUTES[route].href}${query}`;
+		}
+	}
+	if (canSee(caps, NAV_ROUTES.teamReports, inTenantContext)) {
+		links.dailyReport = NAV_ROUTES.teamReports.href;
 	}
 	for (const [key, route] of Object.entries(PURCHASE_LINKS) as [
 		PurchaseLinkKey,

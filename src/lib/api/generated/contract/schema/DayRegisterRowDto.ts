@@ -9,6 +9,7 @@ import { RegisterMemberDto } from './RegisterMemberDto';
 
 export const DayRegisterRowDto = /*#__PURE__*/ z
 	.object({
+		report_state: /*#__PURE__*/ z.string().optional(),
 		member: RegisterMemberDto,
 		status: /*#__PURE__*/ z.enum([
 			'present',

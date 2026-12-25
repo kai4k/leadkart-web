@@ -56,7 +56,8 @@ const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 	interested: 'warning',
 	negotiation: 'warning',
 	converted: 'success',
-	lost: 'danger'
+	lost: 'danger',
+	merged: 'neutral'
 };
 export const stageVariant = (stage: LeadStage): BadgeVariant => STAGE_VARIANT[stage];
 

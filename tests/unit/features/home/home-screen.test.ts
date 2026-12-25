@@ -49,6 +49,11 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		can: (p: string) => (state.capabilities as Capabilities).effective_permissions.includes(p)
 	}
 }));
+// the day card's Start / End writes through a QueryClient this mount has none of
+vi.mock('#lib/features/attendance/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	dayStampMutation: () => ({ isPending: false, mutate: vi.fn() })
+}));
 // the rep's reminders are Home's own read (`?responsible=me`), not the summary's
 const reminderReads = vi.hoisted(() => [] as unknown[][]);
 vi.mock('#lib/features/home/queries.ts', async () => {
@@ -140,6 +145,7 @@ describe('Home for the owner', () => {
 		expect(cards()).toEqual([
 			'campus',
 			'today',
+			'workday',
 			'approvals',
 			'payments_age',
 			'sales_target',
@@ -207,7 +213,7 @@ describe('Home for the owner', () => {
 				e.getAttribute('data-widget')
 			);
 		expect(lane('world')).toEqual(['campus']);
-		expect(lane('0')).toEqual(['today', 'approvals']);
+		expect(lane('0')).toEqual(['today', 'workday', 'approvals']);
 		expect(lane('1')).toEqual(['payments_age', 'sales_target', 'orders_month']);
 		expect(lane('2')).toEqual(['purchase', 'data_completeness', 'top_products']);
 		expect(lane('3')).toEqual(['team_performance', 'recent_activity']);
@@ -262,6 +268,7 @@ describe('Home for the other roles', () => {
 		expect(state.kinds).toContain('rep');
 		expect(cards()).toEqual([
 			'next_visit',
+			'workday',
 			'today',
 			'my_reminders',
 			'follow_ups',
@@ -285,6 +292,7 @@ describe('Home for the other roles', () => {
 		await render(ACCOUNTS_EXECUTIVE, homeSummary('accounts'));
 		expect(cards()).toEqual([
 			'payments_age',
+			'workday',
 			'cheques',
 			'payment_reminders',
 			'today',
@@ -297,7 +305,14 @@ describe('Home for the other roles', () => {
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'today', 'my_reminders', 'follow_ups', 'target']);
+		expect(cards()).toEqual([
+			'next_visit',
+			'workday',
+			'today',
+			'my_reminders',
+			'follow_ups',
+			'target'
+		]);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 
@@ -327,7 +342,7 @@ describe('Home for the other roles', () => {
 			dispatchOnly as Capabilities,
 			homeSummary('office', ['today', 'packing_progress'])
 		);
-		expect(cards()).toEqual(['campus', 'on_the_road', 'stock_alerts']);
+		expect(cards()).toEqual(['campus', 'workday', 'on_the_road', 'stock_alerts']);
 	});
 
 	it('a 403 is no longer a quiet empty Home: Go answers 200 with no widgets, so a refusal is said as one', async () => {

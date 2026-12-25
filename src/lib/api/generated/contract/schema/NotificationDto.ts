@@ -34,7 +34,17 @@ export const NotificationDto = /*#__PURE__*/ z
 			'account_security',
 			'marketplace_allowance',
 			'purchase_job_work_return_due',
-			'export'
+			'export',
+			'leave_request',
+			'leave_decided',
+			'attendance_correction',
+			'attendance_correction_decided',
+			'daily_report_due',
+			'daily_report_returned',
+			'performance_review_shared',
+			'work_item_review',
+			'work_item_returned',
+			'work_item_due_soon'
 		]),
 		title: /*#__PURE__*/ z.string(),
 		body: /*#__PURE__*/ z.string().optional(),
@@ -71,7 +81,12 @@ export const NotificationDto = /*#__PURE__*/ z
 					'opening_payable',
 					'marketplace',
 					'job_work_challan',
-					'export'
+					'export',
+					'leave_request',
+					'attendance_correction',
+					'daily_report',
+					'performance_review',
+					'my_day'
 				]),
 				id: /*#__PURE__*/ z.string().uuid().optional()
 			})

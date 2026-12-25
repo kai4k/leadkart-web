@@ -47,6 +47,9 @@ export type AppKey =
 	| 'teamSignIns'
 	| 'teamLeave'
 	| 'teamLeaveBalances'
+	| 'teamToday'
+	| 'teamReports'
+	| 'teamReviews'
 	| 'settings'
 	| 'companies'
 	| 'people';
@@ -80,6 +83,7 @@ export const EXPORT_ACCESS = {
 	orders: anyOf(P.ordersOrdersExport),
 	quotations: anyOf(P.ordersQuotationsExport),
 	payments: anyOf(P.ordersPaymentsExport),
+	dailyReports: anyOf(P.peopleReportsExport),
 	invoices: anyOf(P.ordersInvoicesExport),
 	catalog: anyOf(P.inventoryCatalogExport),
 	stock: anyOf(P.inventoryStockExport),
@@ -407,6 +411,29 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.peopleLeaveApply, P.peopleLeaveReadTeam, P.peopleLeaveReadAll)
 	},
+	teamToday: {
+		href: '/team/today',
+		label: 'Today',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.peopleAttendanceReadTeam, P.peopleAttendanceReadAll)
+	},
+	teamReports: {
+		href: '/team/daily-reports',
+		label: 'Daily reports',
+		section: 'administration',
+		context: 'own',
+		// Own records are never behind a permission; the screens widen by permission.
+		access: AUTHENTICATED
+	},
+	teamReviews: {
+		href: '/team/reviews',
+		label: 'Reviews',
+		section: 'administration',
+		context: 'own',
+		// Own records are never behind a permission; the screens widen by permission.
+		access: AUTHENTICATED
+	},
 	teamSettings: {
 		href: '/team/settings',
 		label: 'Workday rules',
@@ -690,6 +717,13 @@ export const NAV_ROUTES = {
 	tasks: {
 		href: '/tasks',
 		label: 'Tasks',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.tasksRead)
+	},
+	tasksSeries: {
+		href: '/tasks/series',
+		label: 'Recurring tasks',
 		section: 'crm',
 		context: 'own',
 		access: anyOf(P.tasksRead)
@@ -1126,7 +1160,13 @@ export const APPS: readonly App[] = [
 		]
 	},
 	// below Reports on a phone: it must not push an app a role works in all day out of the tab bar
-	{ key: 'tasks', label: 'Tasks', context: 'own', routes: ['tasks'], phonePriority: 42 },
+	{
+		key: 'tasks',
+		label: 'Tasks',
+		context: 'own',
+		routes: ['tasks', 'tasksSeries'],
+		phonePriority: 42
+	},
 	{
 		key: 'reports',
 		label: 'Reports',
@@ -1161,6 +1201,9 @@ export const APPS: readonly App[] = [
 			'teamSignIns',
 			'teamLeave',
 			'teamLeaveBalances',
+			'teamToday',
+			'teamReports',
+			'teamReviews',
 			'teamHolidays',
 			'teamSettings',
 			'roleNew'

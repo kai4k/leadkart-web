@@ -73,6 +73,14 @@ export const P = {
 	peopleLeaveApprove: 'people.leave.approve',
 	peopleLeaveApproveAll: 'people.leave.approve_all',
 	peopleConfigure: 'people.configure',
+	peopleReportsSubmit: 'people.reports.submit',
+	peopleReportsReadTeam: 'people.reports.read_team',
+	peopleReportsReadAll: 'people.reports.read_all',
+	peopleReportsReview: 'people.reports.review',
+	peopleReportsExport: 'people.reports.export',
+	peopleReviewsReadTeam: 'people.reviews.read_team',
+	peopleReviewsReadAll: 'people.reviews.read_all',
+	peopleReviewsWrite: 'people.reviews.write',
 
 	// Roles.
 	identityRolesView: 'identity.roles.view',

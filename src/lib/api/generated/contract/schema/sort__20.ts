@@ -9,4 +9,4 @@ import { ListSort } from './ListSort';
 
 export const sort__20 = /*#__PURE__*/ ListSort.and(/*#__PURE__*/ z.unknown())
 	.optional()
-	.default('cheque_date:asc');
+	.default('due:asc');

@@ -10,7 +10,8 @@ export const LEAD_STAGE_LABEL = {
 	interested: 'Interested',
 	negotiation: 'Negotiation',
 	converted: 'Converted',
-	lost: 'Lost'
+	lost: 'Lost',
+	merged: 'Merged'
 } as const;
 
 export const ORDER_STATE_LABEL = {

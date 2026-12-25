@@ -9,4 +9,4 @@ import { ListSort } from './ListSort';
 
 export const sort__16 = /*#__PURE__*/ ListSort.and(/*#__PURE__*/ z.unknown())
 	.optional()
-	.default('issued_at:desc');
+	.default('stage:asc');

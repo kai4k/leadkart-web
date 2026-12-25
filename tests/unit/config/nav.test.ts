@@ -61,6 +61,9 @@ const OWN_ALL_TENANT_PAGES = [
 	'/team/attendance/sign-ins',
 	'/team/leave',
 	'/team/leave/balances',
+	'/team/today',
+	'/team/daily-reports',
+	'/team/reviews',
 	'/team/settings',
 	'/settings/roles',
 	'/leads',
@@ -79,6 +82,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/reports/activity-targets',
 	'/dispatch',
 	'/tasks',
+	'/tasks/series',
 	...PURCHASE_PAGES,
 	'/purchase/import-inbox',
 	'/approvals',
@@ -98,6 +102,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/settings/tenant',
 				'/settings/users',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/settings/roles',
 				'/leads',
 				'/orders',
@@ -115,6 +121,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/marketplace',
 				'/settings/users',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/settings/roles',
 				'/leads',
 				'/leads/rules',
@@ -127,6 +135,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/targets',
 				'/reports/activity-targets',
 				'/tasks',
+				'/tasks/series',
 				'/approvals',
 				'/settings/account'
 			],
@@ -139,6 +148,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			[
 				'/home',
 				'/settings/users',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/settings/roles',
 				'/leads',
 				'/leads/rules',
@@ -149,6 +160,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/targets',
 				'/reports/activity-targets',
 				'/tasks',
+				'/tasks/series',
 				'/approvals',
 				'/settings/account'
 			],
@@ -160,6 +172,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			SALES_EXECUTIVE,
 			[
 				'/home',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/leads',
 				'/orders',
 				'/invoices',
@@ -168,6 +182,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/targets',
 				'/reports/activity-targets',
 				'/tasks',
+				'/tasks/series',
 				'/approvals',
 				'/settings/account'
 			],
@@ -178,7 +193,15 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			OPERATOR_ONE_PERMISSION,
 			// Go adds identity.tenants.view for platform.tenants.view, so the operator's OWN tenant page
 			// (the platform tenant) is readable too.
-			['/home', '/operator/tenants', '/settings/tenant', '/approvals', '/settings/account'],
+			[
+				'/home',
+				'/operator/tenants',
+				'/settings/tenant',
+				'/team/daily-reports',
+				'/team/reviews',
+				'/approvals',
+				'/settings/account'
+			],
 			[
 				'/home',
 				'/operator/tenants',
@@ -209,6 +232,9 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/team/attendance/sign-ins',
 				'/team/leave',
 				'/team/leave/balances',
+				'/team/today',
+				'/team/daily-reports',
+				'/team/reviews',
 				'/team/settings',
 				'/settings/roles',
 				'/leads',
@@ -226,6 +252,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/reports/activity-targets',
 				'/dispatch',
 				'/tasks',
+				'/tasks/series',
 				...PURCHASE_PAGES,
 				'/purchase/import-inbox',
 				'/approvals',
@@ -278,7 +305,13 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 	});
 
 	it('a caller with no permissions still sees the always-available entries', () => {
-		expect(hrefs(caps([]), false)).toEqual(['/home', '/approvals', '/settings/account']);
+		expect(hrefs(caps([]), false)).toEqual([
+			'/home',
+			'/team/daily-reports',
+			'/team/reviews',
+			'/approvals',
+			'/settings/account'
+		]);
 	});
 
 	it('never decides on tier, rank, is_super_user or is_platform', () => {
@@ -290,7 +323,13 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			tenant_slug: 'platform',
 			permissions: ['tenant.admin']
 		});
-		expect(hrefs(flags, false)).toEqual(['/home', '/approvals', '/settings/account']);
+		expect(hrefs(flags, false)).toEqual([
+			'/home',
+			'/team/daily-reports',
+			'/team/reviews',
+			'/approvals',
+			'/settings/account'
+		]);
 		expect(hrefs(flags, true)).toEqual(['/home', '/settings/account']);
 	});
 

@@ -45,6 +45,10 @@ export const approveCorrection = (id: string) =>
 export const rejectCorrection = (id: string, reason: string) =>
 	api.postResource(`${CORRECTIONS}/${seg(id)}/reject`, { reason }, correctionSchema);
 
+/** The caller's own day: both answer today, which Home re-reads with its summary. */
+export const startDay = () => api.post('/v1/people/attendance-day-starts', {});
+export const endDay = () => api.post('/v1/people/attendance-day-ends', {});
+
 export const cancelCorrection = (id: string) =>
 	api.postResource(`${CORRECTIONS}/${seg(id)}/cancel`, {}, correctionSchema);
 

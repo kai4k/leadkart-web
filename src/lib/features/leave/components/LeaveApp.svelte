@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { LEAVE_PANE } from '../panes';
 	/**
 	 * Leave requests: one's own, the ones waiting on a manager and every one in reach, each beside its list.
 	 * The pane is state, so no id reaches the address.
@@ -25,13 +27,16 @@
 		...(decides ? [{ value: 'to_decide', label: 'To decide' }] : []),
 		...(reads ? [{ value: 'all', label: 'All leave' }] : [])
 	]);
-	let box = $state<LeaveBox>('mine');
+	// Home's queue line opens this box
+	let box = $state<LeaveBox>(
+		page.url.searchParams.get('box') === 'to_decide' ? 'to_decide' : 'mine'
+	);
 	let applying = $state(false);
 
 	const requests = requestList(() => box);
 	const typeList = typesQuery();
 	const types = $derived(typeList.data?.items ?? []);
-	const selection = createPaneSelection('leave-request');
+	const selection = createPaneSelection(LEAVE_PANE);
 </script>
 
 <PageHeader title="Leave" />

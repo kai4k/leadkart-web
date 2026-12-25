@@ -4,6 +4,7 @@
  * makes a new route without an icon a type error.
  */
 import {
+	UserCheck,
 	Activity,
 	Boxes,
 	Building2,
@@ -65,6 +66,7 @@ export const APP_ICONS: Partial<Record<AppKey, LucideIcon>> = {
 export const HOME_CRUMB_ICON: LucideIcon = House;
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
+	tasksSeries: ListTodo,
 	home: LayoutDashboard,
 	// "Complete your data": what the records miss, a list to work down (a hidden route: only its breadcrumb draws it)
 	homeCompleteness: ClipboardList,
@@ -98,6 +100,9 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	teamSignIns: Clock,
 	teamLeave: Calendar,
 	teamLeaveBalances: Layers,
+	teamToday: UserCheck,
+	teamReports: FileText,
+	teamReviews: TrendingUp,
 	teamHolidays: Calendar,
 	teamSettings: Clock,
 	supplyUpload: Upload,

@@ -14,6 +14,16 @@ export const CreateWorkItemRequest = /*#__PURE__*/ z
 		description: /*#__PURE__*/ z.string().optional(),
 		assigned_to_membership_id: /*#__PURE__*/ z.string().uuid(),
 		batch_id: /*#__PURE__*/ z.string().uuid().optional(),
-		due_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		due_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		review_required: /*#__PURE__*/ z.boolean().optional(),
+		reviewer_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		remind_before_minutes: /*#__PURE__*/ z
+			.union([
+				/*#__PURE__*/ z.literal(0),
+				/*#__PURE__*/ z.literal(15),
+				/*#__PURE__*/ z.literal(60),
+				/*#__PURE__*/ z.literal(1440)
+			])
+			.optional()
 	})
 	.passthrough();

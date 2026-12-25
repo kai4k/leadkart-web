@@ -19,9 +19,12 @@
 	import { createMemberPicker } from '#lib/features/users/index.ts';
 	import { createTaskMutation } from '../queries';
 	import { createTaskSchema } from '../schemas';
+	import ReviewFields from './ReviewFields.svelte';
 	import {
 		createTaskRequest,
+		mayRemind,
 		PRIORITY_LABEL,
+		REMIND_OPTIONS,
 		taskOptions,
 		TYPE_LABEL,
 		TASK_REFUSED
@@ -52,7 +55,10 @@
 		priority: 'medium' as const,
 		assigned_to_membership_id: me,
 		due_date: '',
-		due_time: '10:00'
+		due_time: '10:00',
+		review_required: false,
+		reviewer_membership_id: '',
+		remind_before_minutes: '0' as const
 	})}
 	onSubmit={(values) => submit(createTaskRequest(values))}
 	formId="new-task-form"
@@ -111,6 +117,18 @@
 				options={taskOptions(PRIORITY_LABEL)}
 			/>
 		</div>
+		{#if mayRemind(form.values.type)}
+			<Select
+				label="Remind me"
+				bind:value={form.values.remind_before_minutes}
+				options={REMIND_OPTIONS}
+			/>
+		{/if}
+		<ReviewFields
+			bind:required={form.values.review_required}
+			bind:reviewer={form.values.reviewer_membership_id}
+			{canPick}
+		/>
 		<TextareaField
 			label="Details (optional)"
 			name="description"
