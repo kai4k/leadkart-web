@@ -2642,14 +2642,21 @@ function defineRoutes() {
 						'reports.gst.export'
 					]
 				});
+				// GSTR-3B's two tables read one path; Go titles each, and the title names the table's region
 				await registerMocks(
-					['sales-registers', 'gstr-1-returns', 'gstr-3b-returns'].map((name) => ({
+					[
+						['sales-registers'],
+						['gstr-1-returns'],
+						['gstr-3b-returns'],
+						['gstr-3b-returns', '3.2']
+					].map(([name, section]) => ({
 						method: 'GET' as const,
 						path: `/api/v1/orders/reports/${name}`,
+						...(section && { query: { section } }),
 						status: 200,
 						body: {
 							key: name,
-							title: name,
+							title: section ? `${name} ${section}` : name,
 							period: { from: '2026-11-01', to: '2026-11-30' },
 							generated_at: '2026-11-24T05:00:00Z',
 							columns: [
