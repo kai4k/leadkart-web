@@ -2633,7 +2633,7 @@ function defineRoutes() {
 		});
 
 		// Activity targets: the tree with a member open (meters), and the grid of one month
-		const ACTIVITY_MOCK = {
+		const activityMock = () => ({
 			method: 'GET' as const,
 			path: '/api/v1/analytics/activity-targets',
 			status: 200,
@@ -2653,14 +2653,14 @@ function defineRoutes() {
 					}
 				]
 			})
-		};
+		});
 
 		test('reports — activity targets, a member open', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
 				permissions: ['reports.performance.view']
 			});
-			await registerMocks([ACTIVITY_MOCK]);
+			await registerMocks([activityMock()]);
 			await page.goto('/reports/activity-targets/month');
 			await page.getByRole('button', { name: /Anita Sharma/ }).click();
 			await expect(page.getByTestId('activity-target-detail')).toBeVisible();
@@ -2672,7 +2672,7 @@ function defineRoutes() {
 				tier: 'tenant-user',
 				permissions: ['reports.performance.view', 'analytics.activity_targets.manage']
 			});
-			await registerMocks([ACTIVITY_MOCK]);
+			await registerMocks([activityMock()]);
 			await page.goto('/reports/activity-targets/set');
 			await expect(page.getByTestId('set-activity-targets')).toBeVisible();
 			await page.waitForLoadState('networkidle');
