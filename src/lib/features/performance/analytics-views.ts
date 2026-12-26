@@ -15,7 +15,15 @@ export const PRESETS: readonly PeriodPresetKey[] = [
 	'last-fy'
 ];
 export const COMPARES = ['previous_period', 'previous_year'] as const;
-export const BOARD_METRICS = ['sales', 'collections', 'conversions', 'calls'] as const;
+type BoardMetric = 'sales' | 'collections' | 'conversions' | 'calls';
+// analytics-views.test.ts fails typecheck when this union and Go's `metric` enum differ
+const BOARD_FORMATS: Record<BoardMetric, (value: number) => string> = {
+	sales: formatMoneyShort,
+	collections: formatMoneyShort,
+	conversions: formatCount,
+	calls: formatCount
+};
+export const BOARD_METRICS = Object.keys(BOARD_FORMATS) as BoardMetric[];
 
 /** The business day, as a calendar date. */
 export function today(now: Date = new Date()): CalendarDate {
@@ -42,11 +50,12 @@ export function periodParams(params: Params, day: CalendarDate): Record<string, 
 	};
 }
 
-export function leaderboardParams(params: Params, day: CalendarDate): Record<string, string> {
+/** `teamBoard`: the caller may see it; without that the address's `board=team` is the company board. */
+export function leaderboardParams(params: Params, day: CalendarDate, teamBoard: boolean) {
 	const { from, to } = periodParams(params, day) as { from: string; to: string };
 	return {
 		metric: oneOf(BOARD_METRICS, params.get('metric')) ?? 'sales',
-		board: params.get('board') === 'team' ? 'team' : 'company',
+		board: teamBoard && params.get('board') === 'team' ? 'team' : 'company',
 		from,
 		to
 	};
@@ -65,8 +74,8 @@ export function growthParams(params: Params, day: CalendarDate): Record<string, 
 	};
 }
 
-export const boardValue = (metric: string, value: number): string =>
-	metric === 'sales' || metric === 'collections' ? formatMoneyShort(value) : formatCount(value);
+export const boardValue = (metric: BoardMetric, value: number): string =>
+	BOARD_FORMATS[metric](value);
 
 export const growthValue = (metric: string, value: number | undefined): string => {
 	if (value === undefined) return '—';
@@ -88,8 +97,10 @@ function withoutLeavers(nodes: readonly ScorecardNode[]): ScorecardNode[] {
 
 /** Rows of the tree; leavers are left out unless asked for. Each row's figures are the member's whole team's. */
 export function scorecardRows(data: Scorecards, showLeft: boolean) {
+	const names = new Map(data.nodes.map((n) => [n.membership_id, n.name]));
 	return (showLeft ? data.nodes : withoutLeavers(data.nodes)).map((node) => ({
 		node,
+		manager: names.get(node.reports_to ?? ''),
 		sales: node.team_performance.sales_paise,
 		calls: node.team.calls,
 		achievedBps: node.team_performance.sales_achieved_bps

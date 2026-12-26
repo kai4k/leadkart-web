@@ -1,7 +1,9 @@
 import { parseDate } from '@internationalized/date';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, expectTypeOf } from 'vitest';
+import type { paths } from '#lib/api/generated/index.ts';
 import { barHeights } from '#lib/components/data/charts/bar-heights.ts';
 import {
+	BOARD_METRICS,
 	boardValue,
 	growthParams,
 	growthValue,
@@ -35,14 +37,15 @@ describe('analytics view-models', () => {
 	});
 
 	it('defaults and validates the leaderboard query', () => {
-		expect(leaderboardParams(q('metric=x'), day)).toMatchObject({
+		expect(leaderboardParams(q('metric=x'), day, true)).toMatchObject({
 			metric: 'sales',
 			board: 'company'
 		});
-		expect(leaderboardParams(q('metric=calls&board=team'), day)).toMatchObject({
+		expect(leaderboardParams(q('metric=calls&board=team'), day, true)).toMatchObject({
 			metric: 'calls',
 			board: 'team'
 		});
+		expect(leaderboardParams(q('board=team'), day, false)).toMatchObject({ board: 'company' });
 	});
 
 	it('takes a well-formed financial year, comparing with the one before', () => {
@@ -51,6 +54,11 @@ describe('analytics view-models', () => {
 			fy: '2025-26',
 			compare_fy: '2024-25'
 		});
+	});
+
+	it('ranks by exactly the metrics Go takes', () => {
+		type Query = paths['/api/v1/analytics/leaderboards']['get']['parameters']['query'];
+		expectTypeOf(BOARD_METRICS).toEqualTypeOf<Query['metric'][]>();
 	});
 
 	it('formats values by metric', () => {

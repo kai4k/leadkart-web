@@ -27,9 +27,9 @@
 		from: { type: 'string', label: 'From' },
 		to: { type: 'string', label: 'To' }
 	});
-	const params = $derived(leaderboardParams(page.url.searchParams, today()));
-	const board = createInfiniteList({ read: () => leaderboardRead(params) });
 	const hasTeamBoard = $derived(can(session.capabilities, P.reportsPerformanceViewTeam));
+	const params = $derived(leaderboardParams(page.url.searchParams, today(), hasTeamBoard));
+	const board = createInfiniteList({ read: () => leaderboardRead(params) });
 	const me = $derived(session.principal?.membershipId);
 	const timeframe = $derived(`${formatDate(params.from)} – ${formatDate(params.to)}`);
 </script>
@@ -70,7 +70,7 @@
 	<QueryState query={board.query} noun="rows">
 		{#if board.meta}
 			{@const meta = board.meta}
-			{@const metric = params.metric ?? 'sales'}
+			{@const metric = params.metric}
 			{@const entries = board.items}
 			<h2 class="h5">
 				{metric === 'sales'

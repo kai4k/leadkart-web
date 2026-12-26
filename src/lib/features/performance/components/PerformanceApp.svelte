@@ -17,7 +17,6 @@
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import { createUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
-	import { NotFoundError } from '#lib/api/errors.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { formatBps, formatCount, formatDate, formatMoneyShort } from '#lib/utils/format.ts';
@@ -35,6 +34,7 @@
 	let showLeft = $state(false);
 	const cards = scorecardsQuery(() => (root ? { ...period, root } : period));
 	const rows = $derived(cards.data ? scorecardRows(cards.data, showLeft) : []);
+	const rootName = $derived(cards.data?.nodes.find((n) => n.membership_id === root)?.name);
 
 	const selection = createPaneSelection('performance');
 	const open = $derived(cards.data?.nodes.find((n) => n.membership_id === selection.id));
@@ -86,7 +86,15 @@
 						{$_('performance.bars', { values: { basis: cards.data.basis } })}
 					</p>
 				{/if}
-				{#if root && cards.error instanceof NotFoundError}
+				{#if cards.data && !cards.data.target_months}
+					<p class="text-muted-foreground text-meta">{$_('performance.detail.noPeriodTarget')}</p>
+				{/if}
+				{#if root}
+					{#if rootName}
+						<p class="text-meta">
+							{$_('performance.onlyTeamOf', { values: { name: rootName } })}
+						</p>
+					{/if}
 					<Button size="sm" variant="secondary" onclick={() => (root = null)}>
 						{$_('performance.detail.wholeTeam')}
 					</Button>
@@ -106,7 +114,7 @@
 					/>
 				{/snippet}
 				<ul class="m-0 list-none p-0">
-					{#each rows as { node, sales, calls, achievedBps } (node.membership_id)}
+					{#each rows as { node, manager, sales, calls, achievedBps } (node.membership_id)}
 						<li>
 							<div class="tree-level" style:--depth={node.depth}>
 								<ListRow
@@ -119,11 +127,18 @@
 											: node.name}{/snippet}
 									{#snippet sub()}{$_('performance.row', {
 											values: { sales: formatMoneyShort(sales), calls: formatCount(calls) }
-										})} · {achievedBps === undefined
-											? $_('performance.noTarget')
-											: $_('performance.ofTarget', {
-													values: { percent: formatBps(achievedBps) }
-												})}{/snippet}
+										})}{#if cards.data?.target_months}
+											· {achievedBps === undefined
+												? $_('performance.noTarget')
+												: $_('performance.ofTarget', {
+														values: { percent: formatBps(achievedBps) }
+													})}{/if}<span class="sr-only">
+											. {manager
+												? $_('performance.levelUnder', {
+														values: { level: node.depth + 1, manager }
+													})
+												: $_('performance.level', { values: { level: node.depth + 1 } })}
+										</span>{/snippet}
 									{#snippet trailing()}
 										<BarColumns
 											compact

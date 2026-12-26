@@ -2632,6 +2632,9 @@
 		"left": "{name} (left)",
 		"ofTarget": "{percent} of target",
 		"noTarget": "No target",
+		"onlyTeamOf": "Showing only the team of {name}.",
+		"level": "Level {level}",
+		"levelUnder": "Level {level}, reports to {manager}",
 		"empty": {
 			"title": "Nothing to show yet",
 			"description": "You and your team appear here with their activity."
@@ -2654,7 +2657,9 @@
 			"trend": "{basis, select, booked {Booked sales trend} other {Billed sales trend}}",
 			"trendRange": "{from} to {to}, best {best}",
 			"calls": "Calls trend",
-			"vsCompare": "vs compared period"
+			"vsCompare": "vs {from} to {to}",
+			"asOfToday": "As of today",
+			"point": "{label}: {value}"
 		},
 		"metric": "{metric, select, sales {Sales} collected {Collected} calls {Calls} connected {Connected calls} converted {Leads converted} orders {Orders} newCustomers {New customers} onTime {Follow-ups on time} overdue {Overdue follow-ups} other {{metric}}}"
 	},
@@ -2699,7 +2704,7 @@
 		"thisYear": "FY {year}",
 		"empty": {
 			"title": "No figures yet",
-			"description": "Sales, collections and customers appear here month by month."
+			"description": "Nothing is counted for this financial year yet."
 		}
 	}
 }

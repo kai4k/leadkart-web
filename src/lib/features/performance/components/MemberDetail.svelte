@@ -37,7 +37,8 @@
 			key: string,
 			value: number,
 			metric?: string,
-			format: (n: number) => string = formatCount
+			format: (n: number) => string = formatCount,
+			timeframe = `${formatDate(data.from)} – ${formatDate(data.to)}`
 		) => {
 			const bps = metric === undefined ? undefined : change_bps?.[metric];
 			return {
@@ -47,6 +48,7 @@
 						: $_('performance.metric', { values: { metric: key } }),
 				key,
 				value: format(value),
+				timeframe,
 				percent: bps === null || bps === undefined ? undefined : bps / 100
 			};
 		};
@@ -59,7 +61,13 @@
 			tile('orders', now.orders, 'orders'),
 			tile('newCustomers', now.new_customers, 'new_customers'),
 			tile('onTime', now.followups_on_time, 'followups_on_time'),
-			tile('overdue', data.open_overdue_follow_ups)
+			tile(
+				'overdue',
+				data.open_overdue_follow_ups,
+				undefined,
+				formatCount,
+				$_('performance.detail.asOfToday')
+			)
 		];
 	});
 	const trend = $derived(
@@ -146,10 +154,18 @@
 							<StatCard
 								label={t.label}
 								value={t.value}
-								timeframe={`${formatDate(data.from)} – ${formatDate(data.to)}`}
-								delta={t.percent === undefined
+								timeframe={t.timeframe}
+								delta={t.percent === undefined || !data.compare_period
 									? undefined
-									: { value: t.percent, period: $_('performance.detail.vsCompare') }}
+									: {
+											value: t.percent,
+											period: $_('performance.detail.vsCompare', {
+												values: {
+													from: formatDate(data.compare_period.from),
+													to: formatDate(data.compare_period.to)
+												}
+											})
+										}}
 							/>
 						{/each}
 					</div>
@@ -178,6 +194,15 @@
 								<h3 class="h6">{s.title}</h3>
 								<BarColumns compact={s.items.length > LABELLED} items={s.items} />
 								{#if s.items.length > LABELLED}
+									<ul class="sr-only">
+										{#each s.items as item (item.key)}
+											<li>
+												{$_('performance.detail.point', {
+													values: { label: item.label, value: s.format(item.value) }
+												})}
+											</li>
+										{/each}
+									</ul>
 									<p class="text-muted-foreground text-meta">
 										{$_('performance.detail.trendRange', {
 											values: {

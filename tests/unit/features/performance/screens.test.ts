@@ -182,6 +182,7 @@ describe('scorecards', () => {
 	it('lists the team without leavers, each against its team target', () => {
 		h.cards = fake(Scorecards, {
 			basis: 'billed',
+			target_months: { from: '2026-12', to: '2026-12' },
 			nodes: [node('a', 'Asha Rao'), node('b', 'Gone Person', true)]
 		} as never);
 		const text = show(PerformanceApp);
@@ -192,6 +193,7 @@ describe('scorecards', () => {
 
 	it('says no target, never 0%, when Go sends none', () => {
 		h.cards = fake(Scorecards, {
+			target_months: { from: '2026-12', to: '2026-12' },
 			nodes: [
 				node('a', 'Asha Rao', false, {
 					sales_target_paise: undefined,
@@ -202,6 +204,47 @@ describe('scorecards', () => {
 		const text = show(PerformanceApp);
 		expect(text).toContain('No target');
 		expect(text).not.toContain('0%');
+	});
+
+	it('says targets need whole months, and places each member in the tree for screen readers', () => {
+		h.cards = fake(Scorecards, {
+			target_months: undefined,
+			nodes: [node('a', 'Asha Rao'), { ...node('b', 'Bala Iyer'), depth: 1, reports_to: 'a' }]
+		} as never);
+		const text = show(PerformanceApp);
+		expect(text).toContain('Targets apply to whole months');
+		expect(text).not.toContain('No target ·');
+		expect(text).not.toContain('50%');
+		expect(text).toContain('Level 1');
+		expect(text).toContain('Level 2, reports to Asha Rao');
+	});
+
+	it('says whose team alone is shown, with the way back', () => {
+		h.state = { pane: { key: 'performance', id: 'a', depth: 1 } };
+		h.cards = fake(Scorecards, {
+			nodes: [node('a', 'Asha Rao'), { ...node('b', 'Bala Iyer'), depth: 1, reports_to: 'a' }]
+		} as never);
+		h.member = member();
+		show(PerformanceApp);
+		const button = (label: string) =>
+			[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+		button('Show this team only')!.click();
+		flushSync();
+		expect(document.body.textContent).toContain('Showing only the team of Asha Rao.');
+		expect(button('Show the whole team')).toBeDefined();
+	});
+
+	it('names the compared period, dates the overdue count today and reads out a long trend', () => {
+		h.member = member({
+			compare_period: { from: '2026-11-01', to: '2026-11-30' },
+			change_bps: { calls: 1000 },
+			open_overdue_follow_ups: 3
+		});
+		const text = show(MemberDetail, detail());
+		expect(text).toContain(`vs ${formatDate('2026-11-01')} to ${formatDate('2026-11-30')}`);
+		expect(text).toContain('As of today');
+		expect(document.querySelectorAll('ul.sr-only li').length).toBe(20);
+		expect(text).toContain(`${formatDate('2026-10-01')}: 9`);
 	});
 
 	it('shows a member: figures, targets, trend and the way into their team', () => {
