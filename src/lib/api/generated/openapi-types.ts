@@ -70319,7 +70319,7 @@ export interface paths {
 		};
 		/**
 		 * Company growth by month
-		 * @description The whole company. Send `fy` (with optional `compare_fy`), or `from_month` and `to_month` (with optional `compare=previous_year`). `mom_bps` and `yoy_bps` are null against a zero or missing base; the last month so far is the one compared, and `mom_compared` / `yoy_compared` name the days on both sides. A month still running is compared with the same days of the other month (the whole of a shorter one), in the changes, in `compare_months` and in `compare_totals`, which counts only the months set against begun ones. `sales_paise` follows `SalesBasis`. `compare_fy` must not be later than `fy`.
+		 * @description The whole company. Send `fy` (with optional `compare_fy`), or `from_month` and `to_month` (with optional `compare=previous_year`). `mom_bps` and `yoy_bps` are null against a zero or missing base; the last month so far is the one compared, and `mom_compared` / `yoy_compared` name the days on both sides. A month still running is compared with the same days of the other month (the whole of a shorter one), in the changes, in `compare_months` and in `compare_totals`. A month not yet begun has no row, in `rows` or in `compare_months`. `sales_paise` follows `SalesBasis`. `compare_fy` must not be later than `fy`.
 		 */
 		get: {
 			parameters: {

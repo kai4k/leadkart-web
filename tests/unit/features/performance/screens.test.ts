@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake } from '../../../support/fake/vitest.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
-import { formatDate } from '#lib/utils/format.ts';
+import { formatDate, formatMoneyShort } from '#lib/utils/format.ts';
 import {
 	ActivityMetrics,
 	Growth,
@@ -345,9 +345,31 @@ describe('growth', () => {
 		expect(document.querySelectorAll('table').length).toBe(2);
 	});
 
-	it('an empty year says so', () => {
-		h.growth = fake(Growth, { rows: [], period: undefined, financial_years: [] } as never);
+	it('shows only the months begun, each beside its month of the year before', () => {
+		h.url = 'http://localhost/reports/growth?fy=2026-27&compare=true';
+		h.growth = fake(Growth, {
+			financial_years: ['2025-26', '2026-27'],
+			rows: [month('2026-04', 100_000)],
+			compare_months: [month('2025-04', 50_000)],
+			period: { from: '2026-04-01', to: '2026-04-26' }
+		} as never);
 		show(GrowthApp);
+		const months = [...document.querySelectorAll('table')][0]!.querySelectorAll('tbody tr');
+		expect(months.length).toBe(1);
+		expect(months[0]!.textContent).toContain(formatMoneyShort(100_000));
+		expect(months[0]!.textContent).toContain(formatMoneyShort(50_000));
+	});
+
+	it('a year with no month begun says so and keeps the year picker', () => {
+		h.url = 'http://localhost/reports/growth?fy=2027-28';
+		h.growth = fake(Growth, {
+			rows: [],
+			period: undefined,
+			financial_years: ['2026-27']
+		} as never);
+		const text = show(GrowthApp);
 		expect(document.querySelector('table')).toBeNull();
+		expect(text).toContain('Nothing is counted for this financial year yet.');
+		expect(text).toContain('2026-27');
 	});
 });
