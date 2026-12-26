@@ -8,6 +8,7 @@
 	 * failed with a retry, or no invoice, each said as such). A line past what it still stands for, or named twice, is
 	 * refused on that line's first row (the form's `lines`, `line-errors.ts`).
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { onLines } from '#lib/api/on-field.ts';
 	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
 	import { FormSheet, TextareaField, type LineColumn } from '#lib/components/form/index.ts';
@@ -43,6 +44,7 @@
 
 	const mutation = mintCreditNoteMutation();
 	useResetOnChange(() => open, mutation);
+	const submit = createCommandSubmit(mutation, () => open);
 
 	// the value first: the packs fill it as they are left, and a field never takes a value while it has focus
 	const columns: LineColumn<CreditNoteLineForm>[] = [
@@ -91,7 +93,7 @@
 	initial={() => ({ reason: '', lines: [] })}
 	onSubmit={async (v) => {
 		try {
-			await mutation.mutateAsync({ id: orderId, req: toCreditNoteBody(v) });
+			await submit({ id: orderId, req: toCreditNoteBody(v) });
 		} catch (e) {
 			throw onLines(e, 'lines', (sent) => creditSentRow(v, sent));
 		}

@@ -3,6 +3,7 @@
  * they go through `queries.ts`. A request the caller may not see is 404 `approval_not_found` (out of scope = not
  * found). A decision answers the request as `GET` returns it (200), or `204` once it committed (ADR 0074).
  */
+import { commandHeader } from '#lib/api/command-header.ts';
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import type { RequestListParams } from '#lib/components/data/request-list-config.ts';
@@ -42,15 +43,17 @@ export const bulkApprove = (
 		'/v1/orders/approvals/bulk-approve',
 		{ approval_ids: approvalIds, ...(note ? { note } : {}) },
 		bulkApproveSchema,
-		{ headers: { 'X-Command-Id': commandId } }
+		{ headers: { 'X-Command-Id': commandId }, resendSafe: true }
 	);
 
 export const getApproval = (id: string, signal?: AbortSignal): Promise<Approval> =>
 	api.get(`/v1/orders/approvals/${seg(id)}`, approvalSchema, { signal });
 
 /** Approve: a write-off posts in the same transaction (422 `exceeds_outstanding` when a payment came in meanwhile). */
-export const approveApproval = (id: string): Promise<Approval | null> =>
-	api.postResource(`/v1/orders/approvals/${seg(id)}/approve`, {}, approvalSchema);
+export const approveApproval = (id: string, commandId: string): Promise<Approval | null> =>
+	api.postResource(`/v1/orders/approvals/${seg(id)}/approve`, {}, approvalSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** Reject, with the reason the requester reads. */
 export const rejectApproval = (id: string, reason: string): Promise<Approval | null> =>

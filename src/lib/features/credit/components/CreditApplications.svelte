@@ -32,10 +32,10 @@
 	const shows = $derived(showsFor(filter));
 	const undo = reverseApplicationMutation(side);
 	// one id per undo: pressed again after a lost answer it is carried out once, another application is a new command
-	const submit = createCommandSubmit(undo);
 
 	let undoing = $state<ApplicationRow | null>(null);
 	let undoOpen = $state(false);
+	const submit = createCommandSubmit(undo, () => undoOpen);
 	const askUndo = (row: ApplicationRow) => {
 		undoing = row;
 		undoOpen = true;

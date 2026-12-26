@@ -34,7 +34,7 @@
 	const apply = applyCreditMutation(side);
 	useResetOnChange(() => open, apply);
 	// one id per submit: a press sent again after a lost answer applies the credit once, a changed form is a new one
-	const submit = createCommandSubmit(apply);
+	const submit = createCommandSubmit(apply, () => open);
 	// the bills are read while the sheet is open, and never from a copy that aged
 	const owing = openBillsQuery(side, () => (open ? party.id : ''));
 	const schema = applyCreditFormSchema(() => source.availablePaise);

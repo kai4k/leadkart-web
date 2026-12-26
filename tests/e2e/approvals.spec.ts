@@ -110,6 +110,7 @@ test.describe('Approvals: discounts to decide', () => {
 		const detail = page.getByTestId('approval-detail');
 		await expect(detail).toContainText('Matching the distributor rate');
 		await detail.getByRole('button', { name: 'Approve' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
 		await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
 		await expect(detail).toContainText('Approved by Neha Rao');
 	});
@@ -189,6 +190,7 @@ test.describe('Approvals: stock changes to decide', () => {
 		await openChange(page);
 		const detail = page.getByTestId('stock-change-detail');
 		await detail.getByRole('button', { name: 'Approve' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
 		await expect(detail).toContainText('Approved by Neha Rao');
 	});
 
@@ -202,6 +204,7 @@ test.describe('Approvals: stock changes to decide', () => {
 		await openChange(page);
 		const detail = page.getByTestId('stock-change-detail');
 		await detail.getByRole('button', { name: 'Approve' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
 		await expect(detail).toContainText('someone else has to decide it');
 	});
 });

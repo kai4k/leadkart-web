@@ -5,7 +5,6 @@
 	 */
 	import { DatePicker, TextareaField } from '#lib/components/form/index.ts';
 	import TimeField from '#lib/components/form/TimeField.svelte';
-	import type { CommandIds } from '#lib/utils/command-ids.ts';
 	import { plural } from '#lib/utils/format.ts';
 	import { bulkReminderMutation } from '../queries';
 	import { bulkReminderSchema, type BulkChangeResult } from '../schemas';
@@ -14,12 +13,11 @@
 
 	type Props = {
 		ids: readonly string[];
-		commandIds: CommandIds;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 		onDone: (result: BulkChangeResult) => void;
 	};
-	let { ids, commandIds, open = $bindable(false), onOpenChange, onDone }: Props = $props();
+	let { ids, open = $bindable(false), onOpenChange, onDone }: Props = $props();
 
 	const mutation = bulkReminderMutation();
 </script>
@@ -29,7 +27,6 @@
 	{onOpenChange}
 	{onDone}
 	{ids}
-	{commandIds}
 	{mutation}
 	title="Add follow-up"
 	description={`Remind the owner of each of ${plural(ids.length, 'lead', 'leads')} on one day.`}

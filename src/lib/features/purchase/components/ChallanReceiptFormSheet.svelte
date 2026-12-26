@@ -4,6 +4,7 @@
 	 * reports consumed in the work. Together they cannot pass what is still out. The finished goods that came back can be
 	 * noted, for the ITC-04 table 5A.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import {
 		DatePicker,
 		FormSheet,
@@ -23,6 +24,7 @@
 
 	const receive = receiveChallanMutation();
 	useResetOnChange(() => open, receive);
+	const submit = createCommandSubmit(receive, () => open);
 
 	const COLUMNS: LineColumn<ChallanReceiptLineForm>[] = [
 		{ key: 'qty_returned', label: 'Returned', kind: 'integer' },
@@ -46,7 +48,7 @@
 	})}
 	onSubmit={async (v) => {
 		try {
-			await receive.mutateAsync({ id: challan.id, body: toChallanReceiptBody(v) });
+			await submit({ id: challan.id, body: toChallanReceiptBody(v) });
 		} catch (e) {
 			throw onField(e, { date_in_future: 'received_on' });
 		}

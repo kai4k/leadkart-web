@@ -6,6 +6,7 @@
 	 * packed, so the app has no create action. The filters and sort are Go's and live in the URL; the typed search, the
 	 * owners and the team are page state. Pending notes can be ticked and marked dispatched together.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import type { Component } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -27,7 +28,6 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
-	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import { nameMemberFilters } from '#lib/features/users/index.ts';
@@ -99,17 +99,17 @@
 		listState.filters.hasActive || (owners?.chips.length ?? 0) > 0 || listState.search.value !== ''
 	);
 
-	// the ticked notes (cleared when the view, filters or search change); the command ids live with the list
+	// the ticked notes (cleared when the view, filters or search change)
 	const picked = createBulkSelection<{ id: string }>(
 		() => `${view}|${listState.scopeKey}`,
 		() => notes.items
 	);
-	const commandIds = createCommandIds();
 	const bulk = bulkDispatchMutation();
 	// the notes the sheet asks a docket for, taken as it opens so a refetch cannot change the form under the reader
 	let sheetNotes = $state.raw<ConsignmentNote[]>([]);
 	let sheetDockets = $state.raw<Record<string, string>>({});
 	let dispatching = $state(false);
+	const submitDockets = createCommandSubmit(bulk, () => dispatching);
 	const openBulk = () => {
 		const refused = selectionLimitError(picked.count, DISPATCH_BULK_LIMIT);
 		if (refused) return void toast.error(refused);
@@ -118,7 +118,7 @@
 		dispatching = true;
 	};
 	const submitBulk = async (dockets: Record<string, string>) => {
-		const result = await bulk.mutateAsync({ dockets, commandIds });
+		const result = await submitDockets({ dockets });
 		keepSkipped(picked, result.skipped, (s) => s.consignment_note_id);
 		// the sheet goes on with what was skipped, so its typed dockets are not lost
 		const left = sheetNotes.filter((n) => picked.selected.has(n.id));

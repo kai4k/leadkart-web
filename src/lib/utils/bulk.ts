@@ -1,22 +1,11 @@
 /**
- * What every bulk change shares (leads, medicines, dispatch): the key of one request for its command id, the toast
+ * What every bulk change shares (leads, medicines, dispatch): the toast
  * that says what changed and what was skipped, and which skipped rows stay ticked. Pure; each feature brings its own
  * words for Go's skip codes.
  */
 
 /** A row Go left alone, by its code; the id's field name is each endpoint's own. */
 type Skip = { code: string };
-
-/**
- * The key of one bulk request: the same ids (in any order) with the same fields are the same request; Go refuses one
- * id with two bodies, and wants a retry of the same body to carry the same id.
- */
-export function bulkRequestKey(ids: readonly string[], fields: object = {}): string {
-	return JSON.stringify([
-		[...ids].sort(),
-		Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1))
-	]);
-}
 
 /** "26 changed, 4 skipped": what a bulk change did; the skipped part is left out when none was. */
 export function bulkSummary(changed: number, skipped: number, done = 'changed'): string {

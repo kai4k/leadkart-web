@@ -16,7 +16,7 @@
 	let { open = $bindable(false), onOpenChange, product }: Props = $props();
 
 	const correct = correctProductMutation();
-	const submit = createCommandSubmit(correct);
+	const submit = createCommandSubmit(correct, () => open);
 	useResetOnChange(() => open, correct);
 	const printed = $derived(productCorrectionInitial(product));
 </script>

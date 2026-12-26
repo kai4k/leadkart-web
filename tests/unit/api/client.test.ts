@@ -7,7 +7,14 @@ vi.mock('$app/state', () => ({ page: pageData }));
 import { z } from 'zod';
 import { CreatedNumberResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { fakeCreatedNumber } from '../../support/fake/vitest.ts';
-import { api, apiLegacy, buildQueryString, parseResponse } from '#lib/api/client.ts';
+import {
+	api,
+	apiLegacy,
+	buildQueryString,
+	MAYBE_SAVED_COPY,
+	parseResponse
+} from '#lib/api/client.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import { ConflictError, ScopeChangedError, SchemaError, TimeoutError } from '#lib/api/errors.ts';
 
 const fetchMock = vi.fn();
@@ -247,5 +254,63 @@ describe('legacy alias', () => {
 	});
 	it('parseResponse throws SchemaError', () => {
 		expect(() => parseResponse(z.object({ n: z.number() }), { n: 'x' })).toThrow(SchemaError);
+	});
+});
+
+describe('a write that carries a command id', () => {
+	const PATH = '/v1/orders/cheques';
+	const header = () =>
+		((fetchMock.mock.calls[0]![1] as RequestInit).headers as Headers).get('X-Command-Id');
+	const failure = (opts: Parameters<typeof api.post>[2]) =>
+		api.post(PATH, { amount: 1 }, opts).then(
+			() => expect.unreachable(),
+			(e: unknown) => (e as Error).message
+		);
+	const headers = commandHeader('c1');
+
+	it('sends the id it was given and none of its own', async () => {
+		fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+		await api.post(PATH, {});
+		expect(header()).toBeNull();
+		fetchMock.mockClear();
+		await api.post(PATH, {}, { headers });
+		expect(header()).toBe('c1');
+	});
+
+	const answered = (status: number, error?: string) => () =>
+		Promise.resolve(error ? Response.json({ error }, { status }) : new Response(null, { status }));
+
+	it.each([
+		['no reply', () => Promise.reject(new TypeError('offline'))],
+		['502', answered(502, 'upstream_unavailable')],
+		['503 with no code', answered(503)],
+		['504', answered(504, 'upstream_timeout')],
+		['500', answered(500, 'internal_error')],
+		['500 second write', answered(500, 'idempotency.second_write')]
+	])('%s: says it may already be saved, unless sending again is safe', async (_n, answer) => {
+		fetchMock.mockImplementation(answer);
+		expect(await failure({ headers })).toBe(MAYBE_SAVED_COPY);
+		expect(await failure({ headers, resendSafe: true })).not.toBe(MAYBE_SAVED_COPY);
+		expect(await failure({})).not.toBe(MAYBE_SAVED_COPY);
+	});
+
+	it.each(['refresh_unavailable', 'upload_not_replayed', 'service_busy'])(
+		'503 %s: nothing was written, so it does not say saved',
+		async (code) => {
+			fetchMock.mockImplementation(answered(503, code));
+			expect(await failure({ headers })).not.toBe(MAYBE_SAVED_COPY);
+		}
+	);
+
+	it.each([
+		['not JSON', () => Promise.resolve(new Response('<html>'))],
+		['off the contract', () => Promise.resolve(Response.json({ nope: 1 }))]
+	])('a 2xx that is %s says it may already be saved', async (_n, answer) => {
+		fetchMock.mockImplementation(answer);
+		const schema = z.object({ id: z.string() });
+		for (const send of [api.postJson, api.postResource, api.createResource]) {
+			await expect(send(PATH, {}, schema, { headers })).rejects.toThrow(MAYBE_SAVED_COPY);
+			await expect(send(PATH, {}, schema)).rejects.not.toThrow(MAYBE_SAVED_COPY);
+		}
 	});
 });

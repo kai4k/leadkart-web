@@ -31,7 +31,7 @@
 	const record = recordPaymentMutation();
 	useResetOnChange(() => open, record);
 	// one id per submit: a press sent again after a lost answer records the payment once, a changed form is a new one
-	const submit = createCommandSubmit(record);
+	const submit = createCommandSubmit(record, () => open);
 
 	let supplier = $state('');
 	$effect(() => {

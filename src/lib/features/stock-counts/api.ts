@@ -2,6 +2,7 @@
  * Gateway for stock counts: what is on the shelf is typed in batch by batch, and a second person approves it, which
  * is when the stock changes to match.
  */
+import { commandHeader } from '#lib/api/command-header.ts';
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
@@ -46,8 +47,14 @@ export const enterStockCount = (
 
 export type StockCountStep = 'submissions' | 'approve' | 'cancel';
 
-export const stepStockCount = (id: string, step: StockCountStep): Promise<StockCount | null> =>
-	api.postResource(`${one(id)}/${step}`, {}, stockCountSchema);
+export const stepStockCount = (
+	id: string,
+	step: StockCountStep,
+	commandId: string
+): Promise<StockCount | null> =>
+	api.postResource(`${one(id)}/${step}`, {}, stockCountSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** Sends a submitted count back to be recounted. */
 export const returnStockCount = (id: string, reason: string): Promise<StockCount | null> =>

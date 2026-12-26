@@ -78,12 +78,16 @@ const list = (key: string) => () => {
 	};
 };
 
-/** A money write is `{ req, commandId }`: what was sent is the request, and its id is kept beside it. */
+/** A guarded write carries `commandId` beside what it sends: the id is kept apart, a lone `req` / `body` unwrapped. */
 function record(name: string, v: unknown): void {
-	if (typeof v === 'object' && v !== null && 'commandId' in v && 'req' in v) {
-		(world.commandIds[name] ??= []).push(String(v.commandId));
-		world.sent.push([name, v.req]);
-	} else world.sent.push([name, v]);
+	if (typeof v !== 'object' || v === null || !('commandId' in v)) {
+		world.sent.push([name, v]);
+		return;
+	}
+	const { commandId, ...rest } = v as Record<string, unknown>;
+	(world.commandIds[name] ??= []).push(String(commandId));
+	const keys = Object.keys(rest);
+	world.sent.push([name, keys.join() === 'req' || keys.join() === 'body' ? rest[keys[0]!] : rest]);
 }
 
 const write = (name: string) => () => ({

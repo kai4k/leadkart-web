@@ -261,7 +261,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
-			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, a leads bulk change (crm/leads/{stage-changes,temperature-changes,reminder-additions}), a marketplace purchase or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm, a receipt refund, a receipt or order cancel, an order refund, a refund or application reversal, a supplier payment cancel, a try-again of a receipt, a receipt cancellation, an order cancellation or a stock release, or a dismissal of a failed order step; a UUID only); pure, no I/O.',
+			'The one browser header forwarded: X-Command-Id of a write (POST, PUT, PATCH, DELETE), only when it is a UUID.',
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#clearImpersonation':
@@ -693,7 +693,10 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// apply credit 4's command-id comment now live in the one file; its comment names the leads' bulk changes besides the
 	// money writes (forwardedCommandId, pinned callee above, widened by the leads bulk changes). Nothing else changed: no new
 	// Go call, cookie or forwarded browser value. Hash by scratch sha256 script (CRLF normalised), not from a failure.
-	'api/[...path]/+server.ts': 'd84aa51d4c6783514bc93530',
+	// Command id on every write (2026-12-26, PBI-88), re-read in full: forwardedCommandId no longer takes the path, so
+	// x-command-id goes to Go on any write when it is a UUID. Checked in Go: no stored replay holds a secret (auth routes
+	// are never stored; impersonation and share links keep only an id). No new header, Go call, cookie or import.
+	'api/[...path]/+server.ts': 'a136bd8030e0d320243f2040',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

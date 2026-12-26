@@ -149,7 +149,7 @@ describe('distribution rules', () => {
 		flushSync();
 		button('Save rules')!.click();
 		await vi.waitFor(() => expect(state.saved).toHaveLength(1));
-		expect(state.saved[0]).toEqual({
+		expect((state.saved[0] as { body: unknown }).body).toEqual({
 			rules: [
 				{
 					kind: 'round_robin',

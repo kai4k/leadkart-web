@@ -414,7 +414,9 @@ const SHARED_KEYS: ReadonlyArray<readonly [string, string]> = [
 	// The code has a dot, which a locale key cannot carry, so its line is flat under errors.code
 	['idempotency.key_reuse', 'errors.code.idempotency_key_reuse'],
 	// the same command id is still being carried out by an earlier request (Go 409, `Retry-After`): the web asks again by itself
-	['idempotency.in_progress', 'errors.code.idempotency_in_progress']
+	['idempotency.in_progress', 'errors.code.idempotency_in_progress'],
+	// an earlier send of this command was saved (Go 409): the lists are re-read and the next press is a new command
+	['idempotency.already_applied', 'errors.code.idempotency_already_applied']
 ];
 
 /**

@@ -7,8 +7,7 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
-import { bulkRequestKey, bulkToast } from '#lib/utils/bulk.ts';
-import type { CommandIds } from '#lib/utils/command-ids.ts';
+import { bulkToast } from '#lib/utils/bulk.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -86,7 +85,8 @@ export function dispatchSettled(qc: QueryClient, note: ConsignmentNote): void {
 
 export function markDispatchedMutation() {
 	return createResourceMutation({
-		fn: ({ id, docket }: { id: string; docket: string }) => api.markDispatched(id, docket),
+		fn: (v: { id: string; docket: string; commandId: string }) =>
+			api.markDispatched(v.id, v.docket, v.commandId),
 		writes: ({ id }, note) => transitionCache.writes(id, note),
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Dispatching…',
@@ -98,7 +98,8 @@ export function markDispatchedMutation() {
 
 export function redispatchMutation() {
 	return createResourceMutation({
-		fn: ({ id, docket }: { id: string; docket: string }) => api.redispatch(id, docket),
+		fn: (v: { id: string; docket: string; commandId: string }) =>
+			api.redispatch(v.id, v.docket, v.commandId),
 		writes: ({ id }, note) => transitionCache.writes(id, note),
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Dispatched again',
@@ -109,28 +110,29 @@ export function redispatchMutation() {
 
 export function markInTransitMutation() {
 	return createResourceMutation({
-		fn: (id: string) => api.markInTransit(id),
-		writes: (id, note) => transitionCache.writes(id, note),
-		invalidate: (_id, note) => transitionCache.invalidate(note),
+		fn: (v: { id: string; commandId: string }) => api.markInTransit(v.id, v.commandId),
+		writes: ({ id }, note) => transitionCache.writes(id, note),
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked in transit',
 		// a note withdrawn meanwhile (409 invalid_status_transition): the screen reads it again and offers nothing
-		invalidateOnError: (id) => [dispatchKeys.detail(id)]
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)]
 	});
 }
 
 export function markDeliveredMutation() {
 	return createResourceMutation({
-		fn: (id: string) => api.markDelivered(id),
-		writes: (id, note) => transitionCache.writes(id, note),
-		invalidate: (_id, note) => transitionCache.invalidate(note),
+		fn: (v: { id: string; commandId: string }) => api.markDelivered(v.id, v.commandId),
+		writes: ({ id }, note) => transitionCache.writes(id, note),
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked delivered',
-		invalidateOnError: (id) => [dispatchKeys.detail(id)]
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)]
 	});
 }
 
 export function markFailedMutation() {
 	return createResourceMutation({
-		fn: ({ id, reason }: { id: string; reason: string }) => api.markFailed(id, reason),
+		fn: (v: { id: string; reason: string; commandId: string }) =>
+			api.markFailed(v.id, v.reason, v.commandId),
 		writes: ({ id }, note) => transitionCache.writes(id, note),
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked failed',
@@ -166,15 +168,13 @@ const BULK_SKIP_REASON: Readonly<Record<BulkDispatchSkipCode, string>> = {
 /** Many notes at once: each is only asked for here, its saga settles it, so the notes and orders are re-read. */
 export function bulkDispatchMutation() {
 	return createResourceMutation({
-		fn: (v: { dockets: Record<string, string>; commandIds: CommandIds }) =>
-			v.commandIds.run(bulkRequestKey(Object.keys(v.dockets), v.dockets), (commandId) =>
-				api.bulkDispatch(
-					Object.entries(v.dockets).map(([consignment_note_id, docket_number]) => ({
-						consignment_note_id,
-						docket_number
-					})),
-					commandId
-				)
+		fn: (v: { dockets: Record<string, string>; commandId: string }) =>
+			api.bulkDispatch(
+				Object.entries(v.dockets).map(([consignment_note_id, docket_number]) => ({
+					consignment_note_id,
+					docket_number
+				})),
+				v.commandId
 			),
 		invalidate: () => [dispatchKeys.all, sharedKeys.orderLists(), sharedKeys.orders()],
 		successToast: (_v, data) =>

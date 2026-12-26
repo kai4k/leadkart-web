@@ -10,7 +10,7 @@ import { api } from '#lib/api/client.ts';
 import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
-import { commandHeader } from '#lib/utils/command-id.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	ageingSchema,
@@ -146,8 +146,14 @@ export const deactivateMaterial = (id: string): Promise<Material | null> =>
 	api.postResource(`/v1/purchase/materials/${seg(id)}/deactivate`, {}, materialSchema);
 export const reactivateMaterial = (id: string): Promise<Material | null> =>
 	api.postResource(`/v1/purchase/materials/${seg(id)}/reactivate`, {}, materialSchema);
-export const adjustMaterial = (id: string, body: AdjustBody): Promise<Material | null> =>
-	api.postResource(`/v1/purchase/materials/${seg(id)}/adjustments`, body, materialSchema);
+export const adjustMaterial = (
+	id: string,
+	body: AdjustBody,
+	commandId: string
+): Promise<Material | null> =>
+	api.postResource(`/v1/purchase/materials/${seg(id)}/adjustments`, body, materialSchema, {
+		headers: commandHeader(commandId)
+	});
 export const listMaterialMovements = (
 	id: string,
 	p: Params = {},
@@ -190,25 +196,39 @@ export const getReceipt = (id: string, signal?: AbortSignal): Promise<GoodsRecei
  * Saves the receipt Pending and asks Inventory to take the stock in (X4E-5): the answer's `status` says whether it is
  * `pending` or already `received` (nothing for Inventory to take). Nothing is saved when Inventory refuses a line at once.
  */
-export const postReceipt = (body: ReceiptBody): Promise<Created | null> =>
-	api.postResource('/v1/purchase/goods-receipts', body, createdSchema);
+export const postReceipt = (body: ReceiptBody, commandId: string): Promise<Created | null> =>
+	api.postResource('/v1/purchase/goods-receipts', body, createdSchema, {
+		headers: commandHeader(commandId)
+	});
 /** Sends a stalled receipt to Inventory again, as it was and under the same id (409 `not_pending` once answered). */
-export const retryReceipt = (id: string): Promise<GoodsReceipt | null> =>
-	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/retry`, {}, receiptSchema);
+export const retryReceipt = (id: string, commandId: string): Promise<GoodsReceipt | null> =>
+	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/retry`, {}, receiptSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /**
  * Cancels a received, unbilled receipt: it reads `cancelling` while the packing material and the stock are taken back
  * out, then `cancelled`. 409 `receipt_billed`, `material_used`, `cancel_in_progress`, `already_cancelled`.
  */
-export const cancelReceipt = (id: string, reason: string): Promise<GoodsReceipt | null> =>
+export const cancelReceipt = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<GoodsReceipt | null> =>
 	api.postResource(
 		`/v1/purchase/goods-receipts/${seg(id)}/cancellations`,
 		{ reason },
-		receiptSchema
+		receiptSchema,
+		{ headers: commandHeader(commandId) }
 	);
 /** Sends a stalled cancellation's step again (409 `not_cancelling` once answered). */
-export const retryReceiptCancel = (id: string): Promise<GoodsReceipt | null> =>
-	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/cancellations/retry`, {}, receiptSchema);
+export const retryReceiptCancel = (id: string, commandId: string): Promise<GoodsReceipt | null> =>
+	api.postResource(
+		`/v1/purchase/goods-receipts/${seg(id)}/cancellations/retry`,
+		{},
+		receiptSchema,
+		{ headers: commandHeader(commandId) }
+	);
 
 // ── Bills ───────────────────────────────────────────────────────────
 
@@ -219,8 +239,10 @@ export const getBill = (id: string, signal?: AbortSignal): Promise<PurchaseBillD
 /** Works a bill out and keeps nothing: a read, though it is a POST. */
 export const previewBill = (body: BillPreviewBody, signal?: AbortSignal): Promise<BillPreview> =>
 	api.postJson('/v1/purchase/bill-previews', body, billPreviewSchema, { signal });
-export const postBill = (body: BillBody): Promise<Created | null> =>
-	api.postResource('/v1/purchase/bills', body, createdSchema);
+export const postBill = (body: BillBody, commandId: string): Promise<Created | null> =>
+	api.postResource('/v1/purchase/bills', body, createdSchema, {
+		headers: commandHeader(commandId)
+	});
 /**
  * Cancel a bill nothing has settled (BFF 5bl): 409 `bill_has_settlements` once anything was paid, set against or
  * returned on it, 409 `already_cancelled`. The bill is kept. 200 the bill, 204 `null`.
@@ -235,8 +257,10 @@ export const cancelBill = (
 			headers: commandHeader(commandId)
 		})
 	);
-export const acceptVariance = (id: string): Promise<PurchaseBillDto | null> =>
-	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, {}, billSchema);
+export const acceptVariance = (id: string, commandId: string): Promise<PurchaseBillDto | null> =>
+	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, {}, billSchema, {
+		headers: commandHeader(commandId)
+	});
 
 // ── Payments and payables ───────────────────────────────────────────
 
@@ -254,7 +278,7 @@ export async function listPayments(
 }
 export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
-/** A supplier payment; `commandId` makes a resend of the same submit record it once (`utils/command-id.ts`). */
+/** A supplier payment; `commandId` makes a resend of the same submit record it once (`api/command-submit.ts`). */
 export const recordPayment = (body: PaymentBody, commandId: string): Promise<Created | null> =>
 	whileInProgress(() =>
 		api.postResource('/v1/purchase/payments', body, createdSchema, {
@@ -301,13 +325,23 @@ export const getDebitNote = (id: string, signal?: AbortSignal): Promise<DebitNot
  * Saves the return Pending, lowers the supplier's payable at once and asks Inventory to send the goods back (X4E-5); a
  * short or rate-difference note is `issued` at once.
  */
-export const issueDebitNote = (body: DebitNoteBody): Promise<Created | null> =>
-	api.postResource('/v1/purchase/debit-notes', body, createdSchema);
+export const issueDebitNote = (body: DebitNoteBody, commandId: string): Promise<Created | null> =>
+	api.postResource('/v1/purchase/debit-notes', body, createdSchema, {
+		headers: commandHeader(commandId)
+	});
 /** Sends a stalled return to Inventory again, as it was and under the same id (409 `not_pending` once answered). */
-export const retryDebitNote = (id: string): Promise<DebitNote | null> =>
-	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/retry`, {}, debitNoteSchema);
-export const recordCreditNote = (id: string, body: CreditNoteBody): Promise<DebitNote | null> =>
-	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/credit-notes`, body, debitNoteSchema);
+export const retryDebitNote = (id: string, commandId: string): Promise<DebitNote | null> =>
+	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/retry`, {}, debitNoteSchema, {
+		headers: commandHeader(commandId)
+	});
+export const recordCreditNote = (
+	id: string,
+	body: CreditNoteBody,
+	commandId: string
+): Promise<DebitNote | null> =>
+	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/credit-notes`, body, debitNoteSchema, {
+		headers: commandHeader(commandId)
+	});
 
 // ── Job work ────────────────────────────────────────────────────────
 
@@ -315,10 +349,18 @@ export const listChallans = (p: Params = {}, s?: AbortSignal): Promise<Page<Chal
 	listPage('/v1/purchase/job-work-challans', challanPageSchema, p, s);
 export const getChallan = (id: string, signal?: AbortSignal): Promise<Challan> =>
 	api.get(`/v1/purchase/job-work-challans/${seg(id)}`, challanSchema, { signal });
-export const sendChallan = (body: ChallanBody): Promise<Created | null> =>
-	api.postResource('/v1/purchase/job-work-challans', body, createdSchema);
-export const receiveChallan = (id: string, body: ChallanReceiptBody): Promise<Challan | null> =>
-	api.postResource(`/v1/purchase/job-work-challans/${seg(id)}/receipts`, body, challanSchema);
+export const sendChallan = (body: ChallanBody, commandId: string): Promise<Created | null> =>
+	api.postResource('/v1/purchase/job-work-challans', body, createdSchema, {
+		headers: commandHeader(commandId)
+	});
+export const receiveChallan = (
+	id: string,
+	body: ChallanReceiptBody,
+	commandId: string
+): Promise<Challan | null> =>
+	api.postResource(`/v1/purchase/job-work-challans/${seg(id)}/receipts`, body, challanSchema, {
+		headers: commandHeader(commandId)
+	});
 export const jobWorkBalances = async (signal?: AbortSignal): Promise<JobWorkBalance[]> =>
 	(await api.get('/v1/purchase/job-work-balances', balancesSchema, { signal })).items;
 export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<Itc04> =>

@@ -905,7 +905,7 @@ describe('payment form', () => {
 			due_on: `2026-12-${String((n % 28) + 1).padStart(2, '0')}`
 		});
 
-	it('command id: a resend of the same submit keeps its id, a changed form or the next submit gets a new one', async () => {
+	it('command id: the open sheet keeps its id until the payment is saved, then the next one gets a new id', async () => {
 		world.data.owingBills = [owing(1, 30000)];
 		world.rejects.recordPayment = new Error('answer lost');
 		open(PaymentFormSheet, { supplierId: SUP });
@@ -916,11 +916,11 @@ describe('payment form', () => {
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(2));
 		const ids = world.commandIds.recordPayment!;
 		expect(ids[1]).toBe(ids[0]);
-		// the form was changed: a different payment
+		// changed while the sheet is open: still the same intent (Go refuses it if the first one was saved)
 		fill(document, 'amount_rupees', '120');
 		await new Promise((r) => setTimeout(r, 30));
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(3));
-		expect(ids[2]).not.toBe(ids[1]);
+		expect(ids[2]).toBe(ids[1]);
 		// that one is answered: the same form sent once more is the next payment
 		delete world.rejects.recordPayment;
 		await new Promise((r) => setTimeout(r, 30));

@@ -30,8 +30,8 @@
 	useResetOnChange(() => open, advance);
 	useResetOnChange(() => open, order);
 	// one id per submit: a press sent again after a lost answer pays it back once, a changed form is a new one
-	const submitAdvance = createCommandSubmit(advance);
-	const submitOrder = createCommandSubmit(order);
+	const submitAdvance = createCommandSubmit(advance, () => open);
+	const submitOrder = createCommandSubmit(order, () => open);
 	const schema = refundFormSchema(() => maxPaise);
 
 	// what each kind of source sends: a receipt's refund is dated `refunded_on`, an order's `paid_on` (never

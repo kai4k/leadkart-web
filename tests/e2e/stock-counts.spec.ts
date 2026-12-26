@@ -84,6 +84,7 @@ test.describe('Stock counts', () => {
 		await open(page, ['inventory.stock.approve']);
 		const detail = page.getByTestId('stock-count-detail');
 		await detail.getByRole('button', { name: 'Approve' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
 		await expect(detail).toContainText('Approved by Neha Rao');
 	});
 });

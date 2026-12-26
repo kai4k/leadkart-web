@@ -19,9 +19,9 @@
 	const rows = $derived(refundRows(refunds));
 
 	const undo = undoRefundMutation();
-	const submit = createCommandSubmit(undo);
 	let undoing = $state<RefundRow | null>(null);
 	let undoOpen = $state(false);
+	const submit = createCommandSubmit(undo, () => undoOpen);
 	const askUndo = (row: RefundRow) => {
 		undoing = row;
 		undoOpen = true;

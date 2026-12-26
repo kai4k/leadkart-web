@@ -4,6 +4,7 @@
 	 * the ones to leave out are ticked first ("all but these"). A cheque left out stays in clearing, and is handled
 	 * on its own page (cleared later, or bounced). Needs `orders.cheques.reconcile`.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import { FormDialog } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -16,6 +17,7 @@
 
 	const clear = clearSlipMutation();
 	useResetOnChange(() => open, clear);
+	const submit = createCommandSubmit(clear, () => open);
 	const inClearing = $derived((slip.cheques ?? []).filter((c) => c.state === 'deposited'));
 </script>
 
@@ -28,7 +30,7 @@
 	schema={slipClearFormSchema}
 	initial={() => ({ except_cheque_ids: [] as string[] })}
 	onSubmit={async (v) => {
-		await clear.mutateAsync({
+		await submit({
 			id: slip.id,
 			req: v.except_cheque_ids.length > 0 ? { except_cheque_ids: v.except_cheque_ids } : undefined
 		});

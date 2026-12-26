@@ -4,13 +4,14 @@
  * touches the DOM. One flow per open lead (created by the pane, stopped on leave).
  *
  * Two things a lost answer must not break. The press cannot be entered twice (a second press while one is in flight
- * sends nothing). And when Go committed the purchase but the 201 never arrived, the next press carries the same
- * command id (Go replays the 201), or, if the id was lost with the page, answers 409 `purchase_pending`: that is "Confirming…"
+ * sends nothing). And when Go committed the purchase but the 201 never arrived, the next press for the same member
+ * carries the same command id (Go replays the 201); for another member, or once the page was left, Go answers 409
+ * `purchase_pending`: that is "Confirming…"
  * and the lead is re-read so its own purchase is watched; it is never shown as a refusal.
  */
+import { createRowSubmit } from '#lib/api/command-submit.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { ApiError, describeError } from '#lib/api/errors.ts';
-import { createCommandIds } from '#lib/utils/command-ids.ts';
 import type { PurchaseRequested } from './api';
 import * as api from './api';
 import { requestPurchaseMutation } from './mutations';
@@ -91,10 +92,14 @@ export interface BuyFlow {
 	stop(): void;
 }
 
-export function createBuyFlow(): BuyFlow {
+export function createBuyFlow(
+	/** the lead being bought, as the screen reads it */
+	lead: () => unknown
+): BuyFlow {
 	const client = useQueryClient();
-	const commandIds = createCommandIds();
-	const mutation = requestPurchaseMutation(commandIds);
+	const mutation = requestPurchaseMutation();
+	// one intent per (lead, member)
+	const submit = createRowSubmit(mutation, lead);
 	const watch = createPurchaseWatch({
 		read: (id) => api.getPurchase(id),
 		// the end of the watch re-reads what a purchase changes: the storefront, the lead, purchases, the account
@@ -102,10 +107,13 @@ export function createBuyFlow(): BuyFlow {
 	});
 	const core = createBuyCore({
 		request: (leadId, assignTo) =>
-			mutation.mutateAsync({
-				lead_id: leadId,
-				...(assignTo ? { assign_to_membership_id: assignTo } : {})
-			}),
+			submit(
+				{
+					id: leadId,
+					body: { lead_id: leadId, ...(assignTo ? { assign_to_membership_id: assignTo } : {}) }
+				},
+				`${leadId}:${assignTo ?? ''}`
+			),
 		watch,
 		onUnknown: () => void client.invalidateQueries({ queryKey: marketplaceKeys.leadsRoot() })
 	});

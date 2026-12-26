@@ -159,16 +159,20 @@ describe('batches and stock movements', () => {
 			fake(AddBatchResponse, { batch_id: U(50), warnings: ['past_sellable_cutoff'] }),
 			201
 		);
-		const out = await addBatch(U(1), {
-			batch_number: 'PCM-2211',
-			manufacture_date: '2026-03-01T00:00:00+05:30',
-			expiry_month: '2027-09',
-			manufacturer_name: 'Zenith Remedies',
-			manufacturing_licence_number: 'HP/MNB/2019/0457',
-			mrp_paise: 5200,
-			purchase_price_paise: 3100,
-			initial_quantity: 1240
-		});
+		const out = await addBatch(
+			U(1),
+			{
+				batch_number: 'PCM-2211',
+				manufacture_date: '2026-03-01T00:00:00+05:30',
+				expiry_month: '2027-09',
+				manufacturer_name: 'Zenith Remedies',
+				manufacturing_licence_number: 'HP/MNB/2019/0457',
+				mrp_paise: 5200,
+				purchase_price_paise: 3100,
+				initial_quantity: 1240
+			},
+			'c1'
+		);
 		expect(urlOf(f)).toBe(`/api/v1/inventory/products/${U(1)}/batches`);
 		expect(bodyOf(f)).toMatchObject({ expiry_month: '2027-09', initial_quantity: 1240 });
 		expect(out.warnings).toEqual(['past_sellable_cutoff']);
@@ -207,11 +211,15 @@ describe('batches and stock movements', () => {
 			}),
 			201
 		);
-		const out = await logMovement(U(50), {
-			type: 'return_to_maker',
-			quantity: 20,
-			reason: 'Water damage'
-		});
+		const out = await logMovement(
+			U(50),
+			{
+				type: 'return_to_maker',
+				quantity: 20,
+				reason: 'Water damage'
+			},
+			'c1'
+		);
 		expect(initOf(f).method).toBe('POST');
 		expect(urlOf(f)).toBe(`/api/v1/inventory/batches/${U(50)}/movements`);
 		expect(bodyOf(f)).toEqual({ type: 'return_to_maker', quantity: 20, reason: 'Water damage' });

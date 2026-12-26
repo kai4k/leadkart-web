@@ -16,7 +16,7 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { ConflictError } from '#lib/api/errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -66,11 +66,6 @@
 	const start = startTaskMutation();
 	const complete = completeTaskMutation();
 	const cancel = cancelTaskMutation();
-	const reviews = {
-		submit: createCommandSubmit(submitTaskMutation()),
-		approve: createCommandSubmit(approveTaskMutation()),
-		return: createCommandSubmit(returnTaskMutation())
-	};
 	const REVIEW_DIALOG = {
 		submit: {
 			title: 'Submit for review',
@@ -94,17 +89,22 @@
 	/** Which review move is being confirmed. */
 	let reviewing = $state<keyof typeof REVIEW_DIALOG>('submit');
 	const reviewDialog = createDialogState();
+	const reviews = {
+		submit: createCommandSubmit(submitTaskMutation(), () => reviewDialog.open),
+		approve: createCommandSubmit(approveTaskMutation(), () => reviewDialog.open),
+		return: createCommandSubmit(returnTaskMutation(), () => reviewDialog.open)
+	};
 	function review(move: keyof typeof REVIEW_DIALOG) {
 		reviewing = move;
 		reviewDialog.show();
 	}
 	const me = $derived(session.principal?.membershipId ?? '');
-	const submitStart = createCommandSubmit(start);
-	const submitComplete = createCommandSubmit(complete);
-	const submitCancel = createCommandSubmit(cancel);
+	const submitStart = createRowSubmit(start, () => query.data);
+	const submitComplete = createRowSubmit(complete, () => query.data);
 
 	const completeDialog = createDialogState();
 	const cancelDialog = createDialogState();
+	const submitCancel = createCommandSubmit(cancel, () => cancelDialog.open);
 	const reassignDialog = createDialogState();
 	const historyDialog = createDialogState();
 	useResetOnChange(() => cancelDialog.open, cancel);

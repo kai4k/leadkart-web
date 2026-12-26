@@ -16,7 +16,7 @@
 	let { receiptId, open = $bindable(false), onOpenChange }: Props = $props();
 
 	const dismiss = dismissOrderEffectMutation();
-	const submit = createCommandSubmit(dismiss);
+	const submit = createCommandSubmit(dismiss, () => open);
 </script>
 
 <FormDialog

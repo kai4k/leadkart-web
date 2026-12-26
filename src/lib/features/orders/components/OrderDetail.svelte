@@ -26,6 +26,7 @@
 		Alert,
 		Badge,
 		Button,
+		ConfirmDialog,
 		DescriptionList,
 		Skeleton,
 		Stepper
@@ -40,7 +41,7 @@
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import {
 		completeOrderMutation,
@@ -148,9 +149,9 @@
 	const againToken = retryReceiptMutation();
 	const againStock = retryStockReleaseMutation();
 	const againSettle = retryOrderCancellationMutation();
-	const submitToken = createCommandSubmit(againToken);
-	const submitStock = createCommandSubmit(againStock);
-	const submitSettle = createCommandSubmit(againSettle);
+	const submitToken = createRowSubmit(againToken, () => detail.data);
+	const submitStock = createRowSubmit(againStock, () => detail.data);
+	const submitSettle = createRowSubmit(againSettle, () => detail.data);
 	const retry = $derived.by(() => {
 		const o = detail.data;
 		if (!o || !wait) return undefined;
@@ -175,9 +176,20 @@
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
 	const makeInvoice = generateInvoiceMutation();
+	const submitConfirm = createRowSubmit(confirm, () => detail.data);
+	const submitInvoice = createRowSubmit(makeInvoice, () => detail.data);
 
 	let dialog = $state<
-		'advance' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | 'confirm-short' | null
+		| 'advance'
+		| 'balance'
+		| 'refund'
+		| 'pack'
+		| 'credit'
+		| 'cancel'
+		| 'confirm-short'
+		| 'invoice'
+		| 'complete'
+		| null
 	>(null);
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
@@ -187,6 +199,11 @@
 	// The hold stays on screen while the person overrides it: a refused override (`credit_override_denied`) is said on
 	// the reason field, under the tray, and the tray is gone only once the order is confirmed.
 	let creditHold = $state<CreditHold | undefined>();
+	// the override is its own intent, for as long as the tray or the dialog asking for it is up
+	const submitOverride = createCommandSubmit(
+		confirm,
+		() => `${dialog}|${creditHold !== undefined}`
+	);
 	$effect(() => {
 		const e = confirm.error;
 		if (e instanceof ConflictError && e.creditHold) creditHold = e.creditHold;
@@ -216,9 +233,8 @@
 	function act(key: OrderActionKey) {
 		if (key === 'advance') dialog = 'advance';
 		else if (key === 'pack') dialog = 'pack';
-		else if (key === 'confirm') confirm.mutate({ id });
-		else if (key === 'invoice') makeInvoice.mutate({ id });
-		else complete.mutate({ id });
+		else if (key === 'confirm') void submitConfirm({ id }).catch(() => {});
+		else dialog = key;
 	}
 	/** The advance is still owed where Go takes a confirm: the override may waive it. */
 	const advanceShort = (o: OrderDto) =>
@@ -378,7 +394,8 @@
 					{canOverride}
 					busy={confirm.isPending}
 					error={overrideDenied}
-					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
+					onOverride={(reason) =>
+						void submitOverride({ id, override_reason: reason }).catch(() => {})}
 				/>
 			{:else if confirmFailure}
 				<Alert variant="destructive" data-testid="confirm-failure">
@@ -639,7 +656,22 @@
 				notFound: 'This order is no longer available to you.'
 			}}
 			onConfirm={async (reason) => {
-				await confirm.mutateAsync({ id, override_reason: reason });
+				await submitOverride({ id, override_reason: reason });
+			}}
+		/>
+		<ConfirmDialog
+			open={dialog === 'invoice' || dialog === 'complete'}
+			onOpenChange={close}
+			title={dialog === 'complete' ? 'Complete this order?' : 'Generate the invoice?'}
+			description={dialog === 'complete'
+				? 'The order is closed. This cannot be undone.'
+				: 'The invoice takes its number now. This cannot be undone.'}
+			confirmLabel={dialog === 'complete' ? 'Complete order' : 'Generate invoice'}
+			variant="warning"
+			onConfirm={() => {
+				if (dialog === 'complete') complete.mutate({ id });
+				else void submitInvoice({ id }).catch(() => {});
+				dialog = null;
 			}}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />

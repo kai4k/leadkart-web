@@ -46,7 +46,7 @@ import {
 	receiptSchema
 } from './schemas';
 import { CREDIT_SIDES, type CreditSide } from './sides';
-import { commandHeader } from '#lib/utils/command-id.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import type { OpenBill } from '#lib/utils/settle.ts';
 
 /**
@@ -229,7 +229,7 @@ export const applyImportCredits = (
 			`${CREDIT_SIDES[side].base}/imports/${seg(importId)}/credit-applications`,
 			{ fingerprint },
 			applyImportCreditsSchema,
-			{ headers: commandHeader(commandId) }
+			{ headers: commandHeader(commandId), resendSafe: true }
 		)
 	);
 

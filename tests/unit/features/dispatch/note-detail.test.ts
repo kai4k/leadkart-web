@@ -113,7 +113,7 @@ describe('ConsignmentNoteDetail', () => {
 		);
 		button('Mark in transit')!.click();
 		await until(() => h.transit.mock.calls.length > 0);
-		expect(h.transit).toHaveBeenCalledWith('n1');
+		expect(h.transit).toHaveBeenCalledWith({ id: 'n1', commandId: expect.any(String) });
 	});
 
 	it('marks a note in transit delivered', async () => {
@@ -124,7 +124,7 @@ describe('ConsignmentNoteDetail', () => {
 		);
 		button('Mark delivered')!.click();
 		await until(() => h.delivered.mock.calls.length > 0);
-		expect(h.delivered).toHaveBeenCalledWith('n1');
+		expect(h.delivered).toHaveBeenCalledWith({ id: 'n1', commandId: expect.any(String) });
 	});
 
 	it('offers both ways out of a failed delivery while the order is still dispatched', () => {

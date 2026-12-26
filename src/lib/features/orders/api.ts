@@ -19,7 +19,7 @@ import {
 import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { orAlreadyDone } from '#lib/api/not-pending.ts';
-import { commandHeader } from '#lib/utils/command-id.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
@@ -188,12 +188,21 @@ export function rejectQuotation(id: string, reason: string): Promise<QuotationDt
  */
 export const confirmOrder = (
 	id: string,
-	req: { credit_override_reason?: string; credit_terms_days?: number } = {}
+	req: { credit_override_reason?: string; credit_terms_days?: number },
+	commandId: string
 ): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, req, orderSchema);
+	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, req, orderSchema, {
+		headers: commandHeader(commandId)
+	});
 
-export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);
+export const packOrder = (
+	id: string,
+	req: PackOrderBody,
+	commandId: string
+): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** Cancel an order; the money it holds is kept or refunded as chosen (`held_money`), once per command id. */
 export const cancelOrder = (
@@ -215,15 +224,23 @@ export const completeOrder = (id: string): Promise<OrderDto | null> =>
 // a 204 is a success, never a failure a person retries into a second payment.
 
 /** Issue the invoice: `{ invoice_id, number_display }`. */
-export const generateInvoice = (id: string): Promise<InvoiceOrderResponse | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema);
+export const generateInvoice = (
+	id: string,
+	commandId: string
+): Promise<InvoiceOrderResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** The credit notes on an invoice may not add up to more than its total (422). */
 export const mintCreditNote = (
 	id: string,
-	req: MintCreditNoteBody
+	req: MintCreditNoteBody,
+	commandId: string
 ): Promise<MintCreditNoteResponse | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);
+	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema, {
+		headers: commandHeader(commandId)
+	});
 
 // ── Discount approvals and write-offs ───────────────────────────────
 
@@ -247,9 +264,15 @@ export const requestDiscountApproval = (
  */
 export const postWriteOff = (
 	orderId: string,
-	req: { amount_paise: number; reason: string }
+	req: { amount_paise: number; reason: string },
+	commandId: string
 ): Promise<PostWriteOffResult | null> =>
-	api.postResource(`/v1/orders/orders/${seg(orderId)}/write-offs`, req, postWriteOffResponseSchema);
+	api.postResource(
+		`/v1/orders/orders/${seg(orderId)}/write-offs`,
+		req,
+		postWriteOffResponseSchema,
+		{ headers: commandHeader(commandId) }
+	);
 
 /**
  * The caller's own pricing rules for the quote editor: their discount limit, the company's discount switch and cap,

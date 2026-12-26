@@ -37,7 +37,6 @@
 		type UrlFiltersBase
 	} from '#lib/hooks/index.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
-	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
 	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
@@ -136,7 +135,6 @@
 		() => rows.items
 	);
 	const canPick = $derived(section === 'reorder' && session.canAny(P.purchaseOrdersManage));
-	const commandIds = createCommandIds();
 	let reorderPlan = $state.raw<ReorderPlan>();
 	const bulkActions = [
 		{
@@ -358,12 +356,7 @@
 </div>
 
 {#if reorderPlan}
-	<BulkReorderDialog
-		plan={reorderPlan}
-		{commandIds}
-		onMade={untick}
-		onClose={() => (reorderPlan = undefined)}
-	/>
+	<BulkReorderDialog plan={reorderPlan} onMade={untick} onClose={() => (reorderPlan = undefined)} />
 {/if}
 
 {#if view.create}

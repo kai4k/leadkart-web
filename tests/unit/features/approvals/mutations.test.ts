@@ -30,7 +30,6 @@ import {
 	withdrawApprovalMutation,
 	bulkApproveMutation
 } from '#lib/features/approvals/queries.ts';
-import { createCommandIds } from '#lib/utils/command-ids.ts';
 import { BulkApproveResponse } from '#lib/api/generated/contract/orders.ts';
 import { fake, fakeApproval } from '../../../support/fake/vitest.ts';
 
@@ -48,7 +47,7 @@ beforeEach(() => {
 });
 
 describe.each([
-	['approve', () => approveApprovalMutation(), gw.approveApproval, { id: ID }],
+	['approve', () => approveApprovalMutation(), gw.approveApproval, { id: ID, commandId: 'c1' }],
 	['reject', () => rejectApprovalMutation(), gw.rejectApproval, { id: ID, reason: 'Too thin' }],
 	['withdraw', () => withdrawApprovalMutation(), gw.withdrawApproval, { id: ID }]
 ])('%s', (_name, make, gwFn, vars) => {
@@ -85,7 +84,7 @@ describe('bulk approve', () => {
 		(bulkApproveMutation() as unknown as MutationObserver<unknown, Error, never>).mutate({
 			ids: [ID],
 			note: '',
-			commandIds: createCommandIds()
+			commandId: 'c1'
 		} as never);
 
 	it('re-reads the boxes, what is owed, the orders and Home', async () => {

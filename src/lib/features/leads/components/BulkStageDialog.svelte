@@ -5,7 +5,6 @@
 	 * empty: a stage nobody chose is not sent.
 	 */
 	import { Select, TextareaField } from '#lib/components/form/index.ts';
-	import type { CommandIds } from '#lib/utils/command-ids.ts';
 	import { plural } from '#lib/utils/format.ts';
 	import { bulkStageMutation } from '../queries';
 	import { bulkStageSchema, type BulkChangeResult } from '../schemas';
@@ -14,12 +13,11 @@
 
 	type Props = {
 		ids: readonly string[];
-		commandIds: CommandIds;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 		onDone: (result: BulkChangeResult) => void;
 	};
-	let { ids, commandIds, open = $bindable(false), onOpenChange, onDone }: Props = $props();
+	let { ids, open = $bindable(false), onOpenChange, onDone }: Props = $props();
 
 	const mutation = bulkStageMutation();
 	// a merged lead is only made by merging
@@ -33,7 +31,6 @@
 	{onOpenChange}
 	{onDone}
 	{ids}
-	{commandIds}
 	{mutation}
 	title="Change stage"
 	description={`Move ${plural(ids.length, 'lead', 'leads')} to one stage. A lead that cannot make the move is skipped.`}

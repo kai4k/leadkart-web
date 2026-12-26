@@ -128,7 +128,7 @@ describe('refund sheet', () => {
 		).not.toBeNull();
 	});
 
-	it('a sent again press carries the same command id, a changed one a new id', async () => {
+	it('the open sheet sends every press under one command id', async () => {
 		open('receipt');
 		world.rejects.refundAdvance = new Error('lost');
 		await submit(() => expect(world.commandIds.refundAdvance).toHaveLength(1));
@@ -139,7 +139,7 @@ describe('refund sheet', () => {
 		await new Promise((r) => setTimeout(r, 0));
 		amount('100');
 		await submit(() => expect(world.commandIds.refundAdvance).toHaveLength(3));
-		expect(ids[2]).not.toBe(ids[0]);
+		expect(ids[2]).toBe(ids[0]);
 	});
 });
 

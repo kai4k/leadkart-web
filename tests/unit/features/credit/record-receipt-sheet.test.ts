@@ -223,7 +223,7 @@ describe('record receipt sheet', () => {
 		expect(options.map((o) => o.value)).not.toContain('cheque');
 	});
 
-	it('a resend after a network failure keeps the command id; a changed amount is a new one', async () => {
+	it('a resend after a network failure keeps the command id; the open sheet keeps it for a changed amount', async () => {
 		open({ earmarkOrderId: id(9) });
 		amount('500');
 		world.rejects.recordReceipt = new Error('lost');
@@ -235,7 +235,7 @@ describe('record receipt sheet', () => {
 		await new Promise((r) => setTimeout(r, 0));
 		amount('600');
 		await submit(() => expect(sentTo('recordReceipt')).toHaveLength(3));
-		expect(world.commandIds.recordReceipt![2]).not.toBe(ids[0]);
+		expect(world.commandIds.recordReceipt![2]).toBe(ids[0]);
 	});
 
 	it('a duplicate reference is said on the reference field', async () => {

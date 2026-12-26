@@ -245,7 +245,7 @@ test.describe('Leads: bulk changes', () => {
 		await expect(page.locator('[data-part="rows"]')).toBeFocused();
 	});
 
-	test('a change sent again after a lost answer is the same command; another body is another', async ({
+	test('a change sent again after a lost answer is the same command; a reopened form is another', async ({
 		page
 	}) => {
 		await open(page, MANAGE, 6);
@@ -270,11 +270,20 @@ test.describe('Leads: bulk changes', () => {
 		};
 		await send('interested');
 		await send('interested');
+		// changed in the same form: still that intent (Go refuses the id for another body)
+		await send('negotiation');
+		await page.keyboard.press('Escape');
+		await page
+			.getByRole('alertdialog')
+			.getByRole('button', { name: 'Discard', exact: true })
+			.click();
+		await expect(dialog).toHaveCount(0);
+		await page.getByRole('button', { name: /^Change stage/ }).click();
 		await send('negotiation');
 		const ids = (await posts('/api/v1/crm/leads/stage-changes')).map((c) => c['x-command-id']);
-		expect(ids).toHaveLength(3);
-		expect(ids[0]).toBe(ids[1]);
-		expect(ids[2]).not.toBe(ids[0]);
+		expect(ids).toHaveLength(4);
+		expect(new Set(ids.slice(0, 3)).size).toBe(1);
+		expect(ids[3]).not.toBe(ids[0]);
 	});
 });
 

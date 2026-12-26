@@ -44,6 +44,23 @@ export const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 /** Default client timeout for reads. Must exceed 3 x the BFF upstream timeout; see timeouts.ts. */
 export const DEFAULT_TIMEOUT_MS = DEFAULT_READ_TIMEOUT_MS;
+/**
+ * The 5xx codes that state the write never ran: the BFF did not forward it (or Go refused the session first), or Go
+ * refused before any work. Every other 5xx, coded or not, may follow a commit.
+ */
+const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
+	'refresh_unavailable',
+	'upload_not_replayed',
+	'service_busy'
+]);
+export const MAYBE_SAVED_COPY = 'This may already be saved. Check before you enter it again.';
+
+/** `failure`, saying the write may be saved: only a write with a command id can be doubled by entering it again. */
+function maybeSaved<E extends Error>(failure: E, opts: RequestOptions | undefined): E {
+	if (new Headers(opts?.headers).has('X-Command-Id') && !opts?.resendSafe)
+		failure.message = MAYBE_SAVED_COPY;
+	return failure;
+}
 export type QueryValue =
 	string | number | boolean | null | undefined | readonly (string | number)[];
 export type QueryParams = Readonly<Record<string, QueryValue>>;
@@ -60,6 +77,8 @@ export interface RequestOptions {
 	anonymous?: boolean;
 	/** A read made by a page's load (`first-screen.ts`), not by the committed page: reads only. */
 	via?: LoadTransport;
+	/** A write Go works through item by item: sending it again is safe, so no reply needs no warning. */
+	resendSafe?: boolean;
 }
 
 /**
@@ -273,9 +292,9 @@ async function send(
 		)
 			throw cause;
 		// The deadline's own signal decides, not the rejection reason (a stalled body read may reject with anything).
-		if (timedOut()) throw new TimeoutError();
+		if (timedOut()) throw maybeSaved(new TimeoutError(), opts);
 		if (receivingFile) throw new DownloadCutOffError(cause);
-		throw ApiError.transport(cause);
+		throw maybeSaved(ApiError.transport(cause), opts);
 	} finally {
 		dispose();
 		caller.cleanup();
@@ -292,21 +311,30 @@ async function send(
 			name: dispositionName(response.headers.get('content-disposition'))
 		} satisfies DownloadedFile;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
-	if (!response.ok)
-		throw ApiError.fromResponse(
+	if (!response.ok) {
+		const error = ApiError.fromResponse(
 			via ? loadResponseHead(response) : response,
 			(data ?? null) as ApiErrorBody | null
 		);
+		const mayBeWritten = response.status >= 500 && !NOT_WRITTEN_CODES.has(error.code ?? '');
+		throw mayBeWritten ? maybeSaved(error, opts) : error;
+	}
 	if (expectJson === true && data === undefined)
-		throw new SchemaError(`${method} ${path}`, [], {
-			message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`
-		});
+		throw maybeSaved(
+			new SchemaError(`${method} ${path}`, [], {
+				message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`
+			}),
+			opts
+		);
 	// A body that may be absent (a 204) but, when there is one, must be JSON: an HTML page from a proxy
 	// is never "nothing to show".
 	if (expectJson === 'optional' && data === undefined && text.length > 0)
-		throw new SchemaError(`${method} ${path}`, [], {
-			message: `expected a JSON body or none, got ${response.status} with a non-JSON body`
-		});
+		throw maybeSaved(
+			new SchemaError(`${method} ${path}`, [], {
+				message: `expected a JSON body or none, got ${response.status} with a non-JSON body`
+			}),
+			opts
+		);
 	return data;
 }
 
@@ -336,6 +364,20 @@ export function parseWith<S extends z.ZodType>(
 	throw new SchemaError(endpoint, issues);
 }
 
+/** `parseWith` for a write's 2xx: the write happened, so a body that cannot be read says so. */
+function parseWritten<S extends z.ZodType>(
+	schema: S,
+	data: unknown,
+	endpoint: string,
+	opts: RequestOptions | undefined
+): z.output<S> {
+	try {
+		return parseWith(schema, data, endpoint);
+	} catch (error) {
+		throw maybeSaved(error as SchemaError, opts);
+	}
+}
+
 const voidCall =
 	(method: Method) =>
 	async (path: string, body?: unknown, opts?: RequestOptions): Promise<void> => {
@@ -349,7 +391,7 @@ const jsonCall =
 		schema: S,
 		opts?: RequestOptions
 	): Promise<z.output<S>> =>
-		parseWith(schema, await send(method, path, body, opts, true), `${method} ${path}`);
+		parseWritten(schema, await send(method, path, body, opts, true), `${method} ${path}`, opts);
 
 /**
  * A mutation (Go's ADR 0038 answer): 200/201 with the GET-identical DTO when the caller can read the
@@ -365,7 +407,7 @@ const resourceCall =
 		opts?: RequestOptions
 	): Promise<z.output<S> | null> => {
 		const data = await send(method, path, body, opts, 'optional');
-		return data === undefined ? null : parseWith(schema, data, `${method} ${path}`);
+		return data === undefined ? null : parseWritten(schema, data, `${method} ${path}`, opts);
 	};
 
 /** The create envelope Go falls back to when the caller may not read the new record (ADR 0074): `201 {"id"}`. */
@@ -393,8 +435,8 @@ const createCall =
 		const idOnly =
 			typeof data === 'object' && data !== null && Object.keys(data as object).join() === 'id';
 		return idOnly
-			? parseWith(createdIdSchema, data, `${method} ${path}`)
-			: parseWith(schema, data, `${method} ${path}`);
+			? parseWritten(createdIdSchema, data, `${method} ${path}`, opts)
+			: parseWritten(schema, data, `${method} ${path}`, opts);
 	};
 
 export const api = {
@@ -411,7 +453,7 @@ export const api = {
 		schema: S,
 		opts?: RequestOptions
 	): Promise<z.output<S>> =>
-		parseWith(schema, await send('POST', path, form, opts, true), `POST ${path}`),
+		parseWritten(schema, await send('POST', path, form, opts, true), `POST ${path}`, opts),
 	/**
 	 * A download (an export): a `Blob` and the name from Content-Disposition: a plain link cannot carry the context header, this can. The
 	 * caller names the type it expects and the Blob carries THAT, never whatever the response said

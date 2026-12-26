@@ -297,7 +297,7 @@ describe('when Go refuses', () => {
 });
 
 describe('a press sent again', () => {
-	it('carries the same command id; a changed form is a new command', async () => {
+	it('carries the command id of the open form, changed or not', async () => {
 		gw.cancelOrder.mockRejectedValue(new Error('lost'));
 		open();
 		reason('Customer withdrew');
@@ -313,6 +313,6 @@ describe('a press sent again', () => {
 		reason('Customer withdrew, again');
 		submit();
 		await vi.waitFor(() => expect(gw.cancelOrder).toHaveBeenCalledTimes(3));
-		expect(gw.cancelOrder.mock.calls[2]![2]).not.toBe(a);
+		expect(gw.cancelOrder.mock.calls[2]![2]).toBe(a);
 	});
 });

@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { bulkRequestKey, bulkToast, keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
+import { bulkToast, keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
 
 describe('shared bulk change helpers', () => {
-	it('the request key ignores the order of the ids and of the fields', () => {
-		expect(bulkRequestKey(['b', 'a'], { y: 1, x: 2 })).toBe(
-			bulkRequestKey(['a', 'b'], { x: 2, y: 1 })
-		);
-		expect(bulkRequestKey(['a'])).not.toBe(bulkRequestKey(['b']));
-	});
-
 	it('the toast counts what was skipped, by reason', () => {
 		const skipped = [{ code: 'unchanged' }, { code: 'unchanged' }];
 		expect(bulkToast(3, skipped, () => 'Already set')).toBe('3 changed, 2 skipped (2 already set)');

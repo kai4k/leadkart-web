@@ -325,8 +325,6 @@ describe('the generic proxy', () => {
 
 	it.each([
 		['GET', GET, 'v1/users'],
-		['POST', POST, 'v1/users'],
-		['POST', POST, 'v1/users/u1/reactivate'],
 		['GET', GET, 'v1/users/bulk']
 	])('%s %s: a UUID command id is still dropped', async (_m, handler, path) => {
 		const f = vi.fn((_u: string | URL, _i: RequestInit) => Promise.resolve(Response.json({})));
@@ -336,7 +334,7 @@ describe('the generic proxy', () => {
 		for (const name of FORBIDDEN) expect(sent, name).not.toHaveProperty(name);
 	});
 
-	it('POST /api/v1/users/bulk: a UUID command id reaches Go once, lower-cased; the rest is still dropped', async () => {
+	it('POST /api/v1/users/bulk: a UUID command id reaches Go once; the rest is still dropped', async () => {
 		const f = vi.fn((_u: string | URL, _i: RequestInit) => Promise.resolve(Response.json({})));
 		vi.stubGlobal('fetch', f);
 		await call(

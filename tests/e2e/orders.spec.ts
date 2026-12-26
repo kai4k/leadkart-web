@@ -587,6 +587,7 @@ test.describe('Orders: the money writes', () => {
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Generate invoice' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Generate invoice' }).click();
 		await expect(page.getByText('Invoice issued')).toBeVisible();
 		await expect
 			.poll(

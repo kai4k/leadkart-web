@@ -4,6 +4,7 @@
 	 * worker, counted adjustments), newest first. A stock count that differs from the book is put right with an
 	 * adjustment and a reason, never by editing a number: the movement is kept.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import PagedList from '#lib/components/data/PagedList.svelte';
@@ -37,6 +38,7 @@
 	const edit = createDialogState();
 	const adjusting = createDialogState();
 	useResetOnChange(() => adjusting.open, adjust);
+	const submit = createCommandSubmit(adjust, () => adjusting.open);
 	const mayManage = $derived(session.canAny(P.purchaseMaterialsManage));
 
 	const facts = (m: Material): DescriptionItem[] => [
@@ -121,7 +123,7 @@
 	schema={adjustmentFormSchema}
 	initial={() => ({ delta: 0, reason: '' })}
 	onSubmit={async (v) => {
-		await adjust.mutateAsync({ id, body: toAdjustBody(v) });
+		await submit({ id, body: toAdjustBody(v) });
 	}}
 	formId="material-adjust-form"
 	errorLines={{ 409: 'The stock cannot go below zero.' }}

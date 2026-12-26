@@ -11,7 +11,7 @@ import { conflictCodeOnField } from '#lib/api/errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
-import { commandHeader } from '#lib/utils/command-id.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	AddBatchResponse,
@@ -196,9 +196,12 @@ export async function listFefoBatches(productId: string, signal?: AbortSignal): 
 /** 201 `{ batch_id, warnings }`; `past_sellable_cutoff` means it is already past its last sale day. */
 export function addBatch(
 	productId: string,
-	body: AddBatchBody
+	body: AddBatchBody,
+	commandId: string
 ): Promise<{ batch_id: string; warnings: string[] }> {
-	return api.postJson(`/v1/inventory/products/${seg(productId)}/batches`, body, AddBatchResponse);
+	return api.postJson(`/v1/inventory/products/${seg(productId)}/batches`, body, AddBatchResponse, {
+		headers: commandHeader(commandId)
+	});
 }
 
 // ── Stock movements ─────────────────────────────────────────────────
@@ -241,13 +244,20 @@ export const correctProduct = (
 	);
 
 /** Log one movement on a batch; Go answers the new balances (201), not the batch. */
-export function logMovement(batchId: string, body: LogMovementBody) {
-	return api.postJson(`/v1/inventory/batches/${seg(batchId)}/movements`, body, LogMovementResponse);
+export function logMovement(batchId: string, body: LogMovementBody, commandId: string) {
+	return api.postJson(
+		`/v1/inventory/batches/${seg(batchId)}/movements`,
+		body,
+		LogMovementResponse,
+		{ headers: commandHeader(commandId) }
+	);
 }
 
 /** Ask for a write-off or an adjustment; the stock moves when a second person approves it. */
-export function requestStockChange(body: StockChangeBody) {
-	return api.postJson('/v1/inventory/adjustment-requests', body, CreatedStockChangeResponse);
+export function requestStockChange(body: StockChangeBody, commandId: string) {
+	return api.postJson('/v1/inventory/adjustment-requests', body, CreatedStockChangeResponse, {
+		headers: commandHeader(commandId)
+	});
 }
 
 /** The ledger of one batch, newest first. */

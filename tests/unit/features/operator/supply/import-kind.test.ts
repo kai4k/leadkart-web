@@ -90,7 +90,7 @@ describe('the contacts upload', () => {
 			'/v1/platform/unverified-contacts/bulk',
 			body,
 			expect.anything(),
-			{ headers: { 'X-Command-Id': 'command-1' } }
+			{ headers: { 'X-Command-Id': 'command-1' }, resendSafe: false }
 		);
 		// the upload only adds contacts: nothing in a row verifies one, and no import log is Go's to read
 		for (const key of ['tier', 'consent_given', 'gst_verified', 'sale_limit'])
