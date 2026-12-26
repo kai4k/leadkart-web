@@ -50,6 +50,8 @@ export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
 export interface SignInOpts {
 	tier: Tier;
 	permissions?: Permission[];
+	/** The caller's best role level; Go counts admin-tier-only names (imports, settings) only at 10 or lower. */
+	rank?: number;
 	/** Overrides the tier's default effective_permissions (what Go computes). */
 	effective_permissions?: Permission[];
 	/** An impersonation session: a platform operator acting inside the company (the token carries `act`). */
@@ -133,7 +135,7 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 			...(opts.permissions ?? [])
 		])
 	];
-	const rank = opts.tier === 'tenant-admin' ? 5 : 99;
+	const rank = opts.rank ?? (opts.tier === 'tenant-admin' ? 5 : 99);
 	// What Go computes from those claims (tests/support/go-personas.ts): never hand-written. A spec may
 	// still override it to model a state the rules cannot produce.
 	const effective =

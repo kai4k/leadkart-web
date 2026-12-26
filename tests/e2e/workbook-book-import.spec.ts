@@ -332,6 +332,7 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 	}) => {
 		await signInAsTier(page, {
 			tier: 'tenant-user',
+			rank: 10,
 			permissions: ['purchase.suppliers.import', 'crm.customers.import', 'orders.customers.import']
 		});
 		await registerMocks(ANSWERS());
@@ -384,6 +385,7 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		const entry = page.getByRole('link', { name: 'Import a workbook' });
 		await signInAsTier(page, {
 			tier: 'tenant-user',
+			rank: 10,
 			permissions: ['identity.tenants.view', 'orders.customers.import']
 		});
 		await registerMocks([tenant]);
