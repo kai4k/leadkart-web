@@ -24,6 +24,7 @@
 <Select
 	label={$_('home.period.label')}
 	srLabel
+	class="w-auto [&_select]:h-9"
 	{options}
 	value={readHomePeriod(page.url)}
 	onchange={change}
