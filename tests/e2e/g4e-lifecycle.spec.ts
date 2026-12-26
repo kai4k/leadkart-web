@@ -204,12 +204,18 @@ test.describe('G4e: a lead’s histories', () => {
 		await resetMock();
 	});
 
-	test('the history tab pages by cursor, names people from ONE names call and reads (left)', async ({
+	test('the history tab pages by cursor, asks for each name once and reads (left)', async ({
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMocks([
 			LEAD_LIST,
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${LEAD_ID}/calls`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
 			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: LEAD },
 			{
 				method: 'GET',
@@ -255,20 +261,16 @@ test.describe('G4e: a lead’s histories', () => {
 				}
 			}
 		]);
-		await page.goto(`/leads/${LEAD_ID}?tab=history`);
+		await page.goto(`/leads/${LEAD_ID}`);
+		// the open lead names its owner first, so the history tab has only the other person left to ask for
+		await expect(page.getByText('Bina Boss').first()).toBeVisible();
+		await page.getByRole('tab', { name: 'History' }).click();
 		await expect(
 			page.getByText('Reassigned · Ravi Kumar (left) → Bina Boss').first()
 		).toBeVisible();
 		await expect(page.getByText('Move 2')).toBeVisible();
-		// The second page comes by its cursor: the list asks for it by itself once its end is in view (the infinite-list
-		// sentinel), and "Load more" asks for it from the keyboard. Which comes first depends on the browser and its load:
-		// a plain press waited 30 s for a button the sentinel had already replaced. So the button is pressed while it is
-		// still offered (it may go away under the press: then the sentinel won), and the page arriving is the check.
-		const more = page.getByRole('button', { name: /load more/i });
-		const secondPage = page.getByText('Move 1');
-		await expect(more.or(secondPage).first()).toBeVisible();
-		if (!(await secondPage.isVisible())) await more.click({ timeout: 5_000 }).catch(() => {});
-		await expect(secondPage).toBeVisible();
+		// page one is short, so the list asks for page two by itself, by its cursor
+		await expect(page.getByText('Move 1')).toBeVisible();
 		const calls = await listMockCalls();
 		expect(
 			calls.some(
@@ -278,7 +280,10 @@ test.describe('G4e: a lead’s histories', () => {
 		).toBe(true);
 		// the changes made to the lead are listed under its owners
 		await expect(page.getByText('Reopened a lost lead')).toBeVisible();
-		expect(calls.filter((c) => c.path === '/api/v1/users/names').length).toBeLessThanOrEqual(2);
+		expect(calls.filter((c) => c.path === '/api/v1/users/names').map((c) => c.query)).toEqual([
+			`?ids=${BOSS.membership_id}`,
+			`?ids=${LEAVER.membership_id}`
+		]);
 	});
 
 	test('a reminder is cancelled with a reason; a 404 reminder_not_found is said, not hidden', async ({

@@ -346,7 +346,10 @@ test.describe('Home fits the screen', () => {
 
 	// the small panels: 1366 x 768 at 125% (1093 x 614 CSS px) and a phone: nothing clips, nothing scrolls sideways,
 	// no title or label is cut (the page scrolls)
-	for (const small of [{ name: 'a phone', width: 390, height: 844 }]) {
+	for (const small of [
+		{ name: '1366 x 768 at 125%', width: 1093, height: 614 },
+		{ name: 'a phone', width: 390, height: 844 }
+	]) {
 		for (const [name, who, , widgetsOnly, kind] of HOMES) {
 			test(`${name} on ${small.name} with every list at Go's cap: no card clips, nothing is cut, no sideways scroll`, async ({
 				page

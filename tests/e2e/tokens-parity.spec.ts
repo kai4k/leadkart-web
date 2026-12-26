@@ -1,3 +1,5 @@
+import { DEFAULT_PREFERENCES, type Preferences } from '../../src/lib/features/preferences/schema';
+import { encodePreferences } from '../../src/lib/features/preferences/codec';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { appOrigin } from './helpers/worker-ports';
@@ -37,16 +39,9 @@ async function measure(page: Page): Promise<Measured> {
 	});
 }
 
-const b64url = (s: string) =>
-	Buffer.from(s, 'utf8')
-		.toString('base64')
-		.replaceAll('+', '-')
-		.replaceAll('/', '_')
-		.replace(/=+$/, '');
+const withMode = (mode: Preferences['mode']) => encodePreferences({ ...DEFAULT_PREFERENCES, mode });
 
-const withMode = (mode: string) => b64url(JSON.stringify({ v: 2, mode, palette: 'iris' }));
-
-async function setMode(page: Page, mode: string): Promise<void> {
+async function setMode(page: Page, mode: Preferences['mode']): Promise<void> {
 	await page.context().addCookies([{ name: 'lk_ui', value: withMode(mode), url: appOrigin() }]);
 }
 

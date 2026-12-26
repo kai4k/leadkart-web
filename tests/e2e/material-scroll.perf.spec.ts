@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { animationsEnded } from './helpers/settle';
 import { test, expect } from './helpers/servers';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMock } from './helpers/mock';
@@ -6,7 +7,7 @@ import { LEAD, LEAD_OWNER_NAMES, setPrefs } from './helpers/materials';
 
 /**
  * @perf  Annotation, Chromium only (CDP CPU throttling is not a GPU model: the owner repeats this on a real
- * mid-range Android at G12). The page is scrolled 40 px per animation frame for 3 s under 4x CPU throttling,
+ * mid-range Android at G12). The list is scrolled 40 px per animation frame for 3 s under 4x CPU throttling,
  * with transparency Glass and with Solid, and the frame deltas are recorded: p95 frame time and the share of frames
  * over 20 ms. The numbers go into the test annotations and NOTHING asserts on them: this runs in the `perf` Playwright
  * project (`npm run test:perf`), which CI's `--project=chromium` does not include, because two timing samples on a shared
@@ -22,12 +23,24 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'CDP throttling is Ch
 
 type Frames = { p95: number; slowShare: number; frames: number };
 
-async function measure(page: Page, scroll: boolean): Promise<Frames> {
+/** The scroll container inside `list`. None is a bench that would measure a still page. */
+const scrollerOf = (list: Locator) =>
+	list.evaluateHandle((root: Element) => {
+		const found = [root, ...root.querySelectorAll('*')].find(
+			(el) =>
+				el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)
+		);
+		if (!found) throw new Error('nothing scrolls the list');
+		return found;
+	});
+
+async function measure(page: Page, list?: Locator): Promise<Frames> {
+	const scroller = list ? await scrollerOf(list) : null;
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 	try {
 		const deltas = await page.evaluate(
-			(doScroll) =>
+			(el) =>
 				new Promise<number[]>((resolve) => {
 					const out: number[] = [];
 					let last = performance.now();
@@ -35,14 +48,15 @@ async function measure(page: Page, scroll: boolean): Promise<Frames> {
 					const step = (t: number) => {
 						out.push(t - last);
 						last = t;
-						if (doScroll) window.scrollBy(0, 40);
+						if (el) el.scrollTop += 40;
 						if (t - start < 3000) requestAnimationFrame(step);
 						else resolve(out.slice(1));
 					};
 					requestAnimationFrame(step);
 				}),
-			scroll
+			scroller
 		);
+		if (scroller) expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 		const sorted = [...deltas].sort((a, b) => a - b);
 		const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0;
 		return {
@@ -87,9 +101,9 @@ const note = (label: string, f: Frames) =>
 test.describe('scroll bench, 4x CPU throttle (annotation)', () => {
 	test('the leads table: glass vs solid', async ({ page }) => {
 		await leadsPage(page, 'glass');
-		const glass = await measure(page, true);
+		const glass = await measure(page, page.getByTestId('leads-list'));
 		await leadsPage(page, 'off');
-		const solid = await measure(page, true);
+		const solid = await measure(page, page.getByTestId('leads-list'));
 		note('table glass', glass);
 		note('table solid', solid);
 		// Over the plan's +5 point target (glass bars over a scrolling table): recorded, not failed. The CPU throttle is not a
@@ -109,8 +123,8 @@ test.describe('scroll bench, 4x CPU throttle (annotation)', () => {
 			await setPrefs(page, { transparency });
 			await page.goto('/signin');
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-			await page.waitForTimeout(900); // the card's entrance animation is 0.7 s
-			if (!sweep) return measure(page, false);
+			await animationsEnded(page);
+			if (!sweep) return measure(page);
 			let go = true;
 			const mover = (async () => {
 				let i = 0;
@@ -119,7 +133,7 @@ test.describe('scroll bench, 4x CPU throttle (annotation)', () => {
 					i++;
 				}
 			})();
-			const f = await measure(page, false);
+			const f = await measure(page);
 			go = false;
 			await mover;
 			return f;

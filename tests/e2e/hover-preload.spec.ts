@@ -1,28 +1,26 @@
 import { expect, test } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
-import { listMockCalls, resetMock } from './helpers/mock';
 
 /**
- * app.html preloads data on tap and code on hover; the tests switch preloading off (the helpers set
- * `data-sveltekit-preload-data="off"` on <body>), so the mouse moving over a link (every Playwright
- * click does that) never runs a route's server load for a page the spec did not visit. Without this,
- * the load's Go calls would hit the mock unregistered.
+ * app.html preloads data on tap and code on hover: the mouse moving over a link (every Playwright click
+ * does that) must not run the server load of a page nobody asked for, whose Go calls no spec registered.
  */
-test.describe('hover preload is off under test', () => {
-	test.beforeEach(async () => {
-		await resetMock();
+test('hovering the Leads link asks for no page data; pressing it does', async ({ page }) => {
+	await page.clock.install();
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (/\/leads\b.*__data\.json/.test(r.url())) asked.push(r.url());
 	});
+	await signInAsTier(page, { tier: 'tenant-admin', permissions: ['crm.leads.read'] });
+	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 
-	test('hovering the Leads link calls nothing for /leads', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['crm.leads.read'] });
-		await expect(page.locator('body')).toHaveAttribute('data-sveltekit-preload-data', 'off');
+	await page.getByRole('link', { name: 'Leads' }).first().hover();
+	// past the rest SvelteKit waits for before it takes a pointer as hovering
+	await page.clock.runFor(100);
+	await page.evaluate(() => 0);
+	expect(asked).toEqual([]);
 
-		const before = (await listMockCalls()).length;
-		await page.getByRole('link', { name: 'Leads' }).first().hover();
-		await page.waitForTimeout(500);
-
-		const after = await listMockCalls();
-		expect(after.slice(before).filter((c) => c.path.includes('/crm/'))).toEqual([]);
-		await expect(page).toHaveURL(/\/home$/);
-	});
+	// the press is what preloads: it also proves the listener above sees such a request
+	await page.mouse.down();
+	await expect.poll(() => asked.length).toBe(1);
 });

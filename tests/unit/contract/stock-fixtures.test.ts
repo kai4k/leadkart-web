@@ -100,9 +100,7 @@ const fixtures = [
 
 describe('the Stock fixtures are answers Go could send', () => {
 	it.each(fixtures.map((f) => [`${f[0]} ${f[1]} ${f[2]}`, f] as const))('%s', (_name, f) => {
-		expect(
-			validateFixture({ method: f[0], path: f[1], status: f[2], body: f[3] }, { strict: true })
-		).toBeNull();
+		expect(validateFixture({ method: f[0], path: f[1], status: f[2], body: f[3] })).toBeNull();
 	});
 
 	it('the product-wide ledger is a Go route (C-5): its answer validates strictly, a made-up path does not', () => {
@@ -112,7 +110,7 @@ describe('the Stock fixtures are answers Go could send', () => {
 			status: 200,
 			body: page({ ...stockMovement(20, 11, 1), batch_number: 'PCM-2211' })
 		} as const;
-		expect(validateFixture(ledger, { strict: true })).toBeNull();
+		expect(validateFixture(ledger)).toBeNull();
 		expect(
 			validateFixture({ ...ledger, path: `/api/v1/inventory/products/${P}/computed-prices` })
 		).toContain('not a route');

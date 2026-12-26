@@ -33,62 +33,6 @@ export function normalizePath(path: string): string {
 const isBodyless = (schema: z.ZodType) => schema.safeParse(undefined).success;
 
 /**
- * Go spec bugs the web deliberately overrides. Add an entry only where the
- * spec is demonstrably wrong against Go's code, and cite the Go file that
- * proves it in `reason`.
- */
-export const SPEC_OVERRIDES: ReadonlyArray<{
-	method: string;
-	/** Normalised template, e.g. `/api/v1/tenants/{}`. */
-	path: string;
-	response: z.ZodType;
-	reason: string;
-}> = [];
-
-/**
- * Error statuses Go's CODE sends but its openapi.yaml does not document for the operation. The status
- * guard would refuse them; each entry says where the code sends it, so the Go spec can be fixed and
- * the entry deleted (a status the spec documents needs no entry).
- */
-const SPEC_STATUS_GAPS: ReadonlyArray<{
-	method: string;
-	path: string;
-	statuses: number[];
-	reason: string;
-}> = [
-	{
-		method: 'post',
-		path: '/api/v1/users',
-		statuses: [409],
-		reason:
-			'internal/identity/ports/users_http.go:378 answers 409 user_already_member; the spec documents 201 / 403'
-	},
-	{
-		method: 'get',
-		path: '/api/v1/roles/{}',
-		statuses: [404],
-		reason:
-			'internal/identity/ports/roles_http.go:40 answers 404 role_not_found; the spec documents 200 / 403'
-	},
-	{
-		method: 'get',
-		path: '/api/v1/platform/persons/{}',
-		statuses: [404],
-		reason:
-			'internal/identity/ports/platform_http.go:120 answers 404 person_not_found; the spec documents 200 / 403'
-	}
-];
-
-/**
- * Areas whose specs still register pre-Go fixtures. Each re-contract task
- * deletes its line; the last one leaves the list empty. The guard is on by
- * default: a fixture outside this list must match the Go contract.
- */
-export const UNVALIDATED_PATHS: readonly RegExp[] = [
-	/^\/api\/v1\/platform\/persons$/ // operator people email lookup: Task 28
-];
-
-/**
  * `a` is the web path, `b` Go's template. A parameter on the web side (a template expression) matches
  * ONLY a parameter on Go's side: `${id}` is not Go's literal `me`. A concrete segment matches a Go
  * parameter or the same literal; an empty segment matches nothing.
@@ -172,12 +116,7 @@ const PLATFORM_STATUSES: readonly number[] = [401, 429, 500, 502, 503, 504];
 /** An error status Go does not document for this operation (and the platform does not add), or null. */
 function errorStatusError(candidates: GeneratedEndpoint[], status: number): string | null {
 	if (PLATFORM_STATUSES.includes(status)) return null;
-	const gaps = candidates.flatMap(
-		(e) =>
-			SPEC_STATUS_GAPS.find((g) => g.method === e.method && g.path === normalizePath(e.path))
-				?.statuses ?? []
-	);
-	const documented = [...candidates.flatMap(documentedStatuses), ...gaps];
+	const documented = candidates.flatMap(documentedStatuses);
 	// Where the generated types say nothing about the operation, there is nothing to hold it to.
 	if (documented.length === 0 || documented.includes(status)) return null;
 	return `the Go route does not document a ${status} (it documents ${[...new Set(documented)].join(' / ')})`;
@@ -201,18 +140,11 @@ export function findEndpoint(method: string, path: string): GeneratedEndpoint | 
 	return matching(method, path)[0];
 }
 
-function responseFor(e: GeneratedEndpoint): z.ZodType {
-	const tpl = normalizePath(e.path);
-	return (
-		SPEC_OVERRIDES.find((o) => o.method === e.method && o.path === tpl)?.response ?? e.response
-	);
-}
-
 /** `{ id }`: what a create answers (201) to a caller who cannot read what it made (ADR 0074). */
 const CREATED_ID_ONLY = z.object({ id: z.string().uuid() }).passthrough();
 
 function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
-	const schema = responseFor(e);
+	const schema = e.response;
 	const documented = documentedSuccess(e);
 	if (e.method !== 'get' && !isBodyless(schema)) {
 		// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller
@@ -287,14 +219,10 @@ function bodyError(schema: z.ZodType, f: MockFixture): string | null {
 	return r.success ? null : z.prettifyError(r.error);
 }
 
-/** null = the fixture is something Go could send. `strict` ignores UNVALIDATED_PATHS. */
-export function validateFixture(f: MockFixture, opts: { strict?: boolean } = {}): string | null {
+/** null = the fixture is something Go could send. */
+export function validateFixture(f: MockFixture): string | null {
 	const wildcard = f.path.endsWith('*');
 	const path = wildcard ? f.path.slice(0, -1) : f.path;
-	// A wildcard may reach any route under its prefix, so only a prefix exemption (one that still
-	// matches with a segment appended) covers it; an exact-path exemption does not.
-	const exempt = (re: RegExp) => re.test(wildcard ? `${path.replace(/\/$/, '')}/x` : path);
-	if (!opts.strict && UNVALIDATED_PATHS.some(exempt)) return null;
 	const candidates = matching(f.method, path, wildcard);
 	if (candidates.length === 0)
 		return `${f.method} ${f.path} is not a route in api/openapi.yaml (the web must not call it)`;

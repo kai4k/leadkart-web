@@ -12,6 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const WATCHDOG = new URL('./parent-watchdog.mjs', import.meta.url).href;
+const QUIET = new URL('./bff-quiet.mjs', import.meta.url).href;
 /**
  * The server every browser suite runs: production's own entry (`server.ts`: the adapter-node build's handler behind
  * compression), over the build `npm run build` makes, so a suite (Lighthouse above all) measures what production sends.
@@ -19,6 +20,8 @@ const WATCHDOG = new URL('./parent-watchdog.mjs', import.meta.url).href;
 export const BUILT_SERVER = fileURLToPath(new URL('../../../server.ts', import.meta.url));
 /** The build the server runs (`npm run build` makes it). */
 export const BUILT_HANDLER = fileURLToPath(new URL('../../../build/handler.js', import.meta.url));
+/** The module of that build whose `server` the handler calls (bff-quiet.mjs watches it). */
+export const BUILT_KIT_SERVER = new URL('../../../build/adapter-node.js', import.meta.url).href;
 /** Output kept for the failure message: the tail, so a server that logs for an hour does not grow without end. */
 const OUTPUT_LIMIT = 64 * 1024;
 
@@ -37,11 +40,19 @@ export type ChildServer = {
 export function spawnNodeServer(
 	script: string,
 	port: number,
-	env: Record<string, string>
+	env: Record<string, string>,
+	{ kitServer }: { kitServer?: string } = {}
 ): ChildServer {
-	const child = spawn(process.execPath, ['--import', WATCHDOG, script], {
-		env: { ...process.env, ...env, PORT: String(port), E2E_PARENT_PID: String(process.pid) },
-		stdio: ['ignore', 'pipe', 'pipe'],
+	const preload = kitServer ? ['--import', WATCHDOG, '--import', QUIET] : ['--import', WATCHDOG];
+	const child = spawn(process.execPath, [...preload, script], {
+		env: {
+			...process.env,
+			...env,
+			PORT: String(port),
+			E2E_PARENT_PID: String(process.pid),
+			...(kitServer && { E2E_KIT_SERVER: kitServer })
+		},
+		stdio: ['ignore', 'pipe', 'pipe', ...(kitServer ? (['ipc'] as const) : [])],
 		windowsHide: true
 	});
 	let out = '';
@@ -59,6 +70,38 @@ export function spawnNodeServer(
 		})
 	);
 	return { child, port, output: () => out, exited, hasExited: () => done };
+}
+
+let asked = 0;
+
+/**
+ * Waits until a server started with `kitServer` is quiet (bff-quiet.mjs): no connection into it is open, no request is
+ * being handled and no request of its own is unanswered. Answers how often it has turned its first-screen reads off
+ * since it started. While it waits for work, `onPending` hears what that work is, so a test that times out here says why.
+ */
+export function quiet(
+	run: ChildServer,
+	onPending: (pending: string[]) => void = (pending) =>
+		void process.stderr.write(`waiting for the BFF on port ${run.port}: ${pending.join(', ')}\n`)
+): Promise<number> {
+	const id = ++asked;
+	return new Promise((resolve, reject) => {
+		const answer = (m: { id: number; firstScreenOffs: number; pending?: string[] }) => {
+			if (m.id !== id) return;
+			if (m.pending) return onPending(m.pending);
+			run.child.off('message', answer);
+			resolve(m.firstScreenOffs);
+		};
+		run.child.on('message', answer);
+		void run.exited.then((code) =>
+			reject(new Error(`server exited (code ${code}):\n${run.output()}`))
+		);
+		run.child.send({ id }, (error) => {
+			if (!error) return;
+			run.child.off('message', answer);
+			reject(new Error(`could not ask the server: ${error.message}\n${run.output()}`));
+		});
+	});
 }
 
 export function portBound(port: number): Promise<boolean> {

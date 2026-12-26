@@ -78,15 +78,7 @@ for (const vp of VIEWPORTS) {
 			await signInForVisual(page, {
 				tier: 'platform-super',
 				is_super_user: true,
-				permissions: ['platform.users.view'],
-				mocks: [
-					{
-						method: 'GET',
-						path: '/api/v1/platform/persons',
-						status: 200,
-						body: { persons: [], next_cursor: null }
-					}
-				]
+				permissions: ['platform.users.view']
 			});
 			await page.goto('/operator/persons');
 			await page.waitForLoadState('networkidle');

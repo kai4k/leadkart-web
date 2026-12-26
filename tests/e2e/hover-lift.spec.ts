@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import type { ButtonVariant } from '../../src/lib/components/ui/button';
 import { expect, test, type Page } from './helpers/test';
 
 /**
@@ -8,7 +9,7 @@ import { expect, test, type Page } from './helpers/test';
  * opened under the pointer: Playwright read it as "not stable" until the test timed out, purchase.spec.ts under load).
  * The lifted element keeps the strip it left (`lift-bridge` in utilities.css): hovered, it rises once and holds still.
  *
- * On the catalogue (`/styleguide`): every Button variant and the interactive Card, as they ship.
+ * On the catalogue (`/styleguide`): every lifting Button variant and the interactive Card, as they ship.
  */
 
 // real frames: the fixed clock's requestAnimationFrame is a timer, not a paint
@@ -48,12 +49,22 @@ async function expectRisenAndStill(el: Locator, restingY: number): Promise<void>
 	expect(await el.evaluate((node) => node.matches(':hover'))).toBe(true);
 }
 
+/** Which variants are lifting materials: a new Button variant does not compile until it says. */
+const RISES: Record<ButtonVariant, boolean> = {
+	primary: true,
+	tonal: true,
+	secondary: true,
+	destructive: true,
+	ghost: false,
+	link: false
+};
+
 test.describe('hover lift', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/styleguide');
 	});
 
-	for (const variant of ['primary'] as const) {
+	for (const [variant] of Object.entries(RISES).filter(([, rises]) => rises)) {
 		test(`a ${variant} Button under a pointer resting at its lower edge rises once and holds still`, async ({
 			page
 		}) => {

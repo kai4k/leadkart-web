@@ -1,4 +1,4 @@
-import { expect, settle, test, type Page } from './helpers/test';
+import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
@@ -525,14 +525,20 @@ test.describe('Leaver handover', () => {
 		expect((await listMockCalls()).some((c) => c.path === '/api/v1/crm/leads')).toBe(false);
 	});
 
-	test('a seeded Team Lead is offered "Hand over work" on a leaver; an HR Executive is not', async ({
-		page
-	}) => {
-		const asks = async (grants: readonly string[]) => {
-			// the previous case's open member may still be reading its Profile tab: let those reads land before the reset
-			await settle(page.context());
-			await resetMock();
-			await signInAsTier(page, { tier: 'tenant-user', permissions: [...grants] });
+	for (const { name, persona, offered } of [
+		{
+			name: 'a seeded Team Lead is offered "Hand over work" on a leaver',
+			persona: TEAM_LEAD,
+			offered: 1
+		},
+		{
+			name: 'a seeded HR Executive is not offered "Hand over work"',
+			persona: HR_EXECUTIVE,
+			offered: 0
+		}
+	]) {
+		test(name, async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-user', permissions: [...persona.permissions] });
 			await registerMocks([
 				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 				{
@@ -558,9 +564,7 @@ test.describe('Leaver handover', () => {
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /ravi kumar/i }).click();
 			await expect(page.getByTestId('member-detail')).toBeVisible();
-			return page.getByRole('button', { name: 'Hand over work' }).count();
-		};
-		expect(await asks(TEAM_LEAD.permissions)).toBe(1);
-		expect(await asks(HR_EXECUTIVE.permissions)).toBe(0);
-	});
+			await expect(page.getByRole('button', { name: 'Hand over work' })).toHaveCount(offered);
+		});
+	}
 });

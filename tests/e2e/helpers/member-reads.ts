@@ -3,7 +3,7 @@
  * names read, and their reporting-line history. ONE place for every spec that opens a member, so the next read the
  * pane adds is registered here once.
  */
-import { fake, fakeHandoverPreview } from '../../support/fake/playwright';
+import { exact, fake, fakeHandoverPreview } from '../../support/fake/playwright';
 import {
 	HandoverSummaryResponse,
 	TasksHandoverSummaryResponse
@@ -70,7 +70,7 @@ export function holdingsReads(membershipId: string, holds: { leads: number; task
 			status: 200,
 			body: fake(HandoverSummaryResponse, {
 				assignee_membership_id: membershipId,
-				leads_by_stage: holds.leads > 0 ? { new: holds.leads } : {},
+				leads_by_stage: exact(holds.leads > 0 ? { new: holds.leads } : {}),
 				pending_reminders: 0
 			})
 		},

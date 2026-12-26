@@ -9,10 +9,10 @@
  * A spec that deliberately lets calls go unanswered opts out for the whole file or a describe block:
  *   test.use({ allowUnregistered: true });   // say why next to it
  */
-import type { BrowserContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { withFreshMock } from './isolation.ts';
-import { expect, test as base } from './servers.ts';
-import { listMockCalls, listUnregisteredCalls } from './mock.ts';
+import { endTraffic, expect, test as base } from './servers.ts';
+import { listUnregisteredCalls } from './mock.ts';
 import { currentFingerprint } from './scope-fingerprint.ts';
 
 export async function assertNoUnregisteredCalls(testTitle?: string): Promise<void> {
@@ -22,60 +22,6 @@ export async function assertNoUnregisteredCalls(testTitle?: string): Promise<voi
 		`calls the mock Go API had no fixture for${testTitle ? ` while "${testTitle}" ran` : ''} (register one, or test.use({ allowUnregistered: true }) with a reason)`
 	).toEqual([]);
 }
-
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** The requests the context's pages have sent and not yet seen answered (or failed), counted from the call on. */
-function trackInFlight(context: BrowserContext): () => number {
-	let open = 0;
-	context.on('request', () => open++);
-	const done = () => (open = Math.max(0, open - 1));
-	context.on('requestfinished', done);
-	context.on('requestfailed', done);
-	return () => open;
-}
-
-/**
- * Let everything the test started finish BEFORE its calls are judged and BEFORE its page closes:
- * pages idle, no request of theirs still open, then the mock's call count unchanged across two intervals. A server
- * load still in flight at teardown would otherwise reach the mock after the NEXT test's reset and fail that
- * test instead. After this, a call the check sees belongs to the test that is ending. A test that resets the mock
- * part-way (one case after another in one test) settles first, for the same reason.
- *
- * The network-idle wait alone misses a client-side navigation (the page's load state was reached long before), so
- * the requests still open are counted too when the context's tracker is given (the shared fixture gives it).
- */
-export async function settle(context: BrowserContext, inFlight?: () => number): Promise<void> {
-	await Promise.all(
-		context
-			.pages()
-			.map((p) => p.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {}))
-	);
-	// a request a test holds open on purpose (a route it never fulfils) ends with the page: wait 5 s at most
-	for (let i = 0; inFlight && inFlight() > 0 && i < 50; i++) await pause(100);
-	let last = -1;
-	let still = 0;
-	for (let i = 0; i < 30; i++) {
-		const n = (await listMockCalls()).length;
-		still = n === last ? still + 1 : 0;
-		if (still === 2) return;
-		last = n;
-		await pause(150);
-	}
-}
-
-/**
- * app.html sets `data-sveltekit-preload-data="tap"` (a route's server load runs on press) and
- * `data-sveltekit-preload-code="hover"` (only the route's code is fetched on hover). Playwright hovers
- * and presses every element it clicks, so a spec could trigger loads for routes it never visits and never
- * registered. Under test preloading is switched off on <body> before the app starts; navigation itself is
- * unchanged.
- */
-const DISABLE_HOVER_PRELOAD = () => {
-	const off = () => document.body?.setAttribute('data-sveltekit-preload-data', 'off');
-	if (document.body) off();
-	else document.addEventListener('DOMContentLoaded', off);
-};
 
 /**
  * The app's own calls carry the tenant-context fingerprint of their page (`x-lk-scope-context`, read
@@ -99,13 +45,7 @@ const SPEC_FETCH = () => {
 		if (!headers.has('x-lk-scope-context')) {
 			headers.set('x-lk-scope-context', await window.__e2eContextFingerprint());
 		}
-		const response = await window.fetch(input, { ...init, headers });
-		// a body nobody reads leaves the request open, and `settle` then waits out both its 5 s limits
-		void response
-			.clone()
-			.arrayBuffer()
-			.catch(() => {});
-		return response;
+		return window.fetch(input, { ...init, headers });
 	};
 };
 
@@ -140,7 +80,6 @@ export const test = base.extend<{
 	specFetch: void;
 	noUnregisteredCalls: void;
 	freshMock: void;
-	noHoverPreload: void;
 }>({
 	allowUnregistered: [false, { option: true }],
 	waitForHydration: [true, { option: true }],
@@ -193,13 +132,6 @@ export const test = base.extend<{
 		},
 		{ auto: true }
 	],
-	noHoverPreload: [
-		async ({ context }, use) => {
-			await context.addInitScript(DISABLE_HOVER_PRELOAD);
-			await use();
-		},
-		{ auto: true }
-	],
 	// Every test starts and ends on an empty mock: no fixture (a 403 look, a role list) leaks into the next spec.
 	// `noUnregisteredCalls` depends on it, so the check below still sees the test's own fixtures and calls
 	// and the final reset runs after it.
@@ -210,14 +142,13 @@ export const test = base.extend<{
 		},
 		{ auto: true }
 	],
-	// Depends on `context` so its teardown (the check) runs while the pages are still open. Every test settles
-	// before the final reset, the ones that allow unregistered calls too: a call of theirs still in flight would
-	// otherwise reach the next test's mock.
+	// The test's traffic ends first (`endTraffic`: its browser contexts closed, the BFF quiet), then the mock's record of
+	// it is judged, and only then does `freshMock` reset the mock for the next test. A test that allows unregistered
+	// calls ends its traffic the same way (`firstScreenStaysOn` in servers.ts, set up before this and torn down after).
 	noUnregisteredCalls: [
-		async ({ allowUnregistered, context, freshMock: _fresh }, use, testInfo) => {
-			const inFlight = trackInFlight(context);
+		async ({ allowUnregistered, browser, workerServers, freshMock: _fresh }, use, testInfo) => {
 			await use();
-			await settle(context, inFlight);
+			await endTraffic(browser, workerServers);
 			if (allowUnregistered) return;
 			await assertNoUnregisteredCalls(testInfo.titlePath.join(' > '));
 		},

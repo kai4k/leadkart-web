@@ -250,25 +250,54 @@ test.describe('the inbox', () => {
 		await expect(inbox(page).getByText('Unread:')).toHaveCount(0);
 	});
 
-	test('a caller who may read but not manage sees the notices, with no Dismiss, no Mark all read and no write', async ({
-		page
-	}) => {
-		await signedIn(
-			page,
-			[
-				unreadCount(1),
-				inboxPage([notice(1, { category: 'work_item_overdue', title: 'A task is overdue' })])
-			],
-			withoutInbox('notifications.inbox.manage')
-		);
-		await bell(page).click();
-		await expect(inbox(page).getByText('A task is overdue')).toBeVisible();
-		await expect(inbox(page).getByRole('button', { name: /^Dismiss/ })).toHaveCount(0);
-		await expect(inbox(page).getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
-		await inbox(page).getByRole('button', { name: 'Unread: A task is overdue' }).click();
-		await page.waitForTimeout(500);
-		expect(await writes()).toEqual([]);
-	});
+	// one flow for both callers: the manager's write proves the listener sees one, so "none" means none was sent
+	for (const { caller, lacking, offered } of [
+		{ caller: 'who may manage', lacking: [], offered: 1 },
+		{ caller: 'who may read but not manage', lacking: ['notifications.inbox.manage'], offered: 0 }
+	]) {
+		test(`a caller ${caller}: ${offered} Dismiss, Mark all read and write on opening a notice`, async ({
+			page
+		}) => {
+			const lead = LEAD(LEAD_ID, 'Gupta Pharma');
+			await signedIn(
+				page,
+				[
+					answersRead(1),
+					unreadCount(1),
+					leadsList([lead]),
+					LEAD_OWNER_NAMES,
+					{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: lead },
+					{
+						method: 'GET',
+						path: `/api/v1/crm/leads/${LEAD_ID}/calls`,
+						status: 200,
+						body: { items: [], has_more: false }
+					},
+					inboxPage([
+						notice(1, {
+							category: 'lead_assigned',
+							title: 'A new lead was assigned to you',
+							target: { kind: 'lead', id: LEAD_ID }
+						})
+					])
+				],
+				withoutInbox(...lacking)
+			);
+			const posted: string[] = [];
+			page.on('request', (r) => {
+				if (r.method() === 'POST' && r.url().includes(NOTIFICATIONS)) posted.push(r.url());
+			});
+			await bell(page).click();
+			await expect(inbox(page).getByRole('button', { name: /^Dismiss/ })).toHaveCount(offered);
+			await expect(inbox(page).getByRole('button', { name: 'Mark all read' })).toHaveCount(offered);
+			await inbox(page)
+				.getByRole('link', { name: /A new lead was assigned to you/ })
+				.click();
+			// the write leaves at the click, before anything the opened page asks for
+			await expect(page.getByTestId('lead-name')).toHaveText('Gupta Pharma');
+			expect(posted).toHaveLength(offered);
+		});
+	}
 
 	test('opening a notice takes the person to its page, closes the overlay, and the read still lands', async ({
 		page

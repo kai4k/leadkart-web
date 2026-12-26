@@ -14,7 +14,7 @@ import { fakePlatformStats } from '../support/fake/playwright';
  *     Tenant user    → Home (nothing to show yet); Home and Settings only
  *   Negative:
  *     Invalid credentials surface a form error, no navigation
- *     Capabilities 500 redirects back to /signin (auth guard bails safe)
+ *     Capabilities 500 shows the 503 error page and keeps the session
  *     Unauthenticated visit to (app)/* redirects to /signin?next=…
  *   Invariant:
  *     No tenant identifier in user-facing URL after sign-in
@@ -89,8 +89,9 @@ test.describe('Role-aware shell — happy paths', () => {
 
 	test('First-paint capabilities: no skeleton, the dock renders immediately', async ({ page }) => {
 		await signInAsTier(page, { tier: 'platform-super' });
-		const dock = page.getByRole('navigation', { name: 'Apps' });
-		await expect(dock.getByRole('link', { name: 'Companies' })).toBeVisible({ timeout: 100 });
+		// the server's HTML itself: no client read can have filled it
+		const html = await (await page.request.get('/home')).text();
+		expect(html).toContain('data-app="companies"');
 	});
 
 	test('No tenant identifier in user-facing URL after sign-in', async ({ page }) => {
@@ -132,9 +133,11 @@ test.describe('Auth negative paths', () => {
 		await expect(page).toHaveURL(/\/signin\?next=%2Fhome/);
 	});
 
-	test('capabilities 500 from Go: signed-in user redirected to /signin', async ({ page }) => {
-		// Login succeeds, capabilities then 500 — auth guard treats as
-		// unrecoverable + redirects rather than rendering a broken shell.
+	test('capabilities 500 from Go: a 503 error page, the session kept', async ({
+		page,
+		context
+	}) => {
+		// Login succeeds, capabilities then 500: a Go fault is not a lost session, so no bounce to sign-in
 		await registerMocks([
 			{
 				method: 'POST',
@@ -153,6 +156,8 @@ test.describe('Auth negative paths', () => {
 		await page.getByRole('textbox', { name: /email/i }).fill('test@example.com');
 		await page.getByRole('textbox', { name: /password/i }).fill('Test1234!');
 		await page.getByRole('button', { name: /sign in/i }).click();
-		await page.waitForURL(/\/signin/);
+		await page.waitForURL(/\/home/);
+		await expect(page.getByText('503').first()).toBeVisible();
+		expect((await context.cookies()).map((c) => c.name)).toContain('lk_access');
 	});
 });

@@ -282,9 +282,6 @@ test('a layout re-run that brings a different context hard-resets the tab, with 
 	page,
 	context
 }) => {
-	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: { persons: [] } }
-	]);
 	await page.goto('/operator/tenants');
 	await expect(page.getByText('Acme Pharma').first()).toBeVisible();
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
