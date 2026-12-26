@@ -149,10 +149,16 @@ describe('ensureSellingDetails', () => {
 		});
 	});
 
+	it('builds the GSTIN of a company in Ladakh on its state code', async () => {
+		const go = fakeCompany({ admin_address: { state: 'Ladakh', state_code: '38' } });
+		await ensureSellingDetails(go.api, 't1', noSleep);
+		expect(go.tenant.gst_number).toMatch(/^38/);
+	});
+
 	it('fails before writing anything, naming the fix, when what the company holds cannot be built on', async () => {
 		for (const [start, fix] of [
 			[{ pan_number: 'not-a-pan' }, /PAN/],
-			[{ admin_address: { state_code: '38' } }, /state code/],
+			[{ admin_address: { state_code: '45' } }, /state code/],
 			[{ admin_address: { pincode: '12' } }, /pincode/],
 			[{ admin_phone: '98123' }, /phone/]
 		] as const) {

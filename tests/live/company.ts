@@ -105,15 +105,14 @@ const ADDRESS_FALLBACK = [
 	['pincode', '411001']
 ] as const;
 
-/** Go's own patterns (common/pan, phone, postaladdress; gst.go's state range 1 to 37, or 97), checked before anything is written. */
+/** Go's own patterns (common/pan, phone, postaladdress) and a state the picker offers, checked before anything is written. */
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
 const PINCODE_PATTERN = /^[1-9][0-9]{5}$/;
-const gstinStateOk = (code: string): boolean =>
-	/^[0-9]{2}$/.test(code) && ((Number(code) >= 1 && Number(code) <= 37) || code === '97');
-
 const stateName = (code: string): string | undefined =>
 	GST_STATE_OPTIONS.find((state) => state.value === code)?.label;
+
+const gstinStateOk = (code: string): boolean => stateName(code) !== undefined;
 
 /**
  * Make sure the company can sell: Go refuses a quotation for a company without a GSTIN or a state (the supply's tax is
