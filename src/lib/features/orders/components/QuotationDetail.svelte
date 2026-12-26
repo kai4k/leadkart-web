@@ -29,6 +29,14 @@
 	import DiscountApprovalSheet from './DiscountApprovalSheet.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
 
+	// Go refuses Schedule H and H1 medicines at order confirm on the same judgement
+	const LICENCE_WARNING_TEXT = {
+		expired: "This customer's drug licence has expired",
+		expiring_soon: "This customer's drug licence expires within 30 days",
+		unknown_expiry: "This customer's drug licence has no expiry date on record",
+		missing: 'No drug licence on record for this customer'
+	};
+
 	let { id }: { id: string } = $props();
 
 	const detail = quotationQuery(() => id);
@@ -78,6 +86,22 @@
 
 			{#if q.state === 'rejected'}
 				<Alert variant="warning" title="Rejected">{q.rejection_reason}</Alert>
+			{/if}
+			{#if q.licence_warning && q.licence_warning !== 'none'}
+				<Alert variant="tray" tone="warning" data-testid="licence-tray">
+					<p>{LICENCE_WARNING_TEXT[q.licence_warning]}</p>
+					{#if session.canAny(P.crmLeadsRead)}
+						<p class="mt-2">
+							<Button
+								size="sm"
+								variant="ghost"
+								href={resolve('/(app)/leads/[id=uuid]', { id: q.customer_lead_id })}
+							>
+								Open the customer's licences
+							</Button>
+						</p>
+					{/if}
+				</Alert>
 			{/if}
 			{@const tray = discountTray(q)}
 			{#if tray}
