@@ -13,7 +13,9 @@ import { appOrigin } from './helpers/worker-ports';
  * 1 MiB. Go has no upload route yet: the mock answers the forwarded upload `mock_not_registered`, and what is proven
  * is that the whole body reached it.
  */
-test.use({ allowUnregistered: true });
+
+// Go has no upload route yet (above): the forwarded upload is the one call with no fixture.
+test.use({ unanswered: ['POST /api/v1/files'] });
 
 const KiB = 1024;
 const MiB = 1024 * KiB;

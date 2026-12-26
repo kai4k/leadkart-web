@@ -293,18 +293,16 @@ test.describe('Home fits the screen', () => {
 		// FA-I3: the fit must not depend on the fixture's thin lists. Go sends every list at HomeListRows (two) and each
 		// list card ends with "View all"; at those caps the first screen stays whole and nothing clips on every Home, and
 		// the whole Home fits at FHD on every Home, the owner's and the office's included.
-		for (const screen of [FIT_SCREENS[0]]) {
-			test(`${name} at ${screen.name} with every list at Go's cap: the first screen shows its cards whole, and no card clips`, async ({
-				page
-			}) => {
-				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await open(page, who, widgetsOnly, first);
-				await busy(page, kind);
-				if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
-				await expect.poll(() => firstScreenOutside(page)).toEqual([]);
-				await expect.poll(() => clippedCards(page)).toEqual([]);
-			});
-		}
+		test(`${name} at ${FIT_SCREENS[0].name} with every list at Go's cap: the first screen shows its cards whole, and no card clips`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width: FIT_SCREENS[0].width, height: FIT_SCREENS[0].height });
+			await open(page, who, widgetsOnly, first);
+			await busy(page, kind);
+			if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
+			await expect.poll(() => firstScreenOutside(page)).toEqual([]);
+			await expect.poll(() => clippedCards(page)).toEqual([]);
+		});
 
 		if (!SCROLLS_AT_FHD.has(name))
 			test(`${name} at 1920 x 945 with every list at Go's cap: the whole Home still fits with no scroll`, async ({
@@ -386,24 +384,22 @@ test.describe('Home fits the screen', () => {
 
 	// the station card stands beside the drawing and the pins simplify as it shrinks: at every sample, with the card
 	// open, each pin is on screen and nothing (the card, another pin) lies over it
-	for (const screen of [FIT_SCREENS[0]]) {
-		test(`every campus pin is in sight and in reach with the station card open at ${screen.name}`, async ({
-			page
-		}) => {
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await home(page, OWNER);
-			await expect(page.locator('.peek')).toBeVisible();
-			const pins = page.locator('.pin');
-			await expect(pins).toHaveCount(6);
-			for (const pin of await pins.all()) {
-				await expect(pin).toBeInViewport({ ratio: 1 });
-				const onTop = await pin.evaluate((el) => {
-					const r = el.getBoundingClientRect();
-					const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-					return hit !== null && el.contains(hit);
-				});
-				expect(onTop, `${await pin.getAttribute('aria-label')} is covered`).toBe(true);
-			}
-		});
-	}
+	test(`every campus pin is in sight and in reach with the station card open at ${FIT_SCREENS[0].name}`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: FIT_SCREENS[0].width, height: FIT_SCREENS[0].height });
+		await home(page, OWNER);
+		await expect(page.locator('.peek')).toBeVisible();
+		const pins = page.locator('.pin');
+		await expect(pins).toHaveCount(6);
+		for (const pin of await pins.all()) {
+			await expect(pin).toBeInViewport({ ratio: 1 });
+			const onTop = await pin.evaluate((el) => {
+				const r = el.getBoundingClientRect();
+				const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+				return hit !== null && el.contains(hit);
+			});
+			expect(onTop, `${await pin.getAttribute('aria-label')} is covered`).toBe(true);
+		}
+	});
 });

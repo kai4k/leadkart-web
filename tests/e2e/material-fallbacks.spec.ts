@@ -1,10 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
 import { tabBarMore } from './helpers/shell';
 import { signInAsTier } from './helpers/sign-in';
 import { expectNoMotion } from './helpers/motion';
-import { animationsEnded } from './helpers/settle';
 import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
 
 /**
@@ -226,21 +225,6 @@ test.describe('glass degrades to opaque', () => {
 	});
 });
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-async function axeClean(page: Page, label: string) {
-	await page.emulateMedia({ reducedMotion: 'reduce' }); // axe reads painted colours: settle every animation first
-	await animationsEnded(page);
-	const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-	const blocking = results.violations.filter(
-		(v) => v.impact === 'serious' || v.impact === 'critical'
-	);
-	expect(
-		blocking.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
-		label
-	).toEqual([]);
-}
-
 /** A tenant admin on `path`, with the empty lists the shell pages ask for. */
 async function shell(page: Page, extra: Record<string, string>, path: string) {
 	await setPrefs(page, extra);
@@ -271,9 +255,9 @@ test.describe('axe on glass and solid, light and dark', () => {
 			page
 		}) => {
 			await leads(page, { mode, transparency });
-			await axeClean(page, `/leads ${mode}/${transparency} at rest`);
+			await expectAccessible(page, undefined, `/leads ${mode}/${transparency} at rest`);
 			await overlay(page, 'dialog');
-			await axeClean(page, `/leads ${mode}/${transparency} command palette`);
+			await expectAccessible(page, undefined, `/leads ${mode}/${transparency} command palette`);
 		});
 	for (const [mode, transparency] of [
 		['light', 'glass'],
@@ -286,22 +270,26 @@ test.describe('axe on glass and solid, light and dark', () => {
 			page
 		}) => {
 			await shell(page, { mode, transparency }, '/home');
-			await axeClean(page, `/home ${mode}/${transparency} at rest`);
+			await expectAccessible(page, undefined, `/home ${mode}/${transparency} at rest`);
 			await overlay(page, 'look');
-			await axeClean(page, `/home ${mode}/${transparency} look and feel`);
+			await expectAccessible(page, undefined, `/home ${mode}/${transparency} look and feel`);
 		});
 		test(`/home: with a dialog open (${mode}, ${transparency})`, async ({ page }) => {
 			await shell(page, { mode, transparency }, '/home');
 			await overlay(page, 'dialog');
-			await axeClean(page, `/home ${mode}/${transparency} dialog`);
+			await expectAccessible(page, undefined, `/home ${mode}/${transparency} dialog`);
 		});
 		test(`/settings/users: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
 			page
 		}) => {
 			await shell(page, { mode, transparency }, '/settings/users');
-			await axeClean(page, `/settings/users ${mode}/${transparency}`);
+			await expectAccessible(page, undefined, `/settings/users ${mode}/${transparency}`);
 			await overlay(page, 'look');
-			await axeClean(page, `/settings/users ${mode}/${transparency} look and feel`);
+			await expectAccessible(
+				page,
+				undefined,
+				`/settings/users ${mode}/${transparency} look and feel`
+			);
 		});
 	}
 });

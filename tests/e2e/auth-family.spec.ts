@@ -1,7 +1,6 @@
+import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
-import AxeBuilder from '@axe-core/playwright';
 import { registerMocks, resetMock, type MockFixture } from './helpers/mock';
-import { settleForScan } from './helpers/settle';
 import { appOrigin } from './helpers/worker-ports';
 
 /**
@@ -24,19 +23,6 @@ const problem = (status: number, title: string, error: string) => ({
 async function open(page: Page, path: string) {
 	await page.goto(path);
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-}
-
-async function expectNoBlocking(page: Page) {
-	await settleForScan(page);
-	const results = await new AxeBuilder({ page })
-		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-		.analyze();
-	const blocking = results.violations.filter(
-		(v) => v.impact === 'serious' || v.impact === 'critical'
-	);
-	expect(
-		blocking.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
-	).toEqual([]);
 }
 
 test.describe('the Split desk frame', () => {
@@ -97,7 +83,7 @@ test.describe('the Split desk frame', () => {
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
 			await open(page, '/signin');
-			await expectNoBlocking(page);
+			await expectAccessible(page);
 		}
 	});
 });
@@ -117,7 +103,7 @@ test.describe('the screens of the family', () => {
 		const gone = await page.request.get('/forgot-password', { maxRedirects: 0 });
 		expect([302, 303, 307, 404]).toContain(gone.status());
 		expect(await gone.text()).not.toMatch(/forgot|reset your password/i);
-		await expectNoBlocking(page);
+		await expectAccessible(page);
 	});
 
 	test('signed out: its own screen, the same form, back to where they were after signing in', async ({
@@ -136,7 +122,7 @@ test.describe('the screens of the family', () => {
 			page.getByRole('heading', { level: 1, name: 'You were signed out' })
 		).toBeVisible();
 		await expect(page.getByRole('textbox', { name: /email/i })).toBeVisible();
-		await expectNoBlocking(page);
+		await expectAccessible(page);
 	});
 
 	test('company suspended: the screen replaces the form and has one way back (axe-clean)', async ({
@@ -158,7 +144,7 @@ test.describe('the screens of the family', () => {
 			page.getByRole('heading', { level: 1, name: 'Your company is suspended' })
 		).toBeVisible();
 		await expect(page.getByRole('form')).toHaveCount(0);
-		await expectNoBlocking(page);
+		await expectAccessible(page);
 		await page.getByRole('button', { name: 'Back to sign in' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 	});

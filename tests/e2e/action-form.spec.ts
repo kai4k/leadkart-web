@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
+import type { Permission } from '../../src/lib/features/auth/permissions';
 import { resetMock, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 
@@ -23,11 +24,11 @@ const GET_TENANT = {
 	body: TENANT
 };
 
-async function signInWith(page: Page, permissions: string[], effective?: string[]) {
+async function signInWith(page: Page, permissions: Permission[], effective?: Permission[]) {
 	await signInAsTier(page, {
 		tier: 'tenant-admin',
 		permissions,
-		...(effective && { effective_permissions: effective as never })
+		...(effective && { effective_permissions: effective })
 	});
 }
 
@@ -39,7 +40,7 @@ test.describe('ActionForm — tenant profile', () => {
 	test('an empty legal name: the catalogue sentence under the field, focus on it, no banner', async ({
 		page
 	}) => {
-		await signInWith(page, ['tenant.admin', 'identity.tenants.update']);
+		await signInWith(page, ['identity.tenants.update']);
 		await registerMocks([GET_TENANT]);
 		await page.goto('/settings/tenant/profile');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
@@ -55,7 +56,7 @@ test.describe('ActionForm — tenant profile', () => {
 	test('a saved form: one status line, and leaving afterwards is not questioned', async ({
 		page
 	}) => {
-		await signInWith(page, ['tenant.admin', 'identity.tenants.update']);
+		await signInWith(page, ['identity.tenants.update']);
 		await registerMocks([
 			GET_TENANT,
 			// Go answers the saved company as GET returns it
@@ -83,7 +84,7 @@ test.describe('ActionForm — tenant profile', () => {
 	});
 
 	test('unsaved input: leaving asks, declining stays', async ({ page }) => {
-		await signInWith(page, ['tenant.admin', 'identity.tenants.update']);
+		await signInWith(page, ['identity.tenants.update']);
 		await registerMocks([GET_TENANT]);
 		await page.goto('/settings/tenant/profile');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

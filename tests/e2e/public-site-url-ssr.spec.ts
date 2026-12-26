@@ -1,5 +1,4 @@
 import {
-	portBound,
 	spawnBuiltServer,
 	stopBuiltServer as stop,
 	waitUntilUp as waitUp,
@@ -11,7 +10,7 @@ import { mockOrigin } from './helpers/worker-ports';
 /**
  * PUBLIC_SITE_URL is substituted unescaped into src/app.html, so a value that is not exactly an origin must STOP the
  * server (in every environment: these cases run with NODE_ENV=test), naming the variable, and never reach an attribute.
- * Each case starts its own copy of the built server on a free port, watches the child, and waits for it to exit before
+ * Each case starts its own copy of the built server on a port of its own, watches the child, and waits for it to exit before
  * the next case. A clean origin is rendered as is; empty degrades to root-relative. No browser is used.
  */
 test.skip(
@@ -20,11 +19,12 @@ test.skip(
 );
 
 /** The e2e server's environment with one PUBLIC_SITE_URL (helpers/built-server.ts starts and watches the copy). */
-const spawnServer = (value: string): Promise<Run> =>
-	spawnBuiltServer((port) => ({
-		...e2eServerEnv(`http://localhost:${port}`, mockOrigin()),
+// ORIGIN is any origin: these cases only read pages, and the port is not known before the server listens
+const spawnServer = (value: string): Run =>
+	spawnBuiltServer({
+		...e2eServerEnv('http://localhost', mockOrigin()),
 		PUBLIC_SITE_URL: value
-	}));
+	});
 
 const MALFORMED = [
 	'"><script>alert(1)</script>',
@@ -37,7 +37,7 @@ const MALFORMED = [
 ];
 
 test.describe('PUBLIC_SITE_URL at start-up and in the SSR link-preview tags', () => {
-	// Each case starts (and its afterEach stops) its own copy on a free port: the cases run in any order, in any worker.
+	// Each case starts (and its afterEach stops) its own copy on a port of its own: the cases run in any order, in any worker.
 	let run: Run | undefined;
 	test.afterEach(async () => {
 		if (run) await stop(run);
@@ -46,17 +46,17 @@ test.describe('PUBLIC_SITE_URL at start-up and in the SSR link-preview tags', ()
 
 	for (const value of MALFORMED)
 		test(`a malformed value stops the server and names the variable: ${value}`, async () => {
-			run = await spawnServer(value);
+			run = spawnServer(value);
 			const timeout = new Promise((r) => setTimeout(r, 15000, 'timeout'));
 			const code = await Promise.race([run.exited, timeout]);
 			expect(code, `the server did not exit:\n${run.output()}`).not.toBe('timeout');
 			expect(code).not.toBe(0);
 			expect(run.output()).toContain('PUBLIC_SITE_URL must be a bare origin');
-			expect(await portBound(run.port)).toBe(false);
+			expect(run.output()).not.toContain('Listening on');
 		});
 
 	test('a clean origin is rendered as is', async () => {
-		run = await spawnServer('https://app.example.com');
+		run = spawnServer('https://app.example.com');
 		await waitUp(run);
 		const html = await (await fetch(`http://localhost:${run.port}/signin`)).text();
 		expect(html).toContain(
@@ -69,7 +69,7 @@ test.describe('PUBLIC_SITE_URL at start-up and in the SSR link-preview tags', ()
 	});
 
 	test('an empty value starts and renders root-relative image URLs', async () => {
-		run = await spawnServer('');
+		run = spawnServer('');
 		await waitUp(run);
 		const html = await (await fetch(`http://localhost:${run.port}/signin`)).text();
 		expect(html).toContain('<meta property="og:image" content="/og-image-light.png"');

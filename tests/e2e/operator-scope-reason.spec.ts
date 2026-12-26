@@ -1,5 +1,5 @@
+import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
-import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import {
@@ -17,7 +17,6 @@ import {
 } from './helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { mockOrigin } from './helpers/worker-ports';
-import { animationsEnded } from './helpers/settle';
 import { fake, fakePage } from '../support/fake/playwright.ts';
 import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';
 import { StepUpResponse } from '../../src/lib/api/generated/contract/auth';
@@ -460,16 +459,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		await operator(page);
 		await openCompany(page, 'Acme Pharma');
 		await expect(reasonDialog(page)).toBeVisible();
-		// axe reads colours as painted: a dialog still fading in measures its text against itself (1.04:1)
-		await animationsEnded(page);
-		const results = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-			.include('[role="dialog"]')
-			.analyze();
-		const blocking = results.violations.filter(
-			(v) => v.impact === 'critical' || v.impact === 'serious'
-		);
-		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
+		await expectAccessible(page, '[role="dialog"]');
 	});
 });
 

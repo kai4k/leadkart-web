@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME } from './helpers/enter-scope';
+import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { appOrigin } from './helpers/worker-ports';
 
@@ -108,8 +109,29 @@ const SCOPE_PAGES = [
 ];
 
 test.describe('a server-rendered first screen is never stored', () => {
-	// the header is the subject, not the pages' reads: whatever they ask of Go may go unanswered
-	test.use({ allowUnregistered: true });
+	// the header is the subject, not what the pages draw: their first-screen reads are named and left unanswered
+	test.use({
+		unanswered: [
+			...[
+				'/api/v1/auth/me/activity',
+				'/api/v1/company/bank-accounts',
+				'/api/v1/company/commerce-settings',
+				'/api/v1/company/document-settings',
+				'/api/v1/company/drug-schedule-classes',
+				'/api/v1/company/gst-rates',
+				'/api/v1/crm/leads',
+				'/api/v1/orders/approvals',
+				'/api/v1/permission-requests',
+				'/api/v1/platform/audit/access',
+				'/api/v1/platform/email-change-requests',
+				'/api/v1/platform/tenants',
+				'/api/v1/roles',
+				'/api/v1/users',
+				`/api/v1/tenants/${TEST_TENANT_ID}/audit/events`,
+				`/api/v1/tenants/${ACME.id}/audit/events`
+			].map((path) => `GET ${path}`)
+		]
+	});
 
 	test.beforeEach(async () => {
 		await resetMock();
