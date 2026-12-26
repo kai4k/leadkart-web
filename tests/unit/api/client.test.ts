@@ -266,6 +266,19 @@ describe('the command id of a money write', () => {
 		expect(id(1)).toBe(id(0));
 		expect(id(2)).not.toBe(id(1));
 	});
+	it('is not held for a later identical write once the retry window has passed', async () => {
+		const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+		fetchMock.mockRejectedValue(new TypeError('offline'));
+		const again = () => api.post(PATH, { amount: 2 }).catch(() => {});
+		await again();
+		now.mockReturnValue(4 * 60_000);
+		await again();
+		now.mockReturnValue(10 * 60_000);
+		await again();
+		now.mockRestore();
+		expect(id(1)).toBe(id(0));
+		expect(id(2)).not.toBe(id(1));
+	});
 	it('is dropped once Go says it was already saved', async () => {
 		fetchMock.mockImplementation(() =>
 			Promise.resolve(json(409, { error: 'idempotency.already_applied' }))

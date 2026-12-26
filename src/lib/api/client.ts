@@ -186,10 +186,16 @@ function safeJsonParse(text: string): unknown {
 // The ids of the money and stock writes no screen mints one for. Module level on purpose: a write goes out from the
 // browser only, and the same body sent again after a lost answer (even from a reopened sheet) must be the same command.
 const autoIds = createCommandIds();
+// An unanswered id is only good for a retry: later the same body is a new write, which the old id would swallow.
+// shortcut: a retry after this books again; key the id to the open dialog if that happens.
+const AUTO_ID_TTL_MS = 5 * 60_000;
+const autoSentAt = new Map<string, number>();
 
 function commandFor(path: string, body: unknown, headers: Headers): { settle(): void } | null {
 	if (headers.has('X-Command-Id')) return null;
 	const key = `${path} ${JSON.stringify(body)}`;
+	if (Date.now() - (autoSentAt.get(key) ?? Date.now()) > AUTO_ID_TTL_MS) autoIds.settle(key);
+	autoSentAt.set(key, Date.now());
 	headers.set('X-Command-Id', autoIds.of(key));
 	return { settle: () => autoIds.settle(key) };
 }
