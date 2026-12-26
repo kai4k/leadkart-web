@@ -267,14 +267,18 @@ describe('DataTable virtualisation', () => {
 	});
 
 	it('widths are locked while windowed: the header cells carry measured widths in a fixed layout', async () => {
+		// jsdom measures nothing: every header cell is given a width to be locked at
+		const measured = vi
+			.spyOn(Element.prototype, 'getBoundingClientRect')
+			.mockReturnValue({ width: 120 } as DOMRect);
 		await render();
+		measured.mockRestore();
 		expect(target.querySelector('table')!.className).toContain('table-fixed');
 		// a value longer than its locked column is clipped, not drawn over the next column
 		expect(target.querySelector('table')!.className).toContain('[&_tbody_td]:overflow-x-clip');
 		expect(target.querySelector('table')!.className).toContain('[&_tbody_td]:text-ellipsis');
 		const th = target.querySelector<HTMLElement>('thead th[data-col-id="name"]')!;
-		// jsdom measures 0: the lock is only taken from a real width, so no width is written here
-		expect(th.getAttribute('data-col-id')).toBe('name');
+		expect(th.style.width).toBe('120px');
 	});
 
 	it('the scroller does not let the browser anchor the scroll position, and prints in full', async () => {

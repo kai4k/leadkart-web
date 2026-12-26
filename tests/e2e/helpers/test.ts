@@ -65,19 +65,6 @@ export async function settle(context: BrowserContext, inFlight?: () => number): 
 }
 
 /**
- * app.html sets `data-sveltekit-preload-data="tap"` (a route's server load runs on press) and
- * `data-sveltekit-preload-code="hover"` (only the route's code is fetched on hover). Playwright hovers
- * and presses every element it clicks, so a spec could trigger loads for routes it never visits and never
- * registered. Under test preloading is switched off on <body> before the app starts; navigation itself is
- * unchanged.
- */
-const DISABLE_HOVER_PRELOAD = () => {
-	const off = () => document.body?.setAttribute('data-sveltekit-preload-data', 'off');
-	if (document.body) off();
-	else document.addEventListener('DOMContentLoaded', off);
-};
-
-/**
  * The app's own calls carry the tenant-context fingerprint of their page (`x-lk-scope-context`, read
  * from the page data by the one API client) and the BFF refuses a call without it. Nothing here
  * patches the app's fetches: they are the thing under test. A spec that speaks to the proxy itself
@@ -140,7 +127,6 @@ export const test = base.extend<{
 	specFetch: void;
 	noUnregisteredCalls: void;
 	freshMock: void;
-	noHoverPreload: void;
 }>({
 	allowUnregistered: [false, { option: true }],
 	waitForHydration: [true, { option: true }],
@@ -189,13 +175,6 @@ export const test = base.extend<{
 				({ page }) => (page && shown.get(page)) || currentFingerprint(context)
 			);
 			await context.addInitScript(SPEC_FETCH);
-			await use();
-		},
-		{ auto: true }
-	],
-	noHoverPreload: [
-		async ({ context }, use) => {
-			await context.addInitScript(DISABLE_HOVER_PRELOAD);
 			await use();
 		},
 		{ auto: true }

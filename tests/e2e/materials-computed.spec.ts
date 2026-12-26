@@ -1,7 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
+import type { Locator } from '@playwright/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { animationsEnded } from './helpers/settle';
 import {
 	glass,
 	leads,
@@ -36,9 +38,9 @@ const SURFACES = {
 /** The desktop bulk bar is solid clay in every state: glass is the bar, the dock and the overlays. */
 const BULK_BAR = '[data-slot="bulk-bar"]';
 
-async function closeOverlay(page: Page) {
+async function closeOverlay(page: Page, overlayed: Locator) {
 	await page.keyboard.press('Escape');
-	await page.waitForTimeout(250);
+	await expect(overlayed).toHaveCount(0);
 }
 
 /** Every surface, with the page in the state given: assert glass or opaque. */
@@ -54,12 +56,12 @@ async function everySurface(
 		expectation(await paint(page.locator(sel)), `${label} ${name}`);
 	for (const kind of ['menu', 'dialog', 'look'] as const) {
 		const loc = await overlay(page, kind);
-		await page.waitForTimeout(300); // the open animation settles
+		await animationsEnded(page);
 		(kind === 'dialog' ? paletteExpectation : overlayExpectation)(
 			await paint(loc),
 			`${label} ${kind}`
 		);
-		await closeOverlay(page);
+		await closeOverlay(page, loc);
 	}
 	// last: the bulk bar is raised on the shell fixture (no app list ticks rows since the Leads rebuild)
 	await tickBulkRows(page);
@@ -174,7 +176,7 @@ test.describe('materials: computed styles on the built app', () => {
 			await expect(page.locator('[data-slot="sheet-content"][data-state="open"]')).toBeVisible();
 			await page.getByRole('button', { name: 'Open confirm over the sheet' }).click();
 			await expect(page.locator('[data-slot="dialog-content"][data-state="open"]')).toBeVisible();
-			await page.waitForTimeout(400);
+			await animationsEnded(page);
 		}
 
 		test('a real neutral toast (data-type="default") is milk; a typed toast keeps its opaque status fill', async ({
@@ -212,12 +214,12 @@ test.describe('materials: computed styles on the built app', () => {
 			await page.getByRole('button', { name: 'Open sheet' }).click();
 			const sheet = page.locator('[data-slot="sheet-content"]');
 			await expect(sheet).toBeVisible();
-			await page.waitForTimeout(400);
+			await animationsEnded(page);
 			milk(await paint(sheet), 'sheet on its own');
 			await page.getByRole('button', { name: 'Open confirm over the sheet' }).click();
 			const dialog = page.locator('[data-slot="dialog-content"]');
 			await expect(dialog).toBeVisible();
-			await page.waitForTimeout(400);
+			await animationsEnded(page);
 			opaque(await paint(dialog), 'dialog over a sheet');
 			milk(await paint(sheet), 'the sheet beneath keeps its material');
 		});

@@ -53,8 +53,7 @@ test.beforeEach(async () => {
 			path: LIST,
 			query: { sort: 'expected_delivery:asc' },
 			status: 200,
-			// no echoed `sort`: the contract's response enum only knows the default order
-			body: { items: [note(1, 'Gupta Pharma')], has_more: false }
+			body: { items: [note(1, 'Gupta Pharma')], has_more: false, sort: 'expected_delivery:asc' }
 		},
 		{
 			method: 'POST',

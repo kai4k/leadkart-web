@@ -29,8 +29,8 @@ const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.me
 export type WorkerServers = {
 	mockOrigin: string;
 	appOrigin: string;
-	/** how many times the BFF has turned its server-rendered first-screen reads off (`seed-breaker.ts`) */
-	firstScreenOffs: () => number;
+	/** how often the BFF has turned its server-rendered first-screen reads off (`seed-breaker.ts`) since last asked */
+	newFirstScreenOffs: () => number;
 };
 
 /** The BFF's line when its seed breaker opens (`src/lib/api/seed-breaker.ts`). */
@@ -90,6 +90,16 @@ function withoutLabelledByReflection(): void {
 	delete (Element.prototype as { ariaLabelledByElements?: unknown }).ariaLabelledByElements;
 }
 
+/** A line that arrives late (the server writes on a pipe) is counted by the next ask, never lost between two. */
+function sinceLastAsked(count: () => number): () => number {
+	let asked = 0;
+	return () => {
+		const before = asked;
+		asked = count();
+		return asked - before;
+	};
+}
+
 export const test = base.extend<
 	{ fixedClock: FixedClock; firstScreenStaysOn: void },
 	{ workerServers: WorkerServers }
@@ -114,7 +124,7 @@ export const test = base.extend<
 			const origins = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
 			await Promise.all([waitForFreePort(ports.mock), waitForFreePort(ports.app)]);
 			const started: ChildServer[] = [];
-			const servers = { ...origins, firstScreenOffs: () => 0 };
+			const servers = { ...origins, newFirstScreenOffs: () => 0 };
 			try {
 				const mock = spawnNodeServer(MOCK_SERVER, ports.mock, { MOCK_PORT: String(ports.mock) });
 				started.push(mock);
@@ -124,7 +134,7 @@ export const test = base.extend<
 					e2eServerEnv(servers.appOrigin, servers.mockOrigin)
 				);
 				started.push(app);
-				servers.firstScreenOffs = countLines(app, FIRST_SCREEN_OFF);
+				servers.newFirstScreenOffs = sinceLastAsked(countLines(app, FIRST_SCREEN_OFF));
 				await Promise.all([
 					waitUntilUp(mock, `${servers.mockOrigin}/_mock/calls`),
 					waitUntilUp(app, `${servers.appOrigin}/signin`)
@@ -143,14 +153,10 @@ export const test = base.extend<
 	 */
 	firstScreenStaysOn: [
 		async ({ workerServers }, use, testInfo) => {
-			const before = workerServers.firstScreenOffs();
 			await use();
-			// the server's output arrives on its pipes: let what it wrote by now be read, so a line logged at the very end
-			// of this test is counted here, not against the next one
-			await new Promise((done) => setImmediate(done));
-			if (workerServers.firstScreenOffs() > before)
+			if (workerServers.newFirstScreenOffs() > 0)
 				throw new Error(
-					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" or at the very end of the test before it on this worker ([first-screen] … are off): ` +
+					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" or just after an earlier test on this worker ([first-screen] … are off): ` +
 						'its loads ran out of time three times in a row, and the next tests on this worker would render without them'
 				);
 		},

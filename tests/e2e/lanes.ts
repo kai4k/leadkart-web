@@ -137,7 +137,6 @@ export const BFF_SPECS = [
 	'documents-actions',
 	'export-stream',
 	'first-screen-ssr',
-	'hover-preload',
 	'known-browser',
 	'locale-ssr',
 	'mock-guard',

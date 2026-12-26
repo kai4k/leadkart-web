@@ -1,3 +1,8 @@
+import {
+	DEFAULT_PREFERENCES,
+	type Preferences
+} from '../../../src/lib/features/preferences/schema';
+import { encodePreferences } from '../../../src/lib/features/preferences/codec';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
@@ -120,26 +125,8 @@ export async function hasFixedDescendant(page: Page): Promise<string[]> {
 }
 
 /** Shared by the material specs: the lk_ui cookie value for a set of preference overrides, and a signed-in /leads list with two rows. */
-const b64url = (s: string) =>
-	Buffer.from(s, 'utf8')
-		.toString('base64')
-		.replaceAll('+', '-')
-		.replaceAll('/', '_')
-		.replace(/=+$/, '');
-
-export const prefs = (extra: Record<string, string>) =>
-	b64url(
-		JSON.stringify({
-			v: 2,
-			mode: 'light',
-			palette: 'iris',
-			dock: 'bottom',
-			autoHideDock: 'off',
-			density: 'comfortable',
-			transparency: 'glass',
-			...extra
-		})
-	);
+export const prefs = (extra: Partial<Preferences>) =>
+	encodePreferences({ ...DEFAULT_PREFERENCES, ...extra });
 
 const LEAD_OWNER = '00000000-0000-4000-8000-0000000000b1';
 

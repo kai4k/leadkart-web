@@ -115,10 +115,10 @@ test.describe('Tenant settings — positive', () => {
 		await displayName.fill('Acme New');
 		const saveBtn = page.getByRole('button', { name: /save|update/i });
 		await saveBtn.first().click();
-		// Either success alert or non-error state — assert no danger alert appears
-		await expect(page.getByRole('alert').filter({ hasText: /failed|error/i })).toHaveCount(0, {
-			timeout: 5000
-		});
+		await expect(page.getByText('Profile saved.')).toBeVisible();
+		const saves = (await listMockCalls()).filter((c) => c.method === 'PATCH');
+		expect(saves.map((c) => c.path)).toEqual([`/api/v1/tenants/${TEST_TENANT_ID}/profile`]);
+		expect(JSON.parse(saves[0].body)).toMatchObject({ display_name: 'Acme New' });
 	});
 });
 

@@ -4,11 +4,13 @@
  * to JSON.stringify and to a property walk (a holder that keeps the password in a closure and hands it out from
  * `take()` must be found). A function that throws has nothing to hand out. Returns the path of the first hit.
  */
-export function reachablePath(root: unknown, needle: string, maxNodes = 5000): string | null {
+export function reachablePath(root: unknown, needle: string, maxNodes = 100_000): string | null {
 	const seen = new Set<unknown>();
 	let budget = maxNodes;
 	const visit = (value: unknown, path: string): string | null => {
-		if (--budget < 0) return null;
+		// giving up is not "unreachable": the caller asserts the secret is nowhere
+		if (--budget < 0)
+			throw new Error(`reachablePath: more than ${maxNodes} nodes, stopped at ${path}`);
 		if (typeof value === 'string') return value.includes(needle) ? path : null;
 		if (typeof value === 'function') {
 			if (seen.has(value)) return null;

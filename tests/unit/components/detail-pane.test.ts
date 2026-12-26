@@ -4,7 +4,7 @@
  * Every detail pane uses it: nobody hand-writes the footer shell again (RW3-I7, RW2-I10).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -110,16 +110,16 @@ describe('detail panes use the one DetailPane', () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it('every *Detail pane of an AppFrame is a DetailPane', () => {
-		const panes = features.filter((f) =>
-			/(Member|Role|Person|Company|Lead|Order|Quotation|Product|PermissionRequest|ConsignmentNote|Contact|Upload)Detail\.svelte$/.test(
-				f
-			)
-		);
-		// 16: ConsignmentNote, Product, leads Lead, marketplace Lead, Person, CatalogueLead, Contact, Upload, Company,
-		// Order, Quotation, PermissionRequest, Purchase's Order (Orders has its own), Role, Member and the scorecard Member
-		expect(panes).toHaveLength(16);
-		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
+	it('every *Detail.svelte is a DetailPane', () => {
+		// reads the request by id and renders CompanyEmailChange, whose EmailChangePane is the DetailPane
+		const delegates = new Map([['EmailChangeDetail.svelte', 'EmailChangePane.svelte']]);
+		const panes = features.filter((f) => f.endsWith('Detail.svelte'));
+		expect(panes.length).toBeGreaterThan(0);
+		const without = panes.filter((f) => {
+			const other = delegates.get(basename(f));
+			const src = readFileSync(other ? join(dirname(f), other) : f, 'utf8');
+			return !src.includes('<DetailPane');
+		});
 		expect(without).toEqual([]);
 	});
 });

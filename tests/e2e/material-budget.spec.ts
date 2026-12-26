@@ -271,20 +271,18 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await animationsEnded(page);
 		// New is a menu: milk, no layer
 		const newButton = page.getByRole('button', { name: 'New', exact: true });
-		if (await newButton.count()) {
-			await newButton.tap();
-			await expect(page.locator('[data-slot="dropdown-menu-content"]')).toBeVisible();
-			await animationsEnded(page);
-			const withMenu = await countFilteredLayers(page);
-			await note(page, 'touch menu', withMenu);
-			expect(withMenu.total).toBe(rest.total);
-			expect(
-				await page.evaluate(() => {
-					const m = document.querySelector('[data-slot="dropdown-menu-content"]');
-					return m ? getComputedStyle(m).backdropFilter : 'no menu';
-				})
-			).toBe('none');
-		}
+		await newButton.tap();
+		await expect(page.locator('[data-slot="dropdown-menu-content"]')).toBeVisible();
+		await animationsEnded(page);
+		const withMenu = await countFilteredLayers(page);
+		await note(page, 'touch menu', withMenu);
+		expect(withMenu.total).toBe(rest.total);
+		expect(
+			await page.evaluate(() => {
+				const m = document.querySelector('[data-slot="dropdown-menu-content"]');
+				return m ? getComputedStyle(m).backdropFilter : 'no menu';
+			})
+		).toBe('none');
 	});
 });
 

@@ -18,15 +18,33 @@ import { appOrigin } from './helpers/worker-ports';
  *       fetches __data.json and the server load answers with the redirect.
  *
  * Tenant route:   /settings/roles        (identity.roles.view → GET /api/v1/roles)
- * Operator route: /operator/persons      (platform.users.view → GET /api/v1/platform/persons)
+ * Operator route: /operator/email-change-requests (platform.users.manage → GET /api/v1/platform/email-change-requests)
+ *
+ * A control per route: WITH the permission the page does make that request, so "no data request" cannot pass for a
+ * path the page never calls.
  */
 
-const ROUTES = [
-	{ name: 'tenant /settings/roles', path: '/settings/roles', dataPath: '/api/v1/roles' },
+const ROUTES: {
+	name: string;
+	path: string;
+	dataPath: string;
+	holder: Parameters<typeof signInAsTier>[1];
+	/** the empty page the data request answers in the control */
+	empty: object;
+}[] = [
 	{
-		name: 'operator /operator/persons',
-		path: '/operator/persons',
-		dataPath: '/api/v1/platform/persons'
+		name: 'tenant /settings/roles',
+		path: '/settings/roles',
+		dataPath: '/api/v1/roles',
+		holder: { tier: 'tenant-admin', permissions: ['identity.roles.view'] },
+		empty: { has_more: false, roles: [] }
+	},
+	{
+		name: 'operator /operator/email-change-requests',
+		path: '/operator/email-change-requests',
+		dataPath: '/api/v1/platform/email-change-requests',
+		holder: { tier: 'platform-super', permissions: ['platform.users.manage'] },
+		empty: { has_more: false, requests: [] }
 	}
 ];
 
@@ -41,6 +59,15 @@ test.describe('Server-side capability guards', () => {
 	});
 
 	for (const route of ROUTES) {
+		test(`${route.name}: with the permission the page makes that data request`, async ({
+			page
+		}) => {
+			await signInAsTier(page, route.holder);
+			await registerMock({ method: 'GET', path: route.dataPath, status: 200, body: route.empty });
+			await page.goto(route.path);
+			await expect.poll(() => dataCalls(route.dataPath)).toBeGreaterThan(0);
+		});
+
 		test(`${route.name}: hard navigation without the permission redirects, no data request`, async ({
 			page
 		}) => {

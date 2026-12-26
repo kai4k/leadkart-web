@@ -265,9 +265,12 @@ test.describe('the inbox', () => {
 		await expect(inbox(page).getByText('A task is overdue')).toBeVisible();
 		await expect(inbox(page).getByRole('button', { name: /^Dismiss/ })).toHaveCount(0);
 		await expect(inbox(page).getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
+		// a write leaves the browser in the click's own task: it is in the list once the page has answered again
+		const posted: string[] = [];
+		page.on('request', (r) => r.method() === 'POST' && posted.push(r.url()));
 		await inbox(page).getByRole('button', { name: 'Unread: A task is overdue' }).click();
-		await page.waitForTimeout(500);
-		expect(await writes()).toEqual([]);
+		await page.evaluate(() => 0);
+		expect(posted.filter((url) => url.includes(NOTIFICATIONS))).toEqual([]);
 	});
 
 	test('opening a notice takes the person to its page, closes the overlay, and the read still lands', async ({
