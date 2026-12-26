@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { ActivityTargetChanges } from './ActivityTargetChanges';
 
 export const SetActivityTargetsRequest = /*#__PURE__*/ z.object({
 	plans: /*#__PURE__*/ z
@@ -12,10 +13,7 @@ export const SetActivityTargetsRequest = /*#__PURE__*/ z.object({
 			/*#__PURE__*/ z.object({
 				membership_id: /*#__PURE__*/ z.string().uuid(),
 				version: /*#__PURE__*/ z.number().int().gte(0),
-				targets: /*#__PURE__*/ z.record(
-					/*#__PURE__*/ z.string(),
-					/*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()])
-				)
+				targets: ActivityTargetChanges
 			})
 		)
 		.max(500)

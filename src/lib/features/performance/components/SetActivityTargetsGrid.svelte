@@ -20,6 +20,7 @@
 	import type { ActivityMember } from '../schemas';
 	import {
 		METRICS,
+		TARGET_METRICS,
 		changedPlans,
 		copyLastMonth,
 		valueOf,
@@ -65,7 +66,7 @@
 		return describeError(save.error, { fallback: $_('activityTargets.set.failed') });
 	});
 
-	const metricName = (metric: string) => $_('activityTargets.metric', { values: { metric } });
+	const metricName = (metric: Metric) => $_(TARGET_METRICS[metric].label);
 	const cellName = (member: ActivityMember, metric: Metric) =>
 		$_('activityTargets.set.cell', {
 			values: { metric: metricName(metric), name: member.name }

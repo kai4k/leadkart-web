@@ -37,6 +37,8 @@ export const queryRoots = {
 	emailChangeRequests: ['email-change-requests'],
 	/** The sales-target boards, by range of months, and the version history of a member-month. */
 	activityTargets: ['activity-targets'] as const,
+	/** Scorecards, leaderboard and growth reads. */
+	performance: ['performance'],
 	targets: ['targets'],
 	/** Orders' discount and write-off approval requests (the Approvals app's Discounts and Write-offs sections). */
 	approvals: ['approvals'],

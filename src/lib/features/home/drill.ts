@@ -1,7 +1,7 @@
 /**
  * Where a Home number leads (`drill` of the summary): the app's list with that list's own query parameters. Member ids
  * are never in the address: they travel as page state (`homeMembers`), which the list turns into its member filter.
- * A list the caller may not open, or one the web does not have (the leaderboard report), gives no link.
+ * A list the caller may not open, or one the web does not have, gives no link.
  */
 import { getContext, setContext } from 'svelte';
 import { goto } from '$app/navigation';
@@ -23,7 +23,8 @@ export interface DrillLink {
 const REPORTS = {
 	collections: 'reportsCollections',
 	'sales-lines': 'reportsSalesLines',
-	'sales-registers': 'reportsSalesRegister'
+	'sales-registers': 'reportsSalesRegister',
+	leaderboard: 'reportsLeaderboard'
 } as const;
 
 /** The route each drill app opens (its own rule gates the link), and the path under it. */

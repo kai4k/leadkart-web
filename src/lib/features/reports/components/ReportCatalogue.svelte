@@ -64,7 +64,12 @@
 		},
 		{
 			title: 'reports.groups.team',
-			cards: [{ route: 'reportsTargets', about: 'reports.about.reportsTargets' }]
+			cards: [
+				{ route: 'reportsTargets', about: 'reports.about.reportsTargets' },
+				{ route: 'reportsPerformance', about: 'reports.about.reportsPerformance' },
+				{ route: 'reportsLeaderboard', about: 'reports.about.reportsLeaderboard' },
+				{ route: 'reportsGrowth', about: 'reports.about.reportsGrowth' }
+			]
 		}
 	] as const satisfies readonly { title: string; cards: { route: NavRouteKey; about: string }[] }[];
 

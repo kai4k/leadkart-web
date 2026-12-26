@@ -1,17 +1,21 @@
 /** Pure view-models of the activity targets: the metrics, the quarter's period and the plans a save sends. */
+import { ActivityTargetValues } from '#lib/api/generated/contract/analytics.ts';
 import { quarterOf } from '#lib/utils/business-calendar.ts';
 import { formatCount, formatMoney } from '#lib/utils/format.ts';
 import type { ActivityMember, ActivityPlan } from './schemas.ts';
 
-export const METRICS = [
-	'calls',
-	'connected_calls',
-	'new_customers',
-	'collections_paise',
-	'quotations',
-	'orders'
-] as const;
-export type Metric = (typeof METRICS)[number];
+export type Metric = keyof typeof ActivityTargetValues.shape;
+export const METRICS = ActivityTargetValues.keyof().options;
+
+export const TARGET_METRICS: Record<Metric, { label: string; format: (value: number) => string }> =
+	{
+		calls: { label: 'activityTargets.metric.calls', format: formatCount },
+		connected_calls: { label: 'activityTargets.metric.connected_calls', format: formatCount },
+		new_customers: { label: 'activityTargets.metric.new_customers', format: formatCount },
+		collections_paise: { label: 'activityTargets.metric.collections_paise', format: formatMoney },
+		quotations: { label: 'activityTargets.metric.quotations', format: formatCount },
+		orders: { label: 'activityTargets.metric.orders', format: formatCount }
+	};
 
 /** `YYYY-Qn` of the month's quarter; `YYYY` is the financial year's first year. */
 export function quarterPeriod(month: string): string {
@@ -20,7 +24,7 @@ export function quarterPeriod(month: string): string {
 }
 
 export const metricValue = (metric: Metric, value: number): string =>
-	metric === 'collections_paise' ? formatMoney(value) : formatCount(value);
+	TARGET_METRICS[metric].format(value);
 
 /** How many of the member's set targets are reached. */
 export function targetsMet(member: ActivityMember): { met: number; set: number } {

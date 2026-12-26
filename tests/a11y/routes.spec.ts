@@ -106,7 +106,14 @@ import {
 	fakeCustomerCredits,
 	fakeInvoiceRow
 } from '../support/fake/playwright';
-import { ActivityTargetsResponse } from '../../src/lib/api/generated/contract/analytics';
+import {
+	ActivityTargetsResponse,
+	Growth,
+	GrowthFigures,
+	Leaderboard,
+	MemberScorecard,
+	Scorecards
+} from '../../src/lib/api/generated/contract/analytics';
 
 /** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
 /** A record that can take credit reads what was set against it and the party's credit: none, unless a test serves some. */
@@ -2904,6 +2911,92 @@ function defineRoutes() {
 			await registerMocks([activityMock()]);
 			await page.goto('/reports/activity-targets/set');
 			await expect(page.getByTestId('set-activity-targets')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// Scorecards with a member open, the leaderboard and growth
+		test('reports — performance, a member open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['reports.performance.view']
+			});
+			const node = {
+				...fake(Scorecards.shape.nodes.element, {}, { seed: 'scorecard' }),
+				membership_id: RECORD(61),
+				name: 'Anita Sharma',
+				depth: 0,
+				left: false
+			};
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/analytics/scorecards',
+					status: 200,
+					body: fake(Scorecards, { nodes: [node] })
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/analytics/scorecards/${RECORD(61)}`,
+					status: 200,
+					body: fake(MemberScorecard, {}, { seed: 'member' })
+				}
+			]);
+			await page.goto('/reports/performance');
+			await page.getByRole('button', { name: /Anita Sharma/ }).click();
+			await expect(page.getByTestId('performance-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('reports — leaderboard', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['reports.leaderboard.view', 'reports.performance.view_team']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/analytics/leaderboards',
+					status: 200,
+					body: fake(Leaderboard, {
+						metric: 'sales',
+						can_view_entries: true,
+						total: 9,
+						has_more: false,
+						next_cursor: undefined,
+						entries: [1, 2, 3, 4].map((rank) => ({
+							rank,
+							membership_id: RECORD(rank),
+							name: `Member ${rank}`,
+							value: 1000 - rank
+						})),
+						me: { rank: 4, of: 9, value: 996 }
+					})
+				}
+			]);
+			await page.goto('/reports/leaderboard');
+			await expect(page.getByTestId('leaderboard-me')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('reports — growth, compared', async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-user', permissions: ['reports.growth.view'] });
+			const rows = ['2026-04', '2026-05'].map((month) => ({
+				month,
+				metrics: fake(GrowthFigures, { sales_paise: 100 }, { seed: month })
+			}));
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/analytics/growth',
+					status: 200,
+					body: fake(Growth, { rows, compare_months: rows })
+				}
+			]);
+			await page.goto('/reports/growth?compare=true');
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

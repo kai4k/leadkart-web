@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { ActivityMetrics } from './ActivityMetrics';
+import { Performance } from './Performance';
 
 export const ScorecardNode = /*#__PURE__*/ z
 	.object({
@@ -20,12 +21,7 @@ export const ScorecardNode = /*#__PURE__*/ z
 		team: ActivityMetrics,
 		compare_own: /*#__PURE__*/ ActivityMetrics.optional(),
 		compare_team: /*#__PURE__*/ ActivityMetrics.optional(),
-		sales_target_paise: /*#__PURE__*/ z.number().int().optional(),
-		activity_targets: /*#__PURE__*/ z.record(
-			/*#__PURE__*/ z.string(),
-			/*#__PURE__*/ z.number().int()
-		),
-		achieved_bps: /*#__PURE__*/ z.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.number().int()),
-		spark: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int())
+		own_performance: Performance,
+		team_performance: Performance
 	})
 	.passthrough();

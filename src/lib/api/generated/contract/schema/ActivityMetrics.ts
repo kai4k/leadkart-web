@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const ActivityMetrics = /*#__PURE__*/ z
 	.object({
+		sales_paise: /*#__PURE__*/ z.number().int(),
 		calls: /*#__PURE__*/ z.number().int(),
 		connected: /*#__PURE__*/ z.number().int(),
 		leads_touched: /*#__PURE__*/ z.number().int(),

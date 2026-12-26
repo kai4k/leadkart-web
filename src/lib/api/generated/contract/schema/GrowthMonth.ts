@@ -5,10 +5,12 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { GrowthFigures } from './GrowthFigures';
 
 export const GrowthMonth = /*#__PURE__*/ z
 	.object({
 		month: /*#__PURE__*/ z.string(),
-		metrics: /*#__PURE__*/ z.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.number().int())
+		metrics: GrowthFigures,
+		through: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

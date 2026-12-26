@@ -13,7 +13,7 @@ import {
 	topCenter
 } from '#lib/components/world/iso.ts';
 import { vehicleParts } from '#lib/components/world/vehicles.ts';
-import { barHeights } from '#lib/features/home/charts.ts';
+import { barHeights } from '#lib/components/data/charts/bar-heights.ts';
 import {
 	BUILDINGS,
 	QUEUE_SLOTS,

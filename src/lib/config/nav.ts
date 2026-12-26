@@ -839,6 +839,29 @@ export const NAV_ROUTES = {
 		access: anyOf(P.analyticsActivityTargetsManage),
 		hidden: true
 	},
+	// Own data needs no permission: Go answers a member with their own scorecard and rank; view_team and
+	// leaderboard.view widen what they see.
+	reportsPerformance: {
+		href: '/reports/performance',
+		label: 'Performance',
+		section: 'crm',
+		context: 'own',
+		access: AUTHENTICATED
+	},
+	reportsLeaderboard: {
+		href: '/reports/leaderboard',
+		label: 'Leaderboard',
+		section: 'crm',
+		context: 'own',
+		access: AUTHENTICATED
+	},
+	reportsGrowth: {
+		href: '/reports/growth',
+		label: 'Growth',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.reportsGrowthView)
+	},
 	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
 	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
 	// Own company only: an operator inside a company has Home, Leads, Orders, Stock and Companies (spec 6.5).
@@ -1335,7 +1358,10 @@ export const APPS: readonly App[] = [
 			'reportsTargets',
 			'reportsTargetsSet',
 			'reportsActivityTargets',
-			'reportsActivityTargetsSet'
+			'reportsActivityTargetsSet',
+			'reportsPerformance',
+			'reportsLeaderboard',
+			'reportsGrowth'
 		],
 		phonePriority: 45
 	},

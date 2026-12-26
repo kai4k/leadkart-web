@@ -128,7 +128,9 @@ describe('where a Home number leads', () => {
 		expect(link('follow_ups', { due: ['overdue'] })?.href).toContain('/leads/followups');
 		expect(link('orders', { state: ['packed'] })?.href).toBe('/orders/orders?state=packed');
 		expect(link('reports', { report: ['collections'] })?.href).toContain('collections');
-		expect(link('reports', { report: ['leaderboard'] })).toBeUndefined();
+		expect(link('reports', { report: ['leaderboard'], metric: ['sales'] })?.href).toBe(
+			'/reports/leaderboard?metric=sales'
+		);
 	});
 
 	it('hands members over on a plain click only; a new tab is the plain link', () => {
