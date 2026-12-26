@@ -11,7 +11,7 @@ import {
 	type DrugLicenceBody
 } from './schemas';
 
-const base = (tenantId: string) => `/v1/tenants/${seg(tenantId)}/drug-licences`;
+const base = (tenantId: string) => `/v1/tenants/${seg(tenantId)}/drug-licences` as const;
 
 export const listDrugLicences = (tenantId: string, signal?: AbortSignal, via?: LoadTransport) =>
 	api.get(base(tenantId), drugLicenceListSchema, { signal, via });
