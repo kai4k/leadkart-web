@@ -46,8 +46,9 @@
 	const accept = acceptVarianceMutation();
 	const cancel = cancelBillMutation();
 	// one id per cancel: pressed again after a lost answer it is carried out once
-	const submit = createCommandSubmit(cancel);
 	const cancelling = createDialogState();
+	const submit = createCommandSubmit(cancel, () => cancelling.open);
+	const submitAccept = createCommandSubmit(accept);
 	const pay = createDialogState();
 	const giveBack = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
@@ -200,7 +201,7 @@
 					variant="secondary"
 					description="The bill is accepted as it was entered. This cannot be undone."
 					loading={accept.isPending}
-					onConfirm={() => accept.mutate({ id })}
+					onConfirm={() => void submitAccept({ id }).catch(() => {})}
 				/>
 			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>

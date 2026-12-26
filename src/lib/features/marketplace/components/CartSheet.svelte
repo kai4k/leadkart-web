@@ -4,11 +4,11 @@
 	 * whole cart is one command; what Go answered for good leaves the cart, and each line says what happened. Buying is
 	 * off, with Go's sentence, while the account blocks it.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { Alert, Button, Sheet } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
-	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import type { Cart } from '../cart.svelte';
 	import { createCheckoutRun } from '../checkout-run.svelte';
 	import { checkoutMutation } from '../mutations';
@@ -33,10 +33,12 @@
 	} = $props();
 
 	const phone = usePhoneShell();
-	const checkout = checkoutMutation(createCommandIds());
+	const checkout = checkoutMutation();
+	// other leads in the cart are another intent
+	const submit = createCommandSubmit(checkout, () => `${open}|${cart.ids.join()}`);
 	const run = createCheckoutRun({
 		ids: () => cart.ids,
-		send: (body) => checkout.mutateAsync(body),
+		send: (body) => submit({ body }),
 		remove: (id) => cart.remove(id),
 		company: () => session.principal?.tenantId ?? ''
 	});

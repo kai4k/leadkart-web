@@ -10,8 +10,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { paramsKey, type RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
-import { bulkRequestKey, bulkSummary } from '#lib/utils/bulk.ts';
-import type { CommandIds } from '#lib/utils/command-ids.ts';
+import { bulkSummary } from '#lib/utils/bulk.ts';
 import * as api from './api';
 import type { Approval, ApprovalBox, ApprovalKind } from './schemas';
 
@@ -77,7 +76,10 @@ function decision<V extends { id: string }>(
 }
 
 export const approveApprovalMutation = () =>
-	decision((v: { id: string }) => api.approveApproval(v.id), 'Approved');
+	decision(
+		(v: { id: string; commandId: string }) => api.approveApproval(v.id, v.commandId),
+		'Approved'
+	);
 
 export const rejectApprovalMutation = () =>
 	decision((v: { id: string; reason: string }) => api.rejectApproval(v.id, v.reason), 'Rejected');
@@ -85,13 +87,11 @@ export const rejectApprovalMutation = () =>
 export const withdrawApprovalMutation = () =>
 	decision((v: { id: string }) => api.withdrawApproval(v.id), 'Request withdrawn');
 
-/** Approve the ticked requests under one command id; a failed call keeps the id, so sending again is safe. */
+/** Approve the ticked requests; Go works through them one by one, so sending again is safe. */
 export function bulkApproveMutation() {
 	return createResourceMutation({
-		fn: (v: { ids: string[]; note: string; commandIds: CommandIds }) =>
-			v.commandIds.run(bulkRequestKey(v.ids, { note: v.note }), (commandId) =>
-				api.bulkApprove(v.ids, v.note, commandId)
-			),
+		fn: (v: { ids: string[]; note: string; commandId: string }) =>
+			api.bulkApprove(v.ids, v.note, v.commandId),
 		invalidate: () => [approvalsKeys.all, ...moved],
 		// a failed call may have approved part of the batch already
 		invalidateOnError: () => [approvalsKeys.all, ...moved],

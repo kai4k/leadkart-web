@@ -1,20 +1,47 @@
 /**
- * The submit of a money write, once: `createCommandSubmit(mutation)` returns `submit(payload)`, which sends the payload
- * with the `commandId` Go answers a repeated command from. The id belongs to the payload: the same payload keeps its id
- * until the write has answered (a press sent again after a lost answer is one command), a changed payload is a new
- * command, and so is the next submit after an answer (`utils/command-id.ts`). A component calls `submit` and holds no id.
+ * The `X-Command-Id` of a write: one id per user intent. An intent is the form that is open, or one row's action; the id
+ * is made at its first send and kept until the write succeeds or the form closes, so a send repeated after a lost answer
+ * is the same command. It is never derived from the content and never expires.
  *
- * One per open sheet, dialog or pane (create it where the mutation is created).
+ *   const submit = createCommandSubmit(mutation, () => open); // a form: the id lives as long as the form
+ *   const approve = createCommandSubmit(mutation);             // row actions: one id per `payload.id`
+ *   await submit(payload);
  */
-import { createCommandIds } from '#lib/utils/command-id.ts';
+import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+import { ALREADY_APPLIED } from './already-applied.ts';
+import { ApiError } from './errors.ts';
 
-export function createCommandSubmit<P extends { commandId: string }, R>(mutation: {
-	mutateAsync(payload: P): Promise<R>;
-}): (payload: Omit<P, 'commandId'>) => Promise<R> {
-	const ids = createCommandIds();
-	return async (payload) => {
-		const answer = await mutation.mutateAsync({ ...payload, commandId: ids.idFor(payload) } as P);
-		ids.settled();
-		return answer;
+const SAVED_EARLIER = [ALREADY_APPLIED, 'idempotency.key_reuse'];
+
+export function createCommandSubmit<P extends { commandId: string; id?: string }, R>(
+	mutation: { mutateAsync(payload: P): Promise<R> },
+	/** A form's surface (its open flag, the record or selection it is about): a change ends the intent. */
+	form?: () => unknown
+): (payload: Omit<P, 'commandId'>, intent?: string) => Promise<R> {
+	const ids = new Map<string, string>();
+	if (form) {
+		// compared here: the effect also re-runs when the surface is re-read with the same value
+		let seen: unknown;
+		useResetOnChange(form, {
+			reset: () => {
+				const now = form();
+				if (now !== seen) ids.clear();
+				seen = now;
+			}
+		});
+	}
+	return async (payload, intent = (payload as { id?: string }).id ?? '') => {
+		const commandId = ids.get(intent) ?? crypto.randomUUID();
+		ids.set(intent, commandId);
+		try {
+			const answer = await mutation.mutateAsync({ ...payload, commandId } as P);
+			ids.delete(intent);
+			return answer;
+		} catch (error) {
+			// a row action is over once Go says an earlier send was saved; a form keeps its id while it stays open
+			if (!form && error instanceof ApiError && SAVED_EARLIER.includes(error.code ?? ''))
+				ids.delete(intent);
+			throw error;
+		}
 	};
 }

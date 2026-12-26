@@ -2,7 +2,7 @@
  * Pure view-model helpers for the leads screens: DTO in, render-ready shape out. No fetch, no DOM, no stores.
  * Names arrive as a lookup (`nameOf`), never fetched here.
  */
-import { bulkRequestKey as requestKey, bulkSummary, bulkToast } from '#lib/utils/bulk.ts';
+import { bulkSummary, bulkToast } from '#lib/utils/bulk.ts';
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
@@ -556,12 +556,6 @@ export const skipReason = (code: BulkSkipCode): string => SKIP_REASON[code];
 /** The toast of a bulk change: the summary, and when some leads were skipped, how many for each reason. */
 export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
 	return bulkToast(result.changed, result.skipped, skipReason);
-}
-
-/** The key of one bulk request, for its command id: the leads (in any order) and the fields sent with them. */
-export function bulkRequestKey<T extends { lead_ids: readonly string[] }>(req: T): string {
-	const { lead_ids, ...fields } = req;
-	return requestKey(lead_ids, fields);
 }
 
 // ── Channel, licences, duplicates, undo ─────────────────────────────

@@ -254,10 +254,11 @@ const CONFIRM_BEHIND: ReadonlySet<string> = new Set([
 
 export const confirmOrderMutation = () =>
 	orderWrite(
-		(v: { id: string; override_reason?: string }) =>
+		(v: { id: string; override_reason?: string; commandId: string }) =>
 			api.confirmOrder(
 				v.id,
-				v.override_reason ? { credit_override_reason: v.override_reason } : {}
+				v.override_reason ? { credit_override_reason: v.override_reason } : {},
+				v.commandId
 			),
 		'Order confirmed',
 		// a confirm moves what the customer owes
@@ -273,7 +274,8 @@ const stockNotHeld = (error: Error) => isApiError(error) && error.code === 'orde
 
 export const packOrderMutation = () =>
 	orderWrite(
-		(v: { id: string; req: Parameters<typeof api.packOrder>[1] }) => api.packOrder(v.id, v.req),
+		(v: { id: string; req: Parameters<typeof api.packOrder>[1]; commandId: string }) =>
+			api.packOrder(v.id, v.req, v.commandId),
 		'Order packed',
 		undefined,
 		true,
@@ -365,7 +367,7 @@ const issued = (what: string, answer: { number_display: string } | null) =>
 
 export function generateInvoiceMutation() {
 	return createResourceMutation({
-		fn: (v: { id: string }) => api.generateInvoice(v.id),
+		fn: (v: { id: string; commandId: string }) => api.generateInvoice(v.id, v.commandId),
 		invalidate: (v) => orderRecords(v.id),
 		invalidateOnError: (v, error) => (stockNotHeld(error) ? [ordersKeys.order(v.id)] : []),
 		successToast: (_v, r) => issued('Invoice', r),
@@ -376,7 +378,8 @@ export function generateInvoiceMutation() {
 
 export function mintCreditNoteMutation() {
 	return createResourceMutation({
-		fn: (v: { id: string; req: MintCreditNoteBody }) => api.mintCreditNote(v.id, v.req),
+		fn: (v: { id: string; req: MintCreditNoteBody; commandId: string }) =>
+			api.mintCreditNote(v.id, v.req, v.commandId),
 		invalidate: (v) => orderRecords(v.id),
 		successToast: (_v, r) => issued('Credit note', r),
 		inlineErrors: true
@@ -386,8 +389,8 @@ export function mintCreditNoteMutation() {
 /** A write-off: posted at once within the caller's limit, else sent for approval. Every order read refreshes. */
 export function postWriteOffMutation() {
 	return createResourceMutation({
-		fn: (v: { id: string; req: { amount_paise: number; reason: string } }) =>
-			api.postWriteOff(v.id, v.req),
+		fn: (v: { id: string; req: { amount_paise: number; reason: string }; commandId: string }) =>
+			api.postWriteOff(v.id, v.req, v.commandId),
 		invalidate: (v) => [...orderRecords(v.id), queryRoots.approvals],
 		successToast: (_v, r) =>
 			r?.status === 'pending_approval' ? 'Write-off sent for approval' : 'Write-off posted',

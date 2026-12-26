@@ -20,7 +20,7 @@
 
 	const mutation = reassignTaskMutation();
 	useResetOnChange(() => open, mutation);
-	const submit = createCommandSubmit(mutation);
+	const submit = createCommandSubmit(mutation, () => open);
 	const picker = createMemberPicker('task');
 </script>
 

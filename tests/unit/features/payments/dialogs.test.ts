@@ -207,7 +207,11 @@ describe('clear a deposited slip', () => {
 		open();
 		submit('slip-clear-form');
 		await vi.waitFor(() => expect(m.clearSlip.mutateAsync).toHaveBeenCalledTimes(1));
-		expect(m.clearSlip.mutateAsync).toHaveBeenCalledWith({ id: ID, req: undefined });
+		expect(m.clearSlip.mutateAsync).toHaveBeenCalledWith({
+			commandId: expect.any(String),
+			id: ID,
+			req: undefined
+		});
 	});
 
 	it('a ticked cheque is left in clearing, and ticking it off again puts it back', async () => {
@@ -221,6 +225,7 @@ describe('clear a deposited slip', () => {
 		submit('slip-clear-form');
 		await vi.waitFor(() => expect(m.clearSlip.mutateAsync).toHaveBeenCalledTimes(1));
 		expect(m.clearSlip.mutateAsync).toHaveBeenCalledWith({
+			commandId: expect.any(String),
 			id: ID,
 			req: { except_cheque_ids: [C2] }
 		});
@@ -245,6 +250,7 @@ describe('the cheque steps that need something typed', () => {
 			submit('cheque-bounce-form');
 			await vi.waitFor(() => expect(m.bounce.mutateAsync).toHaveBeenCalledTimes(1));
 			expect(m.bounce.mutateAsync).toHaveBeenCalledWith({
+				commandId: expect.any(String),
 				id: ID,
 				req: {
 					reason: 'insufficient_funds',
@@ -263,6 +269,7 @@ describe('the cheque steps that need something typed', () => {
 			submit('cheque-bounce-form');
 			await vi.waitFor(() => expect(m.bounce.mutateAsync).toHaveBeenCalledTimes(1));
 			expect(m.bounce.mutateAsync).toHaveBeenCalledWith({
+				commandId: expect.any(String),
 				id: ID,
 				req: expect.objectContaining({ customer_charge_paise: 0, memo_received_on: '2026-12-02' })
 			});
@@ -316,6 +323,7 @@ describe('the cheque steps that need something typed', () => {
 		submit('cheque-return-form');
 		await vi.waitFor(() => expect(m.handBack.mutateAsync).toHaveBeenCalledTimes(1));
 		expect(m.handBack.mutateAsync).toHaveBeenCalledWith({
+			commandId: expect.any(String),
 			id: ID,
 			req: { reason: 'Customer paid in cash' }
 		});

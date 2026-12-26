@@ -4,6 +4,7 @@
 	 * names the medicine, the batch (an expired one included), the packs, their condition and the value of one pack
 	 * before GST. Go works out the tax, puts saleable packs back into stock and holds the rest.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { onLines } from '#lib/api/on-field.ts';
 	import { queryRoots } from '#lib/api/query-keys.ts';
@@ -27,6 +28,7 @@
 
 	const mutation = mintOpeningCreditNoteMutation();
 	useResetOnChange(() => open, mutation);
+	const submit = createCommandSubmit(mutation, () => open);
 
 	const picker = createProductPicker();
 	let product = $state<{ id: string; name: string } | null>(null);
@@ -67,7 +69,7 @@
 	initial={() => ({ reason: '', lines: [] })}
 	onSubmit={async (v) => {
 		try {
-			await mutation.mutateAsync({
+			await submit({
 				id,
 				req: {
 					reason: v.reason,

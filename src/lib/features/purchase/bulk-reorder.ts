@@ -2,7 +2,6 @@
  * The reorder screen's bulk order: the ticked shortages become one draft purchase order per last supplier. Pure apart
  * from the `send` it is handed.
  */
-import type { CommandIds } from '#lib/utils/command-ids.ts';
 import type { OrderBody, ReorderSuggestion } from './schemas';
 import { reorderLineForm, toOrderBody } from './view-models';
 
@@ -47,18 +46,18 @@ export interface ReorderOutcome {
 }
 
 /**
- * One order after another; one that fails does not stop the rest. Each goes under the command id of its own body, so
- * a retry after a lost answer replays Go's first answer instead of making a second order.
+ * One order after another; one that fails does not stop the rest. Each supplier's order has its own command id
+ * (`commandIdFor`), so pressing again after a lost answer replays Go's first answer instead of making a second order.
  */
 export async function orderEach(
 	orders: readonly SupplierOrder[],
-	commandIds: CommandIds,
+	commandIdFor: (supplierId: string) => string,
 	send: (body: OrderBody, commandId: string) => Promise<unknown>
 ): Promise<ReorderOutcome> {
 	const outcome: ReorderOutcome = { made: [], failed: [] };
 	for (const order of orders) {
 		try {
-			await commandIds.run(JSON.stringify(order.body), (id) => send(order.body, id));
+			await send(order.body, commandIdFor(order.supplierId));
 			outcome.made.push(order);
 		} catch (error) {
 			outcome.failed.push({ order, error });

@@ -240,8 +240,7 @@ describe('credit applications', () => {
 		await until(() => expect(sentTo('reverseApplication')).toHaveLength(1));
 		expect(sentTo('reverseApplication')[0]).toEqual({
 			id: id(1),
-			reason: 'entered on the wrong bill',
-			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+			reason: 'entered on the wrong bill'
 		});
 	});
 

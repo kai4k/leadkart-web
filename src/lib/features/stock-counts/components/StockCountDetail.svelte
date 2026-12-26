@@ -4,6 +4,7 @@
 	 * at once, so nothing typed is lost) and sends it for approval; someone else holding `inventory.stock.approve`
 	 * approves it (the stock changes then) or sends it back. Go decides who may.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
@@ -42,6 +43,9 @@
 	const approve = approveStockCountMutation();
 	const sendBack = returnStockCountMutation();
 	const cancel = cancelStockCountMutation();
+	const submitCount = createCommandSubmit(submit);
+	const submitApprove = createCommandSubmit(approve);
+	const submitCancel = createCommandSubmit(cancel);
 	let returning = $state(false);
 	let cancelling = $state(false);
 
@@ -144,7 +148,7 @@
 				<Button
 					loading={submit.isPending}
 					disabled={c.counted_count === 0}
-					onclick={() => submit.mutate({ id: c.id })}
+					onclick={() => void submitCount({ id: c.id }).catch(() => {})}
 				>
 					Send for approval
 				</Button>
@@ -156,7 +160,7 @@
 						label="Approve"
 						description="The counted quantities are posted to stock. This cannot be undone."
 						loading={approve.isPending}
-						onConfirm={() => approve.mutate({ id: c.id })}
+						onConfirm={() => void submitApprove({ id: c.id }).catch(() => {})}
 					/>
 				</span>
 			{/if}
@@ -184,7 +188,7 @@
 			loading={cancel.isPending}
 			onConfirm={() => {
 				cancelling = false;
-				cancel.mutate({ id: c.id });
+				void submitCancel({ id: c.id }).catch(() => {});
 			}}
 		/>
 	{/snippet}

@@ -57,7 +57,7 @@ describe('approvals gateway', () => {
 });
 
 describe.each([
-	['approve', () => approveApproval(ID)],
+	['approve', () => approveApproval(ID, 'c1')],
 	['reject', () => rejectApproval(ID, 'Too thin')],
 	// the requester's withdrawal is Go's cancel verb (the request then reads `withdrawn`)
 	['cancel', () => withdrawApproval(ID)]

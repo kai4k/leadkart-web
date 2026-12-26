@@ -266,9 +266,9 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 	])('%s (errors are toasted, not inline)', async (_n, make, call, copy, money, inline) => {
 		const cheque = fakeCheque({ id: ID });
 		call.mockResolvedValue(cheque);
-		const m = run(make, { id: ID });
+		const m = run(make, { id: ID, commandId: 'c1' });
 		await m.go();
-		expect(call).toHaveBeenCalledWith(ID);
+		expect(call).toHaveBeenCalledWith(ID, 'c1');
 		expect(h.qc.getQueryData(['payments', 'cheque', ID])).toEqual(cheque);
 		expect(m.invalidated).toContainEqual(LISTS.cheques);
 		for (const k of MONEY) expect(m.invalidated.some((i) => i.join() === k.join())).toBe(money);
@@ -282,7 +282,7 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 			'bounce',
 			q.bounceChequeMutation,
 			gw.bounceCheque,
-			{ id: ID, req: { reason: 'technical' } },
+			{ id: ID, req: { reason: 'technical' }, commandId: 'c1' },
 			true,
 			false
 		],
@@ -290,7 +290,7 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 			'return',
 			q.returnChequeMutation,
 			gw.returnCheque,
-			{ id: ID, req: { reason: 'x' } },
+			{ id: ID, req: { reason: 'x' }, commandId: 'c1' },
 			true,
 			false
 		],
@@ -322,7 +322,8 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 		call.mockResolvedValue(fakeCheque({ id: ID }));
 		const m = run(make, vars);
 		await m.go();
-		expect(call).toHaveBeenCalledWith(ID, (vars as { req: unknown }).req);
+		const { req, commandId } = vars as { req: unknown; commandId?: string };
+		expect(call).toHaveBeenCalledWith(ID, req, ...(commandId ? [commandId] : []));
 		for (const k of MONEY) expect(m.invalidated.some((i) => i.join() === k.join())).toBe(money);
 		expect(m.invalidated.some((i) => i.join() === LISTS.tokens.join())).toBe(tokens);
 		expect(m.observer.options.meta).toMatchObject({ skipErrorToast: true });
@@ -330,7 +331,7 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 
 	it('204: the cheque entry is re-read, not written', async () => {
 		gw.clearCheque.mockResolvedValue(null);
-		const m = run(q.clearChequeMutation, { id: ID });
+		const m = run(q.clearChequeMutation, { id: ID, commandId: 'c1' });
 		await m.go();
 		expect(h.qc.getQueryData(['payments', 'cheque', ID])).toBeUndefined();
 		expect(m.invalidated).toContainEqual(['payments', 'cheque', ID]);
@@ -347,8 +348,22 @@ describe('a slip step writes the slip and refreshes the cheque register', () => 
 			'Slip changed',
 			false
 		],
-		['deposit', q.depositSlipMutation, gw.depositSlip, { id: ID }, 'Slip deposited', false],
-		['clear', q.clearSlipMutation, gw.clearSlip, { id: ID }, 'Cheques cleared', true]
+		[
+			'deposit',
+			q.depositSlipMutation,
+			gw.depositSlip,
+			{ id: ID, commandId: 'c1' },
+			'Slip deposited',
+			false
+		],
+		[
+			'clear',
+			q.clearSlipMutation,
+			gw.clearSlip,
+			{ id: ID, commandId: 'c1' },
+			'Cheques cleared',
+			true
+		]
 	])('%s', async (_n, make, call, vars, copy, money) => {
 		const slip = fakeDepositSlip({ id: ID });
 		call.mockResolvedValue(slip);
@@ -365,9 +380,13 @@ describe('a slip step writes the slip and refreshes the cheque register', () => 
 
 	it('the clear step passes the cheques the bank did not pay; a 204 re-reads the slip', async () => {
 		gw.clearSlip.mockResolvedValue(null);
-		const m = run(q.clearSlipMutation, { id: ID, req: { except_cheque_ids: [LEAD] } });
+		const m = run(q.clearSlipMutation, {
+			id: ID,
+			req: { except_cheque_ids: [LEAD] },
+			commandId: 'c1'
+		});
 		await m.go();
-		expect(gw.clearSlip).toHaveBeenCalledWith(ID, { except_cheque_ids: [LEAD] });
+		expect(gw.clearSlip).toHaveBeenCalledWith(ID, { except_cheque_ids: [LEAD] }, 'c1');
 		expect(m.invalidated).toContainEqual(['payments', 'slip', ID]);
 	});
 

@@ -182,14 +182,6 @@ describe('after a change', () => {
 });
 
 describe('the command key', () => {
-	it('is the same for the same leads in any order and the same fields, another for another body', async () => {
-		const { bulkRequestKey } = await import('#lib/features/leads/view-models.ts');
-		const a = { lead_ids: [U(2), U(1)], stage: 'interested' as const };
-		expect(bulkRequestKey(a)).toBe(bulkRequestKey({ stage: 'interested', lead_ids: [U(1), U(2)] }));
-		expect(bulkRequestKey(a)).not.toBe(bulkRequestKey({ ...a, stage: 'won' as const }));
-		expect(bulkRequestKey(a)).not.toBe(bulkRequestKey({ ...a, lead_ids: [U(1)] }));
-	});
-
 	it('Go refusing a reused key is worded, by code', () => {
 		expect(describeError(new ApiError(422, undefined, 'idempotency.key_reuse'))).toMatch(
 			/already sent|different/i

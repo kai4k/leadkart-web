@@ -28,7 +28,7 @@
 
 	const mutation = createTaskSeriesMutation();
 	useResetOnChange(() => open, mutation);
-	const submit = createCommandSubmit(mutation);
+	const submit = createCommandSubmit(mutation, () => open);
 	const picker = createMemberPicker('task');
 	const me = $derived(session.principal?.membershipId ?? '');
 	const canPick = $derived(session.canAny(...ACTION.taskReassign));

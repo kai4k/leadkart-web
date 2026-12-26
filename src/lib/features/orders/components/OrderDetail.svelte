@@ -176,6 +176,8 @@
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
 	const makeInvoice = generateInvoiceMutation();
+	const submitConfirm = createCommandSubmit(confirm);
+	const submitInvoice = createCommandSubmit(makeInvoice);
 
 	let dialog = $state<
 		| 'advance'
@@ -197,6 +199,11 @@
 	// The hold stays on screen while the person overrides it: a refused override (`credit_override_denied`) is said on
 	// the reason field, under the tray, and the tray is gone only once the order is confirmed.
 	let creditHold = $state<CreditHold | undefined>();
+	// the override is its own intent, for as long as the tray or the dialog asking for it is up
+	const submitOverride = createCommandSubmit(
+		confirm,
+		() => `${dialog}|${creditHold !== undefined}`
+	);
 	$effect(() => {
 		const e = confirm.error;
 		if (e instanceof ConflictError && e.creditHold) creditHold = e.creditHold;
@@ -226,7 +233,7 @@
 	function act(key: OrderActionKey) {
 		if (key === 'advance') dialog = 'advance';
 		else if (key === 'pack') dialog = 'pack';
-		else if (key === 'confirm') confirm.mutate({ id });
+		else if (key === 'confirm') void submitConfirm({ id }).catch(() => {});
 		else dialog = key;
 	}
 	/** The advance is still owed where Go takes a confirm: the override may waive it. */
@@ -387,7 +394,8 @@
 					{canOverride}
 					busy={confirm.isPending}
 					error={overrideDenied}
-					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
+					onOverride={(reason) =>
+						void submitOverride({ id, override_reason: reason }).catch(() => {})}
 				/>
 			{:else if confirmFailure}
 				<Alert variant="destructive" data-testid="confirm-failure">
@@ -648,7 +656,7 @@
 				notFound: 'This order is no longer available to you.'
 			}}
 			onConfirm={async (reason) => {
-				await confirm.mutateAsync({ id, override_reason: reason });
+				await submitOverride({ id, override_reason: reason });
 			}}
 		/>
 		<ConfirmDialog
@@ -662,7 +670,7 @@
 			variant="warning"
 			onConfirm={() => {
 				if (dialog === 'complete') complete.mutate({ id });
-				else makeInvoice.mutate({ id });
+				else void submitInvoice({ id }).catch(() => {});
 				dialog = null;
 			}}
 		/>

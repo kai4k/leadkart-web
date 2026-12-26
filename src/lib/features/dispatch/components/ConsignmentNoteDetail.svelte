@@ -7,6 +7,7 @@
 	 * credit note. A dispatch is a saga (X4E-4): the note reads Dispatching until Go settles it, a refused
 	 * dispatch shows its reason in a tray and may be sent again, and a stalled one offers Try again with its own docket.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -99,7 +100,7 @@
 	async function tryAgain(note: ConsignmentNote) {
 		if (!note.docket_number) return;
 		try {
-			await dispatched.mutateAsync({ id, docket: note.docket_number });
+			await submitTryAgain({ id, docket: note.docket_number });
 		} catch {
 			/* said in the tray */
 		}
@@ -111,6 +112,13 @@
 	useResetOnChange(() => failDialog.open, failed);
 	useResetOnChange(() => againDialog.open, again);
 
+	const submitTryAgain = createCommandSubmit(dispatched);
+	const submitDocket = createCommandSubmit(dispatched, () => docketDialog.open);
+	const submitInTransit = createCommandSubmit(inTransit);
+	const submitDelivered = createCommandSubmit(delivered);
+	const submitFailed = createCommandSubmit(failed, () => failDialog.open);
+	const submitAgain = createCommandSubmit(again, () => againDialog.open);
+
 	const OPEN_DIALOG: Record<TransitionKind, () => void> = {
 		dispatch: () => docketDialog.show(),
 		in_transit: () => transitDialog.show(),
@@ -121,7 +129,7 @@
 	// a failure is reported by the global mutation handler (a toast); the dialog just stays open
 	async function confirmTransit() {
 		try {
-			await inTransit.mutateAsync(id);
+			await submitInTransit({ id });
 			transitDialog.onOpenChange(false);
 		} catch {
 			/* reported */
@@ -129,7 +137,7 @@
 	}
 	async function confirmDelivered() {
 		try {
-			await delivered.mutateAsync(id);
+			await submitDelivered({ id });
 			deliveredDialog.onOpenChange(false);
 		} catch {
 			/* reported */
@@ -330,7 +338,7 @@
 	initial={() => ({ docket_number: query.data?.docket_number ?? '' })}
 	onSubmit={async (values) => {
 		try {
-			await dispatched.mutateAsync({ id, docket: values.docket_number });
+			await submitDocket({ id, docket: values.docket_number });
 		} catch (e) {
 			// the order's invoice arrived after the screen was read: ask for the bill instead
 			if (!(e instanceof ApiError) || e.code !== 'eway_bill_required') throw e;
@@ -372,7 +380,7 @@
 	schema={markDispatchedSchema}
 	initial={() => ({ docket_number: '' })}
 	onSubmit={async (values) => {
-		await again.mutateAsync({ id, docket: values.docket_number });
+		await submitAgain({ id, docket: values.docket_number });
 	}}
 	says={saidByNote}
 	formId="consignment-redispatch-form"
@@ -457,6 +465,6 @@
 		conflict: $_('reasonConfirm.markFailed.conflict')
 	}}
 	onConfirm={async (reason) => {
-		await failed.mutateAsync({ id, reason });
+		await submitFailed({ id, reason });
 	}}
 />

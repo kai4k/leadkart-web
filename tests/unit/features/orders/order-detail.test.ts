@@ -660,6 +660,7 @@ describe('the advance and the dispatch gate', () => {
 		named('Confirm order')!.click();
 		await vi.waitFor(() =>
 			expect(retries.confirm.mutateAsync).toHaveBeenCalledWith({
+				commandId: expect.any(String),
 				id: U(10),
 				override_reason: 'Trusted buyer'
 			})

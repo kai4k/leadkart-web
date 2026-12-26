@@ -262,10 +262,14 @@ export const setSlipChequesMutation = () =>
 		'Slip changed'
 	);
 export const depositSlipMutation = () =>
-	slipWrite((v: { id: string }) => api.depositSlip(v.id), 'Slip deposited');
+	slipWrite(
+		(v: { id: string; commandId: string }) => api.depositSlip(v.id, {}, v.commandId),
+		'Slip deposited'
+	);
 export const clearSlipMutation = () =>
 	slipWrite(
-		(v: { id: string; req?: SlipDayBody }) => api.clearSlip(v.id, v.req),
+		(v: { id: string; req?: SlipDayBody; commandId: string }) =>
+			api.clearSlip(v.id, v.req ?? {}, v.commandId),
 		'Cheques cleared',
 		{ money: true }
 	);
@@ -296,7 +300,8 @@ export const fillOpeningBillNumberMutation = () =>
 /** A return moves stock and what the customer owes, on every screen that shows either. */
 export const mintOpeningCreditNoteMutation = () =>
 	createResourceMutation({
-		fn: (v: { id: string; req: OpeningReturnBody }) => api.mintOpeningCreditNote(v.id, v.req),
+		fn: (v: { id: string; req: OpeningReturnBody; commandId: string }) =>
+			api.mintOpeningCreditNote(v.id, v.req, v.commandId),
 		invalidate: () => [paymentsKeys.all, queryRoots.orders, queryRoots.inventory],
 		successToast: (_v, r) => (r ? `Credit note ${r.number_display} issued` : 'Credit note issued'),
 		inlineErrors: true
@@ -360,12 +365,14 @@ function chequeWrite<V extends { id: string }>(
 }
 
 export const depositChequeMutation = () =>
-	chequeWrite((v: { id: string }) => api.depositCheque(v.id), 'Cheque deposited', {
-		inlineErrors: false
-	});
+	chequeWrite(
+		(v: { id: string; commandId: string }) => api.depositCheque(v.id, v.commandId),
+		'Cheque deposited',
+		{ inlineErrors: false }
+	);
 export const clearChequeMutation = () =>
 	chequeWrite(
-		(v: { id: string }) => api.clearCheque(v.id),
+		(v: { id: string; commandId: string }) => api.clearCheque(v.id, v.commandId),
 		'Cheque cleared. An order waiting for its advance moves on in a moment.',
 		{
 			money: true,
@@ -373,17 +380,21 @@ export const clearChequeMutation = () =>
 		}
 	);
 export const representChequeMutation = () =>
-	chequeWrite((v: { id: string }) => api.representCheque(v.id), 'Cheque back in hand', {
-		money: true,
-		inlineErrors: false
-	});
+	chequeWrite(
+		(v: { id: string; commandId: string }) => api.representCheque(v.id, v.commandId),
+		'Cheque back in hand',
+		{ money: true, inlineErrors: false }
+	);
 export const settleChequeMutation = () =>
-	chequeWrite((v: { id: string }) => api.settleCheque(v.id), 'Marked as settled', {
-		inlineErrors: false
-	});
+	chequeWrite(
+		(v: { id: string; commandId: string }) => api.settleCheque(v.id, v.commandId),
+		'Marked as settled',
+		{ inlineErrors: false }
+	);
 export const bounceChequeMutation = () =>
 	chequeWrite(
-		(v: { id: string; req: BounceChequeBody }) => api.bounceCheque(v.id, v.req),
+		(v: { id: string; req: BounceChequeBody; commandId: string }) =>
+			api.bounceCheque(v.id, v.req, v.commandId),
 		'Bounce recorded',
 		{
 			money: true
@@ -391,7 +402,8 @@ export const bounceChequeMutation = () =>
 	);
 export const returnChequeMutation = () =>
 	chequeWrite(
-		(v: { id: string; req: ReturnChequeBody }) => api.returnCheque(v.id, v.req),
+		(v: { id: string; req: ReturnChequeBody; commandId: string }) =>
+			api.returnCheque(v.id, v.req, v.commandId),
 		'Cheque handed back',
 		{
 			money: true

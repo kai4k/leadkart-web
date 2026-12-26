@@ -5,6 +5,7 @@
 	 * answer only (`can_decide`, `can_withdraw`): Go holds the rule (above in the chain, senior, permitted, limit
 	 * covers it). Approve is the one primary action; Reject takes a reason.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -28,6 +29,7 @@
 
 	const detail = approvalQuery(() => id);
 	const approve = approveApprovalMutation();
+	const submitApprove = createCommandSubmit(approve);
 	const reject = rejectApprovalMutation();
 	const withdraw = withdrawApprovalMutation();
 	let rejecting = $state(false);
@@ -154,7 +156,7 @@
 						label="Approve"
 						description="What was asked for is carried out. This cannot be undone."
 						loading={approve.isPending}
-						onConfirm={() => approve.mutate({ id: a.id })}
+						onConfirm={() => void submitApprove({ id: a.id }).catch(() => {})}
 					/>
 				</span>
 			{/if}

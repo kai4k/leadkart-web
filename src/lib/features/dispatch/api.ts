@@ -3,6 +3,7 @@
  * A transition answers the note as GET returns it (200), or 204 (`null`) when the caller may not read it (ADR 0074).
  * HTTP shape and parse only: no business logic, no state.
  */
+import { commandHeader } from '#lib/api/command-header.ts';
 import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
@@ -41,7 +42,7 @@ export function bulkDispatch(
 		'/v1/dispatch/consignment-notes/dispatches',
 		{ consignment_notes: rows },
 		bulkDispatchResponseSchema,
-		{ headers: { 'X-Command-Id': commandId } }
+		{ headers: { 'X-Command-Id': commandId }, resendSafe: true }
 	);
 }
 
@@ -50,20 +51,30 @@ export function getConsignmentNote(id: string, signal?: AbortSignal): Promise<Co
 }
 
 /** `pending` -> `dispatched`: captures the docket and, in one transaction, deducts the order's stock (ADR 0072). */
-export function markDispatched(id: string, docketNumber: string): Promise<ConsignmentNote | null> {
+export function markDispatched(
+	id: string,
+	docketNumber: string,
+	commandId: string
+): Promise<ConsignmentNote | null> {
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/dispatch`,
 		{ docket_number: docketNumber },
-		consignmentNoteSchema
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
 	);
 }
 
 /** `failed` -> `dispatched` on the same invoice; Go answers 409 once any goods are back on a credit note. */
-export function redispatch(id: string, docketNumber: string): Promise<ConsignmentNote | null> {
+export function redispatch(
+	id: string,
+	docketNumber: string,
+	commandId: string
+): Promise<ConsignmentNote | null> {
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/redispatch`,
 		{ docket_number: docketNumber },
-		consignmentNoteSchema
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
 	);
 }
 
@@ -80,28 +91,35 @@ export function recordEwayBill(
 }
 
 /** `dispatched` -> `in_transit`. */
-export function markInTransit(id: string): Promise<ConsignmentNote | null> {
+export function markInTransit(id: string, commandId: string): Promise<ConsignmentNote | null> {
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/in-transit`,
 		{},
-		consignmentNoteSchema
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
 	);
 }
 
 /** `in_transit` -> `delivered` (terminal; Go moves the order to `delivered`, and completing it is the Orders step). */
-export function markDelivered(id: string): Promise<ConsignmentNote | null> {
+export function markDelivered(id: string, commandId: string): Promise<ConsignmentNote | null> {
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/delivered`,
 		{},
-		consignmentNoteSchema
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
 	);
 }
 
 /** Terminal failure, with the reason Go requires. */
-export function markFailed(id: string, reason: string): Promise<ConsignmentNote | null> {
+export function markFailed(
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<ConsignmentNote | null> {
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/failed`,
 		{ reason },
-		consignmentNoteSchema
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
 	);
 }

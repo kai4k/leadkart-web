@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** The whole rule set, edited and saved at once: Go replaces it whole, with the reason in its history. */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { toast } from 'svelte-sonner';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import FormOutcome from '#lib/components/form/FormOutcome.svelte';
@@ -23,6 +24,7 @@
 	let { current, nameOf }: Props = $props();
 
 	const mutation = setDistributionRulesMutation();
+	const submit = createCommandSubmit(mutation);
 	const fallback = createMemberPicker('lead', { activeOnly: true });
 	// the form starts from what was read: a later refetch must not overwrite what is being typed
 	// svelte-ignore state_referenced_locally
@@ -42,7 +44,7 @@
 
 	async function onSubmit(event: SubmitEvent) {
 		await form.submit(event, async (values) => {
-			const answer = await mutation.mutateAsync(rulesBody(values));
+			const answer = await submit({ body: rulesBody(values) });
 			form.reset(answer ? rulesValues(answer) : { ...$state.snapshot(form.values), reason: '' });
 			nextKey = form.values.rules.length;
 			saved = JSON.stringify(form.values);

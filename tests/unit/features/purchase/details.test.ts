@@ -379,9 +379,9 @@ describe('supplier bill', () => {
 		await until(() => expect(sentTo('cancelBill')).toHaveLength(1));
 		expect(sentTo('cancelBill')[0]).toEqual({
 			id: ID,
-			reason: 'entered twice',
-			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+			reason: 'entered twice'
 		});
+		expect(world.commandIds.cancelBill![0]).toMatch(/^[0-9a-f-]{36}$/);
 	});
 
 	it('a cancelled bill says so, who and why, and offers no step', () => {

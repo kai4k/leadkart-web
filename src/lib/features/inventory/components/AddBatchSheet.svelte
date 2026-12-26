@@ -3,6 +3,7 @@
 	 * Receive a batch of a medicine. The opening stock goes in with it: Go writes the batch and its first stock-in line
 	 * in one transaction, so a batch never exists half-made. The expiry is typed as printed on the pack (`09/2027`).
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { DatePicker, FormSheet, NumberInput, TextField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { addBatchMutation } from '../queries';
@@ -14,6 +15,7 @@
 
 	const add = addBatchMutation();
 	useResetOnChange(() => open, add);
+	const submit = createCommandSubmit(add, () => open);
 </script>
 
 <FormSheet
@@ -34,7 +36,7 @@
 		initial_quantity: undefined
 	})}
 	onSubmit={async (values) => {
-		await add.mutateAsync({ productId: product.id, body: addBatchBody(values) });
+		await submit({ productId: product.id, body: addBatchBody(values) });
 	}}
 	formId="batch-add-form"
 	validateOn="blur"

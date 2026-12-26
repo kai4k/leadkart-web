@@ -1,12 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
-import { createCommandIds } from '#lib/utils/command-ids.ts';
-import {
-	lineOutcomes,
-	sendCheckout,
-	sendPurchase,
-	settledLine
-} from '#lib/features/marketplace/checkout.ts';
+import { describe, expect, it } from 'vitest';
+import { lineOutcomes, settledLine } from '#lib/features/marketplace/checkout.ts';
 import { CheckoutLineDto } from '#lib/api/generated/openapi-zod.ts';
 import { fake, type Overrides } from '../../../support/fake/vitest.ts';
 
@@ -52,42 +45,5 @@ describe('the outcomes of a checkout answer', () => {
 			fakeLine({ lead_id: F, result: 'daily_cap_reached' })
 		]);
 		expect(out.map(settledLine)).toEqual([true, true, true, true, false, false]);
-	});
-});
-
-describe('one command id per request', () => {
-	const lost = (sent: string[]) => (_body: unknown, commandId: string) => {
-		sent.push(commandId);
-		return Promise.reject(new ApiError(504));
-	};
-
-	it('a cart sent again after a lost answer carries the same id; another cart or owner never does', async () => {
-		const ids = createCommandIds();
-		const sent: string[] = [];
-		const send = vi.fn(lost(sent));
-		for (const body of [
-			{ lead_ids: ['a', 'b'] },
-			{ lead_ids: ['a', 'b'] },
-			{ lead_ids: ['a'] },
-			{ lead_ids: ['a', 'b'], assign_to_membership_id: 'm' }
-		])
-			await expect(sendCheckout(body, ids, send)).rejects.toBeInstanceOf(ApiError);
-		expect(sent[1]).toBe(sent[0]);
-		expect(new Set(sent).size).toBe(3);
-	});
-
-	it('one buy: the same id until a success drops it', async () => {
-		const ids = createCommandIds();
-		const sent: string[] = [];
-		const body = { lead_id: 'lead-1' };
-		await expect(sendPurchase(body, ids, lost(sent))).rejects.toBeInstanceOf(ApiError);
-		const ok = (_b: unknown, c: string) => {
-			sent.push(c);
-			return Promise.resolve({ id: 'p', purchase: null });
-		};
-		await sendPurchase(body, ids, ok);
-		await sendPurchase(body, ids, ok);
-		expect(sent[1]).toBe(sent[0]);
-		expect(sent[2]).not.toBe(sent[0]);
 	});
 });

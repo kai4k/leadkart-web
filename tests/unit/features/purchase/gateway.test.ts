@@ -238,7 +238,7 @@ describe('writes', () => {
 		],
 		[
 			'adjustMaterial',
-			() => gw.adjustMaterial(ID, { delta: -2 } as never),
+			() => gw.adjustMaterial(ID, { delta: -2 } as never, 'c1'),
 			'POST',
 			`materials/${ID}/adjustments`,
 			PurchaseMaterial,
@@ -271,7 +271,7 @@ describe('writes', () => {
 		],
 		[
 			'acceptVariance',
-			() => gw.acceptVariance(ID),
+			() => gw.acceptVariance(ID, 'c1'),
 			'POST',
 			`bills/${ID}/variance-acceptances`,
 			PurchaseBill,
@@ -279,7 +279,7 @@ describe('writes', () => {
 		],
 		[
 			'recordCreditNote',
-			() => gw.recordCreditNote(ID, { credit_ref: 'CN-1' } as never),
+			() => gw.recordCreditNote(ID, { credit_ref: 'CN-1' } as never, 'c1'),
 			'POST',
 			`debit-notes/${ID}/credit-notes`,
 			PurchaseDebitNote,
@@ -287,7 +287,7 @@ describe('writes', () => {
 		],
 		[
 			'retryReceipt',
-			() => gw.retryReceipt(ID),
+			() => gw.retryReceipt(ID, 'c1'),
 			'POST',
 			`goods-receipts/${ID}/retry`,
 			PurchaseGoodsReceipt,
@@ -295,7 +295,7 @@ describe('writes', () => {
 		],
 		[
 			'retryDebitNote',
-			() => gw.retryDebitNote(ID),
+			() => gw.retryDebitNote(ID, 'c1'),
 			'POST',
 			`debit-notes/${ID}/retry`,
 			PurchaseDebitNote,
@@ -303,7 +303,7 @@ describe('writes', () => {
 		],
 		[
 			'receiveChallan',
-			() => gw.receiveChallan(ID, { fg_qty: 3 } as never),
+			() => gw.receiveChallan(ID, { fg_qty: 3 } as never, 'c1'),
 			'POST',
 			`job-work-challans/${ID}/receipts`,
 			PurchaseChallan,
@@ -342,8 +342,8 @@ describe('writes', () => {
 	});
 
 	it.each([
-		['retryReceipt', () => gw.retryReceipt(ID)],
-		['retryDebitNote', () => gw.retryDebitNote(ID)]
+		['retryReceipt', () => gw.retryReceipt(ID, 'c1')],
+		['retryDebitNote', () => gw.retryDebitNote(ID, 'c1')]
 	])(
 		'%s on a document Inventory already answered is a typed conflict, not_pending',
 		async (_n, run) => {
@@ -358,7 +358,7 @@ describe('writes', () => {
 
 	it('a create answers its status, so the toast can say it is taking stock in', async () => {
 		stub(() => json({ id: ID, number: 'GRN-1', status: 'pending' }, 201));
-		expect(await gw.postReceipt({} as never)).toMatchObject({ status: 'pending' });
+		expect(await gw.postReceipt({} as never, 'c1')).toMatchObject({ status: 'pending' });
 	});
 
 	it('a refusal from Go reaches the caller as an error, not as data', async () => {

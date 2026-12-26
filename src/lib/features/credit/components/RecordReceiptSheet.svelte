@@ -47,7 +47,7 @@
 	const record = recordReceiptMutation();
 	useResetOnChange(() => open, record);
 	// one id per submit: a press sent again after a lost answer records the receipt once, a changed form is a new one
-	const submit = createCommandSubmit(record);
+	const submit = createCommandSubmit(record, () => open);
 	const picker = createLeadPicker();
 
 	const token = $derived(Boolean(earmarkOrderId));

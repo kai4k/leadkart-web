@@ -59,7 +59,11 @@
 		</DetailPane>
 
 		{#snippet actions()}
-			<Button variant="secondary" onclick={() => toggle({ id: s.series_id, active: !s.active })}>
+			<Button
+				variant="secondary"
+				onclick={() =>
+					toggle({ id: s.series_id, active: !s.active }, `${s.series_id}:${!s.active}`)}
+			>
 				{s.active ? 'Pause' : 'Resume'}
 			</Button>
 		{/snippet}

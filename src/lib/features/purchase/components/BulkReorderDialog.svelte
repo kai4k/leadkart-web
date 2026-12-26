@@ -7,31 +7,31 @@
 	import { ConfirmDialog } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import type { CommandIds } from '#lib/utils/command-ids.ts';
 	import { plural } from '#lib/utils/format.ts';
 	import type { ReorderOutcome, ReorderPlan } from '../bulk-reorder';
 	import { bulkReorderMutation } from '../queries';
 
 	let {
 		plan,
-		commandIds,
 		onMade,
 		onClose
 	}: {
 		plan: ReorderPlan;
-		commandIds: CommandIds;
 		/** the items now on an order */
 		onMade: (itemIds: string[]) => void;
 		onClose: () => void;
 	} = $props();
 
 	const make = bulkReorderMutation();
+	// one command per supplier for as long as this dialog is open
+	const ids: Record<string, string> = {};
+	const commandIdFor = (supplierId: string) => (ids[supplierId] ??= crypto.randomUUID());
 	let failed = $state.raw<ReorderOutcome['failed']>([]);
 	const pending = $derived(failed.length > 0 ? failed.map((f) => f.order) : plan.orders);
 	const unpriced = $derived(pending.some((o) => o.unpriced));
 
 	async function confirm() {
-		const outcome = await make.mutateAsync({ orders: pending, commandIds });
+		const outcome = await make.mutateAsync({ orders: pending, commandIdFor });
 		onMade(outcome.made.flatMap((o) => o.items.map((i) => i.id)));
 		failed = outcome.failed;
 		if (outcome.failed.length === 0) onClose();

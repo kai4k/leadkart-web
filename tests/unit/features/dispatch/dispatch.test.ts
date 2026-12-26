@@ -86,10 +86,14 @@ describe('gateway', () => {
 	});
 
 	it.each([
-		['dispatch', () => markDispatched(U(1), 'DKT-9001'), { docket_number: 'DKT-9001' }],
-		['in-transit', () => markInTransit(U(1)), {}],
-		['delivered', () => markDelivered(U(1)), {}],
-		['failed', () => markFailed(U(1), 'Consignee shop closed'), { reason: 'Consignee shop closed' }]
+		['dispatch', () => markDispatched(U(1), 'DKT-9001', 'c1'), { docket_number: 'DKT-9001' }],
+		['in-transit', () => markInTransit(U(1), 'c1'), {}],
+		['delivered', () => markDelivered(U(1), 'c1'), {}],
+		[
+			'failed',
+			() => markFailed(U(1), 'Consignee shop closed', 'c1'),
+			{ reason: 'Consignee shop closed' }
+		]
 	])('%s POSTs its body and answers the note (ADR 0074: 200)', async (step, run, body) => {
 		const f = vi.fn().mockResolvedValue(json(note({ status: 'dispatched' })));
 		vi.stubGlobal('fetch', f);
@@ -112,7 +116,7 @@ describe('gateway', () => {
 
 	it('a 204 (the caller cannot read the note) is null, not a crash', async () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
-		expect(await markInTransit(U(1))).toBeNull();
+		expect(await markInTransit(U(1), 'c1')).toBeNull();
 	});
 });
 

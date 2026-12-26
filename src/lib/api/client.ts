@@ -11,13 +11,8 @@
  * ONE transport (`send`) serves both `api` and the deprecated `apiLegacy`.
  */
 import { z } from 'zod';
-import { spentCommandIds } from '#lib/utils/command-id.ts';
-import { createCommandIds } from '#lib/utils/command-ids.ts';
-import { needsCommandId } from '#lib/utils/command-routes.ts';
-import { ALREADY_APPLIED } from './already-applied.ts';
 import {
 	ApiError,
-	ConflictError,
 	DownloadCutOffError,
 	DownloadTooLargeError,
 	DownloadTooLongError,
@@ -49,6 +44,9 @@ export const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 /** Default client timeout for reads. Must exceed 3 x the BFF upstream timeout; see timeouts.ts. */
 export const DEFAULT_TIMEOUT_MS = DEFAULT_READ_TIMEOUT_MS;
+const NO_REPLY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+export const MAYBE_SAVED_COPY =
+	'No reply came back, so this may already be saved. Check before you enter it again.';
 export type QueryValue =
 	string | number | boolean | null | undefined | readonly (string | number)[];
 export type QueryParams = Readonly<Record<string, QueryValue>>;
@@ -65,6 +63,8 @@ export interface RequestOptions {
 	anonymous?: boolean;
 	/** A read made by a page's load (`first-screen.ts`), not by the committed page: reads only. */
 	via?: LoadTransport;
+	/** A write Go works through item by item: sending it again is safe, so no reply needs no warning. */
+	resendSafe?: boolean;
 }
 
 /**
@@ -183,23 +183,6 @@ function safeJsonParse(text: string): unknown {
 	}
 }
 
-// The ids of the money and stock writes no screen mints one for. Module level on purpose: a write goes out from the
-// browser only, and the same body sent again after a lost answer (even from a reopened sheet) must be the same command.
-const autoIds = createCommandIds();
-// An unanswered id is only good for a retry: later the same body is a new write, which the old id would swallow.
-// shortcut: a retry after this books again; key the id to the open dialog if that happens.
-const AUTO_ID_TTL_MS = 5 * 60_000;
-const autoSentAt = new Map<string, number>();
-
-function commandFor(path: string, body: unknown, headers: Headers): { settle(): void } | null {
-	if (headers.has('X-Command-Id')) return null;
-	const key = `${path} ${JSON.stringify(body)}`;
-	if (Date.now() - (autoSentAt.get(key) ?? Date.now()) > AUTO_ID_TTL_MS) autoIds.settle(key);
-	autoSentAt.set(key, Date.now());
-	headers.set('X-Command-Id', autoIds.of(key));
-	return { settle: () => autoIds.settle(key) };
-}
-
 async function send(
 	method: Method,
 	path: string,
@@ -235,8 +218,6 @@ async function send(
 		const csrf = getCsrfToken();
 		if (csrf) headers.set('X-CSRF-Token', csrf);
 	}
-	const command =
-		method === 'POST' && needsCommandId(path) ? commandFor(path, body, headers) : null;
 	const caller = via
 		? anySignal(opts.signal ? [opts.signal, via.signal] : [via.signal])
 		: { signal: opts.signal, cleanup: () => {} };
@@ -244,6 +225,11 @@ async function send(
 		caller.signal,
 		opts.timeoutMs ?? (method === 'GET' ? DEFAULT_TIMEOUT_MS : undefined)
 	);
+	// only a write with a command id can be doubled by entering it again
+	const maybeSaved = <E extends Error>(error: E): E => {
+		if (headers.has('X-Command-Id') && !opts.resendSafe) error.message = MAYBE_SAVED_COPY;
+		return error;
+	};
 	let response: Response;
 	let text = '';
 	let blob: Blob | undefined;
@@ -297,9 +283,9 @@ async function send(
 		)
 			throw cause;
 		// The deadline's own signal decides, not the rejection reason (a stalled body read may reject with anything).
-		if (timedOut()) throw new TimeoutError();
+		if (timedOut()) throw maybeSaved(new TimeoutError());
 		if (receivingFile) throw new DownloadCutOffError(cause);
-		throw ApiError.transport(cause);
+		throw maybeSaved(ApiError.transport(cause));
 	} finally {
 		dispose();
 		caller.cleanup();
@@ -321,13 +307,9 @@ async function send(
 			via ? loadResponseHead(response) : response,
 			(data ?? null) as ApiErrorBody | null
 		);
-		// Saved by an earlier send of this id: the next send of the same body is a new command.
-		const id = headers.get('X-Command-Id');
-		if (id && error instanceof ConflictError && error.code === ALREADY_APPLIED)
-			spentCommandIds.add(id);
-		throw error;
+		// a gateway's answer is no reply from Go: the write may have gone through behind it
+		throw NO_REPLY_STATUSES.has(response.status) ? maybeSaved(error) : error;
 	}
-	command?.settle();
 	if (expectJson === true && data === undefined)
 		throw new SchemaError(`${method} ${path}`, [], {
 			message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`

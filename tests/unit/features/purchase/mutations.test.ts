@@ -167,20 +167,20 @@ describe('Try again (X4E-5)', () => {
 	it('sends a stalled receipt again: the answer fills its detail, a 204 re-reads it', async () => {
 		const receipt = { id: 'g1', status: 'pending', stalled: false };
 		gw.retryReceipt.mockResolvedValue(receipt);
-		await run(retryReceiptMutation, { id: 'g1' });
-		expect(gw.retryReceipt).toHaveBeenCalledWith('g1');
+		await run(retryReceiptMutation, { id: 'g1', commandId: 'c1' });
+		expect(gw.retryReceipt).toHaveBeenCalledWith('g1', 'c1');
 		expect(h.qc.getQueryData(['purchase', 'detail', 'receipt', 'g1'])).toEqual(receipt);
 		invalidated.length = 0;
 		gw.retryReceipt.mockResolvedValue(null);
-		await run(retryReceiptMutation, { id: 'g1' });
+		await run(retryReceiptMutation, { id: 'g1', commandId: 'c1' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'receipt', 'g1']);
 	});
 
 	it('sends a stalled return again the same way', async () => {
 		const note = { id: 'd1', status: 'pending', stalled: false };
 		gw.retryDebitNote.mockResolvedValue(note);
-		await run(retryDebitNoteMutation, { id: 'd1' });
-		expect(gw.retryDebitNote).toHaveBeenCalledWith('d1');
+		await run(retryDebitNoteMutation, { id: 'd1', commandId: 'c1' });
+		expect(gw.retryDebitNote).toHaveBeenCalledWith('d1', 'c1');
 		expect(h.qc.getQueryData(['purchase', 'detail', 'debitNote', 'd1'])).toEqual(note);
 	});
 });
@@ -202,7 +202,7 @@ describe('Try again answered not_pending (X4E-5)', () => {
 
 	it('a retry that worked re-reads nothing on its own account: the answer is written', async () => {
 		gw.retryReceipt.mockResolvedValue({ id: 'g1', status: 'pending', stalled: false });
-		await run(retryReceiptMutation, { id: 'g1' });
+		await run(retryReceiptMutation, { id: 'g1', commandId: 'c1' });
 		expect(invalidated).not.toContainEqual(['purchase', 'detail', 'receipt', 'g1']);
 	});
 });

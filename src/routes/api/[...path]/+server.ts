@@ -234,11 +234,8 @@ async function proxy(
 	// browser sent (x-forwarded-for, forwarded, x-real-ip) is ever copied: the headers above are built
 	// from scratch.
 	setClientAddress(upstreamHeaders, () => event.getClientAddress(), event.request);
-	// The idempotency key of a bulk import chunk (a POST to a path ending /bulk or /bulk/retry), of one of the
-	// leads' bulk changes, or of a money write forwardedCommandId names, and only a UUID (Go scopes its replay to
-	// this verified caller). Every other route still drops x-command-id: a replayed 2xx elsewhere could show
-	// a temporary password twice.
-	const commandId = forwardedCommandId(request.method, path, request.headers);
+	// The write's idempotency key, on a write and only when it is a UUID (Go scopes its replay to this verified caller).
+	const commandId = forwardedCommandId(request.method, request.headers);
 	if (commandId) upstreamHeaders.set('x-command-id', commandId);
 
 	// An upload streams straight to Go (its length was checked against its cap above): never buffered, so never

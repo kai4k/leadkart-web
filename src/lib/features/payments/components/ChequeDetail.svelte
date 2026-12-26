@@ -5,6 +5,7 @@
 	 * when a deadline is five days away or past). The footer carries the cheque's ONE next step; the rest sit beside it.
 	 * Every step but logging needs the reconcile permission (the person who collected a cheque does not also clear it).
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -47,6 +48,10 @@
 	const clear = clearChequeMutation();
 	const represent = representChequeMutation();
 	const settle = settleChequeMutation();
+	const submitDeposit = createCommandSubmit(deposit);
+	const submitClear = createCommandSubmit(clear);
+	const submitRepresent = createCommandSubmit(represent);
+	const submitSettle = createCommandSubmit(settle);
 	// the order this cheque was for was cancelled: what it pays is changed from the list below
 	const orderCancelled = $derived(
 		[deposit, clear, represent, settle].some(
@@ -242,7 +247,7 @@
 					variant="secondary"
 					description="The cheque is closed as settled. This cannot be undone."
 					loading={busy}
-					onConfirm={() => settle.mutate({ id })}
+					onConfirm={() => void submitSettle({ id }).catch(() => {})}
 				/>
 			{/if}
 			{#if steps.represent}
@@ -251,7 +256,7 @@
 					variant="secondary"
 					description="The cheque goes to the bank again. This cannot be undone."
 					loading={busy}
-					onConfirm={() => represent.mutate({ id })}
+					onConfirm={() => void submitRepresent({ id }).catch(() => {})}
 				/>
 			{/if}
 			{#if steps.deposit}
@@ -259,7 +264,7 @@
 					label="Deposit"
 					description="The cheque is recorded as given to the bank. This cannot be undone."
 					loading={busy}
-					onConfirm={() => deposit.mutate({ id })}
+					onConfirm={() => void submitDeposit({ id }).catch(() => {})}
 				/>
 			{/if}
 			{#if steps.clear}
@@ -267,7 +272,7 @@
 					label="Mark cleared"
 					description="The money is recorded as received. This cannot be undone."
 					loading={busy}
-					onConfirm={() => clear.mutate({ id })}
+					onConfirm={() => void submitClear({ id }).catch(() => {})}
 				/>
 			{/if}
 		{/snippet}

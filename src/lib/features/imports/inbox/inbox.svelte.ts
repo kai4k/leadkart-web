@@ -8,13 +8,13 @@
  * closes). A stale version is read again by the mutation itself (`invalidateOnError`), so a second press works. A press
  * repeated at the same version repeats its command id, so a lost answer is replayed, never landed twice.
  */
+import { createCommandSubmit } from '#lib/api/command-submit.ts';
 import { onDestroy } from 'svelte';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { ConflictError, describeError } from '#lib/api/errors.ts';
 import { dismissRow, editRow, pollRow, retryRow } from './queries';
 import type { InboxPayload, InboxReason, InboxRowDto, RetryAnswer } from './schemas';
 import { retryPayload } from './view-models';
-import { createCommandIds } from '#lib/utils/command-ids.ts';
 
 /** The pane's own lines for a failed write, by status (a known code's copy comes first: `describeError`). */
 export const ROW_REFUSED = {
@@ -56,15 +56,13 @@ export function createInboxRowActions(): InboxRowActions {
 	let failure = $state<string | null>(null);
 	let twinId = $state<string | null>(null);
 	let result = $state.raw<RetryResult | null>(null);
-	// one command id per (row, version): the same press again is the same command, until one goes through
-	const commandIds = createCommandIds();
+	// one intent per (row, version): the same press again is the same command, until one goes through
+	const submitRetry = createCommandSubmit(retryMutation);
 
 	/** Land the row at `version` in its module; its answer is shown now and the inbox is polled until it follows. */
 	async function land(row: Pick<InboxRowDto, 'id' | 'kind'>, version: number): Promise<void> {
 		const { id, kind } = row;
-		const answer = await commandIds.run(`${id}:${version}`, (commandId) =>
-			retryMutation.mutateAsync({ id, kind, version, commandId })
-		);
+		const answer = await submitRetry({ id, kind, version }, `${id}:${version}`);
 		result = { state: answer.result.state, reasons: answer.result.reasons ?? [] };
 		void pollRow(qc, { id, kind, status: 'open', version }, closed.signal);
 	}

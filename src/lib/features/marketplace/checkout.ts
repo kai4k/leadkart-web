@@ -4,10 +4,7 @@
  * component fetches.
  */
 import { ApiError, describeError } from '#lib/api/errors.ts';
-import type { CommandIds } from '#lib/utils/command-ids.ts';
-import type { PurchaseRequested } from './api';
-import * as api from './api';
-import type { CheckoutBody, CheckoutLine, RequestPurchaseBody } from './schemas';
+import type { CheckoutLine } from './schemas';
 
 export type LineOutcome =
 	| { leadId: string; kind: 'requested'; purchaseId: string | undefined; earlier?: true }
@@ -40,29 +37,6 @@ export const lineOutcomes = (lines: readonly CheckoutLine[]): LineOutcome[] =>
 					text: describeError(new ApiError(409, undefined, l.result))
 				}
 	);
-
-/**
- * A request's command id belongs to what it asks: the same id on every try of the same body until a 2xx, so a lost
- * answer is replayed by Go instead of buying twice, and another lead, cart or owner never shares it.
- */
-export function sendPurchase(
-	body: RequestPurchaseBody,
-	commandIds: CommandIds,
-	send: (
-		body: RequestPurchaseBody,
-		commandId: string
-	) => Promise<PurchaseRequested> = api.requestPurchase
-): Promise<PurchaseRequested> {
-	return commandIds.run(JSON.stringify(body), (commandId) => send(body, commandId));
-}
-
-export function sendCheckout(
-	body: CheckoutBody,
-	commandIds: CommandIds,
-	send: (body: CheckoutBody, commandId: string) => Promise<CheckoutLine[]> = api.checkout
-): Promise<CheckoutLine[]> {
-	return commandIds.run(JSON.stringify(body), (commandId) => send(body, commandId));
-}
 
 /** Go has answered this line for good: it leaves the cart. Everything else (refused for the day) stays. */
 export const settledLine = (o: LineOutcome): boolean =>

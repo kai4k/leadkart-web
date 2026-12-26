@@ -3,6 +3,7 @@
 	 * One stock write-off or adjustment request, in the detail pane. Its requester may withdraw it; anyone else
 	 * holding `inventory.stock.approve` approves (the stock moves then) or rejects it. Go decides who may.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
@@ -28,6 +29,7 @@
 
 	const detail = stockChangeDetailQuery(() => id);
 	const approve = approveStockChangeMutation();
+	const submitApprove = createCommandSubmit(approve);
 	const reject = rejectStockChangeMutation();
 	const cancel = cancelStockChangeMutation();
 	let rejecting = $state(false);
@@ -104,7 +106,7 @@
 						label="Approve"
 						description="The stock change is posted. This cannot be undone."
 						loading={approve.isPending}
-						onConfirm={() => approve.mutate({ id: c.id })}
+						onConfirm={() => void submitApprove({ id: c.id }).catch(() => {})}
 					/>
 				</span>
 			{/if}

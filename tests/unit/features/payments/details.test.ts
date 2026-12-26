@@ -601,7 +601,10 @@ describe('a cheque', () => {
 			expect(button('Bounced')).toBeUndefined();
 			click('Deposit');
 			confirm('Deposit');
-			expect(muts.depositCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			expect(muts.depositCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 		});
 
 		it('in hand but post-dated: no Deposit yet', () => {
@@ -622,7 +625,10 @@ describe('a cheque', () => {
 			render(ChequeDetail);
 			click('Mark cleared');
 			confirm('Mark cleared');
-			expect(muts.clearCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			expect(muts.clearCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 			click('Bounced');
 			expect(text()).toContain('Record the bounce');
 		});
@@ -639,7 +645,10 @@ describe('a cheque', () => {
 			render(ChequeDetail);
 			click('Present again');
 			confirm('Present again');
-			expect(muts.representCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			expect(muts.representCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 		});
 
 		it('a bounce whose notice is due offers Record notice; once the window is open, the complaint', () => {
@@ -682,7 +691,10 @@ describe('a cheque', () => {
 			render(ChequeDetail);
 			click('Mark settled');
 			confirm('Mark settled');
-			expect(muts.settleCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			expect(muts.settleCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 		});
 
 		it('without the reconcile permission no step is offered, however the cheque stands', () => {
@@ -852,7 +864,10 @@ describe('a deposit slip', () => {
 		render(SlipDetail);
 		click('Deposit slip');
 		confirm('Deposit slip');
-		expect(muts.depositSlip.mutate).toHaveBeenCalledWith({ id: ID });
+		expect(muts.depositSlip.mutateAsync).toHaveBeenCalledWith({
+			id: ID,
+			commandId: expect.any(String)
+		});
 		click('Change cheques');
 		expect(text()).toContain('Change DS-0007');
 	});

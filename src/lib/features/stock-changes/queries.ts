@@ -52,7 +52,10 @@ function decision<V extends { id: string }>(
 }
 
 export const approveStockChangeMutation = () =>
-	decision((v: { id: string }) => api.approveStockChange(v.id), 'Approved; the stock is updated');
+	decision(
+		(v: { id: string; commandId: string }) => api.approveStockChange(v.id, v.commandId),
+		'Approved; the stock is updated'
+	);
 
 export const rejectStockChangeMutation = () =>
 	decision(

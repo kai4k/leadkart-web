@@ -6,6 +6,7 @@
 	 * whose rate is above the order's until someone accepts the difference. The same supplier invoice cannot be entered
 	 * twice in a financial year.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { onField, onFieldNames } from '#lib/api/on-field.ts';
 	import {
@@ -37,6 +38,7 @@
 
 	const post = postBillMutation();
 	useResetOnChange(() => open, post);
+	const submit = createCommandSubmit(post, () => open);
 	const client = useQueryClient();
 
 	let supplier = $state('');
@@ -75,7 +77,7 @@
 	})}
 	onSubmit={async (v) => {
 		try {
-			const made = await post.mutateAsync(toBillBody(v));
+			const made = await submit({ body: toBillBody(v) });
 			if (made) onCreated?.(made.id);
 		} catch (e) {
 			// the lines and their GST are too far from the printed total: said on that field, beside Go's live figures

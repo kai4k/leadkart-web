@@ -7,7 +7,14 @@ vi.mock('$app/state', () => ({ page: pageData }));
 import { z } from 'zod';
 import { CreatedNumberResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { fakeCreatedNumber } from '../../support/fake/vitest.ts';
-import { api, apiLegacy, buildQueryString, parseResponse } from '#lib/api/client.ts';
+import {
+	api,
+	apiLegacy,
+	buildQueryString,
+	MAYBE_SAVED_COPY,
+	parseResponse
+} from '#lib/api/client.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import { ConflictError, ScopeChangedError, SchemaError, TimeoutError } from '#lib/api/errors.ts';
 
 const fetchMock = vi.fn();
@@ -250,46 +257,35 @@ describe('legacy alias', () => {
 	});
 });
 
-describe('the command id of a money write', () => {
+describe('a write that carries a command id', () => {
 	const PATH = '/v1/orders/cheques';
-	const id = (call: number) =>
-		((fetchMock.mock.calls[call][1] as RequestInit).headers as Headers).get('X-Command-Id');
-	const send = () => api.post(PATH, { amount: 1 }).catch(() => {});
-
-	it('is kept until the same write answers, then a new one', async () => {
-		fetchMock.mockRejectedValueOnce(new TypeError('offline'));
-		fetchMock.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
-		await send();
-		await send();
-		await send();
-		expect(id(0)).toBeTruthy();
-		expect(id(1)).toBe(id(0));
-		expect(id(2)).not.toBe(id(1));
-	});
-	it('is not held for a later identical write once the retry window has passed', async () => {
-		const now = vi.spyOn(Date, 'now').mockReturnValue(0);
-		fetchMock.mockRejectedValue(new TypeError('offline'));
-		const again = () => api.post(PATH, { amount: 2 }).catch(() => {});
-		await again();
-		now.mockReturnValue(4 * 60_000);
-		await again();
-		now.mockReturnValue(10 * 60_000);
-		await again();
-		now.mockRestore();
-		expect(id(1)).toBe(id(0));
-		expect(id(2)).not.toBe(id(1));
-	});
-	it('is dropped once Go says it was already saved', async () => {
-		fetchMock.mockImplementation(() =>
-			Promise.resolve(json(409, { error: 'idempotency.already_applied' }))
+	const header = () =>
+		((fetchMock.mock.calls[0]![1] as RequestInit).headers as Headers).get('X-Command-Id');
+	const failure = (opts: Parameters<typeof api.post>[2]) =>
+		api.post(PATH, { amount: 1 }, opts).then(
+			() => expect.unreachable(),
+			(e: unknown) => (e as Error).message
 		);
-		await send();
-		await send();
-		expect(id(1)).not.toBe(id(0));
-	});
-	it('is not added to other writes', async () => {
+	const headers = commandHeader('c1');
+
+	it('sends the id it was given and none of its own', async () => {
 		fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-		await api.post('/v1/orders/quotations', {});
-		expect(id(0)).toBeNull();
+		await api.post(PATH, {});
+		expect(header()).toBeNull();
+		fetchMock.mockClear();
+		await api.post(PATH, {}, { headers });
+		expect(header()).toBe('c1');
+	});
+
+	it.each([
+		['no reply', () => Promise.reject(new TypeError('offline'))],
+		['502', () => Promise.resolve(new Response(null, { status: 502 }))],
+		['503', () => Promise.resolve(new Response(null, { status: 503 }))],
+		['504', () => Promise.resolve(new Response(null, { status: 504 }))]
+	])('%s: says it may already be saved, unless sending again is safe', async (_n, answer) => {
+		fetchMock.mockImplementation(answer);
+		expect(await failure({ headers })).toBe(MAYBE_SAVED_COPY);
+		expect(await failure({ headers, resendSafe: true })).not.toBe(MAYBE_SAVED_COPY);
+		expect(await failure({})).not.toBe(MAYBE_SAVED_COPY);
 	});
 });

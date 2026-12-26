@@ -60,17 +60,23 @@ export const enterStockCountMutation = () =>
 	);
 
 export const submitStockCountMutation = () =>
-	change((v: { id: string }) => api.stepStockCount(v.id, 'submissions'), 'Sent for approval');
+	change(
+		(v: { id: string; commandId: string }) => api.stepStockCount(v.id, 'submissions', v.commandId),
+		'Sent for approval'
+	);
 
 export const approveStockCountMutation = () =>
 	change(
-		(v: { id: string }) => api.stepStockCount(v.id, 'approve'),
+		(v: { id: string; commandId: string }) => api.stepStockCount(v.id, 'approve', v.commandId),
 		'Approved; the stock is updated',
 		true
 	);
 
 export const cancelStockCountMutation = () =>
-	change((v: { id: string }) => api.stepStockCount(v.id, 'cancel'), 'Count cancelled');
+	change(
+		(v: { id: string; commandId: string }) => api.stepStockCount(v.id, 'cancel', v.commandId),
+		'Count cancelled'
+	);
 
 export const returnStockCountMutation = () =>
 	change(

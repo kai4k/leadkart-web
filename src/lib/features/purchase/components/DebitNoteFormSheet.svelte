@@ -7,6 +7,7 @@
 	 * also says the difference per unit). The note is taken off the bill; what the bill no longer owes is held as credit, and
 	 * free or unbilled units go back with no money.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import { FormSheet, Select, type LineColumn } from '#lib/components/form/index.ts';
 	import LineAdder from '#lib/components/form/LineAdder.svelte';
@@ -39,6 +40,7 @@
 
 	const issue = issueDebitNoteMutation();
 	useResetOnChange(() => open, issue);
+	const submit = createCommandSubmit(issue, () => open);
 
 	let supplier = $state('');
 	let billId = $state('');
@@ -101,7 +103,7 @@
 	})}
 	onSubmit={async (v) => {
 		try {
-			const made = await issue.mutateAsync(toDebitNoteBody(v));
+			const made = await submit({ body: toDebitNoteBody(v) });
 			if (made) onCreated?.(made.id);
 		} catch (e) {
 			// a batch the supplier did not send, a short or rate-difference line without its bill line: said on the lines

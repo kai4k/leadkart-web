@@ -4,6 +4,7 @@
 	 * drawer, and the Section 138 demand notice. One dialog, three small forms; Go has the last word on each (a stale
 	 * screen is a 409 the dialog reads).
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import {
 		DatePicker,
 		FormDialog,
@@ -43,6 +44,8 @@
 	const notice = noticeChequeMutation();
 	const complaint = complaintChequeMutation();
 	useResetOnChange(() => kind, bounce, handBack, notice, complaint);
+	const submitBounce = createCommandSubmit(bounce, () => kind);
+	const submitReturn = createCommandSubmit(handBack, () => kind);
 	const close = (o: boolean) => {
 		if (!o) onClose();
 	};
@@ -76,7 +79,7 @@
 	})}
 	onSubmit={async (v) => {
 		try {
-			await bounce.mutateAsync({
+			await submitBounce({
 				id: chequeId,
 				req: {
 					reason: v.reason,
@@ -166,7 +169,7 @@
 	schema={returnFormSchema}
 	initial={() => ({ reason: '' })}
 	onSubmit={async (v) => {
-		await handBack.mutateAsync({ id: chequeId, req: { reason: v.reason } });
+		await submitReturn({ id: chequeId, req: { reason: v.reason } });
 	}}
 	formId="cheque-return-form"
 	validateOn="blur"

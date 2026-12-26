@@ -6,6 +6,7 @@
 	 * offers Try again. It is never edited: a received, unbilled one can be cancelled (Cancelling while the material and
 	 * stock are taken back out, then Cancelled), else a mistake is put right by a stock adjustment or a return.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
@@ -51,15 +52,18 @@
 	const cancel = cancelReceiptMutation();
 	const againCancel = retryReceiptCancelMutation();
 	const cancelling = createDialogState();
+	const submitRetry = createCommandSubmit(again);
+	const submitCancel = createCommandSubmit(cancel, () => cancelling.open);
+	const submitCancelRetry = createCommandSubmit(againCancel);
 
 	const cancelWith = async (reason: string) => {
-		await cancel.mutateAsync({ id, reason });
+		await submitCancel({ id, reason });
 	};
 
 	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
-	async function tryAgain(mutation: typeof again) {
+	async function tryAgain(send: typeof submitRetry) {
 		try {
-			await mutation.mutateAsync({ id });
+			await send({ id });
 		} catch {
 			/* said in the tray */
 		}
@@ -186,9 +190,9 @@
 
 		{#snippet receiptFooter()}
 			{#if retry}
-				<Button loading={again.isPending} onclick={() => tryAgain(again)}>Try again</Button>
+				<Button loading={again.isPending} onclick={() => tryAgain(submitRetry)}>Try again</Button>
 			{:else if retryCancel}
-				<Button loading={againCancel.isPending} onclick={() => tryAgain(againCancel)}>
+				<Button loading={againCancel.isPending} onclick={() => tryAgain(submitCancelRetry)}>
 					Try again
 				</Button>
 			{:else}
