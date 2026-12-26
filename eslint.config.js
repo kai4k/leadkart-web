@@ -22,6 +22,11 @@ const PROJECT_SERVICE_EXTENSIONS = ['.svelte'];
 /** Shared no-restricted-imports bans. Flat config REPLACES rule options per block, so every block that sets the rule must spread these. */
 const RESTRICTED_PATHS = [
 	{
+		name: '@axe-core/playwright',
+		message:
+			'Scan with expectAccessible (tests/e2e/helpers/axe.ts): it alone owns the axe rule set and the blocking impacts.'
+	},
+	{
 		name: '$app/environment',
 		message: 'Removed in SvelteKit 3 — use $app/env / $app/manifest'
 	},
@@ -427,6 +432,13 @@ export default ts.config(
 		files: ['tests/unit/**/*.{ts,js}'],
 		rules: {
 			'no-restricted-imports': ['error', { paths: RESTRICTED_PATHS }]
+		}
+	},
+	// the one owner of the axe scan
+	{
+		files: ['tests/e2e/helpers/axe.ts'],
+		rules: {
+			'no-restricted-imports': 'off'
 		}
 	},
 	// ─── Config files (vite, vitest, playwright, svelte, eslint) ──

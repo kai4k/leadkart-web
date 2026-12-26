@@ -1,7 +1,7 @@
+import { expectAccessible } from '../e2e/helpers/axe';
 import { DEFAULT_PREFERENCES, type Preferences } from '../../src/lib/features/preferences/schema';
 import { encodePreferences } from '../../src/lib/features/preferences/codec';
 import type { Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
 import { utils, write } from 'xlsx';
 import { test, expect } from '../e2e/helpers/test';
 import { appOrigin } from '../e2e/helpers/worker-ports';
@@ -13,7 +13,7 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from '../e2e/helpers/fake-jwt';
-import { settleForScan } from '../e2e/helpers/settle';
+import { requestsAnswered, settleForScan } from '../e2e/helpers/settle';
 import { stockBatch, stockMovement, stockProduct } from '../e2e/helpers/stock-fixtures';
 import { gstRatesList } from '../e2e/helpers/gst-rate-fixtures';
 import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
@@ -215,63 +215,18 @@ const COMPANIES = {
  *   because there's no shell to scope around.
  *
  * Coverage:
- *   - 7 unauthenticated routes, and the 3 legal pages
- *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's next visit
- *   - 9 settings routes
- *   - 3 operator routes (Companies with a company open, People with a search and a person open)
- *   - Team, Roles and the Hierarchy with a record open (every member tab, the permission grid, a level expanded)
- *   - 3 CRM list routes
- *   - 1 error route
- *   - 1 styleguide
+ *   every page of the build is scanned by some test here: `route-coverage.ts` fails CI for one that is not.
  *
  * Industry refs: WCAG 2.2 AA conformance criteria (W3C), Deque axe-core
  * tag-set documentation, GOV.UK accessibility canon, Stripe's a11y CI gate.
  */
-
-const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
-
-const BLOCKING_IMPACTS = new Set(['critical', 'serious', 'moderate']);
 
 async function expectClean(page: Page, scope?: string): Promise<void> {
 	// Hydrated, and no card still fading in (helpers/settle.ts says why).
 	await settleForScan(page);
 	// One <h1> per route (PageHeader / the auth form / RouteError), every state of the page.
 	await expect(page.locator('h1')).toHaveCount(1);
-	await expectNoBlocking(page, scope);
-}
-
-/** One axe scan (of `scope`, or the whole page) that must find nothing at a blocking impact. */
-async function expectNoBlocking(page: Page, scope?: string): Promise<void> {
-	let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
-	if (scope) builder = builder.include(scope);
-	const { violations } = await builder.analyze();
-	const blocking = violations.filter((v) => v.impact && BLOCKING_IMPACTS.has(v.impact));
-	const where = blocking.length > 0 ? await sectionsOf(page, blocking) : [];
-	expect(
-		blocking,
-		`${scope ?? 'page'} ${where.join(', ')}\n${JSON.stringify(blocking, null, 2)}`
-	).toEqual([]);
-}
-
-type Violation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
-
-/**
- * The landmark each violating node sits in (the closest `section[aria-labelledby]`: on `/styleguide` that is the
- * catalogue section, so the one whole-page scan names the section a finding is in).
- */
-async function sectionsOf(page: Page, violations: Violation[]): Promise<string[]> {
-	const targets = violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
-	return page.evaluate(
-		(selectors) =>
-			selectors.map(
-				(s) =>
-					document
-						.querySelector(s)
-						?.closest('section[aria-labelledby]')
-						?.getAttribute('aria-labelledby') ?? '(no section)'
-			),
-		targets
-	);
+	await expectAccessible(page, scope);
 }
 
 // Plan Task 17 + G9: every route is scanned in light and in dark, once with a non-default primary, and in Solid (light and dark).
@@ -340,6 +295,13 @@ function defineSchemeSamples() {
 			await expectClean(page);
 		});
 
+		for (const path of ['/styleguide/layout', '/data-table-bench']) {
+			test(`developer fixture ${path}`, async ({ page }) => {
+				await page.goto(path);
+				await expectClean(page);
+			});
+		}
+
 		test("tenant-admin Home (the owner's campus)", async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-admin',
@@ -357,13 +319,13 @@ function defineSchemeSamples() {
 			await settleForScan(page);
 			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
 			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
-				await expectNoBlocking(page, scope);
+				await expectAccessible(page, scope);
 		});
 
 		// the bell's glass overlay is portaled out of the top bar: scanned as itself, open, with unread and read notices
 		test('shell chrome: the inbox overlay, open', async ({ page }) => {
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-			await page.waitForLoadState('networkidle');
+			await requestsAnswered(page);
 			await registerMocks([
 				unreadCount(2),
 				inboxPage(
@@ -384,7 +346,7 @@ function defineSchemeSamples() {
 			const overlay = page.getByRole('dialog', { name: 'Notifications' });
 			await expect(overlay.getByRole('listitem')).toHaveCount(4);
 			await settleForScan(page);
-			await expectNoBlocking(page, '[role="dialog"][aria-label="Notifications"]');
+			await expectAccessible(page, '[role="dialog"][aria-label="Notifications"]');
 		});
 
 		test('the inbox body in the catalogue: every state', async ({ page }) => {
@@ -392,7 +354,7 @@ function defineSchemeSamples() {
 				await page.goto(`/styleguide/shell?inbox=${state}`);
 				await settleForScan(page);
 				await expect(page.locator('[data-fixture="inbox"]')).toBeVisible();
-				await expectNoBlocking(page, '[data-fixture="inbox"]');
+				await expectAccessible(page, '[data-fixture="inbox"]');
 			}
 		});
 	});
@@ -454,7 +416,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/home');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -597,7 +558,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/profile');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -617,7 +577,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/profile');
-			await page.waitForLoadState('networkidle');
 			await expect(page.getByRole('link', { name: 'Import a workbook' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
@@ -633,7 +592,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/statutory');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -648,7 +606,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/contact');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -663,7 +620,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/preferences');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -689,7 +645,6 @@ function defineRoutes() {
 				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } }
 			]);
 			await page.goto('/settings/users');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -868,7 +823,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/settings/account/activity');
 			await expect(page.getByText('auth.password.change').first()).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -891,7 +845,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/settings/tenant/activity');
 			await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -912,7 +865,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/rules');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -939,7 +891,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/documents');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -954,22 +905,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/security');
-			await page.waitForLoadState('networkidle');
-			await expectClean(page, 'main');
-		});
-
-		test('roles/new', async ({ page }) => {
-			await signInAsTier(page, TENANT_ADMIN);
-			await registerMocks([
-				{
-					method: 'GET',
-					path: '/api/v1/roles',
-					status: 200,
-					body: { roles: [], has_more: false, status_counts: { active: 0, inactive: 0 } }
-				}
-			]);
-			await page.goto('/settings/roles/new');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -992,7 +927,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/operator/audit');
 			await expect(page.getByText('Support ticket 4411').first()).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1014,14 +948,12 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/operator/email-change-requests');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
 		test('must-change-password', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await page.goto('/must-change-password');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1041,7 +973,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/payments/import-inbox');
 			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1078,7 +1009,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/marketplace/browse/${id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1096,7 +1026,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/leads/import');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1116,7 +1045,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/leads/import-inbox');
 			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1126,7 +1054,6 @@ function defineRoutes() {
 				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [], has_more: false } }
 			]);
 			await page.goto('/settings/roles');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1634,6 +1561,14 @@ function defineRoutes() {
 			}
 		});
 
+		// Go: only LeadKart platform authority creates a role, inside the company's scope (no company member holds it)
+		test('company scope — new role', async ({ page }) => {
+			await enterAcme(page, {}, 1280);
+			await page.goto('/settings/roles/new');
+			await expect(page).toHaveURL(/\/settings\/roles\/new$/);
+			await expectClean(page, '[data-shell="screen"]');
+		});
+
 		// Plan 2 web Task 12: the operator's team import inside the company's scope, at Upload
 		test('company scope — team import', async ({ page }) => {
 			await enterAcme(page, {}, 1280);
@@ -1692,7 +1627,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/leads');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1719,7 +1653,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/leads/calls');
 			await expect(page.getByRole('link', { name: /Acme Pharma/ })).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1829,7 +1762,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/orders/quotations');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1844,7 +1776,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/orders');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1897,7 +1828,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/payments/due/${invoice.invoice_id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1935,7 +1865,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/payments/due/opening/${id}`);
 			await expect(page.getByTestId('opening-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1968,7 +1897,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/payments/customers/${row.customer_lead_id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -1990,7 +1918,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/payments/receipts');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2020,7 +1947,6 @@ function defineRoutes() {
 				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
 			]);
 			await page.goto(`/tasks/${task.id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2068,7 +1994,6 @@ function defineRoutes() {
 				{ method: 'GET', path: `/api/v1/orders/deposit-slips/${slip.id}`, status: 200, body: slip }
 			]);
 			await page.goto(`/payments/slips/${slip.id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2095,7 +2020,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/bank-accounts');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2127,7 +2051,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/licences');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2153,7 +2076,6 @@ function defineRoutes() {
 				])
 			]);
 			await page.goto('/settings/tenant/gst-rates');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2186,7 +2108,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/drug-schedules');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2217,7 +2138,6 @@ function defineRoutes() {
 				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c }
 			]);
 			await page.goto(`/payments/in-clearing/${c.id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2283,13 +2203,11 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/payments/bounced/${c.id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 			await page.getByRole('button', { name: 'Change what it pays' }).click();
 			await expect(page.getByRole('dialog', { name: 'Change what it pays' })).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await settleForScan(page);
-			await expectNoBlocking(page, '[role="dialog"]');
+			await expectAccessible(page, '[role="dialog"]');
 		});
 
 		// RW2-M24: a record open in the detail pane, for each app of the area
@@ -2375,7 +2293,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/orders/orders/${ORDER.id}`);
 			await expect(page.getByTestId('order-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2434,7 +2351,7 @@ function defineRoutes() {
 					invoice_id: undefined,
 					consignment_note_id: undefined,
 					...over
-				} as never);
+				});
 				await signInAsTier(page, {
 					...COMMERCE,
 					permissions: [...COMMERCE.permissions!, 'orders.credit.override']
@@ -2463,7 +2380,6 @@ function defineRoutes() {
 				]);
 				await page.goto(`/orders/orders/${open.id}`);
 				await expect(page.getByTestId('order-detail')).toBeVisible();
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, 'main');
 			});
 		}
@@ -2484,7 +2400,7 @@ function defineRoutes() {
 					refunded_paise: 0,
 					stalled: false
 				}
-			} as never);
+			});
 			await signInAsTier(page, COMMERCE);
 			await registerMocks([
 				{
@@ -2514,7 +2430,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/orders/orders/${cancelled.id}`);
 			await expect(page.getByTestId('order-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2531,7 +2446,7 @@ function defineRoutes() {
 					order_effect: null,
 					refunds: [],
 					cancel: { order_choices: [] }
-				} as never,
+				},
 				{ seed: 'a11y-payments-receipt-detail' }
 			);
 			await signInAsTier(page, {
@@ -2561,7 +2476,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/payments/receipts/${row.id}`);
 			await expect(page.getByTestId('receipt-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2576,7 +2490,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/dispatch/withdrawn');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2598,7 +2511,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/orders/quotations/${QUOTATION.id}`);
 			await expect(page.getByTestId('quotation-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2613,7 +2525,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/invoices');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2634,7 +2545,6 @@ function defineRoutes() {
 				{ method: 'GET', path: `/api/v1/orders/invoices/${invoice.id}`, status: 200, body: invoice }
 			]);
 			await page.goto(`/invoices/${invoice.id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2649,7 +2559,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/dispatch');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2677,7 +2586,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/dispatch/${NOTE.id}`);
 			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2748,7 +2656,6 @@ function defineRoutes() {
 			await page.goto('/reports/targets/month');
 			await page.getByTestId('targets-list').getByText('Asha Rao').click();
 			await expect(page.getByTestId('target-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2760,7 +2667,6 @@ function defineRoutes() {
 			await registerMocks([TARGET_MOCK]);
 			await page.goto('/reports/targets/set');
 			await expect(page.getByTestId('set-targets')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2805,7 +2711,6 @@ function defineRoutes() {
 				);
 				await page.goto(`/reports${route}`);
 				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, 'main');
 			});
 		}
@@ -2857,7 +2762,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/reports/sales-register?group=customer&compare=previous_period');
 			await expect(page.getByRole('button', { name: 'Acme Pharma' })).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2904,7 +2808,6 @@ function defineRoutes() {
 			await registerMocks([activityMock()]);
 			await page.goto('/reports/activity-targets/set');
 			await expect(page.getByTestId('set-activity-targets')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2938,7 +2841,6 @@ function defineRoutes() {
 			await page.goto('/reports/performance');
 			await page.getByRole('button', { name: /Anita Sharma/ }).click();
 			await expect(page.getByTestId('performance-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2970,7 +2872,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/reports/leaderboard');
 			await expect(page.getByTestId('leaderboard-me')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -2990,7 +2891,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/reports/growth?compare=true');
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3047,7 +2947,6 @@ function defineRoutes() {
 					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))
 				]);
 				await page.goto(`/purchase/${section}`);
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, 'main');
 			});
 		}
@@ -3071,7 +2970,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/purchase/orders/${PO.id}`);
 			await expect(page.getByTestId('purchase-order-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3090,7 +2988,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/purchase/bills/${BILL.id}`);
 			await expect(page.getByTestId('purchase-bill-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3128,7 +3025,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/purchase/payables/opening/${OPENING.id}`);
 			await expect(page.getByTestId('opening-payable-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3143,7 +3039,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/inventory');
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3171,7 +3066,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/inventory/medicines/${STOCK_PRODUCT.id}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3210,7 +3104,6 @@ function defineRoutes() {
 			for (const view of ['batches', 'movements']) {
 				await page.goto(`/inventory/${view}`);
 				await expect(page.getByTestId(`${view}-list`).getByRole('link')).toBeVisible();
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, 'main');
 			}
 		});
@@ -3247,7 +3140,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/inventory/import-inbox/${row.id}`);
 			await expect(page.getByTestId('import-row-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3271,7 +3163,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/payments/import-inbox/${row.id}`);
 			await expect(page.getByTestId('import-row-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3291,7 +3182,6 @@ function defineRoutes() {
 			]);
 			await page.goto('/purchase/import-inbox');
 			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3332,7 +3222,6 @@ function defineRoutes() {
 			const scan = async (page: Page, path: string, ready: string | RegExp) => {
 				await page.goto(path);
 				await expect(page.getByText(ready).first()).toBeVisible();
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, 'main');
 			};
 
@@ -3536,7 +3425,6 @@ function defineRoutes() {
 				await staff(page, ['platform.unverified_contacts.manage']);
 				await page.goto('/supply/upload');
 				await expect(page.locator('input[type="file"]')).toBeAttached();
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, 'main');
 			});
 
@@ -3589,7 +3477,6 @@ function defineRoutes() {
 					await context.addCookies([{ name: 'lk_ui', value: scheme.value, url: appOrigin() }]);
 				await page.goto('/operator/scope/marketplace');
 				await expect(page.getByTestId('scope-allowance')).toBeVisible();
-				await page.waitForLoadState('networkidle');
 				await expectClean(page, '[data-shell="screen"]');
 			});
 
@@ -3659,7 +3546,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/leads/${ID}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3680,7 +3566,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/approvals/${ID}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3703,7 +3588,6 @@ function defineRoutes() {
 				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
 			]);
 			await page.goto(`/approvals/queue/email-changes/${ID}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3721,7 +3605,6 @@ function defineRoutes() {
 			]);
 			await page.goto(`/inventory/counts/${ID}`);
 			await expect(page.getByTestId('stock-count-detail')).toBeVisible();
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3747,7 +3630,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/approvals/queue/stock-changes/${ID}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
@@ -3770,7 +3652,6 @@ function defineRoutes() {
 				{ method: 'GET', path: `/api/v1/orders/approvals/${ID}`, status: 200, body: request }
 			]);
 			await page.goto(`/approvals/queue/discounts/${ID}`);
-			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 	});
