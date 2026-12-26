@@ -30,13 +30,14 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'form:CheckboxGroup': {
 		file: 'form/CheckboxGroup.svelte',
 		// the companies of a person to reset (Team, People), the cheques of a deposit slip (Payments), the forms of
-		// a drug licence (Settings) and the weekly days off (Workday rules)
+		// a drug licence (Settings, a lead's) and the weekly days off (Workday rules)
 		readers: [
 			'src/lib/features/account-recovery/**',
 			'src/lib/features/payments/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/workday/**',
 			'src/lib/features/tasks/**',
+			'src/lib/features/leads/**',
 			DEV
 		]
 	},

@@ -13,7 +13,7 @@ import {
 	licenceSet,
 	licenceState
 } from '#lib/features/leads/view-models.ts';
-import { fakeLead } from '../../../support/fake/vitest.ts';
+import { fakeLead, fakeLeadLicence } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,9 +51,9 @@ describe('licenceState', () => {
 });
 
 describe('licenceSet', () => {
-	const a = { number: 'A/1', forms: ['20B' as const], valid_to: '2027-01-01', active: true };
-	const b = { number: 'B/2', forms: ['21B' as const], active: true };
 	it('keeps the others, swaps the replaced one and never sends a number twice', () => {
+		const a = fakeLeadLicence({ number: 'A/1', forms: ['20B'], active: true });
+		const b = fakeLeadLicence({ number: 'B/2', forms: ['21B'], active: true });
 		const next = { number: 'C/3', forms: ['20B' as const], valid_from: '', valid_to: '' };
 		expect(licenceSet([a, b], a, next).map((l) => l.number)).toEqual(['B/2', 'C/3']);
 		expect(licenceSet([a, b], null, next)).toHaveLength(3);
@@ -132,11 +132,12 @@ describe('the depth gateway', () => {
 	});
 	it('replaces the whole set of licences with PUT', async () => {
 		const m = stub({ items: [] });
-		await replaceLeadLicences(U(1), [{ number: 'DL-1', forms: ['20B'], active: true }]);
+		const sent = { ...fakeLeadLicence(), forms: ['20B' as const] };
+		await replaceLeadLicences(U(1), [sent]);
 		expect(call(m)).toEqual({
 			path: `/api/v1/crm/leads/${U(1)}/licences`,
 			method: 'PUT',
-			body: { items: [{ number: 'DL-1', forms: ['20B'], active: true }] }
+			body: { items: [sent] }
 		});
 	});
 	it('updates a contact with PATCH', async () => {
