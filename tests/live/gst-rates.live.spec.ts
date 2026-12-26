@@ -27,6 +27,9 @@ interface Rate {
 	active: boolean;
 }
 
+const SETTLE_MS = 60_000;
+const POLL = [500, 1000, 2000];
+
 test("the section lists the company's rates as Go answers them, and switches one off and on with a reason", async ({
 	page,
 	diag
@@ -42,10 +45,14 @@ test("the section lists the company's rates as Go answers them, and switches one
 	// Go seeds a new company's rates after it is activated: wait for them, a run with none would test nothing
 	let list: Record<string, unknown> = {};
 	await expect
-		.poll(async () => {
-			list = asRecord((await answered(api, 'GET', RATES, undefined, opts)).body);
-			return ((list.items ?? []) as Rate[]).length;
-		})
+		.poll(
+			async () => {
+				list = asRecord((await answered(api, 'GET', RATES, undefined, opts)).body);
+				return ((list.items ?? []) as Rate[]).length;
+				// the seed is Go's worker's: seconds, unless the worker is down
+			},
+			{ timeout: SETTLE_MS, intervals: POLL }
+		)
 		.toBeGreaterThan(0);
 	const items = list.items as Rate[];
 	// the page was loaded before the seed may have landed

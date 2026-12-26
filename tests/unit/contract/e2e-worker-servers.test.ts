@@ -5,12 +5,19 @@
  * must not leave a server holding the next worker's port), and that no spec bypasses the per-worker servers.
  */
 import { spawn } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	createServer as createHttpServer,
+	request as httpRequest,
+	type ServerResponse
+} from 'node:http';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { createServer } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import {
 	portBound,
+	quiet,
 	spawnNodeServer,
 	stopServer,
 	waitUntilUp
@@ -110,6 +117,56 @@ describe('a worker server never outlives its stop or its parent', () => {
 			parent.kill('SIGKILL');
 		}
 	});
+});
+
+describe('a test’s traffic is over when the BFF says so (bff-quiet.mjs)', () => {
+	/** A stand-in BFF: each request asks `upstream` and says the breaker line before it answers. */
+	const relay = (upstream: string) =>
+		[
+			`import http from 'node:http';`,
+			`http.createServer(async (req, res) => {`,
+			`  if (req.url === '/up') return res.end();`,
+			`  await (await fetch('${upstream}')).text();`,
+			`  console.warn('[first-screen] 3 loads in a row ran out of time: server-rendered reads are off for 30 s');`,
+			`  res.end();`,
+			`}).listen(Number(process.env.PORT));`
+		].join('\n');
+
+	it('not while a call of its own is unanswered, and it has counted what that call led to', async () => {
+		const held: ServerResponse[] = [];
+		const upstream = createHttpServer((_req, res) => void held.push(res));
+		await new Promise<void>((done) => upstream.listen(0, '127.0.0.1', done));
+		const { port: upstreamPort } = upstream.address() as { port: number };
+		const dir = mkdtempSync(join(tmpdir(), 'bff-quiet-'));
+		const script = join(dir, 'relay.mjs');
+		writeFileSync(script, relay(`http://127.0.0.1:${upstreamPort}/`));
+		const port = await freePort();
+		const run = spawnNodeServer(script, port, {}, { reportsQuiet: true });
+		// a connection of its own, closed with its answer: a kept-alive one would hold the server busy by itself
+		const up = () =>
+			new Promise<boolean>((done) => {
+				httpRequest({ port, path: '/up', agent: false }, (res) => done(res.statusCode === 200))
+					.on('error', () => done(false))
+					.end();
+			});
+		try {
+			expect(await eventually(up, 10_000)).toBe(true);
+			const browser = httpRequest({ port, path: '/', agent: false }).on('error', () => {});
+			browser.end();
+			expect(await eventually(() => Promise.resolve(held.length === 1), 10_000)).toBe(true);
+			browser.destroy();
+			const asked = quiet(run);
+			await up(); // the question has been taken in before the upstream call is answered
+			held[0]!.end('ok');
+			// the line is written after that answer: an answer given any earlier would count none
+			expect(await asked).toBe(1);
+		} finally {
+			await stopServer(run);
+			upstream.closeAllConnections();
+			upstream.close();
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 30_000);
 });
 
 describe('every browser spec runs against its own worker’s servers', () => {

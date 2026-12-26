@@ -11,7 +11,7 @@ const VIEWS = '/api/v1/saved-views';
 /** @typedef {{status:number,body?:unknown}} Answer */
 /** @typedef {{match: RegExpExecArray, search: URLSearchParams, sent: () => any}} Call */
 /**
- * `example` is a request the route answers: the unit test sends each one, in order, and holds the answer to Go's
+ * `example` is a request the route answers: the unit test sends each one (on a mock holding one saved view) and holds the answer to Go's
  * contract, so a new route cannot be added without being checked.
  * @typedef {{method:string, path:RegExp, example:{path:string, body?:unknown}, answer:(call: Call) => Answer}} Route
  */

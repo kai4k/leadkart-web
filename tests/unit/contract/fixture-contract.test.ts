@@ -116,7 +116,6 @@ describe('validateFixture', () => {
 	it('a mutation that answers a DTO may also answer a bodyless 204, only where Go documents that 204', () => {
 		// `POST /crm/leads/{id}/stage` documents 200 (the lead) and 204 (the caller cannot read it)
 		const stage = `/api/v1/crm/leads/${TEST_MEMBERSHIP_ID}/stage`;
-		// (strict: the CRM paths are still exempt from fixture checks until the Leads rebuild)
 		expect(validateFixture(fx({ method: 'POST', path: stage, status: 204 }))).toBeNull();
 		expect(
 			validateFixture(fx({ method: 'POST', path: stage, status: 204, body: {} }))

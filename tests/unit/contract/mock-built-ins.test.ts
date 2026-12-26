@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { validateFixture } from '../../e2e/helpers/contract';
 import { createBuiltIns } from '../../e2e/mock-server/built-ins.mjs';
 
@@ -18,19 +18,39 @@ describe('the mock built-in answers are answers Go could send', () => {
 		return answer!.status;
 	};
 
+	const views = '/api/v1/saved-views';
+	const view = (name: string) => ({ list_key: 'leads', name, visibility: 'private', payload: {} });
+	/** The first view a reset mock makes: the one the examples of the routes on one view name. */
+	const FIRST = `${views}/00000000-0000-4000-8000-000000000001`;
+
+	beforeEach(() => {
+		builtIns.reset();
+		expect(check('POST', views, view('Held'))).toBe(201);
+	});
+
 	for (const { method, example } of builtIns.routes)
-		it(`${method} ${example.path}`, () => {
-			check(method, example.path, example.body);
+		it(`${method} ${example.path} answers it`, () => {
+			const status = check(method, example.path, example.body);
+			// Go without a captcha key refuses the challenge: the one built-in that is a refusal
+			if (example.path.endsWith('/login/challenges')) expect(status).toBe(404);
+			else expect(status).toBeLessThan(400);
 		});
 
-	it('the saved-view refusals', () => {
-		builtIns.reset();
-		const view = { list_key: 'leads', name: 'Mine', visibility: 'private', payload: {} };
-		expect(check('POST', '/api/v1/saved-views', view)).toBe(201);
-		expect(check('POST', '/api/v1/saved-views', view)).toBe(409);
+	it('a taken name is refused, on create and on rename', () => {
+		expect(check('POST', views, view('Held'))).toBe(409);
+		expect(check('POST', views, view('Other'))).toBe(201);
+		expect(check('PATCH', FIRST, { name: 'other' })).toBe(409);
+	});
+
+	it('an archived view is gone', () => {
+		expect(check('POST', `${FIRST}/archivals`)).toBe(204);
+		expect(check('PATCH', FIRST, { name: 'x' })).toBe(404);
+	});
+
+	it('a view that does not exist is refused', () => {
 		const none = '00000000-0000-4000-8000-000000000099';
-		expect(check('PATCH', `/api/v1/saved-views/${none}`, { name: 'x' })).toBe(404);
-		expect(check('POST', `/api/v1/saved-views/${none}/archivals`)).toBe(404);
+		expect(check('PATCH', `${views}/${none}`, { name: 'x' })).toBe(404);
+		expect(check('POST', `${views}/${none}/archivals`)).toBe(404);
 		expect(check('PUT', '/api/v1/saved-view-defaults', { list_key: 'leads', view_id: none })).toBe(
 			404
 		);

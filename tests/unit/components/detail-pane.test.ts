@@ -4,7 +4,7 @@
  * Every detail pane uses it: nobody hand-writes the footer shell again (RW3-I7, RW2-I10).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -110,16 +110,26 @@ describe('detail panes use the one DetailPane', () => {
 		expect(offenders).toEqual([]);
 	});
 
+	/** The feature components a file imports and renders, by the import's own path. */
+	const rendered = (file: string, src: string): string[] =>
+		[...src.matchAll(/import (\w+) from '((?:\.|#lib\/)[^']*\.svelte)'/g)]
+			.filter(([, name]) => new RegExp(`<${name}[\\s/>]`).test(src))
+			.map(([, , from]) =>
+				from!.startsWith('#lib/') ? join('src/lib', from!.slice(5)) : join(dirname(file), from!)
+			)
+			.filter((path) => features.includes(path));
+
+	// itself, or through the components it renders (EmailChangeDetail -> CompanyEmailChange -> EmailChangePane)
+	const isPane = (file: string, seen = new Set<string>()): boolean => {
+		if (seen.has(file)) return false;
+		seen.add(file);
+		const src = readFileSync(file, 'utf8');
+		return src.includes('<DetailPane') || rendered(file, src).some((part) => isPane(part, seen));
+	};
+
 	it('every *Detail.svelte is a DetailPane', () => {
-		// reads the request by id and renders CompanyEmailChange, whose EmailChangePane is the DetailPane
-		const delegates = new Map([['EmailChangeDetail.svelte', 'EmailChangePane.svelte']]);
 		const panes = features.filter((f) => f.endsWith('Detail.svelte'));
 		expect(panes.length).toBeGreaterThan(0);
-		const without = panes.filter((f) => {
-			const other = delegates.get(basename(f));
-			const src = readFileSync(other ? join(dirname(f), other) : f, 'utf8');
-			return !src.includes('<DetailPane');
-		});
-		expect(without).toEqual([]);
+		expect(panes.filter((f) => !isPane(f))).toEqual([]);
 	});
 });
