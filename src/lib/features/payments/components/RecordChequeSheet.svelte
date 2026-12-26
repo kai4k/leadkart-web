@@ -16,6 +16,7 @@
 		TextField
 	} from '#lib/components/form/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { ValidationError } from '#lib/api/errors.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -49,6 +50,7 @@
 	const record = recordChequeMutation();
 	const recordSet = recordChequeSeriesMutation();
 	useResetOnChange(() => open, record, recordSet);
+	const submitCheque = createCommandSubmit(record, () => open);
 	const picker = createLeadPicker();
 
 	let leadId = $state('');
@@ -132,7 +134,7 @@
 			if (allocation.over) {
 				throw new ValidationError({ amount_rupees: 'form.errors.allocationOver' }, 422);
 			}
-			await record.mutateAsync({
+			await submitCheque({
 				req: {
 					...shared,
 					number: v.number,

@@ -130,8 +130,13 @@ export const getCheque = (id: string, signal?: AbortSignal): Promise<ChequeDto> 
 	api.get(`/v1/orders/cheques/${seg(id)}`, chequeSchema, { signal });
 
 /** Logs a cheque the day it arrives: 201 with the cheque, 201 `{ id }` (the caller may not read it back) or null. */
-export const recordCheque = (req: RecordChequeBody): Promise<ChequeDto | CreatedId | null> =>
-	api.createResource('/v1/orders/cheques', req, chequeSchema);
+export const recordCheque = (
+	req: RecordChequeBody,
+	commandId: string
+): Promise<ChequeDto | CreatedId | null> =>
+	api.createResource('/v1/orders/cheques', req, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** Logs the several post-dated cheques of one drawer in ONE transaction (any refused cheque refuses the set): 201 `{ ids }`. */
 export const recordChequeSeries = (req: RecordChequeSeriesBody) =>

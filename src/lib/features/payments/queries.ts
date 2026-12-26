@@ -318,7 +318,7 @@ export const logReminderMutation = () =>
 /** Logging a cheque shows on the cheque lists and on the receivable it pays (its `in_cheques_paise`). */
 export const recordChequeMutation = () =>
 	createResourceMutation({
-		fn: (v: { req: RecordChequeBody }) => api.recordCheque(v.req),
+		fn: (v: { req: RecordChequeBody; commandId: string }) => api.recordCheque(v.req, v.commandId),
 		invalidate: () => [
 			paymentsKeys.chequeLists(),
 			paymentsKeys.receivableLists(),

@@ -161,15 +161,15 @@ describe('cheques', () => {
 			allocations: []
 		};
 		const f = answer(fakeCheque({ id: ID }), 201);
-		await expect(gw.recordCheque(body)).resolves.toMatchObject({ id: ID });
+		await expect(gw.recordCheque(body, 'c1')).resolves.toMatchObject({ id: ID });
 		expect(urlOf(f)).toBe('/api/v1/orders/cheques');
 		expect(bodyOf(f)).toMatchObject({ number: '004521', amount_paise: 50_000 });
 
 		answer({ id: ID }, 201);
-		await expect(gw.recordCheque(body)).resolves.toEqual({ id: ID });
+		await expect(gw.recordCheque(body, 'c1')).resolves.toEqual({ id: ID });
 
 		answer(null, 204);
-		await expect(gw.recordCheque(body)).resolves.toBeNull();
+		await expect(gw.recordCheque(body, 'c1')).resolves.toBeNull();
 	});
 
 	it('a post-dated set goes in one request and answers every id', async () => {

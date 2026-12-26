@@ -433,9 +433,11 @@ describe('the receivable and the cheque log', () => {
 		'logging %s refreshes the register, the invoices it covers and the token orders',
 		async (_n, make, call, copy) => {
 			call.mockResolvedValue({ id: ID });
-			const m = run(make, { req: { number: '000001' } });
+			const m = run(make, { req: { number: '000001' }, commandId: 'c1' });
 			await m.go();
-			expect(call).toHaveBeenCalledWith({ number: '000001' });
+			expect(call).toHaveBeenCalledWith(
+				...[{ number: '000001' }, ...(make === q.recordChequeMutation ? ['c1'] : [])]
+			);
 			expect(m.invalidated).toEqual([
 				LISTS.cheques,
 				LISTS.receivables,
