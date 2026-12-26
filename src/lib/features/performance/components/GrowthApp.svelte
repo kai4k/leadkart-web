@@ -170,7 +170,7 @@
 				<h2 class="h5">{name(metric)}</h2>
 				<BarColumns compact items={months.map((r) => ({ key: r.month, value: r.value ?? 0 }))} />
 			</section>
-			<section class="stack stack-tight" aria-label={$_('growth.months')}>
+			<div class="stack stack-tight">
 				<h2 class="h5">{$_('growth.months')}</h2>
 				<DataTable
 					columns={monthColumns}
@@ -179,8 +179,8 @@
 					noun="rows"
 					caption={$_('growth.months')}
 				/>
-			</section>
-			<section class="stack stack-tight" aria-label={$_('growth.totals')}>
+			</div>
+			<div class="stack stack-tight">
 				<h2 class="h5">{$_('growth.totals')}</h2>
 				<DataTable
 					columns={totalColumns}
@@ -189,7 +189,7 @@
 					noun="rows"
 					caption={$_('growth.totals')}
 				/>
-			</section>
+			</div>
 		{/if}
 	</QueryState>
 </div>
