@@ -1,10 +1,11 @@
 <script lang="ts">
 	/**
 	 * Send goods back to a supplier (expired, damaged, short or at the wrong rate). An expired or damaged return takes the
-	 * units that are held back in Stock out of their batch, and the supplier's payable falls by the same value in the one
-	 * step. A short or rate-difference note is against a bill: each line names the line of the bill it is about. Go
+	 * units that are held back in Stock out of their batch, and the supplier's payable falls by what was billed of them in
+	 * the one step. A short or rate-difference note is against a bill: each line names the line of the bill it is about. Go
 	 * stamps every line's rate, HSN, GST and the tax by head, so a line says only what goes back (a rate-difference line
-	 * also says the difference per unit) and the note is taken off the bill.
+	 * also says the difference per unit). The note is taken off the bill; what the bill no longer owes is held as credit, and
+	 * free or unbilled units go back with no money.
 	 */
 	import { onField } from '#lib/api/on-field.ts';
 	import { FormSheet, Select, type LineColumn } from '#lib/components/form/index.ts';
@@ -49,7 +50,6 @@
 	const bills = billsOfSupplierQuery(() => supplier);
 	// the lines of the chosen bill, for a note that is about one of them
 	const chosenBill = billQuery(() => billId);
-	const choices = $derived(chosenBill.data ? billLineChoices(chosenBill.data) : []);
 
 	// units leave a batch, so a stock return is limited to what is held back there; the other notes name a bill line
 	const columnsFor = (reason: string): LineColumn<DebitNoteLineForm>[] =>
@@ -112,7 +112,7 @@
 	formId="debit-note-form"
 	validateOn="blur"
 	errorLines={{
-		409: 'This return cannot be made: those units are not held back in Stock, or the note is more than the bill still owes.',
+		409: 'This return cannot be made: those units are not held back in Stock, or were not received or billed, or were already returned.',
 		404: 'That supplier, bill or batch was not found.'
 	}}
 >
@@ -205,6 +205,9 @@
 						}}
 					/>
 				{:else}
+					{@const choices = chosenBill.data
+						? billLineChoices(chosenBill.data, form.values.reason)
+						: []}
 					<LineAdder
 						label="Add a line of the bill"
 						placeholder={form.values.bill_id ? 'Choose a bill line' : 'Pick the bill first'}

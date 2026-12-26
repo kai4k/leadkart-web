@@ -20,6 +20,7 @@ export const PurchaseGoodsReceipt = /*#__PURE__*/ z
 		supplier_ref: /*#__PURE__*/ z.string(),
 		received_on: /*#__PURE__*/ z.string(),
 		billing: /*#__PURE__*/ z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
+		has_debit_note: /*#__PURE__*/ z.boolean(),
 		notes: /*#__PURE__*/ z.string().optional(),
 		lines: /*#__PURE__*/ z.array(PurchaseReceiptLine),
 		bills: /*#__PURE__*/ z.array(PurchaseLinkedDoc),

@@ -802,7 +802,12 @@ describe('payables ageing and bills', () => {
 describe('receiptCancelView', () => {
 	const line = (billed_qty: number) => fake(PurchaseReceiptLine, { billed_qty }, { lenient: true });
 	const receipt = (over: Record<string, unknown>) =>
-		fakeGoodsReceipt({ lines: [line(0)], cancellation: undefined, ...over } as never);
+		fakeGoodsReceipt({
+			lines: [line(0)],
+			cancellation: undefined,
+			has_debit_note: false,
+			...over
+		} as never);
 	const cancellation = (over: Record<string, unknown>) => ({
 		reason: 'wrong entry',
 		requested_at: '2026-12-24T10:00:00Z',
@@ -819,6 +824,7 @@ describe('receiptCancelView', () => {
 	it('offers Cancel on a received receipt no bill has taken', () => {
 		expect(view(receipt({ status: 'received' })).canCancel).toBe(true);
 		expect(view(receipt({ status: 'received', lines: [line(1)] })).canCancel).toBe(false);
+		expect(view(receipt({ status: 'received', has_debit_note: true })).canCancel).toBe(false);
 		expect(view(receipt({ status: 'pending' })).canCancel).toBe(false);
 	});
 
