@@ -53,7 +53,7 @@ vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadList: emptyList,
 	leadContactsQuery: () => query([])(),
 	leadLicencesQuery: () => query([])(),
-	leadDuplicatesQuery: () => query({ items: [], hidden_matches: 0 })(),
+	leadDuplicatesQuery: () => query(undefined)(),
 	changeStageMutation: () => ({
 		...mutation(),
 		isPending: state.stagePending,
