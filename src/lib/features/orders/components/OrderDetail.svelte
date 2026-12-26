@@ -206,6 +206,11 @@
 			? describeError(confirm.error)
 			: undefined
 	);
+	// a licence refusal is put right on the customer's lead
+	const licenceRefused = $derived(
+		confirm.error instanceof ApiError &&
+			(confirm.error.code === 'licence_missing' || confirm.error.code === 'licence_expired')
+	);
 	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
 
 	function act(key: OrderActionKey) {
@@ -376,7 +381,18 @@
 					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
 				/>
 			{:else if confirmFailure}
-				<Alert variant="destructive" data-testid="confirm-failure">{confirmFailure}</Alert>
+				<Alert variant="destructive" data-testid="confirm-failure">
+					{confirmFailure}
+					{#if licenceRefused && session.canAny(P.crmLeadsRead)}
+						<Button
+							variant="link"
+							size="sm"
+							href={resolve('/(app)/leads/[id=uuid]', { id: order.customer_lead_id })}
+						>
+							Open the customer's licences
+						</Button>
+					{/if}
+				</Alert>
 			{/if}
 			<!-- the invoice is refused while a record it needs misses a field (the company's GSTIN or state, the customer's
 			     state, a batch's MRP): the note names the record; any other refusal is said here too -->

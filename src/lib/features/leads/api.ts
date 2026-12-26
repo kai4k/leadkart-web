@@ -17,9 +17,13 @@ import {
 	assignLeadResponseSchema,
 	bulkChangeResponseSchema,
 	createLeadResponseSchema,
+	createLeadContactResponseSchema,
 	createLeadSchema,
 	createReminderResponseSchema,
 	crmLeadDtoSchema,
+	leadContactsResponseSchema,
+	leadDuplicatesResponseSchema,
+	leadLicencesResponseSchema,
 	listCallLogsResponseSchema,
 	listCompanyCallsResponseSchema,
 	listLeadAssignmentsResponseSchema,
@@ -43,7 +47,13 @@ import {
 	type CreateLeadRequest,
 	type CreateReminderRequest,
 	type CrmLeadDto,
+	type DuplicateKeys,
 	type LeadAssignment,
+	type LeadContact,
+	type LeadContactBody,
+	type LeadDuplicates,
+	type LeadLicence,
+	type LeadLicenceBody,
 	type LeadNote,
 	type LeadReminderAssignment,
 	type ListLeadsParams,
@@ -140,6 +150,76 @@ const createLeadBody = (req: CreateLeadRequest) =>
 /** `PATCH /crm/leads/{id}`, the contact and profile. 200 with the lead, 204 otherwise. */
 export function updateLead(id: string, req: UpdateLeadRequest): Promise<CrmLeadDto | null> {
 	return api.patchResource(`/v1/crm/leads/${seg(id)}`, req, crmLeadDtoSchema);
+}
+
+// ── Contacts, licences, duplicates, merge, undo ─────────────────────
+
+export async function listLeadContacts(id: string, signal?: AbortSignal): Promise<LeadContact[]> {
+	const res = await api.get(`/v1/crm/leads/${seg(id)}/contacts`, leadContactsResponseSchema, {
+		signal
+	});
+	return res.items;
+}
+
+export function addLeadContact(id: string, body: LeadContactBody): Promise<{ id: string }> {
+	return api.postJson(`/v1/crm/leads/${seg(id)}/contacts`, body, createLeadContactResponseSchema);
+}
+
+export function updateLeadContact(
+	id: string,
+	contactId: string,
+	body: LeadContactBody
+): Promise<void> {
+	return api.patch(`/v1/crm/leads/${seg(id)}/contacts/${seg(contactId)}`, body);
+}
+
+export function deactivateLeadContact(id: string, contactId: string): Promise<void> {
+	return api.post(`/v1/crm/leads/${seg(id)}/contacts/${seg(contactId)}/deactivate`);
+}
+
+export async function listLeadLicences(id: string, signal?: AbortSignal): Promise<LeadLicence[]> {
+	const res = await api.get(`/v1/crm/leads/${seg(id)}/licences`, leadLicencesResponseSchema, {
+		signal
+	});
+	return res.items;
+}
+
+/** `items` is the whole ACTIVE set: Go deactivates a stored number that is not listed, and never removes one. */
+export async function replaceLeadLicences(
+	id: string,
+	items: LeadLicenceBody[]
+): Promise<LeadLicence[]> {
+	const res = await api.putJson(
+		`/v1/crm/leads/${seg(id)}/licences`,
+		{ items },
+		leadLicencesResponseSchema
+	);
+	return res.items;
+}
+
+export function listLeadDuplicates(id: string, signal?: AbortSignal): Promise<LeadDuplicates> {
+	return api.get(`/v1/crm/leads/${seg(id)}/duplicates`, leadDuplicatesResponseSchema, { signal });
+}
+
+export function findLeadDuplicates(
+	keys: DuplicateKeys,
+	signal?: AbortSignal
+): Promise<LeadDuplicates> {
+	return api.get('/v1/crm/lead-duplicates', leadDuplicatesResponseSchema, { query: keys, signal });
+}
+
+/** The lead `id` survives; `loserId` moves to stage merged. */
+export function mergeLead(id: string, loserId: string): Promise<CrmLeadDto | null> {
+	return api.postResource(
+		`/v1/crm/leads/${seg(id)}/merge`,
+		{ loser_id: loserId },
+		crmLeadDtoSchema
+	);
+}
+
+/** Sets `conversion_undo: pending`; Orders answers later, so the lead is read again until it does. */
+export function undoConversion(id: string): Promise<CrmLeadDto | null> {
+	return api.postResource(`/v1/crm/leads/${seg(id)}/undo-convert`, {}, crmLeadDtoSchema);
 }
 
 // ── Calls ───────────────────────────────────────────────────────────

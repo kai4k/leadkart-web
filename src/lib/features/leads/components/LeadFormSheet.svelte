@@ -12,14 +12,16 @@
 	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 	import { gstinPan, gstinStateCode } from '#lib/utils/indian-formats.ts';
 	import { createLeadMutation, updateLeadMutation } from '../queries';
-	import { createLeadSchema, type CrmLeadDto } from '../schemas';
+	import { createLeadSchema, type CrmLeadDto, type LeadChannel } from '../schemas';
 	import {
 		BUSINESS_TYPE_LABEL,
+		CHANNEL_LABEL,
 		leadPatch,
 		MEDICINE_SYSTEM_LABEL,
 		profileOptions,
 		STATE_NOT_SET
 	} from '../view-models';
+	import DuplicateWarning from './DuplicateWarning.svelte';
 
 	type Props = {
 		open: boolean;
@@ -37,6 +39,7 @@
 
 	const businessTypes = profileOptions(BUSINESS_TYPE_LABEL);
 	const medicineSystems = profileOptions(MEDICINE_SYSTEM_LABEL);
+	const channels = profileOptions(CHANNEL_LABEL);
 
 	// 409 `duplicate_phone`: Go names the lead that holds the number when the caller may read it; the banner says why
 	const failure = $derived(lead ? update.error : create.error);
@@ -86,7 +89,9 @@
 		address_line2: lead?.address_line2 ?? '',
 		contact_person: lead?.contact_person ?? '',
 		email: lead?.email ?? '',
-		drug_licence_numbers: lead?.drug_licence_numbers ?? ''
+		drug_licence_numbers: lead?.drug_licence_numbers ?? '',
+		channel: (lead?.channel ?? '') as LeadChannel | '',
+		campaign: lead?.campaign ?? ''
 	})}
 	{onSubmit}
 	formId="lead-form"
@@ -119,6 +124,9 @@
 					Open the lead with this number
 				</Button>
 			</p>
+		{/if}
+		{#if !lead}
+			<DuplicateWarning phone={form.values.phone_e164} gstin={form.values.gstin} />
 		{/if}
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			<TextField
@@ -166,6 +174,22 @@
 				bind:value={form.values.medicine_system as string}
 				options={medicineSystems}
 				error={form.errors.medicine_system}
+			/>
+		</div>
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<Select
+				label="Channel"
+				name="channel"
+				bind:value={form.values.channel as string}
+				options={channels}
+				error={form.errors.channel}
+			/>
+			<TextField
+				label="Campaign"
+				name="campaign"
+				maxlength={80}
+				bind:value={form.values.campaign as string}
+				error={form.errors.campaign}
 			/>
 		</div>
 		<fieldset class="stack stack-tight">

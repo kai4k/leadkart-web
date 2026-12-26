@@ -1,6 +1,6 @@
 /**
  * Routes the mock Go API answers on its own, when a spec registered no fixture for them: saved list views (every
- * list that offers them reads them on mount, and they are stateful), a member's documents, bulk approve and the sign-in captcha's challenge. A registered fixture wins.
+ * list that offers them reads them on mount, and they are stateful), a member's documents, a lead's contacts, licences and duplicates, bulk approve and the sign-in captcha's challenge. A registered fixture wins.
  * Shapes follow leadkart-go `api/openapi.yaml`.
  */
 
@@ -8,6 +8,8 @@ const MEMBERSHIP_ID = '00000000-0000-4000-8000-0000000000aa';
 const VIEWS = '/api/v1/saved-views';
 const ONE_VIEW = /^\/api\/v1\/saved-views\/([^/]+)$/;
 const DOCUMENTS = /^\/api\/v1\/users\/[^/]+\/documents$/;
+const LEAD_PARTS = /^\/api\/v1\/crm\/leads\/[^/]+\/(contacts|licences)$/;
+const LEAD_DUPLICATES = /^\/api\/v1\/crm\/(leads\/[^/]+\/duplicates|lead-duplicates)$/;
 const ARCHIVAL = /^\/api\/v1\/saved-views\/([^/]+)\/archivals$/;
 
 /** @typedef {{id:string,list_key:string,name:string,visibility:string,payload:unknown,updated_at:string,archived:boolean}} View */
@@ -61,6 +63,10 @@ export function createBuiltIns() {
 		// every open member reads their documents: none, unless a spec registers some
 		if (method === 'GET' && DOCUMENTS.test(pathname))
 			return { status: 200, body: { items: [], has_more: false } };
+		// an open lead reads these, and a typed number is checked: none, unless a spec registers some
+		if (method === 'GET' && LEAD_PARTS.test(pathname)) return { status: 200, body: { items: [] } };
+		if (method === 'GET' && LEAD_DUPLICATES.test(pathname))
+			return { status: 200, body: { items: [], hidden_matches: 0 } };
 		if (method === 'GET' && pathname === VIEWS)
 			return { status: 200, body: listOf(search.get('list_key') ?? '') };
 		if (method === 'POST' && pathname === VIEWS) {

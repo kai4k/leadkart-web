@@ -36,6 +36,7 @@ import {
 	DataCompleteness,
 	InvoiceTaxLineDto,
 	DrugLicenceDto,
+	LeadLicenceDto,
 	DepositSlipDto,
 	HandoverPreviewDto,
 	HomeSummary,
@@ -500,6 +501,8 @@ export const fakeDepositSlip = factory(DepositSlipDto);
 export const fakeBankAccount = factory(BankAccountDto);
 /** One of the company's drug licences: its forms, validity and state are the test's to set. */
 export const fakeDrugLicence = factory(DrugLicenceDto);
+/** One drug licence recorded on a lead. */
+export const fakeLeadLicence = factory(LeadLicenceDto);
 
 /** A docket is the carrier's number for a note that has left: a pending note has none. */
 const docket: Refine<Rec> = (v, c) => {

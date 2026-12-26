@@ -51,6 +51,9 @@ const state = vi.hoisted(() => ({
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadDetailQuery: () => query(state.lead)(),
 	leadList: emptyList,
+	leadContactsQuery: () => query([])(),
+	leadLicencesQuery: () => query([])(),
+	leadDuplicatesQuery: () => query(undefined)(),
 	changeStageMutation: () => ({
 		...mutation(),
 		isPending: state.stagePending,
@@ -65,7 +68,12 @@ vi.mock('#lib/features/leads/queries.ts', () => ({
 	reassignLeadMutation: mutation,
 	createReminderMutation: mutation,
 	createLeadMutation: mutation,
-	updateLeadMutation: mutation
+	updateLeadMutation: mutation,
+	saveLeadContactMutation: mutation,
+	deactivateLeadContactMutation: mutation,
+	replaceLeadLicencesMutation: mutation,
+	mergeLeadMutation: mutation,
+	undoConversionMutation: mutation
 }));
 vi.mock('#lib/features/orders/queries.ts', () => ({
 	orderQuery: () => query(state.order)(),

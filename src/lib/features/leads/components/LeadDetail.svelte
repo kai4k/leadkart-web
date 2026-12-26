@@ -40,6 +40,7 @@
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
 		billingFacts,
+		channelLabel,
 		isTerminal,
 		leadStateText,
 		locationLabel,
@@ -61,6 +62,8 @@
 	const loadReassignDialog = () => import('./ReassignDialog.svelte');
 	const loadReminderDialog = () => import('./ReminderDialog.svelte');
 	const loadLoseDialog = () => import('./LoseDialog.svelte');
+	// below the fold, and Leads is a key route: fetched after the lead shows
+	const loadLeadDepth = () => import('./LeadDepth.svelte');
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 	const uid = $props.id();
@@ -70,7 +73,10 @@
 		detail.data?.assignee_membership_id ? [detail.data.assignee_membership_id] : []
 	);
 
-	const canManage = $derived(session.canAny(...ACTION.leadManage));
+	// a merged lead is closed for good: Go takes no change to it
+	const canManage = $derived(
+		detail.data?.stage !== 'merged' && session.canAny(...ACTION.leadManage)
+	);
 	const canAssign = $derived(session.canAny(...ACTION.leadAssign));
 	const canSeeOrders = $derived(session.canAny(P.ordersOrdersRead));
 	const canSeeQuotations = $derived(session.canAny(P.ordersQuotationsRead));
@@ -147,6 +153,8 @@
 			{ label: 'GST', value: lead.has_gst ? (lead.gst_verified ? 'Yes, verified' : 'Yes') : 'No' },
 			{ label: 'Products', value: lead.product_ranges?.join(', ') },
 			{ label: 'Dosage forms', value: lead.dosage_forms?.join(', ') },
+			{ label: 'Channel', value: channelLabel(lead.channel) },
+			{ label: 'Campaign', value: lead.campaign },
 			{ label: 'Added', value: formatDateTime(lead.created_at) },
 			...(lead.converted_at ? [{ label: 'Won', value: formatDateTime(lead.converted_at) }] : []),
 			...(lead.lost_at
@@ -304,6 +312,7 @@
 					<DescriptionList items={billing} />
 				</section>
 			{/if}
+			<LazyComponent load={loadLeadDepth} props={{ lead, canManage }} />
 			{@render credit?.(lead.id)}
 			<LinkedRecords label="Related records" items={related(lead)} />
 

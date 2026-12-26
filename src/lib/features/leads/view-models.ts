@@ -6,7 +6,7 @@ import { bulkRequestKey as requestKey, bulkSummary, bulkToast } from '#lib/utils
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
-import { businessInstant } from '#lib/utils/business-time.ts';
+import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
 import { formatDateTime, relativeTime } from '#lib/utils/format.ts';
 import {
 	BUSINESS_TYPE_LABEL,
@@ -28,6 +28,9 @@ import {
 } from '#lib/utils/wire-labels.ts';
 import {
 	LEAD_BILLING_FIELDS,
+	type LeadChannel,
+	type LeadLicence,
+	type LeadLicenceBody,
 	leadStageSchema,
 	leadTemperatureSchema,
 	type BulkChangeResult,
@@ -99,7 +102,8 @@ export function stageTargets(stage: LeadStage): Array<(typeof OPEN_STAGES)[numbe
 		: [];
 }
 
-export const isTerminal = (stage: LeadStage): boolean => stage === 'converted' || stage === 'lost';
+export const isTerminal = (stage: LeadStage): boolean =>
+	stage === 'converted' || stage === 'lost' || stage === 'merged';
 
 // ── Temperature ─────────────────────────────────────────────────────
 
@@ -161,7 +165,7 @@ export function billingFacts(lead: CrmLeadDto): { label: string; value: string }
 /** An edit's body: a billing field goes only when it differs from what the lead holds (`''` clears it). */
 export function leadPatch(values: CreateLeadRequest, lead: CrmLeadDto): UpdateLeadRequest {
 	const patch: UpdateLeadRequest = { ...values };
-	for (const key of LEAD_BILLING_FIELDS)
+	for (const key of [...LEAD_BILLING_FIELDS, 'channel', 'campaign'] as const)
 		if (values[key] === undefined || values[key] === (lead[key] ?? '')) delete patch[key];
 	return patch;
 }
@@ -558,4 +562,73 @@ export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skip
 export function bulkRequestKey<T extends { lead_ids: readonly string[] }>(req: T): string {
 	const { lead_ids, ...fields } = req;
 	return requestKey(lead_ids, fields);
+}
+
+// ── Channel, licences, duplicates, undo ─────────────────────────────
+
+export const CHANNEL_LABEL: Record<LeadChannel, string> = {
+	walk_in: 'Walk-in',
+	phone: 'Phone',
+	whatsapp: 'WhatsApp',
+	website: 'Website',
+	referral: 'Referral',
+	exhibition: 'Exhibition',
+	field: 'Field',
+	other: 'Other'
+};
+export const channelLabel = (channel: string | undefined) =>
+	channel ? (CHANNEL_LABEL[channel as LeadChannel] ?? channel) : undefined;
+
+const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+/** A licence's expiry against the company's `today` (both `YYYY-MM-DD`), as Go judges it at order confirm. */
+export function licenceState(validTo: string | undefined, today: string) {
+	if (!validTo) return { variant: 'neutral' as const, label: 'Expiry not known' };
+	const days = daysFrom(today, validTo);
+	if (days < 0) return { variant: 'danger' as const, label: 'Expired' };
+	if (days <= 30)
+		return {
+			variant: 'warning' as const,
+			label: `Expires in ${days} ${days === 1 ? 'day' : 'days'}`
+		};
+	return { variant: 'success' as const, label: 'Valid' };
+}
+
+/** Go takes back a conversion for 7 company days after it, one request at a time. */
+export const canUndoConversion = (lead: CrmLeadDto, now: Date): boolean =>
+	lead.stage === 'converted' &&
+	!lead.conversion_undo &&
+	Boolean(lead.converted_at) &&
+	daysFrom(businessDay(new Date(lead.converted_at as string)), businessDay(now)) <= 7;
+
+export const UNDO_FAILED_TEXT: Record<string, string> = {
+	has_commerce: 'Could not undo: this customer already has quotations, orders or dues',
+	account_not_ready: 'Could not undo: the customer account is not ready yet, try again in a minute'
+};
+
+export const DUPLICATE_REASON_LABEL: Record<string, string> = {
+	phone: 'Same mobile',
+	gstin: 'Same GSTIN',
+	name_and_city: 'Similar name in the same city'
+};
+
+/** The set Go is sent: the licences in use, with one added or `replaced` swapped for `next`. */
+export function licenceSet(
+	current: LeadLicence[],
+	replaced: LeadLicence | null,
+	next: Pick<LeadLicenceBody, 'number' | 'forms' | 'valid_from' | 'valid_to'>
+): LeadLicenceBody[] {
+	// `active` is required by the contract and ignored by Go
+	const body = (
+		l: Pick<LeadLicenceBody, 'number' | 'forms' | 'valid_from' | 'valid_to'>
+	): LeadLicenceBody => ({
+		active: true,
+		number: l.number,
+		forms: l.forms,
+		valid_from: l.valid_from || undefined,
+		valid_to: l.valid_to || undefined
+	});
+	return [...current.filter((l) => l.number !== replaced?.number), next]
+		.filter((l, i, all) => all.findLastIndex((o) => o.number === l.number) === i)
+		.map(body);
 }
