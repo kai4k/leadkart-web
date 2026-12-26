@@ -11,4 +11,6 @@ src/lib/api/generated/openapi.yaml
 docs/design/pebble-world/reference.html
 # Go oldest-first cases, pinned beside the spec, Go bytes
 src/lib/api/generated/oldest-first-cases.json
+# Go's role catalogue, pinned beside the spec, Go bytes
+src/lib/api/generated/role-catalog.json
 graphify-out/

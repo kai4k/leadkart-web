@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { P } from '#lib/features/auth/permissions.ts';
+import catalog from '#lib/api/generated/role-catalog.json';
 import {
 	ALL_PERMISSIONS,
 	effectivePermissions,
 	NO_PERMISSIONS,
 	OPERATOR_ONE_PERMISSION,
+	IMPERSONATION_CLAIMS,
 	OWNER,
 	persona,
 	PLATFORM_RESERVED,
@@ -16,6 +18,14 @@ import {
 
 /** The persona builder is the test-side copy of Go's projection: these cases pin the rules it copies. */
 describe("go-personas: Go's effective_permissions rules", () => {
+	it('projects every seeded role to the effective list Go publishes for it', () => {
+		for (const role of catalog.roles) {
+			expect(persona({ roles: [role.name] }).effective_permissions, role.name).toEqual(
+				[...role.effective_permissions].sort()
+			);
+		}
+	});
+
 	it('a super user satisfies EVERY catalogue name (not just the platform-reserved ones)', () => {
 		expect(SUPER_USER.effective_permissions).toEqual([...ALL_PERMISSIONS].sort());
 		expect(SUPER_USER.effective_permissions).toContain(P.crmLeadsRead);
@@ -110,6 +120,25 @@ describe("go-personas: Go's effective_permissions rules", () => {
 			isImpersonation: true
 		});
 		for (const n of names) expect(viaPlatform).not.toContain(n);
+	});
+
+	it('an admin-tier-only name held below the Administrator tier counts for nothing', () => {
+		for (const name of catalog.admin_tier_only) {
+			const held = { permissions: [name, 'tenant.admin'] };
+			expect(effectivePermissions({ ...held, rank: catalog.admin_tier_rank + 1 })).not.toContain(
+				name
+			);
+			expect(effectivePermissions({ ...held, rank: catalog.admin_tier_rank })).toContain(name);
+		}
+		expect(catalog.admin_tier_only.length).toBeGreaterThan(0);
+	});
+
+	it('an impersonation session has the company administrator reach and no platform authority', () => {
+		const session = effectivePermissions(IMPERSONATION_CLAIMS);
+		for (const reserved of PLATFORM_RESERVED) {
+			if (reserved !== 'tenant.admin') expect(session).not.toContain(reserved);
+		}
+		for (const name of catalog.admin_tier_only) expect(session).toContain(name);
 	});
 
 	it('an unknown name is never satisfied', () => {

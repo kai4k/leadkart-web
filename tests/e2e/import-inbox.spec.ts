@@ -86,7 +86,7 @@ const sent = async (method: string, path: string) =>
 	(await listMockCalls()).filter((c) => c.method === method && c.path === path);
 
 async function open(page: Page, path: string, permissions = PERMISSIONS) {
-	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	await signInAsTier(page, { tier: 'tenant-user', rank: 10, permissions });
 	await page.goto(path);
 	await page.waitForSelector('html[data-hydrated="true"]');
 }

@@ -605,6 +605,7 @@ function defineRoutes() {
 		test('tenant/profile — with Import a workbook', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
+				rank: 10,
 				permissions: ['identity.tenants.view', 'purchase.suppliers.import']
 			});
 			await registerMocks([
@@ -1027,6 +1028,7 @@ function defineRoutes() {
 		test('payments import inbox — nothing to fix', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
+				rank: 10,
 				permissions: ['orders.payments.read', 'orders.customers.import']
 			});
 			await registerMocks([
@@ -1101,6 +1103,7 @@ function defineRoutes() {
 		test('leads import inbox — nothing to fix', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
+				rank: 10,
 				permissions: ['crm.leads.read', 'crm.leads.import']
 			});
 			await registerMocks([
@@ -3230,6 +3233,7 @@ function defineRoutes() {
 			const row = INBOX_ROW(RECORD(70), 'products', 'P9');
 			await signInAsTier(page, {
 				tier: 'tenant-user',
+				rank: 10,
 				permissions: ['inventory.catalog.read', 'inventory.catalog.import']
 			});
 			await registerMocks([
@@ -3253,6 +3257,7 @@ function defineRoutes() {
 			const row = INBOX_ROW(RECORD(71), 'customer_accounts', 'C9');
 			await signInAsTier(page, {
 				tier: 'tenant-user',
+				rank: 10,
 				permissions: ['orders.payments.read', 'orders.customers.import']
 			});
 			await registerMocks([
@@ -3273,6 +3278,7 @@ function defineRoutes() {
 		test('purchase import inbox — nothing to fix', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
+				rank: 10,
 				permissions: ['purchase.suppliers.read', 'purchase.suppliers.import']
 			});
 			await registerMocks([

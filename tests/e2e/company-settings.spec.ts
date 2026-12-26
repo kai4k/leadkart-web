@@ -28,6 +28,8 @@ async function open(page: Page, permissions: readonly string[] = WRITER) {
 	// the writer holds `tenant.admin` (WRITER); a reader is a member, since `tenant.admin` carries every permission
 	await signInAsTier(page, {
 		tier: permissions.includes('tenant.admin') ? 'tenant-admin' : 'tenant-user',
+		// Go counts the settings writes only at the Administrator tier
+		rank: 10,
 		permissions: [...permissions] as never
 	});
 	await registerMocks([

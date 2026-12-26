@@ -136,11 +136,14 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/marketplace',
 				'/settings/users',
+				'/team/holidays',
 				'/team/attendance/month',
+				'/team/attendance/register',
 				'/team/attendance/corrections',
 				'/team/attendance/sign-ins',
 				'/team/leave',
 				'/team/leave/balances',
+				'/team/today',
 				'/team/daily-reports',
 				'/team/reviews',
 				'/settings/roles',
@@ -171,11 +174,14 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			[
 				'/home',
 				'/settings/users',
+				'/team/holidays',
 				'/team/attendance/month',
+				'/team/attendance/register',
 				'/team/attendance/corrections',
 				'/team/attendance/sign-ins',
 				'/team/leave',
 				'/team/leave/balances',
+				'/team/today',
 				'/team/daily-reports',
 				'/team/reviews',
 				'/settings/roles',
@@ -203,6 +209,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			SALES_EXECUTIVE,
 			[
 				'/home',
+				'/team/holidays',
 				'/team/attendance/month',
 				'/team/attendance/corrections',
 				'/team/attendance/sign-ins',
@@ -548,7 +555,9 @@ describe('routeForPath', () => {
 			].flatMap((route) => (route.access.kind === 'any' ? route.access.permissions : []))
 		});
 		for (const permission of [P.purchaseSuppliersImport, P.ordersCustomersImport])
-			expect(canSee(persona({ grants: [permission] }), NAV_ROUTES.companyImport, false)).toBe(true);
+			expect(
+				canSee(persona({ grants: [permission], rank: 10 }), NAV_ROUTES.companyImport, false)
+			).toBe(true);
 		expect(
 			canSee(persona({ grants: [P.purchaseSuppliersRead] }), NAV_ROUTES.companyImport, false)
 		).toBe(false);
@@ -582,7 +591,7 @@ describe('routeForPath', () => {
 			expect(route.context).toBe('own');
 			// the app's own reader does not open its import page
 			expect(canSee(persona({ grants: [reading] }), route, false)).toBe(false);
-			expect(canSee(persona({ grants: [reading, importing] }), route, false)).toBe(true);
+			expect(canSee(persona({ grants: [reading, importing], rank: 10 }), route, false)).toBe(true);
 		}
 	);
 	it('an app import is not its Import inbox', () => {
@@ -673,7 +682,7 @@ describe('the open bills import page', () => {
 			kind: 'any',
 			permissions: [P.ordersCustomersImport, P.purchaseSuppliersImport]
 		});
-		const sees = (...grants: string[]) => canSee(persona({ grants }), route, false);
+		const sees = (...grants: string[]) => canSee(persona({ grants, rank: 10 }), route, false);
 		expect(sees(P.ordersCustomersImport)).toBe(true);
 		expect(sees(P.purchaseSuppliersImport)).toBe(true);
 		expect(sees(P.crmCustomersImport)).toBe(false);
@@ -688,7 +697,7 @@ describe('the customers import page', () => {
 			kind: 'all',
 			permissions: [P.crmCustomersImport, P.ordersCustomersImport]
 		});
-		const sees = (...grants: string[]) => canSee(persona({ grants }), route, false);
+		const sees = (...grants: string[]) => canSee(persona({ grants, rank: 10 }), route, false);
 		expect(sees(P.ordersCustomersImport)).toBe(false);
 		expect(sees(P.crmCustomersImport)).toBe(false);
 		expect(sees(P.crmCustomersImport, P.ordersCustomersImport)).toBe(true);
@@ -715,16 +724,16 @@ describe('the Import inbox of each app (workbook importer)', () => {
 			});
 			expect(routeForPath(`${href}/00000000-0000-4000-8000-0000000000e1`)).toBe(route);
 			expect(appForPath(href)?.key).toBe(app);
-			expect(canSee(persona({ grants: [perm] }), route, false)).toBe(true);
+			expect(canSee(persona({ grants: [perm], rank: 10 }), route, false)).toBe(true);
 			expect(canSee(persona({ grants: [] }), route, false)).toBe(false);
 			// an operator works the inbox inside an impersonation session, never through X-Tenant-Id (writes are refused)
-			expect(canSee(persona({ grants: [perm] }), route, true)).toBe(false);
+			expect(canSee(persona({ grants: [perm], rank: 10 }), route, true)).toBe(false);
 		}
 	);
 
 	it('visibleViews lists only the views the caller may open', () => {
 		const keys = ['stockImportInbox', 'purchaseImportInbox'] as const;
-		expect(visibleViews(keys, persona({ grants: [P.inventoryCatalogImport] }))).toEqual([
+		expect(visibleViews(keys, persona({ grants: [P.inventoryCatalogImport], rank: 10 }))).toEqual([
 			{ label: 'Import inbox', href: '/inventory/import-inbox' }
 		]);
 		expect(visibleViews(keys, persona({ grants: [P.inventoryCatalogRead] }))).toEqual([]);
@@ -733,7 +742,7 @@ describe('the Import inbox of each app (workbook importer)', () => {
 	it("listViews: the app's own list views for a caller who may open it, then its route views", () => {
 		const lists = [{ label: 'Medicines', href: '/inventory/medicines' }];
 		const views = (...grants: string[]) =>
-			listViews('inventory', lists, ['stockImportInbox'], persona({ grants }));
+			listViews('inventory', lists, ['stockImportInbox'], persona({ grants, rank: 10 }));
 		expect(views(P.inventoryCatalogRead, P.inventoryCatalogImport)).toEqual([
 			...lists,
 			{ label: 'Import inbox', href: '/inventory/import-inbox' }

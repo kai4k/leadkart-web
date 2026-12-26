@@ -1,7 +1,6 @@
 /**
  * ADR 0076 section 3.2: the three new permission keys, the two new seeded roles and the manager tier
- * moving from "read all" to "read team". The persona builder is the web's copy of Go's role catalogue
- * (held against Go's file in go-personas-pinned.test.ts once the pin moves past Phase A).
+ * moving from "read all" to "read team". The persona builder takes its roles from Go's pinned role catalogue.
  */
 import { describe, expect, it } from 'vitest';
 import { P } from '#lib/features/auth/permissions.ts';

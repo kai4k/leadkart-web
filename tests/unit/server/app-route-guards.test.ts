@@ -191,6 +191,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/team/attendance/month',
 				'/team/attendance/sign-ins',
 				'/team/daily-reports',
+				'/team/holidays',
 				'/team/leave',
 				'/team/leave/balances',
 				'/team/reviews',

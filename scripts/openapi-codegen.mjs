@@ -35,7 +35,8 @@ const CASES_SNAPSHOT = `${OUT}/oldest-first-cases.json`;
 /** Every file pinned from Go, as [path in the Go repo, snapshot]. */
 const PINNED = [
 	[SPEC_PATH_IN_REPO, SNAPSHOT],
-	[CASES_PATH_IN_REPO, CASES_SNAPSHOT]
+	[CASES_PATH_IN_REPO, CASES_SNAPSHOT],
+	['api/role-catalog.json', `${OUT}/role-catalog.json`]
 ];
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
 const hasGo = existsSync(join(goDir, '.git'));

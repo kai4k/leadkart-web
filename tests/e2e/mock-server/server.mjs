@@ -18,10 +18,8 @@
  * Path matching: exact, then longest-prefix-with-trailing-* wildcard. A fixture may name the `token` it answers:
  * `impersonation` (the Bearer carries an `act` claim: an impersonation session's scoped token) or `own` (any other
  * token); one that names it wins over one that does not, as a `query` does.
- * Go's own gates that run before every handler are modelled where a spec must be able to fail on them: the operator
- * reason on the `/tenants/{tenantId}/...` path door (`pathDoorRefusal`), and an impersonation token's limits
- * (`impersonationRefusal`: `/platform/*` refused but for two reads; once its session was ended through this mock,
- * every route answers 401 `stale_token` with the Bearer challenge).
+ * Go's own gates that run before every handler are modelled from the pinned spec (`go-gates.mjs`): the operator
+ * reason on a path that names a company, and an impersonation token's limits.
  * Isolation: every Playwright worker runs its own copy on its own MOCK_PORT (tests/e2e/helpers/servers.ts), and the
  * e2e `test` resets it before and after every test (helpers/isolation.ts).
  */
@@ -29,6 +27,7 @@
 import http from 'node:http';
 import { URL } from 'node:url';
 import { createBuiltIns } from './built-ins.mjs';
+import { bearerClaims, impersonationRefusal, pathDoorRefusal } from './go-gates.mjs';
 
 const builtIns = createBuiltIns();
 
@@ -85,68 +84,6 @@ function findFixture(method, pathname, searchParams, token) {
 		.filter(({ prefix }) => pathname.startsWith(prefix))
 		.sort((a, b) => b.prefix.length - a.prefix.length);
 	return wildcards[0]?.f ?? null;
-}
-
-/** `/api/v1/tenants/{tenantId}` and everything under it: Go's path-tenant routes (profile, lifecycle, audit, ...). */
-const PATH_TENANT =
-	/^\/api\/v1\/tenants\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i;
-
-/** The claims of the request's Bearer token (the e2e tokens are unsigned and decodable), or null. */
-function bearerClaims(authorization) {
-	const payload = /^Bearer [^.]+\.([^.]+)\./.exec(authorization ?? '')?.[1];
-	if (!payload) return null;
-	try {
-		return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-	} catch {
-		return null;
-	}
-}
-
-/**
- * Go's "path door" (authn/tenant_scope.go `pathTenantAccess`, BFF_API_CHANGES 4m): a platform operator whose URL
- * names a company other than their own needs `X-Tenant-Scope-Reason`, decided before the route's handler (so before
- * any fixture). The company's own people, and the operator in their own company, pass. "Operator" here is the
- * e2e token's `is_platform` without an impersonation `act` (Go also asks for the `platform` slug, which the e2e
- * personas do not carry). Returns the refusal, or null.
- */
-function pathDoorRefusal(pathname, headers) {
-	const pathTenant = PATH_TENANT.exec(pathname)?.[1];
-	if (!pathTenant) return null;
-	const claims = bearerClaims(headers.authorization);
-	if (claims?.is_platform !== true || claims.act) return null;
-	if (String(claims.tenant_id).toLowerCase() === pathTenant.toLowerCase()) return null;
-	if (String(headers['x-tenant-scope-reason'] ?? '').trim() !== '') return null;
-	return { error: 'tenant_scope_reason_required', message: 'X-Tenant-Scope-Reason is required' };
-}
-
-/** The marketplace purchase routes: Go refuses them to an impersonation session (BFF_API_CHANGES 5au, 5aw). */
-const PURCHASE_ROUTE = /^\/api\/v1\/marketplace\/purchases(?:\/[^/]+\/retry)?$/;
-
-/**
- * Go's limits on an impersonation session's token (ADR 0045, BFF_API_CHANGES 3, rows 35 and 66), before any handler:
- * once its session ended every route answers 401 `stale_token` with the Bearer challenge; while it lives,
- * `/platform/*` and the marketplace purchase answer 403 `impersonation_not_allowed`. Returns the refusal, or null.
- */
-function impersonationRefusal(method, pathname, claims) {
-	if (!claims?.act) return null;
-	if (endedSessions.has(claims.act.session_id)) {
-		return {
-			status: 401,
-			headers: { 'www-authenticate': 'Bearer realm="leadkart"' },
-			body: { error: 'stale_token', message: 'The impersonation session has ended' }
-		};
-	}
-	const platform = pathname.startsWith('/api/v1/platform/');
-	if (platform || (method === 'POST' && PURCHASE_ROUTE.test(pathname))) {
-		return {
-			status: 403,
-			body: {
-				error: 'impersonation_not_allowed',
-				message: 'Not allowed in an impersonation session'
-			}
-		};
-	}
-	return null;
 }
 
 const SESSION_PATH = /^\/api\/v1\/platform\/impersonation\/sessions\/([^/]+)$/;
@@ -218,17 +155,13 @@ const server = http.createServer(async (req, res) => {
 		at: Date.now()
 	});
 
-	const refused = pathDoorRefusal(pathname, req.headers);
-	if (refused) {
-		res.writeHead(400, { 'content-type': 'application/json' });
-		res.end(JSON.stringify(refused));
-		return;
-	}
 	const claims = bearerClaims(req.headers.authorization);
-	const notAllowed = impersonationRefusal(method, pathname, claims);
-	if (notAllowed) {
-		res.writeHead(notAllowed.status, { 'content-type': 'application/json', ...notAllowed.headers });
-		res.end(JSON.stringify(notAllowed.body));
+	const refusal =
+		pathDoorRefusal(method, pathname, req.headers) ??
+		impersonationRefusal(method, pathname, claims, endedSessions);
+	if (refusal) {
+		res.writeHead(refusal.status, { 'content-type': 'application/json', ...refusal.headers });
+		res.end(JSON.stringify(refusal.body));
 		return;
 	}
 

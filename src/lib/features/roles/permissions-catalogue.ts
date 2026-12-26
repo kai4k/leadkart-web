@@ -655,7 +655,7 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
  * Go's `platformReserved` (internal/common/permission/implication.go): names `tenant.admin` never implies.
  * Nobody but a super user may put one on a role or grant one (`authority.mayChangePermissions`:
  * "platform-reserved"), and none can be asked for in a permission request (`permission.IsRequestable`).
- * `tenant.admin` is in the list: only an owner confers it. Held against Go's file in
+ * `tenant.admin` is in the list: only an owner confers it. Held against Go's `role-catalog.json` in
  * `tests/unit/features/auth/permissions.test.ts`.
  */
 export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
@@ -681,7 +681,7 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 /**
  * Go's `authority.AdminTierOnlyPermissions` (admin_tier.go): held and conferred only at the Administrator tier or
  * above, so a role below it is not offered them. `identity.users.create` and `identity.users.import` (both add
- * members) plus the two company-settings writes (`company_settings.read` is not in the set). Held against Go in
+ * members) plus the two company-settings writes (`company_settings.read` is not in the set). Held against Go's `role-catalog.json` in
  * `permissions.test.ts`.
  */
 export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
@@ -720,8 +720,7 @@ export const PLATFORM_MANAGED_ROLE: ReadonlySet<string> = new Set([
  * caller's own tenant" (an operator scoped into a company; scoped into LeadKart's own tenant it is false, as Go's
  * `sameTenant` holds there). Everywhere else (a company's own admin, an operator in a company's scope, an
  * impersonation session, LeadKart staff without role-management authority) Go answers 403 `grant_exceeds_authority`.
- * Taking one away is never refused. The one rule behind the role permission tree and the overrides panel; held against
- * Go's clause in `tests/unit/support/go-personas-pinned.test.ts`.
+ * Taking one away is never refused. The one rule behind the role permission tree and the overrides panel.
  */
 export function mayConferPlatformManaged(
 	caps:
