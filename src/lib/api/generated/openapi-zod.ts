@@ -713,12 +713,16 @@ import { ActivityTargetsMember } from './contract/schema/ActivityTargetsMember';
 import { ActivityTargetsResponse } from './contract/schema/ActivityTargetsResponse';
 import { SetActivityTargetsRequest } from './contract/schema/SetActivityTargetsRequest';
 import { PeriodRange } from './contract/schema/PeriodRange';
+import { SalesBasis } from './contract/schema/SalesBasis';
 import { ActivityMetrics } from './contract/schema/ActivityMetrics';
+import { Performance } from './contract/schema/Performance';
 import { ScorecardNode } from './contract/schema/ScorecardNode';
+import { MonthRange } from './contract/schema/MonthRange';
 import { Scorecards } from './contract/schema/Scorecards';
 import { MemberScorecard } from './contract/schema/MemberScorecard';
 import { Leaderboard } from './contract/schema/Leaderboard';
 import { GrowthMonth } from './contract/schema/GrowthMonth';
+import { Compared } from './contract/schema/Compared';
 import { Growth } from './contract/schema/Growth';
 import { sort__34 } from './contract/schema/sort__34';
 import { sort__35 } from './contract/schema/sort__35';
@@ -1438,12 +1442,16 @@ export {
 	ActivityTargetsResponse,
 	SetActivityTargetsRequest,
 	PeriodRange,
+	SalesBasis,
 	ActivityMetrics,
+	Performance,
 	ScorecardNode,
+	MonthRange,
 	Scorecards,
 	MemberScorecard,
 	Leaderboard,
 	GrowthMonth,
+	Compared,
 	Growth,
 	sort__34,
 	sort__35,
@@ -2164,12 +2172,16 @@ export const schemas = {
 	ActivityTargetsResponse,
 	SetActivityTargetsRequest,
 	PeriodRange,
+	SalesBasis,
 	ActivityMetrics,
+	Performance,
 	ScorecardNode,
+	MonthRange,
 	Scorecards,
 	MemberScorecard,
 	Leaderboard,
 	GrowthMonth,
+	Compared,
 	Growth,
 	sort__34,
 	sort__35,
@@ -2361,7 +2373,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/analytics/growth',
 		alias: 'getApiv1analyticsgrowth',
-		description: `The whole company. Send &#x60;fy&#x60; (with optional &#x60;compare_fy&#x60;), or &#x60;from_month&#x60; and &#x60;to_month&#x60; (with optional &#x60;compare&#x3D;previous_year&#x60;). &#x60;mom_bps&#x60; and &#x60;yoy_bps&#x60; are null against a zero or missing base; the last month so far is the one compared.`,
+		description: `The whole company. Send &#x60;fy&#x60; (with optional &#x60;compare_fy&#x60;), or &#x60;from_month&#x60; and &#x60;to_month&#x60; (with optional &#x60;compare&#x3D;previous_year&#x60;). &#x60;mom_bps&#x60; and &#x60;yoy_bps&#x60; are null against a zero or missing base; the last month so far is the one compared, and &#x60;mom_compared&#x60; / &#x60;yoy_compared&#x60; name the days on both sides. A month still running is compared with the same days of the other month (the whole of a shorter one), in the changes, in &#x60;compare_months&#x60; and in &#x60;compare_totals&#x60;, which counts only the months set against begun ones. &#x60;sales_paise&#x60; follows &#x60;SalesBasis&#x60;. &#x60;compare_fy&#x60; must not be later than &#x60;fy&#x60;.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -2466,7 +2478,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/analytics/leaderboards',
 		alias: 'getApiv1analyticsleaderboards',
-		description: `The &#x60;company&#x60; board ranks every seller, the &#x60;team&#x60; board (needs &#x60;reports.performance.view_team&#x60;) the caller&#x27;s tree. &#x60;entries&#x60; are named only for &#x60;reports.leaderboard.view&#x60;; otherwise empty, and &#x60;me&#x60; still gives the caller&#x27;s own place.`,
+		description: `The &#x60;company&#x60; board ranks every seller, the &#x60;team&#x60; board (needs &#x60;reports.performance.view_team&#x60;) the caller&#x27;s tree. &#x60;entries&#x60; are named only for &#x60;reports.leaderboard.view&#x60;; otherwise &#x60;can_view_entries&#x60; is false, &#x60;entries&#x60; empty, and &#x60;total&#x60; and &#x60;me&#x60; still say how many are ranked and the caller&#x27;s own place. Keyset-paginated (&#x60;cursor&#x60;, &#x60;page_size&#x60;, at most 200); ties share a rank and are listed in membership id order. A cursor holds only for the query and sales basis it was issued under.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -2490,9 +2502,14 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				schema: z.enum(['company', 'team']).optional().default('company')
 			},
 			{
-				name: 'limit',
+				name: 'cursor',
 				type: 'Query',
-				schema: z.number().int().gte(1).lte(20).optional().default(5)
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -2504,7 +2521,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_period&#x60;, &#x60;invalid_metric&#x60;, &#x60;invalid_board&#x60;, &#x60;invalid_filter&#x60;`,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_metric&#x60;, &#x60;invalid_board&#x60;, &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -3363,7 +3380,7 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 		method: 'get',
 		path: '/api/v1/analytics/scorecards',
 		alias: 'getApiv1analyticsscorecards',
-		description: `Anyone signed in sees themselves, &#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. Members in reporting-forest preorder; &#x60;own&#x60; is the member, &#x60;team&#x60; the member and everyone under them that the caller may read. &#x60;spark&#x60; is the own net invoiced paise per bucket.`,
+		description: `Anyone signed in sees themselves, &#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. Members in reporting-forest preorder; &#x60;own&#x60; is the member, &#x60;team&#x60; the member and everyone under them that the caller may read; &#x60;own_performance&#x60; and &#x60;team_performance&#x60; set each against its targets. A running period is counted through today and compared with the same stretch of the other period.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -3456,7 +3473,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/analytics/scorecards/:membershipId',
 		alias: 'getApiv1analyticsscorecardsMembershipId',
-		description: `Anyone signed in sees themselves, &#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. The member&#x27;s own figures, the same as their &#x60;own&#x60; in the team scorecards, with a series.`,
+		description: `Anyone signed in sees themselves, &#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. The member&#x27;s own figures, the same as their &#x60;own&#x60; in the team scorecards, with a series. A running period is counted through today, and &#x60;change_bps&#x60; compares it with the same stretch of the other period.`,
 		requestFormat: 'json',
 		parameters: [
 			{

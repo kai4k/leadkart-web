@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { SalesBasis } from './SalesBasis';
 
 export const Leaderboard = /*#__PURE__*/ z
 	.object({
@@ -12,7 +13,7 @@ export const Leaderboard = /*#__PURE__*/ z
 		to: /*#__PURE__*/ z.string(),
 		metric: /*#__PURE__*/ z.string(),
 		board: /*#__PURE__*/ z.string(),
-		basis: /*#__PURE__*/ z.string(),
+		basis: SalesBasis,
 		entries: /*#__PURE__*/ z.array(
 			/*#__PURE__*/ z
 				.object({
@@ -32,6 +33,10 @@ export const Leaderboard = /*#__PURE__*/ z
 				})
 				.passthrough(),
 			/*#__PURE__*/ z.null()
-		])
+		]),
+		can_view_entries: /*#__PURE__*/ z.boolean(),
+		total: /*#__PURE__*/ z.number().int(),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

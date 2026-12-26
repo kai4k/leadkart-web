@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** Growth (Reports app): a financial year month by month, against the year before when asked. */
+	/** Growth (Reports app): a financial year month by month, like for like against the year before when asked. */
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import BarColumns from '#lib/components/data/charts/BarColumns.svelte';
@@ -12,12 +12,12 @@
 	import { createUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { formatBps, formatPeriodLong } from '#lib/utils/format.ts';
-	import { fyKey, fyYears, growthParams, growthValue, today } from '../analytics-views';
+	import { formatBps, formatDate, formatPeriodLong } from '#lib/utils/format.ts';
+	import { growthParams, growthValue, today } from '../analytics-views';
 	import { growthQuery } from '../queries';
+	import type { Growth } from '../schemas';
 
 	const METRICS = [
-		'net_paise',
 		'sales_paise',
 		'credited_paise',
 		'collected_paise',
@@ -33,7 +33,7 @@
 		'team_size'
 	];
 	const TILES = [
-		'net_paise',
+		'sales_paise',
 		'collected_paise',
 		'customers_new',
 		'customers_active',
@@ -47,16 +47,38 @@
 	});
 	const params = $derived(growthParams(page.url.searchParams, today()));
 	const metric = $derived(
-		METRICS.find((m) => m === page.url.searchParams.get('metric')) ?? 'net_paise'
+		METRICS.find((m) => m === page.url.searchParams.get('metric')) ?? 'sales_paise'
 	);
 	const growth = growthQuery(() => params);
-	const name = (m: string) => $_('growth.names', { values: { metric: m } });
+	const years = $derived.by(() => {
+		const known = growth.data?.financial_years.toReversed() ?? [];
+		return known.includes(params.fy ?? '') ? known : [params.fy ?? '', ...known];
+	});
+	// sales are booked or billed by the company's setting, which only Go's answer says
+	const name = (m: string) =>
+		m === 'sales_paise' && growth.data
+			? $_('leaderboard.salesBasis', { values: { basis: growth.data.basis } })
+			: $_('growth.names', { values: { metric: m } });
+	const range = (r: { from: string; to: string }) => `${formatDate(r.from)} – ${formatDate(r.to)}`;
+	const compared = (c: Growth['mom_compared']) => ({
+		values: {
+			current: range(c.current),
+			against: range(c.against),
+			running: String(c.month_to_date)
+		}
+	});
 
 	type Total = { measure: string };
-	type MonthRow = { month: string; value: number | undefined; before: number | undefined };
+	type MonthRow = {
+		month: string;
+		through: string | undefined;
+		value: number | undefined;
+		before: number | undefined;
+	};
 	const months = $derived<MonthRow[]>(
 		(growth.data?.rows ?? []).map((row, i) => ({
 			month: row.month,
+			through: row.through,
 			value: row.metrics[metric],
 			before: growth.data?.compare_months?.[i]?.metrics[metric]
 		}))
@@ -65,7 +87,12 @@
 		{
 			id: 'month',
 			header: $_('growth.month'),
-			accessor: (r) => formatPeriodLong(r.month),
+			accessor: (r) =>
+				r.through
+					? $_('growth.partMonth', {
+							values: { month: formatPeriodLong(r.month), date: formatDate(r.through) }
+						})
+					: formatPeriodLong(r.month),
 			primary: true
 		},
 		{
@@ -120,7 +147,7 @@
 		<Select
 			label={$_('growth.year')}
 			value={params.fy}
-			options={fyYears(today()).map((y) => ({ value: fyKey(y), label: fyKey(y) }))}
+			options={years.map((fy) => ({ value: fy, label: fy }))}
 			onchange={(e) => urlFilters.setFilter('fy', e.currentTarget.value)}
 		/>
 		<Select
@@ -149,6 +176,16 @@
 		{/snippet}
 		{#if growth.data}
 			{@const data = growth.data}
+			{#if data.period}
+				<div class="text-muted-foreground text-meta">
+					<p>{$_('growth.counted', { values: { range: range(data.period) } })}</p>
+					{#if data.compare_period}
+						<p>{$_('growth.countedAgainst', { values: { range: range(data.compare_period) } })}</p>
+					{/if}
+					<p>{$_('growth.momCompared', compared(data.mom_compared))}</p>
+					<p>{$_('growth.yoyCompared', compared(data.yoy_compared))}</p>
+				</div>
+			{/if}
 			<div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
 				{#each TILES as m (m)}
 					{@const mom = data.mom_bps[m]}

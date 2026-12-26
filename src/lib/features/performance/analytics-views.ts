@@ -4,8 +4,7 @@ import { calendarAt } from '#lib/utils/business-calendar.ts';
 import { isDateOnly } from '#lib/utils/date-only.ts';
 import { formatBps, formatCount, formatMoneyShort } from '#lib/utils/format.ts';
 import { fyOf, presetRange, type PeriodPresetKey } from '#lib/utils/period-presets.ts';
-import type { MemberScorecard, ScorecardNode, Scorecards } from './schemas.ts';
-import type { Metric } from './view-models.ts';
+import type { ScorecardNode, Scorecards } from './schemas.ts';
 
 export const PRESETS: readonly PeriodPresetKey[] = [
 	'this-month',
@@ -48,26 +47,21 @@ export function leaderboardParams(params: Params, day: CalendarDate): Record<str
 	return {
 		metric: oneOf(BOARD_METRICS, params.get('metric')) ?? 'sales',
 		board: params.get('board') === 'team' ? 'team' : 'company',
-		limit: '20',
 		from,
 		to
 	};
 }
 
-/** The first calendar year of the financial years offered, newest first. */
-export const fyYears = (day: CalendarDate): number[] =>
-	Array.from({ length: 5 }, (_, i) => fyOf(day).start.year - i);
-
 /** `2026-27`, as Go's `fy` takes it. */
-export const fyKey = (year: number): string =>
-	`${year}-${String((year + 1) % 100).padStart(2, '0')}`;
+const fyKey = (year: number): string => `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
 
+/** The URL's financial year, or the running one; which years exist is Go's `financial_years`. */
 export function growthParams(params: Params, day: CalendarDate): Record<string, string> {
-	const years = fyYears(day);
-	const year = years.find((y) => fyKey(y) === params.get('fy')) ?? (years[0] as number);
+	const asked = params.get('fy') ?? '';
+	const fy = /^\d{4}-\d{2}$/.test(asked) ? asked : fyKey(fyOf(day).start.year);
 	return {
-		fy: fyKey(year),
-		...(params.get('compare') === 'true' ? { compare_fy: fyKey(year - 1) } : {})
+		fy,
+		...(params.get('compare') === 'true' ? { compare_fy: fyKey(Number(fy.slice(0, 4)) - 1) } : {})
 	};
 }
 
@@ -78,22 +72,6 @@ export const growthValue = (metric: string, value: number | undefined): string =
 	if (value === undefined) return '—';
 	if (metric.endsWith('_paise')) return formatMoneyShort(value);
 	return metric.endsWith('_bps') ? formatBps(value) : formatCount(value);
-};
-
-/** The member's sales by the company's basis. */
-export const salesOf = (
-	basis: string,
-	m: { orders_paise: number; net_invoiced_paise: number }
-): number => (basis === 'booked' ? m.orders_paise : m.net_invoiced_paise);
-
-/** The figure each activity target counts (Go's `achievedOf`). */
-export const ACHIEVED: Record<Metric, keyof MemberScorecard['metrics']> = {
-	calls: 'calls',
-	connected_calls: 'connected',
-	new_customers: 'new_customers',
-	collections_paise: 'collected_paise',
-	quotations: 'quotations',
-	orders: 'orders'
 };
 
 /** The tree without leavers, keeping those whom someone shown reports to (the tree is in preorder). */
@@ -112,19 +90,8 @@ function withoutLeavers(nodes: readonly ScorecardNode[]): ScorecardNode[] {
 export function scorecardRows(data: Scorecards, showLeft: boolean) {
 	return (showLeft ? data.nodes : withoutLeavers(data.nodes)).map((node) => ({
 		node,
-		sales: salesOf(data.basis, node.team),
+		sales: node.team_performance.sales_paise,
 		calls: node.team.calls,
-		targetBps: targetBps(data.basis, node)
+		achievedBps: node.team_performance.sales_achieved_bps
 	}));
-}
-
-/** The member's own sales as a share of their own sales target, in basis points. */
-function targetBps(basis: string, node: ScorecardNode): number | null {
-	const target = node.sales_target_paise;
-	return target ? Math.round((salesOf(basis, node.own) * 10_000) / target) : null;
-}
-
-/** Change against the compared period in percent; none without a base. */
-export function changePercent(now: number, before: number | undefined): number | undefined {
-	return before ? Math.round(((now - before) * 1000) / Math.abs(before)) / 10 : undefined;
 }

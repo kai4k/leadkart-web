@@ -23,13 +23,15 @@ const analyticsRead =
 	});
 
 export const scorecardsRead = analyticsRead('scorecards', api.getScorecards);
-export const leaderboardRead = analyticsRead('leaderboard', api.getLeaderboard);
+export const leaderboardRead = (query: api.Query, via?: LoadTransport) => ({
+	queryKey: [...queryRoots.performance, 'leaderboard', query] as const,
+	queryFn: ({ cursor, signal }: { cursor?: string; signal: AbortSignal }) =>
+		api.getLeaderboardPage(query, cursor, signal, via)
+});
 export const growthRead = analyticsRead('growth', api.getGrowth);
 
 export const scorecardsQuery = (get: () => api.Query) =>
 	createQuery(() => ({ ...scorecardsRead(get()), staleTime: 30_000 }));
-export const leaderboardQuery = (get: () => api.Query) =>
-	createQuery(() => ({ ...leaderboardRead(get()), staleTime: 30_000 }));
 export const growthQuery = (get: () => api.Query) =>
 	createQuery(() => ({ ...growthRead(get()), staleTime: 30_000 }));
 

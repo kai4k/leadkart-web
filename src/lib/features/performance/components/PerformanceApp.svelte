@@ -11,11 +11,13 @@
 	import DateRangePicker from '#lib/components/form/DateRangePicker.svelte';
 	import Select from '#lib/components/form/Select.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import { createUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
+	import { NotFoundError } from '#lib/api/errors.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { formatBps, formatCount, formatDate, formatMoneyShort } from '#lib/utils/format.ts';
@@ -79,9 +81,23 @@
 					<Checkbox id="performance-left" bind:checked={showLeft} />
 					<Label for="performance-left">{$_('performance.showLeft')}</Label>
 				</div>
-				<p class="text-muted-foreground text-meta">{$_('performance.bars')}</p>
+				{#if cards.data}
+					<p class="text-muted-foreground text-meta">
+						{$_('performance.bars', { values: { basis: cards.data.basis } })}
+					</p>
+				{/if}
+				{#if root && cards.error instanceof NotFoundError}
+					<Button size="sm" variant="secondary" onclick={() => (root = null)}>
+						{$_('performance.detail.wholeTeam')}
+					</Button>
+				{/if}
 			</div>
-			<QueryState query={cards} noun="rows" isEmpty={(d) => d.nodes.length === 0}>
+			<QueryState
+				query={cards}
+				noun="rows"
+				notFound={$_('performance.notFound')}
+				isEmpty={(d) => d.nodes.length === 0}
+			>
 				{#snippet empty()}
 					<EmptyState
 						icon={TrendingUp}
@@ -90,7 +106,7 @@
 					/>
 				{/snippet}
 				<ul class="m-0 list-none p-0">
-					{#each rows as { node, sales, calls, targetBps } (node.membership_id)}
+					{#each rows as { node, sales, calls, achievedBps } (node.membership_id)}
 						<li>
 							<div class="tree-level" style:--depth={node.depth}>
 								<ListRow
@@ -103,14 +119,19 @@
 											: node.name}{/snippet}
 									{#snippet sub()}{$_('performance.row', {
 											values: { sales: formatMoneyShort(sales), calls: formatCount(calls) }
-										})}{targetBps === null
-											? ''
-											: ` · ${$_('performance.ofTarget', { values: { percent: formatBps(targetBps) } })}`}{/snippet}
+										})} · {achievedBps === undefined
+											? $_('performance.noTarget')
+											: $_('performance.ofTarget', {
+													values: { percent: formatBps(achievedBps) }
+												})}{/snippet}
 									{#snippet trailing()}
 										<BarColumns
 											compact
 											class="w-16"
-											items={node.spark.map((value, i) => ({ key: String(i), value }))}
+											items={node.team_performance.trend.map((value, i) => ({
+												key: String(i),
+												value
+											}))}
 										/>
 									{/snippet}
 								</ListRow>

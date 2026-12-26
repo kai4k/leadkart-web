@@ -3,11 +3,12 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake } from '../../../support/fake/vitest.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
+import { formatDate } from '#lib/utils/format.ts';
 import {
 	ActivityMetrics,
 	Growth,
-	Leaderboard,
 	MemberScorecard,
+	Performance,
 	ScorecardNode,
 	Scorecards
 } from '#lib/api/generated/contract/analytics.ts';
@@ -19,6 +20,7 @@ const h = vi.hoisted(() => ({
 	member: undefined as unknown,
 	memberError: null as unknown,
 	board: undefined as unknown,
+	more: vi.fn(),
 	growth: undefined as unknown,
 	held: true,
 	goto: vi.fn()
@@ -68,10 +70,29 @@ vi.mock('#lib/features/performance/queries.ts', () => {
 				() => h.member,
 				() => h.memberError
 			),
-		leaderboardQuery: () => query(() => h.board),
+		leaderboardRead: () => ({}),
 		growthQuery: () => query(() => h.growth)
 	};
 });
+
+type Board = { items: unknown[]; meta: unknown; hasNextPage?: boolean };
+vi.mock('#lib/hooks/use-infinite-list.svelte.ts', () => ({
+	createInfiniteList: () => ({
+		...(h.board as Board),
+		query: {
+			data: h.board,
+			isPending: false,
+			isError: false,
+			error: null,
+			isFetching: false,
+			fetchNextPage: h.more
+		},
+		isFetchingNextPage: false,
+		searching: false,
+		paused: false,
+		truncated: false
+	})
+}));
 
 import GrowthApp from '#lib/features/performance/components/GrowthApp.svelte';
 import LeaderboardApp from '#lib/features/performance/components/LeaderboardApp.svelte';
@@ -107,77 +128,105 @@ const metrics = (over: Record<string, number> = {}) =>
 	} as never);
 
 describe('scorecards', () => {
-	const node = (membership_id: string, name: string, left = false) =>
+	const performance = (over: Record<string, unknown> = {}) =>
+		fake(Performance, {
+			sales_paise: 200_000,
+			sales_target_paise: 400_000,
+			sales_achieved_bps: 5000,
+			activity_targets: { calls: 20 },
+			achieved: { calls: 10 },
+			achieved_bps: { calls: 5000 },
+			...over
+		} as never);
+	const node = (membership_id: string, name: string, left = false, over = {}) =>
 		fake(ScorecardNode, {
 			membership_id,
 			name,
 			depth: 0,
 			left,
-			sales_target_paise: 400_000,
 			own: metrics(),
 			team: metrics(),
-			spark: [1, 2, 3]
+			team_performance: performance(over)
 		} as never);
-
-	it('lists the team without leavers, each against its target', () => {
-		h.cards = fake(Scorecards, {
-			basis: 'invoiced',
-			nodes: [node('a', 'Asha Rao'), node('b', 'Gone Person', true)]
-		} as never);
-		const text = show(PerformanceApp);
-		expect(text).toContain('Asha Rao');
-		expect(text).not.toContain('Gone Person');
-		expect(text).toContain('50');
-	});
-
-	it('shows a member: figures, targets, trend and the way into their team', () => {
-		const onRoot = vi.fn();
-		h.member = fake(MemberScorecard, {
-			basis: 'invoiced',
+	const member = (over: Record<string, unknown> = {}) =>
+		fake(MemberScorecard, {
+			basis: 'billed',
 			metrics: metrics(),
-			compare: metrics({ calls: 5 }),
-			sales_target_paise: 400_000,
-			activity_targets: { calls: 20 },
-			achieved_bps: { calls: 5000 },
+			own_performance: performance(),
+			team_performance: performance(),
 			series: {
 				bucket: 'month',
 				points: Array.from({ length: 10 }, (_, i) => ({
 					start: `2026-${String(i + 1).padStart(2, '0')}-01`,
 					calls: i,
 					connected: 0,
-					net_invoiced_paise: i * 100,
+					sales_paise: i * 100,
+					net_invoiced_paise: 0,
 					collected_paise: 0,
 					orders: 0,
 					leads_converted: 0
 				}))
-			}
+			},
+			...over
 		} as never);
-		const text = show(MemberDetail, {
-			id: 'a',
-			node: node('a', 'Asha Rao'),
-			hasTeam: true,
-			query: {},
-			rooted: false,
-			onRoot
-		});
-		expect(text).toContain('Invoiced sales trend');
-		const last = [...document.querySelectorAll('button')].at(-1)!;
-		last.click();
+	const detail = (over: Record<string, unknown> = {}) => ({
+		id: 'a',
+		node: node('a', 'Asha Rao'),
+		hasTeam: true,
+		query: {},
+		rooted: false,
+		onRoot: vi.fn(),
+		...over
+	});
+
+	it('lists the team without leavers, each against its team target', () => {
+		h.cards = fake(Scorecards, {
+			basis: 'billed',
+			nodes: [node('a', 'Asha Rao'), node('b', 'Gone Person', true)]
+		} as never);
+		const text = show(PerformanceApp);
+		expect(text).toContain('Asha Rao');
+		expect(text).not.toContain('Gone Person');
+		expect(text).toContain('50%');
+	});
+
+	it('says no target, never 0%, when Go sends none', () => {
+		h.cards = fake(Scorecards, {
+			nodes: [
+				node('a', 'Asha Rao', false, {
+					sales_target_paise: undefined,
+					sales_achieved_bps: undefined
+				})
+			]
+		} as never);
+		const text = show(PerformanceApp);
+		expect(text).toContain('No target');
+		expect(text).not.toContain('0%');
+	});
+
+	it('shows a member: figures, targets, trend and the way into their team', () => {
+		const onRoot = vi.fn();
+		h.member = member({ target_months: { from: '2026-12', to: '2026-12' } });
+		const text = show(MemberDetail, detail({ onRoot }));
+		expect(text).toContain('Billed sales trend');
+		expect(document.querySelectorAll('[role="progressbar"], [role="meter"]').length).toBe(4);
+		[...document.querySelectorAll('button')].at(-1)!.click();
 		expect(onRoot).toHaveBeenCalledWith('a');
 	});
 
-	it('says so when the member is outside the scope', () => {
+	it('shows no targets for a period that is not whole months', () => {
+		h.member = member({ target_months: undefined });
+		show(MemberDetail, detail());
+		expect(document.querySelector('[role="progressbar"], [role="meter"]')).toBeNull();
+	});
+
+	it('a rooted member outside the scope still has the way back', () => {
+		const onRoot = vi.fn();
 		h.member = undefined;
 		h.memberError = new NotFoundError({ status: 404, title: 'x' } as never);
-		show(MemberDetail, {
-			id: 'a',
-			node: undefined,
-			hasTeam: false,
-			query: {},
-			rooted: true,
-			onRoot: vi.fn()
-		});
-		expect(document.querySelector('[data-testid="performance-detail"]')).not.toBeNull();
+		show(MemberDetail, detail({ node: undefined, hasTeam: false, rooted: true, onRoot }));
+		[...document.querySelectorAll('button')].at(-1)!.click();
+		expect(onRoot).toHaveBeenCalledWith(null);
 	});
 });
 
@@ -188,47 +237,73 @@ describe('leaderboard', () => {
 		name: `Person ${rank}`,
 		value: 100 - rank
 	});
-
-	it('shows a podium, the rest ranked and the own place', () => {
-		h.board = fake(Leaderboard, {
-			metric: 'calls',
-			entries: [1, 2, 3, 4].map((r) => entry(r, r === 4 ? 'me' : `m${r}`)),
-			me: { rank: 4, of: 9, value: 96 }
-		} as never);
-		const text = show(LeaderboardApp);
-		expect(text).toContain('Person 4');
-		expect(document.querySelector('[data-testid="leaderboard-me"]')?.textContent).toContain('9');
+	const board = (items: unknown[], meta: Record<string, unknown>) => ({
+		items,
+		meta: { basis: 'billed', me: null, total: items.length, can_view_entries: true, ...meta },
+		hasNextPage: false
 	});
 
-	it('without names, only the own place; with neither, the empty line', () => {
-		h.held = false;
-		h.board = fake(Leaderboard, { metric: 'sales', entries: [], me: null } as never);
-		show(LeaderboardApp);
+	it('shows a podium, the rest ranked, the total, the own place and more on demand', () => {
+		h.url = 'http://localhost/reports/leaderboard?metric=calls';
+		h.board = {
+			...board(
+				[1, 2, 3, 4].map((r) => entry(r, r === 4 ? 'me' : `m${r}`)),
+				{ total: 9, me: { rank: 4, of: 9, value: 96 } }
+			),
+			hasNextPage: true
+		};
+		const text = show(LeaderboardApp);
+		expect(text).toContain('Person 4');
+		expect(text).toContain('9 people');
+		expect(document.querySelector('[data-testid="leaderboard-me"]')?.textContent).toContain('9');
+		[...document.querySelectorAll('button')]
+			.find((b) => b.textContent?.includes('Load more'))!
+			.click();
+		expect(h.more).toHaveBeenCalled();
+	});
+
+	it('with names hidden, says so instead of claiming nobody is ranked', () => {
+		h.board = board([], { total: 12, can_view_entries: false });
+		const text = show(LeaderboardApp);
+		expect(text).toContain('12 people');
+		expect(text).toContain('do not have permission');
 		expect(document.querySelector('[data-testid="leaderboard-podium"]')).toBeNull();
-		expect(document.querySelector('[data-testid="leaderboard-me"]')).toBeNull();
 	});
 });
 
 describe('growth', () => {
-	const month = (m: string, net: number) => ({ month: m, metrics: { net_paise: net } });
+	const month = (m: string, sales: number) => ({ month: m, metrics: { sales_paise: sales } });
+	const compared = {
+		current: { from: '2026-05-01', to: '2026-05-26' },
+		against: { from: '2026-04-01', to: '2026-04-26' },
+		month_to_date: true
+	};
 
-	it('shows the latest month, every month and the totals, against the year before', () => {
+	it('shows every month and the totals against the year before, naming what is compared', () => {
 		h.url = 'http://localhost/reports/growth?fy=2026-27&compare=true';
 		h.growth = fake(Growth, {
-			rows: [month('2026-04', 100_000), month('2026-05', 200_000)],
+			basis: 'billed',
+			financial_years: ['2025-26', '2026-27'],
+			rows: [month('2026-04', 100_000), { ...month('2026-05', 200_000), through: '2026-05-26' }],
 			compare_months: [month('2025-04', 50_000), month('2025-05', 60_000)],
-			totals: { net_paise: 300_000 },
-			compare_totals: { net_paise: 110_000 },
-			mom_bps: { net_paise: 10_000 },
-			yoy_bps: { net_paise: null }
+			totals: { sales_paise: 300_000 },
+			compare_totals: { sales_paise: 110_000 },
+			period: { from: '2026-04-01', to: '2026-05-26' },
+			compare_period: { from: '2025-04-01', to: '2025-05-26' },
+			mom_compared: compared,
+			yoy_compared: compared,
+			mom_bps: { sales_paise: 10_000 },
+			yoy_bps: { sales_paise: null }
 		} as never);
 		const text = show(GrowthApp);
 		expect(text).toContain('2025-26');
+		expect(text).toContain('Sales (billed)');
+		expect(text).toContain(formatDate('2026-05-26'));
 		expect(document.querySelectorAll('table').length).toBe(2);
 	});
 
 	it('an empty year says so', () => {
-		h.growth = fake(Growth, { rows: [] } as never);
+		h.growth = fake(Growth, { rows: [], period: undefined, financial_years: [] } as never);
 		show(GrowthApp);
 		expect(document.querySelector('table')).toBeNull();
 	});

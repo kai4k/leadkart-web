@@ -2925,8 +2925,7 @@ function defineRoutes() {
 				membership_id: RECORD(61),
 				name: 'Anita Sharma',
 				depth: 0,
-				left: false,
-				spark: [1, 4, 2]
+				left: false
 			};
 			await registerMocks([
 				{
@@ -2961,6 +2960,10 @@ function defineRoutes() {
 					status: 200,
 					body: fake(Leaderboard, {
 						metric: 'sales',
+						can_view_entries: true,
+						total: 9,
+						has_more: false,
+						next_cursor: undefined,
 						entries: [1, 2, 3, 4].map((rank) => ({
 							rank,
 							membership_id: RECORD(rank),
@@ -2979,7 +2982,10 @@ function defineRoutes() {
 
 		test('reports — growth, compared', async ({ page }) => {
 			await signInAsTier(page, { tier: 'tenant-user', permissions: ['reports.growth.view'] });
-			const rows = ['2026-04', '2026-05'].map((month) => ({ month, metrics: { net_paise: 100 } }));
+			const rows = ['2026-04', '2026-05'].map((month) => ({
+				month,
+				metrics: { sales_paise: 100 }
+			}));
 			await registerMocks([
 				{
 					method: 'GET',

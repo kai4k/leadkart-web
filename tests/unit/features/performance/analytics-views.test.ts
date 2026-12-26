@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { barHeights } from '#lib/components/data/charts/bar-heights.ts';
 import {
 	boardValue,
-	changePercent,
 	growthParams,
 	growthValue,
 	leaderboardParams,
@@ -11,7 +10,7 @@ import {
 	scorecardRows,
 	today
 } from '#lib/features/performance/analytics-views.ts';
-import { Scorecards } from '#lib/api/generated/contract/analytics.ts';
+import { Performance, Scorecards } from '#lib/api/generated/contract/analytics.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 const day = parseDate('2026-12-26');
@@ -46,8 +45,8 @@ describe('analytics view-models', () => {
 		});
 	});
 
-	it('takes only an offered financial year, comparing with the one before', () => {
-		expect(growthParams(q('fy=1999-00'), day)).toEqual({ fy: '2026-27' });
+	it('takes a well-formed financial year, comparing with the one before', () => {
+		expect(growthParams(q('fy=last'), day)).toEqual({ fy: '2026-27' });
 		expect(growthParams(q('fy=2025-26&compare=true'), day)).toEqual({
 			fy: '2025-26',
 			compare_fy: '2024-25'
@@ -57,22 +56,25 @@ describe('analytics view-models', () => {
 	it('formats values by metric', () => {
 		expect(growthValue('conversion_bps', 1250)).toBe('12.5%');
 		expect(growthValue('customers_new', undefined)).toBe('—');
-		expect(growthValue('net_paise', 100)).toContain('₹');
+		expect(growthValue('sales_paise', 100)).toContain('₹');
 		expect(boardValue('calls', 3)).toBe('3');
-		expect(changePercent(150, 100)).toBe(50);
-		expect(changePercent(1, 0)).toBeUndefined();
 		expect(barHeights([0, 5, 10, -1])).toEqual([0, 0.5, 1, 0]);
 		expect(barHeights([0])).toEqual([0]);
 	});
 
-	it('hides leavers unless asked, with the own share of the sales target', () => {
+	it('hides leavers unless asked, taking sales and achieved from the team figures', () => {
 		const data = fake(Scorecards, { basis: 'billed' });
-		const node = fake(Scorecards.shape.nodes.element, { left: false, sales_target_paise: 1000 });
-		node.own.net_invoiced_paise = 500;
+		const node = fake(Scorecards.shape.nodes.element, {
+			left: false,
+			team_performance: fake(Performance, { sales_paise: 500, sales_achieved_bps: 5000 })
+		});
 		const nodes = [node, { ...node, membership_id: 'gone', left: true }];
 		expect(scorecardRows({ ...data, nodes }, false)).toHaveLength(1);
 		expect(scorecardRows({ ...data, nodes }, true)).toHaveLength(2);
-		expect(scorecardRows({ ...data, nodes }, false)[0]?.targetBps).toBe(5000);
+		expect(scorecardRows({ ...data, nodes }, false)[0]).toMatchObject({
+			sales: 500,
+			achievedBps: 5000
+		});
 	});
 
 	it('keeps a leaver someone shown still reports to', () => {

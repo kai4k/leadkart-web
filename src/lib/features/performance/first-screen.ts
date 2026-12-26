@@ -1,4 +1,4 @@
-import { seedQuery, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
+import { seedList, seedQuery, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
 import { addMonths, calendarAt } from '#lib/utils/business-calendar.ts';
 import { activityGridRead, growthRead, leaderboardRead, scorecardsRead } from './queries';
 import { growthParams, leaderboardParams, periodParams, today } from './analytics-views';
@@ -8,7 +8,7 @@ export const performancePlan = <D>(url: URL, ctx: FirstScreenContext<D>): Seed[]
 	seedQuery(scorecardsRead(periodParams(url.searchParams, today()), ctx.via))
 ];
 export const leaderboardPlan = <D>(url: URL, ctx: FirstScreenContext<D>): Seed[] => [
-	seedQuery(leaderboardRead(leaderboardParams(url.searchParams, today()), ctx.via))
+	seedList(leaderboardRead(leaderboardParams(url.searchParams, today()), ctx.via))
 ];
 export const growthPlan = <D>(url: URL, ctx: FirstScreenContext<D>): Seed[] => [
 	seedQuery(growthRead(growthParams(url.searchParams, today()), ctx.via))

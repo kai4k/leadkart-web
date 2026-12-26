@@ -69908,7 +69908,7 @@ export interface paths {
 		};
 		/**
 		 * Team scorecards
-		 * @description Anyone signed in sees themselves, `reports.performance.view_team` also everyone under them, `tenant.admin` the company. Members in reporting-forest preorder; `own` is the member, `team` the member and everyone under them that the caller may read. `spark` is the own net invoiced paise per bucket.
+		 * @description Anyone signed in sees themselves, `reports.performance.view_team` also everyone under them, `tenant.admin` the company. Members in reporting-forest preorder; `own` is the member, `team` the member and everyone under them that the caller may read; `own_performance` and `team_performance` set each against its targets. A running period is counted through today and compared with the same stretch of the other period.
 		 */
 		get: {
 			parameters: {
@@ -70046,7 +70046,7 @@ export interface paths {
 		};
 		/**
 		 * One member's scorecard
-		 * @description Anyone signed in sees themselves, `reports.performance.view_team` also everyone under them, `tenant.admin` the company. The member's own figures, the same as their `own` in the team scorecards, with a series.
+		 * @description Anyone signed in sees themselves, `reports.performance.view_team` also everyone under them, `tenant.admin` the company. The member's own figures, the same as their `own` in the team scorecards, with a series. A running period is counted through today, and `change_bps` compares it with the same stretch of the other period.
 		 */
 		get: {
 			parameters: {
@@ -70184,7 +70184,7 @@ export interface paths {
 		};
 		/**
 		 * Leaderboard
-		 * @description The `company` board ranks every seller, the `team` board (needs `reports.performance.view_team`) the caller's tree. `entries` are named only for `reports.leaderboard.view`; otherwise empty, and `me` still gives the caller's own place.
+		 * @description The `company` board ranks every seller, the `team` board (needs `reports.performance.view_team`) the caller's tree. `entries` are named only for `reports.leaderboard.view`; otherwise `can_view_entries` is false, `entries` empty, and `total` and `me` still say how many are ranked and the caller's own place. Keyset-paginated (`cursor`, `page_size`, at most 200); ties share a rank and are listed in membership id order. A cursor holds only for the query and sales basis it was issued under.
 		 */
 		get: {
 			parameters: {
@@ -70193,7 +70193,13 @@ export interface paths {
 					from: string;
 					to: string;
 					board?: 'company' | 'team';
-					limit?: number;
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
 				};
 				header?: {
 					/**
@@ -70272,7 +70278,7 @@ export interface paths {
 						'application/json': components['schemas']['Leaderboard'];
 					};
 				};
-				/** @description `invalid_period`, `invalid_metric`, `invalid_board`, `invalid_filter` */
+				/** @description `invalid_period`, `invalid_metric`, `invalid_board`, `invalid_cursor`, `invalid_page_size` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -70313,7 +70319,7 @@ export interface paths {
 		};
 		/**
 		 * Company growth by month
-		 * @description The whole company. Send `fy` (with optional `compare_fy`), or `from_month` and `to_month` (with optional `compare=previous_year`). `mom_bps` and `yoy_bps` are null against a zero or missing base; the last month so far is the one compared.
+		 * @description The whole company. Send `fy` (with optional `compare_fy`), or `from_month` and `to_month` (with optional `compare=previous_year`). `mom_bps` and `yoy_bps` are null against a zero or missing base; the last month so far is the one compared, and `mom_compared` / `yoy_compared` name the days on both sides. A month still running is compared with the same days of the other month (the whole of a shorter one), in the changes, in `compare_months` and in `compare_totals`, which counts only the months set against begun ones. `sales_paise` follows `SalesBasis`. `compare_fy` must not be later than `fy`.
 		 */
 		get: {
 			parameters: {
@@ -71704,7 +71710,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
+		/**
+		 * @description The company's sales basis: `booked` counts orders booked, `billed` counts invoices less credit notes. It applies to every `sales_paise`, `net_paise`, target and ranking.
+		 * @enum {string}
+		 */
+		SalesBasis: 'booked' | 'billed';
 		ActivityMetrics: {
+			/**
+			 * Format: int64
+			 * @description `orders_paise` or `net_invoiced_paise`, by `SalesBasis`.
+			 */
+			sales_paise: number;
 			/** Format: int64 */
 			calls: number;
 			/** Format: int64 */
@@ -71746,6 +71762,46 @@ export interface components {
 			/** Format: date */
 			to: string;
 		};
+		MonthRange: {
+			from: string;
+			to: string;
+		};
+		Performance: {
+			/**
+			 * Format: int64
+			 * @description By `SalesBasis`.
+			 */
+			sales_paise: number;
+			/**
+			 * Format: int64
+			 * @description Absent when none is set or without `target_months`. Monthly targets, counted whole for every month in `target_months`.
+			 */
+			sales_target_paise?: number;
+			/**
+			 * Format: int64
+			 * @description Absent without a target above zero.
+			 */
+			sales_achieved_bps?: number;
+			activity_targets: {
+				[key: string]: number;
+			};
+			/** @description The figure achieved for each metric in `activity_targets`. */
+			achieved: {
+				[key: string]: number;
+			};
+			/** @description Per metric with a target above zero. */
+			achieved_bps: {
+				[key: string]: number;
+			};
+			/** @description `sales_paise` of each `spark_bucket` of the period. */
+			trend: number[];
+		};
+		Compared: {
+			current: components['schemas']['PeriodRange'];
+			against: components['schemas']['PeriodRange'];
+			/** @description The current month has not ended, so both spans stop at the same day. */
+			month_to_date: boolean;
+		};
 		ScorecardNode: {
 			membership_id: string;
 			person_id: string;
@@ -71758,33 +71814,40 @@ export interface components {
 			team: components['schemas']['ActivityMetrics'];
 			compare_own?: components['schemas']['ActivityMetrics'];
 			compare_team?: components['schemas']['ActivityMetrics'];
-			/** Format: int64 */
-			sales_target_paise?: number;
-			activity_targets: {
-				[key: string]: number;
-			};
-			achieved_bps: {
-				[key: string]: number;
-			};
-			spark: number[];
+			own_performance: components['schemas']['Performance'];
+			team_performance: components['schemas']['Performance'];
 		};
 		Scorecards: {
 			/** Format: date */
 			from: string;
 			/** Format: date */
 			to: string;
+			/**
+			 * Format: date
+			 * @description Today; present when the period is still running. Figures are counted through this day.
+			 */
+			through?: string;
+			/** @description The days compared: for a running period the same stretch of the other period as has passed of this one. Absent, with every `compare` figure, when not asked for or when the period has not begun. */
 			compare_period?: components['schemas']['PeriodRange'];
-			basis: string;
+			basis: components['schemas']['SalesBasis'];
 			spark_bucket: string;
 			nodes: components['schemas']['ScorecardNode'][];
+			/** @description The months whose targets apply. Targets are monthly, so present only when the period starts on the 1st of a month and ends on a month end or today; otherwise no sales or activity target and no achieved percentage is given. */
+			target_months?: components['schemas']['MonthRange'];
 		};
 		MemberScorecard: {
 			/** Format: date */
 			from: string;
 			/** Format: date */
 			to: string;
+			/**
+			 * Format: date
+			 * @description Today; present when the period is still running. Figures are counted through this day.
+			 */
+			through?: string;
+			/** @description The days compared: for a running period the same stretch of the other period as has passed of this one. Absent, with every `compare` figure, when not asked for or when the period has not begun. */
 			compare_period?: components['schemas']['PeriodRange'];
-			basis: string;
+			basis: components['schemas']['SalesBasis'];
 			member: {
 				membership_id: string;
 				name: string;
@@ -71793,14 +71856,6 @@ export interface components {
 			};
 			metrics: components['schemas']['ActivityMetrics'];
 			compare?: components['schemas']['ActivityMetrics'];
-			/** Format: int64 */
-			sales_target_paise?: number;
-			activity_targets: {
-				[key: string]: number;
-			};
-			achieved_bps: {
-				[key: string]: number;
-			};
 			/** Format: int64 */
 			open_overdue_follow_ups: number;
 			series: {
@@ -71820,8 +71875,18 @@ export interface components {
 					orders: number;
 					/** Format: int64 */
 					leads_converted: number;
+					/** Format: int64 */
+					sales_paise: number;
 				}[];
 			};
+			/** @description `metrics` against `compare`, in basis points; null against nothing. Present with `compare`. */
+			change_bps?: {
+				[key: string]: number | null;
+			};
+			own_performance: components['schemas']['Performance'];
+			team_performance: components['schemas']['Performance'];
+			/** @description The months whose targets apply. Targets are monthly, so present only when the period starts on the 1st of a month and ends on a month end or today; otherwise no sales or activity target and no achieved percentage is given. */
+			target_months?: components['schemas']['MonthRange'];
 		};
 		Leaderboard: {
 			/** Format: date */
@@ -71830,7 +71895,7 @@ export interface components {
 			to: string;
 			metric: string;
 			board: string;
-			basis: string;
+			basis: components['schemas']['SalesBasis'];
 			entries: {
 				rank: number;
 				membership_id: string;
@@ -71844,15 +71909,26 @@ export interface components {
 				/** Format: int64 */
 				value: number;
 			} | null;
+			/** @description False when the caller lacks `reports.leaderboard.view`: `entries` is then empty by rule, not because nobody is ranked. */
+			can_view_entries: boolean;
+			/** @description How many are ranked. */
+			total: number;
+			has_more: boolean;
+			next_cursor?: string;
 		};
 		GrowthMonth: {
 			month: string;
 			metrics: {
 				[key: string]: number;
 			};
+			/**
+			 * Format: date
+			 * @description The last day counted; present when the row counts less than the whole month.
+			 */
+			through?: string;
 		};
 		Growth: {
-			basis: string;
+			basis: components['schemas']['SalesBasis'];
 			rows: components['schemas']['GrowthMonth'][];
 			compare_months?: components['schemas']['GrowthMonth'][];
 			totals: {
@@ -71867,6 +71943,12 @@ export interface components {
 			yoy_bps: {
 				[key: string]: number | null;
 			};
+			period?: components['schemas']['PeriodRange'];
+			compare_period?: components['schemas']['PeriodRange'];
+			mom_compared: components['schemas']['Compared'];
+			yoy_compared: components['schemas']['Compared'];
+			/** @description `fy` labels from the oldest figure's year to the current one, oldest first. */
+			financial_years: string[];
 		};
 		EmployeeDocument: {
 			/** Format: uuid */
