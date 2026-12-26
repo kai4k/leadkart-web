@@ -193,6 +193,8 @@ test.describe('Dispatch', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 		await serve(note({ status: 'failed', docket_number: 'DKT-1', failure_reason: 'door closed' }));
 		await registerMocks([
+			// the goods are still out: the order is dispatched
+			{ ...invoicedOrder, body: fakeOrder({ id: ORDER_ID, state: 'dispatched' }) },
 			{
 				method: 'POST',
 				path: `${LIST}/${NOTE_ID}/redispatch`,
