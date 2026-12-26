@@ -14121,22 +14121,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 				};
 				path?: never;
 				cookie?: never;
@@ -14214,6 +14209,7 @@ export interface paths {
 		 *     `purchase_id`, pending, as `POST /marketplace/purchases` answers) or why not: `lead_sold_out`, `already_owned`, `purchase_pending`,
 		 *     `lead_not_found` (an unknown or unlisted lead), and, once the allowance or the day's cap the account holds is taken by the lines
 		 *     before it, `allowance_exhausted` or `daily_cap_reached`. A replay of the same `X-Command-Id` answers the first answer.
+		 *     After a run that did only part, sending the cart again requests the rest and buys no lead twice.
 		 */
 		post: {
 			parameters: {
@@ -14362,22 +14358,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 				};
 				path: {
 					purchaseId: string;
@@ -18848,22 +18839,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -19348,22 +19334,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -19634,22 +19615,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -19881,22 +19857,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -19980,6 +19951,7 @@ export interface paths {
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
+				409: components['responses']['CommandAlreadyApplied'];
 				/** @description `validation_failed`, `direction_required`, `invalid_direction`, `direction_not_allowed` or `not_same_product` */
 				422: {
 					headers: {
@@ -20120,22 +20092,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -21344,22 +21311,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -28417,8 +28379,8 @@ export interface paths {
 		 *     `docket_number_too_long`, `docket_number_invalid_characters`, `invalid_consignment_note` for another
 		 *     docket on a note already dispatched), and a note that failed for no reason of its own is skipped as
 		 *     `internal_error` while the others go on.
-		 *     Retried with the same `X-Command-Id` it replays the stored answer. Gate
-		 *     `dispatch.consignment_notes.manage`.
+		 *     Retried with the same `X-Command-Id` it replays the stored answer; after a run that did only part,
+		 *     sending it again asks the rest and asks no note twice. Gate `dispatch.consignment_notes.manage`.
 		 *
 		 *     Answers: 400 `invalid_body`, `invalid_selection` (no notes, or one note with two dockets),
 		 *     `invalid_consignment_note_id`, `docket_number_required`, `too_many_consignment_notes`.
@@ -28548,22 +28510,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -28692,22 +28649,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -28824,22 +28776,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -28962,22 +28909,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -29106,22 +29048,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -31416,22 +31353,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 				};
 				path: {
 					approvalId: string;
@@ -32737,22 +32669,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -36517,22 +36444,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -36658,22 +36580,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -38091,22 +38008,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -38486,22 +38398,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -38649,22 +38556,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -38797,22 +38699,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -38946,22 +38843,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -39109,22 +39001,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -39268,22 +39155,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -39565,22 +39447,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -40299,22 +40176,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -40589,22 +40461,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -41216,22 +41083,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -41349,22 +41211,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -41488,22 +41345,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -41622,22 +41474,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -41763,22 +41610,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -42167,22 +42009,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -42712,22 +42549,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -42856,22 +42688,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -43003,22 +42830,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -43229,22 +43051,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -43383,22 +43200,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -43544,22 +43356,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -43684,22 +43491,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -44063,22 +43865,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -44347,22 +44144,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -45227,22 +45019,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -59994,22 +59781,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -61474,22 +61256,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -61836,22 +61613,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -61980,22 +61752,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -62134,22 +61901,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -62395,22 +62157,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -62907,22 +62664,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -63050,22 +62802,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -63337,22 +63084,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -63693,22 +63435,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -64291,22 +64028,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -64452,22 +64184,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -65924,22 +65651,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -66279,22 +66001,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -66434,22 +66151,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -66689,22 +66401,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -67372,22 +67079,17 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: {
+				header: {
 					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
 					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
 					 *     slug-anchored, non-impersonation platform operators whose token and
@@ -82886,6 +82588,15 @@ export interface components {
 		};
 	};
 	responses: {
+		/** @description `idempotency.already_applied`: a command with this X-Command-Id is already saved. */
+		CommandAlreadyApplied: {
+			headers: {
+				[name: string]: unknown;
+			};
+			content: {
+				'application/json': components['schemas']['ErrorResponse'];
+			};
+		};
 		/** @description `report_too_large` (with `max_rows`), `period_too_long` or `invalid_return_period`. */
 		ReportRefused: {
 			headers: {
@@ -83258,6 +82969,16 @@ export interface components {
 		 *     operations. Per ADR 0031 and ADR 0068 D11.
 		 */
 		XCommandId: string;
+		/**
+		 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+		 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+		 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+		 *     answered with the first 2xx; any other repeat of a committed command is
+		 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+		 *     A request that failed books nothing. These routes save in one transaction; a second one is
+		 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+		 */
+		XCommandIdRequired: string;
 		/**
 		 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 		 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the

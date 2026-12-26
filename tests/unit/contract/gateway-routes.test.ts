@@ -19,7 +19,7 @@ const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [];
 
 type Call = { file: string; line: number; method: string; path: string };
 
-const VERB = /\b(?:api|apiLegacy)\.(get|post|put|patch|delete)\w*\s*(?:<[^>]*>)?\s*\(/g;
+const VERB = /\bapi\.(get|post|put|patch|delete)\w*\s*(?:<[^>]*>)?\s*\(/g;
 const GO_CALL = /\b(goFetch|goAuthFetch)\(/g;
 const MULTIPART = /\b(?:postMultipart|multipartPost)\s*(?:<[^>]*>)?\s*\(/g;
 const PATH_LITERAL = /(['`])(\/v1\/(?:(?!\1)[^\n])*)\1/g;

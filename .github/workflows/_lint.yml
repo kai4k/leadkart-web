@@ -1,8 +1,8 @@
 name: _lint
 # Reusable workflow — full lint pipeline. Called by ci.yml.
 #
-# Contains 6 sub-steps (prettier+eslint, stylelint, dep-cruiser, arch:check,
-# knip, openapi:check) running serially within a single job. ESLint with typescript-eslint
+# Contains 7 sub-steps (prettier+eslint, stylelint, dep-cruiser, arch:check,
+# knip, contract freshness, openapi:check) running serially within a single job. ESLint with typescript-eslint
 # dominates the wall-clock (~3 min cold, ~30s warm), so parallelising the
 # sub-steps via matrix would just add setup overhead without saving time.
 #
@@ -64,6 +64,17 @@ jobs:
       - name: Knip — dead code + unused exports
         # A hard gate: an unused export, file or unlisted dependency fails the job.
         run: npm run lint:dead
+
+      - name: Contract freshness — the pin is Go main's spec
+        # leadkart-go is public, so this needs no token. It fails closed: a spec that cannot be fetched fails the job.
+        # A Go merge that changes api/openapi.yaml turns this red until the web re-pins.
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/go-openapi.yaml" \
+            https://raw.githubusercontent.com/kai4k/leadkart-go/main/api/openapi.yaml
+          if ! cmp "$RUNNER_TEMP/go-openapi.yaml" src/lib/api/generated/openapi.yaml; then
+            echo "::error::The pinned contract differs from leadkart-go main. Re-pin from an up-to-date main checkout: npm run openapi:codegen -- --update"
+            exit 1
+          fi
 
       - name: Generated contract — openapi:check
         # Regenerates src/lib/api/generated from the committed spec snapshot (generated/openapi.yaml, pinned in

@@ -7,13 +7,7 @@ vi.mock('$app/state', () => ({ page: pageData }));
 import { z } from 'zod';
 import { CreatedNumberResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { fakeCreatedNumber } from '../../support/fake/vitest.ts';
-import {
-	api,
-	apiLegacy,
-	buildQueryString,
-	MAYBE_SAVED_COPY,
-	parseResponse
-} from '#lib/api/client.ts';
+import { api, buildQueryString, MAYBE_SAVED_COPY, type RequestOptions } from '#lib/api/client.ts';
 import { commandHeader } from '#lib/api/command-header.ts';
 import { ConflictError, ScopeChangedError, SchemaError, TimeoutError } from '#lib/api/errors.ts';
 
@@ -245,23 +239,12 @@ describe('an anonymous read', () => {
 	});
 });
 
-describe('legacy alias', () => {
-	it('apiLegacy returns parsed JSON, or null on an empty body', async () => {
-		fetchMock.mockResolvedValueOnce(json(200, { a: 1 }));
-		await expect(apiLegacy.get('/v1/x')).resolves.toEqual({ a: 1 });
-		fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-		await expect(apiLegacy.post('/v1/x', {})).resolves.toBeNull();
-	});
-	it('parseResponse throws SchemaError', () => {
-		expect(() => parseResponse(z.object({ n: z.number() }), { n: 'x' })).toThrow(SchemaError);
-	});
-});
-
 describe('a write that carries a command id', () => {
-	const PATH = '/v1/orders/cheques';
+	// A route that takes the id but does not require it, so the same call compiles with and without one.
+	const PATH = '/v1/saved-views';
 	const header = () =>
 		((fetchMock.mock.calls[0]![1] as RequestInit).headers as Headers).get('X-Command-Id');
-	const failure = (opts: Parameters<typeof api.post>[2]) =>
+	const failure = (opts: RequestOptions) =>
 		api.post(PATH, { amount: 1 }, opts).then(
 			() => expect.unreachable(),
 			(e: unknown) => (e as Error).message

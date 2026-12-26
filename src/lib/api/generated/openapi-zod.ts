@@ -12685,7 +12685,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -12777,7 +12777,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -12962,7 +12962,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -13049,7 +13049,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -13146,7 +13146,7 @@ credit note with returns (goods received back).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -13231,8 +13231,8 @@ single call would refuse is skipped with that call&#x27;s code (&#x60;consignmen
 &#x60;docket_number_too_long&#x60;, &#x60;docket_number_invalid_characters&#x60;, &#x60;invalid_consignment_note&#x60; for another
 docket on a note already dispatched), and a note that failed for no reason of its own is skipped as
 &#x60;internal_error&#x60; while the others go on.
-Retried with the same &#x60;X-Command-Id&#x60; it replays the stored answer. Gate
-&#x60;dispatch.consignment_notes.manage&#x60;.
+Retried with the same &#x60;X-Command-Id&#x60; it replays the stored answer; after a run that did only part,
+sending it again asks the rest and asks no note twice. Gate &#x60;dispatch.consignment_notes.manage&#x60;.
 
 Answers: 400 &#x60;invalid_body&#x60;, &#x60;invalid_selection&#x60; (no notes, or one note with two dockets),
 &#x60;invalid_consignment_note_id&#x60;, &#x60;docket_number_required&#x60;, &#x60;too_many_consignment_notes&#x60;.
@@ -15676,7 +15676,7 @@ printed expiry are quarantined. A debit note then names the new batch.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -15711,6 +15711,11 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;idempotency.already_applied&#x60;: a command with this X-Command-Id is already saved.`,
 				schema: ErrorResponse
 			},
 			{
@@ -15894,7 +15899,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'requestId',
@@ -16451,7 +16456,7 @@ batch has not been committed: its first reservation, sale or return to the maker
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'batchId',
@@ -16566,7 +16571,7 @@ written.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'batchId',
@@ -17716,7 +17721,7 @@ is NOT created.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'productId',
@@ -19680,7 +19685,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'countId',
@@ -20278,6 +20283,7 @@ refusal of one lead never stops the others. The answer is &#x60;200&#x60; with a
 &#x60;purchase_id&#x60;, pending, as &#x60;POST /marketplace/purchases&#x60; answers) or why not: &#x60;lead_sold_out&#x60;, &#x60;already_owned&#x60;, &#x60;purchase_pending&#x60;,
 &#x60;lead_not_found&#x60; (an unknown or unlisted lead), and, once the allowance or the day&#x27;s cap the account holds is taken by the lines
 before it, &#x60;allowance_exhausted&#x60; or &#x60;daily_cap_reached&#x60;. A replay of the same &#x60;X-Command-Id&#x60; answers the first answer.
+After a run that did only part, sending the cart again requests the rest and buys no lead twice.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -20759,7 +20765,7 @@ what the company&#x27;s CRM holds: a number the company already has attaches to 
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			}
 		],
 		response: PurchaseDto,
@@ -20905,7 +20911,7 @@ the purchase as the GET does. A failed purchase is 409 &#x60;not_pending&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			}
 		],
 		response: PurchaseDto,
@@ -21369,7 +21375,7 @@ UUID is 400 &#x60;invalid_id&#x60;. Gate &#x60;orders.payments.record&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -21750,7 +21756,7 @@ settled that balance while the request waited, the decision closes the request (
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			}
 		],
 		response: ApprovalDto,
@@ -22334,7 +22340,7 @@ Gate &#x60;orders.payments.record&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -22627,7 +22633,7 @@ follow-up to them) and &#x60;after_clearance&#x60;. Gate &#x60;orders.cheques.re
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -22727,7 +22733,7 @@ date. 409 &#x60;invalid_cheque_transition&#x60; from any other state. Gate &#x60
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -22934,7 +22940,7 @@ slip holds the cheque (deposit the slip, or take the cheque off it first): the p
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -23135,7 +23141,7 @@ Gate &#x60;orders.cheques.reconcile&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -23235,7 +23241,7 @@ slip holds the cheque. Gate &#x60;orders.cheques.reconcile&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -23336,7 +23342,7 @@ Gate &#x60;orders.cheques.reconcile&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -23572,7 +23578,7 @@ holder of &#x60;orders.payments.read&#x60; who sees it, else 204. Gate &#x60;ord
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -23781,7 +23787,7 @@ scope: 404 &#x60;credit_application_not_found&#x60;, before any 409/422. Answers
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -25130,7 +25136,7 @@ transaction. A cheque that is no longer deposited (bounced or cleared by hand) i
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -25231,7 +25237,7 @@ transaction: a cheque whose date has not arrived (422 &#x60;cheque_not_due&#x60;
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -26334,7 +26340,7 @@ Outside the caller&#x27;s lead scope: 404 &#x60;opening_receivable_not_found&#x6
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -26941,7 +26947,7 @@ missing &#x60;reason&#x60;, 400 &#x60;reason_required&#x60;; a refund without &#
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -27030,7 +27036,7 @@ GET, else 204. Gate &#x60;orders.manage&#x60;, that of cancelling the order.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -27247,7 +27253,7 @@ order (&#x60;credit_override&#x60;).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -27459,7 +27465,7 @@ ones, and any past the printed expiry, go to quarantine, a moment after the note
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -27626,7 +27632,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -27724,7 +27730,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -27914,7 +27920,7 @@ check) are not enforced yet: they wait for an owner decision.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -28009,7 +28015,7 @@ action that sent the order back.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -28098,7 +28104,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -28283,7 +28289,7 @@ Gate &#x60;orders.write_offs.manage&#x60;; the order&#x27;s lead scope first (40
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -29502,7 +29508,7 @@ limit (&#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;). A refused li
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -29851,7 +29857,7 @@ receipt as its GET to a holder of &#x60;orders.payments.read&#x60; who sees it, 
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -29946,7 +29952,7 @@ names the receipt). Answers 200 the receipt as its GET to a holder of &#x60;orde
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -30042,7 +30048,7 @@ cancelling a receipt.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -30144,7 +30150,7 @@ or malformed &#x60;refunded_on&#x60; included) and any 409/422. Answers 201 &#x6
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -30241,7 +30247,7 @@ holder of &#x60;orders.payments.read&#x60; who sees it, else 204. Gate &#x60;ord
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -42135,7 +42141,7 @@ terms, capped at 45 days for a micro or small supplier (MSMED Act s.15). Gate &#
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -42398,7 +42404,7 @@ supplier&#x27;s invoice number may be entered again. Its receipts take the bille
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'billId',
@@ -42489,7 +42495,7 @@ refused 403 &#x60;own_bill&#x60;.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'billId',
@@ -42693,7 +42699,7 @@ a holder of &#x60;purchase.bills.read&#x60;, else 204.
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -42886,7 +42892,7 @@ source as its GET, as &#x60;POST /purchase/credit-applications&#x60; does (ADR 0
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'applicationId',
@@ -42987,7 +42993,7 @@ is never deleted). &#x60;short&#x60; and &#x60;rate_difference&#x60; have no sto
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -43231,7 +43237,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'noteId',
@@ -43322,7 +43328,7 @@ no longer pending answers 409 &#x60;not_pending&#x60;. Gate &#x60;purchase.bills
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'noteId',
@@ -43504,7 +43510,7 @@ maker names the first line found (in stock lock order), one per answer: fix it a
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -43773,7 +43779,7 @@ nothing in is &#x60;cancelled&#x60; at once. Poll the receipt while it is &#x60;
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'receiptId',
@@ -43863,7 +43869,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'receiptId',
@@ -43950,7 +43956,7 @@ once). For a receipt that is &#x60;pending&#x60; and &#x60;stalled&#x60;; a rece
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'receiptId',
@@ -44408,7 +44414,7 @@ job worker. Inputs are due back within one year (CGST Act s.143; &#x60;return_du
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -44666,7 +44672,7 @@ it as consumed in the manufacture; finished goods back are noted (&#x60;fg_descr
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'challanId',
@@ -45331,7 +45337,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'materialId',
@@ -47217,7 +47223,7 @@ with the same UTR. An empty &#x60;reference&#x60; repeats freely. Gate &#x60;pur
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -47518,7 +47524,7 @@ the payment as its GET to a holder of &#x60;purchase.payments.read&#x60;, else 2
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
+				schema: z.string().min(36).max(36).uuid()
 			},
 			{
 				name: 'paymentId',
