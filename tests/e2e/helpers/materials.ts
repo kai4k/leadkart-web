@@ -125,7 +125,7 @@ export async function hasFixedDescendant(page: Page): Promise<string[]> {
 }
 
 /** Shared by the material specs: the lk_ui cookie value for a set of preference overrides, and a signed-in /leads list with two rows. */
-export const prefs = (extra: Partial<Preferences>) =>
+const prefs = (extra: Partial<Preferences>) =>
 	encodePreferences({ ...DEFAULT_PREFERENCES, ...extra });
 
 const LEAD_OWNER = '00000000-0000-4000-8000-0000000000b1';

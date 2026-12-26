@@ -13,8 +13,8 @@ export const ACME = fakeTenantDto({
 });
 
 /** The reason every spec gives on entering a company, and what Go then receives as X-Tenant-Scope-Reason. */
-export const E2E_SCOPE_PURPOSE = 'Customer support request';
-export const E2E_SCOPE_DETAILS = 'e2e support ticket';
+const E2E_SCOPE_PURPOSE = 'Customer support request';
+const E2E_SCOPE_DETAILS = 'e2e support ticket';
 export const E2E_SCOPE_REASON = `${E2E_SCOPE_PURPOSE}: ${E2E_SCOPE_DETAILS}`;
 
 /**

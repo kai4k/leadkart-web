@@ -90,6 +90,12 @@ describe('check-banned-packages', () => {
 		expect(findImportViolations(`import x from '${pkg}';`)).toHaveLength(1);
 	});
 
+	it('lets only its owner import the axe scanner', () => {
+		const src = "import AxeBuilder from '@axe-core/playwright';";
+		expect(findImportViolations(src, 'tests/e2e/x.spec.ts')).toHaveLength(1);
+		expect(findImportViolations(src, 'tests/e2e/helpers/axe.ts')).toEqual([]);
+	});
+
 	it('allows the replacements and look-alikes', () => {
 		expect(findImportViolations("import { Check } from '@lucide/svelte';")).toEqual([]);
 		expect(findImportViolations("import Check from '@lucide/svelte/icons/check';")).toEqual([]);

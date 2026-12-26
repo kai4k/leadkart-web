@@ -35,27 +35,6 @@ export function savedLookMocks(look: Preferences = DEFAULT_PREFERENCES): MockFix
 }
 
 /**
- * A person who never saved a look: Go answers 200 with its defaults and `updated_at: null`. The page
- * must not apply them; it saves the device's look instead (the PUT answers what it was sent).
- */
-export function neverSavedLookMocks(): MockFixture[] {
-	return [
-		{
-			method: 'GET',
-			path: PATH,
-			status: 200,
-			body: { ...goPreferences(DEFAULT_PREFERENCES), updated_at: null }
-		},
-		{
-			method: 'PUT',
-			path: PATH,
-			status: 200,
-			body: { ...goPreferences(DEFAULT_PREFERENCES), updated_at: SAVED_AT }
-		}
-	];
-}
-
-/**
  * While a password change is pending Go admits only capabilities and change-password: both routes of
  * the saved look answer 403 `password_change_required`, and the page treats that as "no server copy".
  */

@@ -9,6 +9,8 @@
  *   - `tailwind-variants` → `class-variance-authority` (CLAUDE.md: cva is the one variants library)
  * It is a violation to import any of them under `src/` or `tests/`, or to list one in
  * `package.json` (dependencies, devDependencies, peerDependencies, optionalDependencies).
+ * One package has a single owner: `@axe-core/playwright` is imported by `tests/e2e/helpers/axe.ts` only, which holds
+ * the axe rule set and the blocking impacts.
  *
  * Exit code: 0 on clean, 1 on any import or dependency entry.
  */
@@ -19,11 +21,17 @@ import { importSpecifiers, isPackage } from './lib/import-specifiers.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const BANNED = ['vaul-svelte', 'lucide-svelte', 'mode-watcher', 'tailwind-variants'];
+export const OWNED = { '@axe-core/playwright': 'tests/e2e/helpers/axe.ts' };
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
-/** @returns {Array<{ line: number, specifier: string }>} */
-export function findImportViolations(src) {
-	return importSpecifiers(src).filter((i) => BANNED.some((b) => isPackage(i.specifier, b)));
+/**
+ * @param {string} src
+ * @param {string} [rel] the file's repo-relative path, with forward slashes
+ * @returns {Array<{ line: number, specifier: string }>}
+ */
+export function findImportViolations(src, rel) {
+	const banned = [...BANNED, ...Object.keys(OWNED).filter((pkg) => OWNED[pkg] !== rel)];
+	return importSpecifiers(src).filter((i) => banned.some((b) => isPackage(i.specifier, b)));
 }
 
 /** @returns {string[]} the banned names listed in a package.json text. */
@@ -39,9 +47,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 		globSync(`${dir}/**/*.{ts,js,mjs,svelte}`, { cwd: ROOT })
 	);
 	const violations = [];
-	for (const rel of files)
-		for (const v of findImportViolations(readFileSync(join(ROOT, rel), 'utf8')))
-			violations.push(`${rel.replaceAll('\\', '/')}:${v.line}  imports '${v.specifier}'`);
+	for (const file of files) {
+		const rel = file.replaceAll('\\', '/');
+		for (const v of findImportViolations(readFileSync(join(ROOT, rel), 'utf8'), rel))
+			violations.push(`${rel}:${v.line}  imports '${v.specifier}'`);
+	}
 	for (const entry of findManifestViolations(readFileSync(join(ROOT, 'package.json'), 'utf8')))
 		violations.push(`package.json  ${entry}`);
 
