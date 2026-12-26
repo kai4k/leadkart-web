@@ -17,6 +17,18 @@ export function refused(id: string, built: string) {
 	void api.post(built, {});
 	// @ts-expect-error: an interpolated segment may complete a required route
 	void api.post(`/v1/orders/${id}`, {});
+	// @ts-expect-error: a placeholder glued to the end of a segment may complete a required route
+	void api.post(`/v1/orders${built}`, {});
+	// @ts-expect-error: a placeholder glued to the start of a segment
+	void api.post(`/v1/orders/${id}-x`, {});
+	// @ts-expect-error: a placeholder glued before the first literal
+	void api.post(`${built}approve`, {});
+	// @ts-expect-error: a query does not change the route
+	void api.post('/v1/orders/cheques?x=1', {});
+	// @ts-expect-error: nor does a trailing slash
+	void api.post('/v1/orders/cheques/', {});
+	// @ts-expect-error: client.ts adds the leading slash
+	void api.post('v1/orders/cheques', {});
 	void api.post('/v1/orders/cheques', {}, { headers: commandHeader(id) });
 	void api.post('/v1/saved-views', {});
 }

@@ -1,11 +1,11 @@
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TENANT_SECTIONS } from '#lib/features/tenant/server.ts';
+import { gatewayCalls, type Call } from '../helpers/gateway-calls.ts';
 import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/contract.ts';
 
 /**
- * Every Go call the web makes (gateways under src/lib/features, server-side
- * goFetch / goAuthFetch calls in src/lib/server and src/routes) must hit a
+ * Every Go call the web makes (`client.ts`'s `api` in the browser, goFetch /
+ * goAuthFetch on the server) must hit a
  * route in leadkart-go api/openapi.yaml. Paths that do not are the remaining
  * contract debt: each is pinned here with the task that re-contracts it, so a
  * NEW unknown path fails the build and a fixed one cannot linger on the list.
@@ -17,74 +17,13 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
 // pinned here again, per path, with the task that re-contracts it.
 const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [];
 
-type Call = { file: string; line: number; method: string; path: string };
+// Read through the compiler (`gateway-calls.ts`), so a path a helper builds is the path the helper returns.
+const { calls, unresolved } = gatewayCalls();
 
-const VERB = /\bapi\.(get|post|put|patch|delete)\w*\s*(?:<[^>]*>)?\s*\(/g;
-const GO_CALL = /\b(goFetch|goAuthFetch)\(/g;
-const MULTIPART = /\b(?:postMultipart|multipartPost)\s*(?:<[^>]*>)?\s*\(/g;
-const PATH_LITERAL = /(['`])(\/v1\/(?:(?!\1)[^\n])*)\1/g;
-
-const lineOf = (src: string, idx: number) => src.slice(0, idx).split('\n').length;
-
-/** Drop comments so doc examples are not scanned as calls. */
-function stripComments(src: string): string {
-	const blank = (m: string) => m.replace(/[^\n]/g, ' ');
-	return src
-		.replace(/\/\*[\s\S]*?\*\//g, blank)
-		.replace(/(^|[^:'"`])\/\/[^\n]*/gm, (m: string, p: string) => p + blank(m.slice(p.length)));
-}
-
-/** The HTTP method of the call a path literal belongs to ('ANY' when it is built away from the call). */
-function methodAt(src: string, idx: number): string {
-	// The enclosing top-level declaration: back to the last column-0 line.
-	let start = 0;
-	for (const m of src
-		.slice(0, idx)
-		.matchAll(/\n(?=export |async function |function |const |let )/g))
-		start = m.index!;
-	const head = src.slice(start, idx);
-	let verb: string | null = null;
-	for (const m of head.matchAll(VERB)) verb = m[1].toUpperCase();
-	let multipart = false;
-	for (const _ of head.matchAll(MULTIPART)) multipart = true;
-	if (multipart && !verb) return 'POST';
-	const goCalls = [...head.matchAll(GO_CALL)];
-	if (goCalls.length > 0 && !verb) {
-		const last = goCalls[goCalls.length - 1];
-		const tail = src.slice(start + last.index!, src.indexOf(');', idx) + 2);
-		return (
-			/method:\s*'(\w+)'/.exec(tail)?.[1] ?? (last[1] === 'goAuthFetch' ? 'POST' : 'GET')
-		).toUpperCase();
-	}
-	return verb ?? 'ANY';
-}
-
-const routeFiles = [
-	...globSync('src/lib/features/**/api.ts'),
-	...globSync('src/lib/features/**/server.ts'),
-	...globSync('src/lib/server/**/*.ts'),
-	...globSync('src/routes/**/*.ts')
-].filter((f) => !f.endsWith('.test.ts'));
-
-// The tenant gateway builds `/v1/tenants/{id}/${section}`: every section is a real PATCH route.
-const suffixes = new Set<string>(Object.keys(TENANT_SECTIONS).map((x) => `/${x}`));
-
-const calls: Call[] = [];
-for (const file of routeFiles) {
-	const src = stripComments(readFileSync(file, 'utf8'));
-	for (const m of src.matchAll(PATH_LITERAL)) {
-		// A template-literal TYPE (`path: `/v1/${string}``) is a signature, not a call.
-		if (m[2].includes('${string}')) continue;
-		const method = methodAt(src, m.index!);
-		const base = { file: file.replaceAll('\\', '/'), line: lineOf(src, m.index!), method };
-		// `${pathSuffix}` is a typed parameter whose literals live in the callers.
-		if (m[2].endsWith('/${section}'))
-			for (const s of suffixes) calls.push({ ...base, path: m[2].replace('/${section}', s) });
-		else calls.push({ ...base, path: m[2] });
-	}
-}
-
-const unknown = calls.filter((c) => !findEndpoint(c.method, `/api${c.path}`));
+// Go's paths start at `/v1`; every other path the browser asks for is a route the BFF serves itself.
+const goCalls = calls.filter((c) => c.path.startsWith('/v1/'));
+const bffCalls = calls.filter((c) => !c.path.startsWith('/v1/'));
+const unknown = goCalls.filter((c) => !findEndpoint(c.method, `/api${c.path}`));
 const debt = (c: Call) => KNOWN_DEBT.find((d) => d.pattern.test(normalizePath(`/api${c.path}`)));
 
 describe('the route matcher: a literal segment is not an id when the verb is unknown', () => {
@@ -112,12 +51,30 @@ describe('every web call targets a route in leadkart-go api/openapi.yaml', () =>
 		expect(new Set(calls.map((c) => c.file)).size).toBeGreaterThan(10);
 	});
 
+	it('reads the path of every call (one it cannot read is not checked, so it fails)', () => {
+		expect(unresolved).toEqual([]);
+	});
+
+	it('reads a path a helper builds', () => {
+		expect(calls.map((c) => `${c.method} ${c.path}`)).toContain(
+			'POST /v1/users/{}/documents/{}/archivals'
+		);
+	});
+
 	it('covers the gateway files, the server helpers and the server routes', () => {
 		const files = new Set(calls.map((c) => c.file));
 		expect(files.has('src/lib/features/users/api.ts')).toBe(true);
 		expect(files.has('src/lib/server/capabilities.ts')).toBe(true);
 		expect(files.has('src/lib/features/tenant/server.ts')).toBe(true);
 	});
+
+	it.each(bffCalls.map((c) => [`${c.method} ${c.path} (${c.file}:${c.line})`, c] as const))(
+		'BFF route %s',
+		(_name, c) => {
+			const route = readFileSync(`src/routes/api${c.path}/+server.ts`, 'utf8');
+			expect(route).toMatch(new RegExp(`export (const|async function|function) ${c.method}\\b`));
+		}
+	);
 
 	it('the raw-echo BFF auth routes are gone (sign-in is a form action; email-link flows are removed)', () => {
 		for (const route of [
@@ -153,7 +110,7 @@ describe('every web call targets a route in leadkart-go api/openapi.yaml', () =>
 	});
 
 	it.each(
-		calls
+		goCalls
 			.filter((c) => !unknown.includes(c))
 			.map((c) => [`${c.method} ${c.path} (${c.file}:${c.line})`, c] as const)
 	)('%s', (_name, c) => {

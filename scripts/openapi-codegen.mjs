@@ -9,6 +9,8 @@
  *                                        regenerate
  *   npm run openapi:check                regenerate from the snapshot, fail if the working tree under generated/
  *                                        changed (incl. untracked files)
+ *   node scripts/openapi-codegen.mjs --pinned
+ *                                        list the pinned files, "<path in the Go repo> <snapshot>" per line (CI reads it)
  *
  * Go repo ($LEADKART_GO_DIR, default ../leadkart-go): needed by --update only. Where a checkout holds the pinned commit,
  * every run also checks that the snapshot is that commit's spec byte for byte (a snapshot edited by hand fails).
@@ -30,12 +32,22 @@ const SPEC_PATH_IN_REPO = 'api/openapi.yaml';
 /** Go's oldest-first table: the web's settleOldestFirst is tested against the same cases. Pinned like the spec. */
 const CASES_PATH_IN_REPO = 'internal/common/settlement/testdata/oldest_first_cases.json';
 const CASES_SNAPSHOT = `${OUT}/oldest-first-cases.json`;
+/** Every file pinned from Go, as [path in the Go repo, snapshot]. */
+const PINNED = [
+	[SPEC_PATH_IN_REPO, SNAPSHOT],
+	[CASES_PATH_IN_REPO, CASES_SNAPSHOT]
+];
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
 const hasGo = existsSync(join(goDir, '.git'));
 const args = new Set(process.argv.slice(2));
 const update = args.has('--update');
 const check = args.has('--check');
 const require = createRequire(import.meta.url);
+
+if (args.has('--pinned')) {
+	for (const pair of PINNED) console.log(pair.join(' '));
+	process.exit(0);
+}
 
 function fail(message) {
 	console.error(`[openapi] ${message}`);
@@ -85,35 +97,28 @@ if (update) {
 		commit: commit.stdout.trim(),
 		spec: SPEC_PATH_IN_REPO
 	};
-	const show = git('show', `${source.commit}:${source.spec}`);
-	if (show.status !== 0)
-		fail(`cannot read ${source.spec} at ${source.commit}: ${show.stderr.trim()}`);
-	writeFileSync(SNAPSHOT, show.stdout);
-	const cases = git('show', `${source.commit}:${CASES_PATH_IN_REPO}`);
-	if (cases.status !== 0)
-		fail(`cannot read ${CASES_PATH_IN_REPO} at ${source.commit}: ${cases.stderr.trim()}`);
-	writeFileSync(CASES_SNAPSHOT, cases.stdout);
+	for (const [path, snapshot] of PINNED) {
+		const show = git('show', `${source.commit}:${path}`);
+		if (show.status !== 0) fail(`cannot read ${path} at ${source.commit}: ${show.stderr.trim()}`);
+		writeFileSync(snapshot, show.stdout);
+	}
 } else {
 	if (!existsSync(SOURCE_FILE)) fail(`${SOURCE_FILE} not found; run with --update to pin a commit`);
-	if (!existsSync(SNAPSHOT)) fail(`${SNAPSHOT} not found; run with --update to take it`);
 	source = JSON.parse(readFileSync(SOURCE_FILE, 'utf8'));
-	if (!existsSync(CASES_SNAPSHOT))
-		fail(`${CASES_SNAPSHOT} not found; run with --update to take it`);
-	if (hasGo) {
-		const show = git('show', `${source.commit}:${source.spec}`);
+	for (const [path, snapshot] of PINNED) {
+		if (!existsSync(snapshot)) fail(`${snapshot} not found; run with --update to take it`);
+		if (!hasGo) continue;
+		const show = git('show', `${source.commit}:${path}`);
 		if (show.status !== 0) {
 			console.log(
-				`[openapi] ${goDir} does not hold ${source.commit.slice(0, 12)}: the snapshot is not compared`
+				`[openapi] ${goDir} has no ${path} at ${source.commit.slice(0, 12)}: ${snapshot} is not compared`
 			);
-		} else if (show.stdout !== readFileSync(SNAPSHOT, 'utf8')) {
+		} else if (show.stdout !== readFileSync(snapshot, 'utf8')) {
 			fail(
-				`${SNAPSHOT} is not ${source.spec} at ${source.commit.slice(0, 12)}. ` +
-					`Restore it (git checkout -- ${SNAPSHOT}) or re-pin with: npm run openapi:codegen -- --update`
+				`${snapshot} is not ${path} at ${source.commit.slice(0, 12)}. ` +
+					`Restore it (git checkout -- ${snapshot}) or re-pin with: npm run openapi:codegen -- --update`
 			);
 		}
-		const cases = git('show', `${source.commit}:${CASES_PATH_IN_REPO}`);
-		if (cases.status === 0 && cases.stdout !== readFileSync(CASES_SNAPSHOT, 'utf8'))
-			fail(`${CASES_SNAPSHOT} is not ${CASES_PATH_IN_REPO} at ${source.commit.slice(0, 12)}.`);
 	}
 }
 

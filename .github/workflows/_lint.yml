@@ -65,16 +65,20 @@ jobs:
         # A hard gate: an unused export, file or unlisted dependency fails the job.
         run: npm run lint:dead
 
-      - name: Contract freshness — the pin is Go main's spec
-        # leadkart-go is public, so this needs no token. It fails closed: a spec that cannot be fetched fails the job.
-        # A Go merge that changes api/openapi.yaml turns this red until the web re-pins.
+      - name: Contract freshness — the pin is Go main's files
+        # leadkart-go is public, so this needs no token. It fails closed: a file that cannot be fetched fails the job.
+        # A Go merge that changes a pinned file turns this red until the web re-pins. The codegen script lists them.
         run: |
-          curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/go-openapi.yaml" \
-            https://raw.githubusercontent.com/kai4k/leadkart-go/main/api/openapi.yaml
-          if ! cmp "$RUNNER_TEMP/go-openapi.yaml" src/lib/api/generated/openapi.yaml; then
-            echo "::error::The pinned contract differs from leadkart-go main. Re-pin from an up-to-date main checkout: npm run openapi:codegen -- --update"
-            exit 1
-          fi
+          pinned=$(node scripts/openapi-codegen.mjs --pinned)
+          [ -n "$pinned" ]
+          while read -r path snapshot; do
+            curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/go-pinned" \
+              "https://raw.githubusercontent.com/kai4k/leadkart-go/main/$path"
+            if ! cmp "$RUNNER_TEMP/go-pinned" "$snapshot"; then
+              echo "::error::$snapshot differs from $path on leadkart-go main. Re-pin from an up-to-date main checkout: npm run openapi:codegen -- --update"
+              exit 1
+            fi
+          done <<< "$pinned"
 
       - name: Generated contract — openapi:check
         # Regenerates src/lib/api/generated from the committed spec snapshot (generated/openapi.yaml, pinned in
