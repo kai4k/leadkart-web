@@ -172,6 +172,9 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	reportsTargetsSet: TrendingUp,
 	reportsActivityTargets: TrendingUp,
 	reportsActivityTargetsSet: TrendingUp,
+	reportsPerformance: TrendingUp,
+	reportsLeaderboard: TrendingUp,
+	reportsGrowth: TrendingUp,
 	approvals: Inbox,
 	account: ShieldCheck
 };

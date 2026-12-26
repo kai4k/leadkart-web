@@ -5,9 +5,9 @@
 	 * words; the bar heights are relative to the best day.
 	 */
 	import { _ } from 'svelte-i18n';
+	import BarColumns from '#lib/components/data/charts/BarColumns.svelte';
 	import { formatMoneyShort, formatWeekdayShort, parseApiDate } from '#lib/utils/format.ts';
 	import { useAppLinks } from '../app-links.ts';
-	import { barHeights } from '../charts.ts';
 	import { useDrill } from '../drill.ts';
 	import type { HomePeriod } from '../period.ts';
 	import { shownFooter, viewAll } from '../row-widgets.ts';
@@ -34,11 +34,18 @@
 		)
 	);
 
-	const heights = $derived(barHeights(data.days.map((d) => d.paise)));
 	const weekday = (date: string): string => {
 		const d = parseApiDate(date);
 		return d ? formatWeekdayShort(d) : '';
 	};
+	const columns = $derived(
+		data.days.map((d) => ({
+			key: d.date,
+			value: d.paise,
+			label: weekday(d.date),
+			text: d.paise > 0 ? formatMoneyShort(d.paise) : ''
+		}))
+	);
 </script>
 
 {#snippet footerOf()}
@@ -67,24 +74,6 @@
 		{/if}
 	</p>
 	{#if current}
-		<ul class="m-0 grid h-32 list-none auto-cols-fr grid-flow-col items-end gap-2 p-0">
-			{#each data.days as day, i (day.date)}
-				<li class="flex h-full min-w-0 flex-col items-center justify-end gap-1">
-					<span class="text-muted-foreground text-meta tabular-nums">
-						{day.paise > 0 ? formatMoneyShort(day.paise) : ''}
-					</span>
-					<span
-						class="bg-primary-indicator rounded-t-control w-full max-w-8"
-						style:height="{Math.max(heights[i] ?? 0, day.paise > 0 ? 0.06 : 0) * 100}%"
-						aria-hidden="true"
-					></span>
-					<span
-						class="text-muted-foreground text-meta border-border w-full border-t pt-1 text-center"
-					>
-						{weekday(day.date)}
-					</span>
-				</li>
-			{/each}
-		</ul>
+		<BarColumns items={columns} />
 	{/if}
 </Widget>

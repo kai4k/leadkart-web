@@ -116,9 +116,9 @@ describe('detail panes use the one DetailPane', () => {
 				f
 			)
 		);
-		// 15: ConsignmentNote, Product, leads Lead, marketplace Lead, Person, CatalogueLead, Contact, Upload, Company,
-		// Order, Quotation, PermissionRequest, Purchase's Order (Orders has its own), Role and Member
-		expect(panes).toHaveLength(15);
+		// 16: ConsignmentNote, Product, leads Lead, marketplace Lead, Person, CatalogueLead, Contact, Upload, Company,
+		// Order, Quotation, PermissionRequest, Purchase's Order (Orders has its own), Role, Member and the scorecard Member
+		expect(panes).toHaveLength(16);
 		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
 		expect(without).toEqual([]);
 	});

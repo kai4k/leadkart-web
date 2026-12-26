@@ -33,14 +33,17 @@ describe('ReportCatalogue', () => {
 		expect(links()).not.toContain('/reports/purchase-register');
 	});
 
-	it('shows no card to a caller with no report permission', () => {
+	it('offers a caller with no report permission only their own scorecard and place', () => {
 		app = mount(ReportCatalogue, {
 			target: document.body,
 			props: { caps: caps([]), inTenantContext: false }
 		});
 		flushSync();
 
-		expect(links().filter((href) => href !== '/reports')).toEqual([]);
+		expect(links().filter((href) => href !== '/reports')).toEqual([
+			'/reports/performance',
+			'/reports/leaderboard'
+		]);
 	});
 });
 

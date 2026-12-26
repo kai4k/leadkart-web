@@ -62,6 +62,7 @@
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
+	import BarColumns from '#lib/components/data/charts/BarColumns.svelte';
 	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
 	import StepUpField from '#lib/components/form/StepUpField.svelte';
 	import { QrCode, RecoveryCodes } from '#lib/features/auth/app.ts';
@@ -116,6 +117,11 @@
 	const cueDemo = createOverflowScroll();
 	const cueRowId = $props.id();
 
+	const bars = [
+		{ key: 'apr', value: 4, label: 'Apr', text: '4' },
+		{ key: 'may', value: 9, label: 'May', text: '9' },
+		{ key: 'jun', value: 6, label: 'Jun', text: '6' }
+	];
 	const statuses = ['active', 'pending', 'overdue', 'closed', 'new'] as const;
 	// ActiveListSection: two accounts, one switched off
 	const activeRows: ActiveListRow[] = [
@@ -545,6 +551,12 @@
 			accent="danger"
 		/>
 		<StatCard label="Leads" value="0" timeframe="Today" loading />
+	</div>
+
+	{@render row('BarColumns', 'A series as columns with values and names, and the compact spark.')}
+	<div class="stack max-w-xl">
+		<BarColumns items={bars} />
+		<BarColumns compact items={bars} />
 	</div>
 
 	{@render row(

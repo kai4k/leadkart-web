@@ -12,6 +12,41 @@ const keys = {
 	grid: (period: string) => [...queryRoots.activityTargets, period] as const
 };
 
+type Read = (query: api.Query, signal?: AbortSignal, via?: LoadTransport) => Promise<unknown>;
+
+/** One read per query, shared by the page and its first screen. */
+const analyticsRead =
+	<F extends Read>(name: string, read: F) =>
+	(query: api.Query, via?: LoadTransport) => ({
+		queryKey: [...queryRoots.performance, name, query] as const,
+		queryFn: ({ signal }: { signal: AbortSignal }) => read(query, signal, via) as ReturnType<F>
+	});
+
+export const scorecardsRead = analyticsRead('scorecards', api.getScorecards);
+export const leaderboardRead = analyticsRead('leaderboard', api.getLeaderboard);
+export const growthRead = analyticsRead('growth', api.getGrowth);
+
+export const scorecardsQuery = (get: () => api.Query) =>
+	createQuery(() => ({ ...scorecardsRead(get()), staleTime: 30_000 }));
+export const leaderboardQuery = (get: () => api.Query) =>
+	createQuery(() => ({ ...leaderboardRead(get()), staleTime: 30_000 }));
+export const growthQuery = (get: () => api.Query) =>
+	createQuery(() => ({ ...growthRead(get()), staleTime: 30_000 }));
+
+export function memberScorecardQuery(getId: () => string | null, get: () => api.Query) {
+	return createQuery(() => {
+		const id = getId();
+		const query = get();
+		return {
+			queryKey: [...queryRoots.performance, 'member', id, query] as const,
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				api.getMemberScorecard(id ?? '', query, signal),
+			enabled: id !== null,
+			staleTime: 30_000
+		};
+	});
+}
+
 /** One read per period, shared by the page and its first screen. */
 export const activityGridRead = (period: string, via?: LoadTransport) => ({
 	queryKey: keys.grid(period),

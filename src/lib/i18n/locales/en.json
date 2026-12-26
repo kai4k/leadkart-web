@@ -633,7 +633,10 @@
 			"teamToday": "Today",
 			"teamReports": "Daily reports",
 			"teamReviews": "Reviews",
-			"tasksSeries": "Recurring tasks"
+			"tasksSeries": "Recurring tasks",
+			"reportsPerformance": "Performance",
+			"reportsLeaderboard": "Leaderboard",
+			"reportsGrowth": "Growth"
 		}
 	},
 	"errors": {
@@ -1702,13 +1705,13 @@
 			}
 		},
 		"request": {
-			"put:/home/layouts": "Changed their Home layout",
-			"post:/home/layout-resets": "Reset their Home layout",
-			"post:/people/daily-reports/export": "Requested an export of the daily reports",
-			"post:/analytics/reports/follow-up-compliances/export": "Requested the follow-up compliance report",
-			"post:/analytics/reports/rep-activities/export": "Requested the rep activity report",
-			"post:/analytics/reports/lead-source-rois/export": "Requested the lead source returns report",
-			"post:/analytics/reports/marketplace-rois/export": "Requested the marketplace returns report",
+			"put:/home/layouts": "Saved their home page layout",
+			"post:/home/layout-resets": "Reset their home page layout",
+			"post:/people/daily-reports/export": "Asked for the daily reports list as a file",
+			"post:/analytics/reports/follow-up-compliances/export": "Asked for the follow-up compliance report as a file",
+			"post:/analytics/reports/rep-activities/export": "Asked for the rep activity report as a file",
+			"post:/analytics/reports/lead-source-rois/export": "Asked for the lead source return report as a file",
+			"post:/analytics/reports/marketplace-rois/export": "Asked for the bought leads return report as a file",
 			"post:/auth/login": "Signed in",
 			"post:/auth/login/companies": "Listed the companies to sign in to",
 			"post:/auth/login/company": "Chose a company to sign in to",
@@ -2003,13 +2006,6 @@
 			"post:/purchase/debit-notes/{}/retry": "Retried a debit note",
 			"post:/purchase/job-work-challans": "Sent packing material to a job worker",
 			"post:/purchase/job-work-returns/export": "Asked for the ITC-04 return as a file",
-			"put:/home/layouts": "Saved their home page layout",
-			"post:/home/layout-resets": "Reset their home page layout",
-			"post:/people/daily-reports/export": "Asked for the daily reports list as a file",
-			"post:/analytics/reports/follow-up-compliances/export": "Asked for the follow-up compliance report as a file",
-			"post:/analytics/reports/rep-activities/export": "Asked for the rep activity report as a file",
-			"post:/analytics/reports/lead-source-rois/export": "Asked for the lead source return report as a file",
-			"post:/analytics/reports/marketplace-rois/export": "Asked for the bought leads return report as a file",
 			"put:/analytics/activity-targets/{}": "Set activity targets",
 			"post:/inventory/products/export": "Asked for the medicines list as a file",
 			"post:/inventory/batches/export": "Asked for the batch list as a file",
@@ -2435,7 +2431,10 @@
 			"reportsLostReasons": "Why leads were lost.",
 			"reportsLeadAgeings": "How long open leads have waited.",
 			"reportsHourlyCalls": "When calls connect, by weekday and hour.",
-			"reportsTargets": "Each member's sales target and what they have reached."
+			"reportsTargets": "Each member's sales target and what they have reached.",
+			"reportsPerformance": "What you and your team did, against targets.",
+			"reportsLeaderboard": "Who sells, collects, converts and calls the most.",
+			"reportsGrowth": "Sales, collections and customers month by month and year on year."
 		},
 		"print": "Print",
 		"empty": "Nothing in this period",
@@ -2615,6 +2614,81 @@
 		"whatsapp": {
 			"lead": "Hello {name}, this is {member} from {company}.",
 			"followUp": "Hello {name}, following up on our conversation. When is a good time to talk?"
+		}
+	},
+	"performance": {
+		"pageTitle": "Performance · LeadKart",
+		"listHeading": "Scorecards",
+		"period": "Period",
+		"compare": "Compare with",
+		"compareNone": "Nothing",
+		"comparePrevious": "Previous period",
+		"compareYear": "Previous year",
+		"showLeft": "Show people who left",
+		"bars": "Bars show invoiced sales.",
+		"range": "{from} to {to}",
+		"row": "Sales {sales} · Calls {calls}",
+		"left": "{name} (left)",
+		"ofTarget": "{percent} of target",
+		"empty": {
+			"title": "Nothing to show yet",
+			"description": "You and your team appear here with their activity."
+		},
+		"pick": {
+			"title": "Pick a member",
+			"description": "Their scorecard opens here."
+		},
+		"notFound": "Not in your team.",
+		"detail": {
+			"title": "Scorecard",
+			"team": "With their team: sales {sales}, collected {collected}, calls {calls}.",
+			"onlyTeam": "Show this team only",
+			"wholeTeam": "Show the whole team",
+			"targets": "Targets",
+			"salesTarget": "Sales target",
+			"ofTarget": "{achieved} of {target}",
+			"trend": "Invoiced sales trend",
+			"trendRange": "{from} to {to}, best {best}",
+			"calls": "Calls trend",
+			"vsCompare": "vs compared period"
+		},
+		"metric": "{metric, select, sales {Sales} collected {Collected} calls {Calls} connected {Connected calls} converted {Leads converted} orders {Orders} newCustomers {New customers} onTime {Follow-ups on time} overdue {Overdue follow-ups} other {{metric}}}"
+	},
+	"leaderboard": {
+		"pageTitle": "Leaderboard · LeadKart",
+		"metric": "Rank by",
+		"board": "Board",
+		"company": "Company",
+		"team": "My team",
+		"period": "Period",
+		"metrics": "{metric, select, sales {Sales} collections {Collections} conversions {Conversions} calls {Calls} other {{metric}}}",
+		"salesBasis": "{basis, select, booked {Sales (booked)} other {Sales (billed)}}",
+		"rank": "#{rank}",
+		"youAre": "You are #{rank} of {of}",
+		"yourValue": "{value} in this period",
+		"you": "You",
+		"ranking": "Ranking",
+		"empty": {
+			"title": "No ranking yet",
+			"description": "Nobody has anything to rank in this period."
+		}
+	},
+	"growth": {
+		"pageTitle": "Growth · LeadKart",
+		"year": "Financial year",
+		"compare": "Compare with the year before",
+		"metric": "Trend of",
+		"names": "{metric, select, sales_paise {Sales} credited_paise {Credit notes} net_paise {Net sales} collected_paise {Collections} refunded_paise {Refunds} customers_new {New customers} customers_active {Active customers} customers_lapsed {Lapsed customers} leads_new {New leads} leads_converted {Leads converted} conversion_bps {Conversion} purchased_leads {Bought leads} purchased_converted {Bought leads converted} team_size {Team size} other {{metric}}}",
+		"vsMonth": "latest month vs the one before",
+		"yoy": "Latest month vs a year earlier {change}",
+		"totals": "Year totals",
+		"months": "Month by month",
+		"month": "Month",
+		"measure": "Measure",
+		"thisYear": "FY {year}",
+		"empty": {
+			"title": "No figures yet",
+			"description": "Sales, collections and customers appear here month by month."
 		}
 	}
 }
