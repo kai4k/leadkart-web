@@ -19,16 +19,18 @@ describe.each([
 	['Purchase', purchaseViews, P.purchaseSuppliersRead, P.purchaseSuppliersImport, 'Suppliers']
 ] as const)('%s section nav', (_app, views, read, imports, firstView) => {
 	it('lists the views, then the Import inbox for a caller who may import', () => {
-		const items = labels(views(persona({ grants: [read, imports] })));
+		const items = labels(views(persona({ grants: [read, imports], rank: 10 })));
 		expect(items).toContain(firstView);
 		expect(items.at(-1)).toBe('Import inbox');
 	});
 
 	it('inside a company scope offers no Import inbox', () => {
-		expect(labels(views(persona({ grants: [read, imports] }), true))).not.toContain('Import inbox');
+		expect(labels(views(persona({ grants: [read, imports], rank: 10 }), true))).not.toContain(
+			'Import inbox'
+		);
 	});
 
 	it('a caller who may import but not read the app sees the inbox only', () => {
-		expect(labels(views(persona({ grants: [imports] })))).toEqual(['Import inbox']);
+		expect(labels(views(persona({ grants: [imports], rank: 10 })))).toEqual(['Import inbox']);
 	});
 });

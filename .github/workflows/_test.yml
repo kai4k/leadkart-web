@@ -17,7 +17,7 @@ name: _test
 # Only the `server` and `client` projects run here. The `built` project reads
 # build/ and runs in the build job right after `npm run build`.
 #
-# Go-comparison tests (permissions.test.ts, go-personas-pinned.test.ts) look for
+# The Go-comparison tests (the scope rules in permissions.test.ts, and the like) look for
 # a leadkart-go checkout (LEADKART_GO_DIR, default ../leadkart-go). CI has none,
 # so those comparisons skip here and run only on a developer machine. The
 # contract against a running Go is _live.yml.

@@ -133,11 +133,12 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 			...(opts.permissions ?? [])
 		])
 	];
+	const rank = opts.tier === 'tenant-admin' ? 5 : 99;
 	// What Go computes from those claims (tests/support/go-personas.ts): never hand-written. A spec may
 	// still override it to model a state the rules cannot produce.
 	const effective =
-		opts.effective_permissions ?? effectivePermissions({ permissions, isPlatform, isSuperUser });
-	const rank = opts.tier === 'tenant-admin' ? 5 : 99;
+		opts.effective_permissions ??
+		effectivePermissions({ permissions, isPlatform, isSuperUser, rank });
 
 	const capabilities = fakeCapabilitiesResponse({
 		permissions,

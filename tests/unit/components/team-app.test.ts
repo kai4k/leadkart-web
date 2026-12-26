@@ -68,7 +68,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 		session: {
 			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
 			get capabilities() {
-				return persona({ grants: h.held, isPlatform: h.inTenantContext });
+				return persona({ grants: h.held, isPlatform: h.inTenantContext, rank: 10 });
 			},
 			get inTenantContext() {
 				return h.inTenantContext;

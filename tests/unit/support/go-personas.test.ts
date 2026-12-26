@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { P } from '#lib/features/auth/permissions.ts';
+import catalog from '#lib/api/generated/role-catalog.json';
 import {
 	ALL_PERMISSIONS,
 	effectivePermissions,
@@ -16,6 +17,14 @@ import {
 
 /** The persona builder is the test-side copy of Go's projection: these cases pin the rules it copies. */
 describe("go-personas: Go's effective_permissions rules", () => {
+	it('projects every seeded role to the effective list Go publishes for it', () => {
+		for (const role of catalog.roles) {
+			expect(persona({ roles: [role.name] }).effective_permissions, role.name).toEqual(
+				[...role.effective_permissions].sort()
+			);
+		}
+	});
+
 	it('a super user satisfies EVERY catalogue name (not just the platform-reserved ones)', () => {
 		expect(SUPER_USER.effective_permissions).toEqual([...ALL_PERMISSIONS].sort());
 		expect(SUPER_USER.effective_permissions).toContain(P.crmLeadsRead);

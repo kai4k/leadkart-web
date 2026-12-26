@@ -1,13 +1,13 @@
 /**
- * `P` (the web's permission names) is checked against the catalogue list, and the
- * catalogue list against Go's own file at the commit pinned in SOURCE.json — the
- * same `git show` mechanism `npm run openapi:check` uses. Without a Go checkout the
- * Go comparison is skipped with a notice (the P-vs-list tests always run).
+ * `P` (the web's permission names) is checked against the web's catalogue list, and the web's permission tables
+ * against Go's `api/role-catalog.json`, pinned beside the spec. Only the scope-rule tests at the end read a Go
+ * checkout (skipped without one): the catalogue does not carry that rule.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import catalog from '#lib/api/generated/role-catalog.json';
 import SOURCE from '#lib/api/generated/SOURCE.json';
 import {
 	ACTION,
@@ -25,30 +25,7 @@ import {
 	unchangeablePermissions
 } from '#lib/features/roles/permissions-catalogue.ts';
 
-const GO_FILE = 'internal/common/permission/permission.go';
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
-
-/** Go's permission names at the pinned commit, or null when there is no checkout / commit. */
-function goCatalogue(): string[] | null {
-	if (!existsSync(join(goDir, '.git'))) return null;
-	const r = spawnSync('git', ['-C', goDir, 'show', `${SOURCE.commit}:${GO_FILE}`], {
-		encoding: 'utf8',
-		shell: false,
-		maxBuffer: 16 * 1024 * 1024
-	});
-	if (r.status !== 0) {
-		throw new Error(`cannot read ${GO_FILE} at ${SOURCE.commit}: ${r.stderr.trim()}`);
-	}
-	// Values of the IdentityPermissions literal: `    TenantsView: "platform.tenants.view",`, one per line, or a
-	// group on one line: `Credit: ordersCreditPermissions{Manage: "orders.credit.manage", Override: "..."},`
-	const names = r.stdout
-		.split('\n')
-		.filter((line) => !line.trim().startsWith('//'))
-		.flatMap((line) =>
-			[...line.matchAll(/\b[A-Za-z]+:\s+"([a-z_]+(?:\.[a-z_]+)+)"/g)].map((m) => m[1]!)
-		);
-	return names;
-}
 
 const names = PERMISSION_CATALOGUE.map((e) => e.name);
 
@@ -74,27 +51,8 @@ describe('catalogue list', () => {
 		expect(new Set(names).size).toBe(names.length);
 	});
 
-	const go = goCatalogue();
-	if (go === null) {
-		console.warn(
-			`[permissions.test] skipped: no leadkart-go checkout at ${goDir} (set LEADKART_GO_DIR)`
-		);
-	}
-	it.skipIf(go === null)('equals Go catalogue at the pinned commit', () => {
-		expect(go!.length).toBeGreaterThan(40); // the parse found the literal
-		expect([...names].sort()).toEqual([...go!].sort());
-		// the workbook importer (ADR 0081): "Complete your data" and the three import permissions its inbox gates on
-		for (const name of [
-			'home.data_completeness.view',
-			'purchase.suppliers.import',
-			'inventory.catalog.import',
-			'crm.customers.import',
-			'orders.customers.import',
-			'crm.leads.import'
-		]) {
-			expect(go, name).toContain(name);
-			expect(names, name).toContain(name);
-		}
+	it("equals Go's catalogue", () => {
+		expect([...names].sort()).toEqual([...catalog.permissions].sort());
 	});
 });
 
@@ -104,23 +62,10 @@ describe("PLATFORM_RESERVED (Go's platformReserved)", () => {
 		expect(PLATFORM_RESERVED.has('tenant.admin')).toBe(true);
 	});
 
-	it.skipIf(!existsSync(join(goDir, '.git')))(
-		'has as many names as Go lists at the pinned commit',
-		() => {
-			const r = spawnSync(
-				'git',
-				['-C', goDir, 'show', `${SOURCE.commit}:internal/common/permission/implication.go`],
-				{ encoding: 'utf8', shell: false }
-			);
-			expect(r.status).toBe(0);
-			const from = r.stdout.indexOf('names := []string{');
-			const block = r.stdout.slice(from, r.stdout.indexOf('}', from));
-			// one `p.Group.Name` per reserved permission
-			const listed = block.split('p.').length - 1;
-			expect(listed).toBeGreaterThan(10);
-			expect(PLATFORM_RESERVED.size).toBe(listed);
-		}
-	);
+	it("equals Go's list, and so does PLATFORM_MANAGED_ROLE", () => {
+		expect([...PLATFORM_RESERVED].sort()).toEqual([...catalog.platform_reserved].sort());
+		expect([...PLATFORM_MANAGED_ROLE].sort()).toEqual([...catalog.platform_managed_role].sort());
+	});
 
 	it('a permission request can be for anything else, and for nothing reserved', () => {
 		const offered = requestablePermissions().map((e) => e.name);
@@ -210,79 +155,17 @@ describe("ACTION's operator twins against Go's platformEquivalents (implication.
 		}
 	});
 
-	/** Go's `IdentityPermissions` literal: each name by its field path (`CompanySettings.Read`). */
-	function goNamesByPath(source: string): Map<string, string> {
-		const from = source.indexOf('var IdentityPermissions = struct');
-		const body = source.slice(source.indexOf('}{', from) + 2);
-		const byPath = new Map<string, string>();
-		const path: string[] = [];
-		// a group opens (`Name: type{`), a name is set (`Name: "a.b"`), a group closes (`}`)
-		for (const m of body.matchAll(/(\w+):\s*\w*\{|(\w+):\s*"([a-z_.]+)"|\}/g)) {
-			if (m[1]) path.push(m[1]);
-			else if (m[2]) byPath.set([...path, m[2]].join('.'), m[3]!);
-			else if (path.length === 0) break;
-			else path.pop();
+	it("every ACTION's platform names are exactly Go's equivalents of its company names", () => {
+		const equivalents: Record<string, string[]> = catalog.platform_equivalents;
+		for (const [action, list] of Object.entries(ACTION)) {
+			const own = list.filter((n) => !n.startsWith('platform.'));
+			const twins = list.filter((n) => n.startsWith('platform.'));
+			// a platform-only action (staff reactivation, ownership) is its own gate
+			if (own.length === 0) continue;
+			const go = [...new Set(own.flatMap((n) => equivalents[n] ?? []))];
+			expect([...twins].sort(), action).toEqual(go.sort());
 		}
-		return byPath;
-	}
-
-	/** Go's `platformEquivalents`: each tenant-plane name and the platform names that satisfy it. */
-	function goEquivalents(source: string, names: Map<string, string>): Map<string, string[]> {
-		const from = source.indexOf('var platformEquivalents');
-		const block = source.slice(from, source.indexOf('return m', from));
-		const name = (ref: string) => {
-			const found = names.get(ref.replace(/^p\./, ''));
-			if (!found) throw new Error(`unknown permission ${ref}`);
-			return found;
-		};
-		const refs = (list: string) =>
-			list
-				.split(',')
-				.map((r) => r.trim())
-				.filter(Boolean)
-				.map(name);
-		const out = new Map<string, string[]>();
-		for (const m of block.matchAll(/^\s*(p\.[\w.]+):\s*\{([^}]*)\}/gm))
-			out.set(name(m[1]!), refs(m[2]!));
-		for (const m of block.matchAll(
-			/range \[\]string\{([^}]*)\}\s*\{\s*m\[n\] = \[\]string\{([^}]*)\}/g
-		))
-			for (const n of refs(m[1]!)) out.set(n, refs(m[2]!));
-		return out;
-	}
-
-	it.skipIf(!existsSync(join(goDir, '.git')))(
-		"every ACTION's platform names are exactly Go's equivalents of its company names",
-		() => {
-			const read = (file: string) => {
-				const r = spawnSync('git', ['-C', goDir, 'show', `${SOURCE.commit}:${file}`], {
-					encoding: 'utf8',
-					shell: false,
-					maxBuffer: 16 * 1024 * 1024
-				});
-				expect(r.status, file).toBe(0);
-				return r.stdout;
-			};
-			const names = goNamesByPath(read(GO_FILE));
-			expect(names.get('CompanySettings.Read')).toBe('company_settings.read');
-			expect(names.get('Home.DataCompleteness.View')).toBe('home.data_completeness.view');
-			const equivalents = goEquivalents(read('internal/common/permission/implication.go'), names);
-			expect(equivalents.get('company_settings.read')).toEqual([
-				'platform.tenants.view',
-				'platform.tenants.manage'
-			]);
-			expect(equivalents.get('identity.users.update')).toEqual(['platform.users.manage']);
-
-			for (const [action, list] of Object.entries(ACTION)) {
-				const own = list.filter((n) => !n.startsWith('platform.'));
-				const twins = list.filter((n) => n.startsWith('platform.'));
-				// a platform-only action (staff reactivation, ownership) is its own gate
-				if (own.length === 0) continue;
-				const go = [...new Set(own.flatMap((n) => equivalents.get(n) ?? []))];
-				expect([...twins].sort(), action).toEqual(go.sort());
-			}
-		}
-	);
+	});
 });
 
 describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07)', () => {
@@ -296,20 +179,7 @@ describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07
 	});
 
 	it("ADMIN_TIER_ONLY is Go's adminTierOnly: it adds members, so the Administrator tier holds it", () => {
-		expect([...ADMIN_TIER_ONLY].sort()).toEqual(
-			[
-				'identity.users.create',
-				'identity.users.import',
-				'company_settings.manage',
-				'company_settings.tax.manage',
-				// the workbook importer (ADR 0081)
-				'purchase.suppliers.import',
-				'inventory.catalog.import',
-				'crm.customers.import',
-				'orders.customers.import',
-				'crm.leads.import'
-			].sort()
-		);
+		expect([...ADMIN_TIER_ONLY].sort()).toEqual([...catalog.admin_tier_only].sort());
 	});
 });
 

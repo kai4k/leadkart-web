@@ -13,7 +13,7 @@ import { persona } from '../../support/go-personas.ts';
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-const capsWith = (...grants: string[]) => persona({ grants });
+const capsWith = (...grants: string[]) => persona({ grants, rank: 10 });
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));

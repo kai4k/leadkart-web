@@ -12,7 +12,7 @@ import {
 	TransferReportsResponse
 } from '../../src/lib/api/generated/openapi-zod';
 
-// Go's seeded roles, built by the one persona builder (checked against Go's role catalogue by go-personas-pinned)
+// Go's seeded roles, built by the one persona builder (from Go's pinned role catalogue)
 const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
 
 /**
