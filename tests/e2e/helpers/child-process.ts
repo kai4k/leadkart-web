@@ -20,6 +20,8 @@ const QUIET = new URL('./bff-quiet.mjs', import.meta.url).href;
 export const BUILT_SERVER = fileURLToPath(new URL('../../../server.ts', import.meta.url));
 /** The build the server runs (`npm run build` makes it). */
 export const BUILT_HANDLER = fileURLToPath(new URL('../../../build/handler.js', import.meta.url));
+/** The module of that build whose `server` the handler calls (bff-quiet.mjs watches it). */
+export const BUILT_KIT_SERVER = new URL('../../../build/adapter-node.js', import.meta.url).href;
 /** Output kept for the failure message: the tail, so a server that logs for an hour does not grow without end. */
 const OUTPUT_LIMIT = 64 * 1024;
 
@@ -39,12 +41,18 @@ export function spawnNodeServer(
 	script: string,
 	port: number,
 	env: Record<string, string>,
-	{ reportsQuiet = false } = {}
+	{ kitServer }: { kitServer?: string } = {}
 ): ChildServer {
-	const preload = reportsQuiet ? ['--import', WATCHDOG, '--import', QUIET] : ['--import', WATCHDOG];
+	const preload = kitServer ? ['--import', WATCHDOG, '--import', QUIET] : ['--import', WATCHDOG];
 	const child = spawn(process.execPath, [...preload, script], {
-		env: { ...process.env, ...env, PORT: String(port), E2E_PARENT_PID: String(process.pid) },
-		stdio: ['ignore', 'pipe', 'pipe', ...(reportsQuiet ? (['ipc'] as const) : [])],
+		env: {
+			...process.env,
+			...env,
+			PORT: String(port),
+			E2E_PARENT_PID: String(process.pid),
+			...(kitServer && { E2E_KIT_SERVER: kitServer })
+		},
+		stdio: ['ignore', 'pipe', 'pipe', ...(kitServer ? (['ipc'] as const) : [])],
 		windowsHide: true
 	});
 	let out = '';
@@ -67,14 +75,20 @@ export function spawnNodeServer(
 let asked = 0;
 
 /**
- * Waits until a server started with `reportsQuiet` is quiet (bff-quiet.mjs): no connection into it is open and no
- * request of its own is unanswered. Answers how often it has turned its first-screen reads off since it started.
+ * Waits until a server started with `kitServer` is quiet (bff-quiet.mjs): no connection into it is open, no request is
+ * being handled and no request of its own is unanswered. Answers how often it has turned its first-screen reads off
+ * since it started. While it waits for work, `onPending` hears what that work is, so a test that times out here says why.
  */
-export function quiet(run: ChildServer): Promise<number> {
+export function quiet(
+	run: ChildServer,
+	onPending: (pending: string[]) => void = (pending) =>
+		void process.stderr.write(`waiting for the BFF on port ${run.port}: ${pending.join(', ')}\n`)
+): Promise<number> {
 	const id = ++asked;
 	return new Promise((resolve, reject) => {
-		const answer = (m: { id: number; firstScreenOffs: number }) => {
+		const answer = (m: { id: number; firstScreenOffs: number; pending?: string[] }) => {
 			if (m.id !== id) return;
+			if (m.pending) return onPending(m.pending);
 			run.child.off('message', answer);
 			resolve(m.firstScreenOffs);
 		};
@@ -82,7 +96,11 @@ export function quiet(run: ChildServer): Promise<number> {
 		void run.exited.then((code) =>
 			reject(new Error(`server exited (code ${code}):\n${run.output()}`))
 		);
-		run.child.send({ id });
+		run.child.send({ id }, (error) => {
+			if (!error) return;
+			run.child.off('message', answer);
+			reject(new Error(`could not ask the server: ${error.message}\n${run.output()}`));
+		});
 	});
 }
 

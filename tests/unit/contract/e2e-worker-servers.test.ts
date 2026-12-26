@@ -14,13 +14,15 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { createServer } from 'node:net';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
 	portBound,
 	quiet,
 	spawnNodeServer,
 	stopServer,
-	waitUntilUp
+	waitUntilUp,
+	type ChildServer
 } from '../../e2e/helpers/child-process.ts';
 import { workerPorts } from '../../e2e/helpers/worker-ports.ts';
 
@@ -120,28 +122,66 @@ describe('a worker server never outlives its stop or its parent', () => {
 });
 
 describe('a test’s traffic is over when the BFF says so (bff-quiet.mjs)', () => {
-	/** A stand-in BFF: each request asks `upstream` and says the breaker line before it answers. */
-	const relay = (upstream: string) =>
-		[
-			`import http from 'node:http';`,
-			`http.createServer(async (req, res) => {`,
-			`  if (req.url === '/up') return res.end();`,
-			`  await (await fetch('${upstream}')).text();`,
-			`  console.warn('[first-screen] 3 loads in a row ran out of time: server-rendered reads are off for 30 s');`,
-			`  res.end();`,
-			`}).listen(Number(process.env.PORT));`
-		].join('\n');
+	const OFF =
+		'[first-screen] 3 loads in a row ran out of time: server-rendered reads are off for 30 s';
 
-	it('not while a call of its own is unanswered, and it has counted what that call led to', async () => {
+	/** A stand-in build: a `server` whose `respond` does what the path says, and the HTTP server that calls it. */
+	const KIT = (upstream: string, release: string) =>
+		[
+			`import { existsSync } from 'node:fs';`,
+			`const call = async () => {`,
+			`  await (await fetch('${upstream}')).text();`,
+			`  console.warn('${OFF}');`,
+			`};`,
+			`export const server = {`,
+			`  async respond(request) {`,
+			`    const path = new URL(request.url).pathname;`,
+			`    if (path === '/awaited') await call();`,
+			`    if (path === '/unawaited') void call();`,
+			// a wait that is no socket and no call of the process's: what a chunk's \`import()\` is
+			`    if (path === '/late') {`,
+			`      console.log('handling /late');`,
+			`      while (!existsSync(${JSON.stringify(release)})) await new Promise((r) => setTimeout(r, 10));`,
+			`      await call();`,
+			`    }`,
+			`  }`,
+			`};`
+		].join('\n');
+	const RELAY = [
+		`import http from 'node:http';`,
+		`import { server } from './kit.mjs';`,
+		`http.createServer(async (req, res) => {`,
+		`  if (req.url !== '/up') await server.respond(new Request('http://bff' + req.url));`,
+		`  res.end();`,
+		`}).listen(Number(process.env.PORT));`
+	].join('\n');
+
+	/** Runs `check` against a stand-in BFF whose upstream calls are held until it answers them. */
+	async function standIn(
+		check: (bff: {
+			run: ChildServer;
+			held: ServerResponse[];
+			up: () => Promise<boolean>;
+			leave: (path: string, taken: () => boolean) => Promise<void>;
+			release: () => void;
+		}) => Promise<void>
+	) {
 		const held: ServerResponse[] = [];
 		const upstream = createHttpServer((_req, res) => void held.push(res));
 		await new Promise<void>((done) => upstream.listen(0, '127.0.0.1', done));
 		const { port: upstreamPort } = upstream.address() as { port: number };
 		const dir = mkdtempSync(join(tmpdir(), 'bff-quiet-'));
-		const script = join(dir, 'relay.mjs');
-		writeFileSync(script, relay(`http://127.0.0.1:${upstreamPort}/`));
+		const release = join(dir, 'release');
+		const kit = join(dir, 'kit.mjs');
+		writeFileSync(kit, KIT(`http://127.0.0.1:${upstreamPort}/`, release));
+		writeFileSync(join(dir, 'relay.mjs'), RELAY);
 		const port = await freePort();
-		const run = spawnNodeServer(script, port, {}, { reportsQuiet: true });
+		const run = spawnNodeServer(
+			join(dir, 'relay.mjs'),
+			port,
+			{},
+			{ kitServer: pathToFileURL(kit).href }
+		);
 		// a connection of its own, closed with its answer: a kept-alive one would hold the server busy by itself
 		const up = () =>
 			new Promise<boolean>((done) => {
@@ -149,23 +189,62 @@ describe('a test’s traffic is over when the BFF says so (bff-quiet.mjs)', () =
 					.on('error', () => done(false))
 					.end();
 			});
+		/** a browser that asks for `path` and is gone once the server has `taken` the request in */
+		const leave = async (path: string, taken: () => boolean) => {
+			const browser = httpRequest({ port, path, agent: false }).on('error', () => {});
+			browser.end();
+			expect(await eventually(() => Promise.resolve(taken()), 10_000)).toBe(true);
+			browser.destroy();
+		};
 		try {
 			expect(await eventually(up, 10_000)).toBe(true);
-			const browser = httpRequest({ port, path: '/', agent: false }).on('error', () => {});
-			browser.end();
-			expect(await eventually(() => Promise.resolve(held.length === 1), 10_000)).toBe(true);
-			browser.destroy();
-			const asked = quiet(run);
-			await up(); // the question has been taken in before the upstream call is answered
-			held[0]!.end('ok');
-			// the line is written after that answer: an answer given any earlier would count none
-			expect(await asked).toBe(1);
+			await check({ run, held, up, leave, release: () => writeFileSync(release, '') });
 		} finally {
 			await stopServer(run);
 			upstream.closeAllConnections();
 			upstream.close();
 			rmSync(dir, { recursive: true, force: true });
 		}
+	}
+
+	it.each(['/awaited', '/unawaited'])(
+		'not while a call of its own is unanswered (%s), and it has counted what that call led to',
+		async (path) => {
+			await standIn(async ({ run, held, up, leave }) => {
+				await leave(path, () => held.length === 1);
+				const asked = quiet(run, () => {});
+				await up(); // the question has been taken in before the upstream call is answered
+				held[0]!.end('ok');
+				// the line is written after that answer: an answer given any earlier would count none
+				expect(await asked).toBe(1);
+			});
+		},
+		30_000
+	);
+
+	it('not while a handler whose browser left waits on something that is no call, and it says so', async () => {
+		await standIn(async ({ run, held, up, leave, release }) => {
+			const waiting: string[][] = [];
+			await leave('/late', () => run.output().includes('handling /late'));
+			const asked = quiet(run, (pending) => waiting.push(pending));
+			let answered = false;
+			void asked.then(() => (answered = true));
+			await up();
+			await up();
+			expect(answered).toBe(false);
+			release();
+			expect(await eventually(() => Promise.resolve(held.length === 1), 10_000)).toBe(true);
+			held[0]!.end('ok');
+			expect(await asked).toBe(1);
+			expect(waiting[0]).toEqual(['handling GET /late']);
+		});
+	}, 30_000);
+
+	it('a server that cannot be asked is an error, not a wait', async () => {
+		await standIn(async ({ run }) => {
+			run.child.disconnect();
+			await expect(quiet(run)).rejects.toThrow('could not ask the server');
+		});
 	}, 30_000);
 });
 

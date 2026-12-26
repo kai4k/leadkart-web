@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { test as base, type Browser } from '@playwright/test';
 import {
 	BUILT_HANDLER,
+	BUILT_KIT_SERVER,
 	BUILT_SERVER,
 	quiet,
 	spawnNodeServer,
@@ -115,7 +116,7 @@ export const test = base.extend<
 					BUILT_SERVER,
 					ports.app,
 					e2eServerEnv(servers.appOrigin, servers.mockOrigin),
-					{ reportsQuiet: true }
+					{ kitServer: BUILT_KIT_SERVER }
 				);
 				started.push(app);
 				servers.quiet = () => quiet(app);
