@@ -22,6 +22,7 @@
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { isApiError } from '#lib/api/errors.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
@@ -194,13 +195,13 @@
 				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel bill</Button>
 			{/if}
 			{#if canAccept}
-				<Button
+				<ConfirmButton
+					label="Accept the difference"
 					variant="secondary"
+					description="The bill is accepted as it was entered. This cannot be undone."
 					loading={accept.isPending}
-					onclick={() => accept.mutate({ id })}
-				>
-					Accept the difference
-				</Button>
+					onConfirm={() => accept.mutate({ id })}
+				/>
 			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
 			{/if}

@@ -1,3 +1,5 @@
+import { spentCommandIds } from './command-id.ts';
+
 /**
  * The id of a command Go de-duplicates (`X-Command-Id`), owned by the INTENT, not by a dialog opening or a press:
  * Go stores only the answers of calls that succeeded, per caller and id, with a hash of the body, so
@@ -20,7 +22,7 @@ export function createCommandIds(): CommandIds {
 	const ids = new Map<string, string>();
 	const of = (key: string): string => {
 		let id = ids.get(key);
-		if (!id) ids.set(key, (id = crypto.randomUUID()));
+		if (!id || spentCommandIds.has(id)) ids.set(key, (id = crypto.randomUUID()));
 		return id;
 	};
 	const settle = (key: string): void => void ids.delete(key);

@@ -10,6 +10,7 @@
 	import { z } from 'zod';
 	import { DatePicker, FormDialog, FormSheet, TextField } from '#lib/components/form/index.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import OpeningBillGaps from '#lib/components/feedback/OpeningBillGaps.svelte';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
@@ -80,6 +81,11 @@
 	<div class="cluster">
 		<Button onclick={() => (formSheetOpen = true)}>Open form sheet</Button>
 		<Button variant="secondary" onclick={() => (formDialogOpen = true)}>Open form dialog</Button>
+		<ConfirmButton
+			label="Post the demo"
+			description="A button that asks first. This cannot be undone."
+			onConfirm={() => {}}
+		/>
 	</div>
 	<FormDialog
 		bind:open={formDialogOpen}

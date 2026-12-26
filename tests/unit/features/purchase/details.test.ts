@@ -326,6 +326,12 @@ describe('supplier bill', () => {
 		expect(button(root, 'Pay this bill')).toBeUndefined();
 		expect(button(root, 'Return goods')).toBeUndefined();
 		button(root, 'Accept the difference')!.click();
+		flushSync();
+		expect(sentTo('acceptVariance')).toEqual([]);
+		button(
+			document.querySelector<HTMLElement>('[role="alertdialog"]')!,
+			'Accept the difference'
+		)!.click();
 		expect(sentTo('acceptVariance')).toEqual([{ id: ID }]);
 	});
 

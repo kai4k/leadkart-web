@@ -14,12 +14,16 @@ export interface CommandIds {
 	settled(): void;
 }
 
+/** Ids Go refused as already saved (`idempotency.already_applied`): the next ask for the same body gets a new one. */
+export const spentCommandIds = new Set<string>();
+
 export function createCommandIds(): CommandIds {
 	let last: { body: string; id: string } | undefined;
 	return {
 		idFor(body) {
 			const key = JSON.stringify(body);
-			if (last?.body !== key) last = { body: key, id: crypto.randomUUID() };
+			if (last?.body !== key || spentCommandIds.has(last.id))
+				last = { body: key, id: crypto.randomUUID() };
 			return last.id;
 		},
 		settled() {

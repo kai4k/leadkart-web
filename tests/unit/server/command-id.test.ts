@@ -114,7 +114,10 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/marketplace/purchases', UUID, UUID],
 		['POST', 'v1/marketplace/purchases', 'attacker', null],
 		['GET', 'v1/marketplace/purchases', UUID, null],
-		['POST', 'v1/marketplace/purchases/p1/retry', UUID, null]
+		['POST', 'v1/marketplace/purchases/p1/retry', UUID, null],
+		['POST', `v1/dispatch/consignment-notes/${UUID}/redispatch`, UUID, UUID],
+		['POST', 'v1/orders/cheques', UUID, UUID],
+		['POST', `v1/purchase/goods-receipts/${UUID}/cancellations`, UUID, UUID]
 	])('%s %s with %j: %j', (method, path, value, expected) => {
 		expect(forwardedCommandId(method, path, new Headers({ 'x-command-id': value }))).toBe(expected);
 	});

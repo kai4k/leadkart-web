@@ -623,6 +623,7 @@ test.describe('Payments: deposit slips', () => {
 		);
 		await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Deposit slip' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Deposit slip' }).click();
 		await expect(page.getByText('Slip deposited')).toBeVisible();
 	});
 

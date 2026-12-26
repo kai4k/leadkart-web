@@ -6,6 +6,7 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
@@ -99,9 +100,12 @@
 			{#if decidable}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (rejecting = true)}>Reject</Button>
-					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: c.id })}>
-						Approve
-					</Button>
+					<ConfirmButton
+						label="Approve"
+						description="The stock change is posted. This cannot be undone."
+						loading={approve.isPending}
+						onConfirm={() => approve.mutate({ id: c.id })}
+					/>
 				</span>
 			{/if}
 		{/snippet}

@@ -122,6 +122,11 @@ describe('the approval detail', () => {
 		expect(target.textContent).toContain('8%');
 		expect(button('Withdraw')).toBeUndefined();
 		button('Approve')!.click();
+		flushSync();
+		expect(h.approve).toEqual([]);
+		[...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')]
+			.find((b) => b.textContent?.trim() === 'Approve')!
+			.click();
 		expect(h.approve).toEqual([{ id: U(1) }]);
 		button('Reject')!.click();
 		flushSync();

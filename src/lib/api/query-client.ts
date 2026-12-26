@@ -38,6 +38,7 @@
  *     any more (the consumer unmounted, or a later `mutate()` of the same consumer superseded
  *     it) has no inline surface left, so it toasts like any other. One rule, no per-page cases.
  */
+import { ALREADY_APPLIED } from './already-applied.ts';
 import {
 	QueryClient,
 	QueryCache,
@@ -56,6 +57,7 @@ import { toast } from '#lib/components/ui/index.ts';
 import {
 	describeError,
 	NetworkError,
+	ConflictError,
 	NotFoundError,
 	ServerError,
 	RateLimitError,
@@ -155,6 +157,9 @@ export function createQueryClient(): QueryClient {
 			// its not-found state and a list drops the row. The error line itself still follows.
 			// `tenant_not_found` (entering a company that does not exist) is about no record on screen: no re-read.
 			if (error instanceof NotFoundError && error.code !== 'tenant_not_found')
+				void client.invalidateQueries({ refetchType: 'active' });
+			// The write was saved by an earlier send: show the records as they now stand.
+			if (error instanceof ConflictError && error.code === ALREADY_APPLIED)
 				void client.invalidateQueries({ refetchType: 'active' });
 			const observed = observers.has(mutation);
 			// A write after the step-up window: the banner asks for the code (no toast on top of it), for an

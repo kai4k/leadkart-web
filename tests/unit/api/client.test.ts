@@ -249,3 +249,34 @@ describe('legacy alias', () => {
 		expect(() => parseResponse(z.object({ n: z.number() }), { n: 'x' })).toThrow(SchemaError);
 	});
 });
+
+describe('the command id of a money write', () => {
+	const PATH = '/v1/orders/cheques';
+	const id = (call: number) =>
+		((fetchMock.mock.calls[call][1] as RequestInit).headers as Headers).get('X-Command-Id');
+	const send = () => api.post(PATH, { amount: 1 }).catch(() => {});
+
+	it('is kept until the same write answers, then a new one', async () => {
+		fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+		fetchMock.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+		await send();
+		await send();
+		await send();
+		expect(id(0)).toBeTruthy();
+		expect(id(1)).toBe(id(0));
+		expect(id(2)).not.toBe(id(1));
+	});
+	it('is dropped once Go says it was already saved', async () => {
+		fetchMock.mockImplementation(() =>
+			Promise.resolve(json(409, { error: 'idempotency.already_applied' }))
+		);
+		await send();
+		await send();
+		expect(id(1)).not.toBe(id(0));
+	});
+	it('is not added to other writes', async () => {
+		fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+		await api.post('/v1/orders/quotations', {});
+		expect(id(0)).toBeNull();
+	});
+});

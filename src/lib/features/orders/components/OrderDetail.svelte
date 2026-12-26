@@ -26,6 +26,7 @@
 		Alert,
 		Badge,
 		Button,
+		ConfirmDialog,
 		DescriptionList,
 		Skeleton,
 		Stepper
@@ -177,7 +178,16 @@
 	const makeInvoice = generateInvoiceMutation();
 
 	let dialog = $state<
-		'advance' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | 'confirm-short' | null
+		| 'advance'
+		| 'balance'
+		| 'refund'
+		| 'pack'
+		| 'credit'
+		| 'cancel'
+		| 'confirm-short'
+		| 'invoice'
+		| 'complete'
+		| null
 	>(null);
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
@@ -217,8 +227,7 @@
 		if (key === 'advance') dialog = 'advance';
 		else if (key === 'pack') dialog = 'pack';
 		else if (key === 'confirm') confirm.mutate({ id });
-		else if (key === 'invoice') makeInvoice.mutate({ id });
-		else complete.mutate({ id });
+		else dialog = key;
 	}
 	/** The advance is still owed where Go takes a confirm: the override may waive it. */
 	const advanceShort = (o: OrderDto) =>
@@ -640,6 +649,21 @@
 			}}
 			onConfirm={async (reason) => {
 				await confirm.mutateAsync({ id, override_reason: reason });
+			}}
+		/>
+		<ConfirmDialog
+			open={dialog === 'invoice' || dialog === 'complete'}
+			onOpenChange={close}
+			title={dialog === 'complete' ? 'Complete this order?' : 'Generate the invoice?'}
+			description={dialog === 'complete'
+				? 'The order is closed. This cannot be undone.'
+				: 'The invoice takes its number now. This cannot be undone.'}
+			confirmLabel={dialog === 'complete' ? 'Complete order' : 'Generate invoice'}
+			variant="warning"
+			onConfirm={() => {
+				if (dialog === 'complete') complete.mutate({ id });
+				else makeInvoice.mutate({ id });
+				dialog = null;
 			}}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />

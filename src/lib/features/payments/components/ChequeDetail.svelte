@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, DescriptionList, Stepper } from '#lib/components/ui/index.ts';
@@ -236,20 +237,38 @@
 				<Button variant="secondary" onclick={() => (dialog = 'complaint')}>Record complaint</Button>
 			{/if}
 			{#if steps.settle}
-				<Button variant="secondary" loading={busy} onclick={() => settle.mutate({ id })}>
-					Mark settled
-				</Button>
+				<ConfirmButton
+					label="Mark settled"
+					variant="secondary"
+					description="The cheque is closed as settled. This cannot be undone."
+					loading={busy}
+					onConfirm={() => settle.mutate({ id })}
+				/>
 			{/if}
 			{#if steps.represent}
-				<Button variant="secondary" loading={busy} onclick={() => represent.mutate({ id })}>
-					Present again
-				</Button>
+				<ConfirmButton
+					label="Present again"
+					variant="secondary"
+					description="The cheque goes to the bank again. This cannot be undone."
+					loading={busy}
+					onConfirm={() => represent.mutate({ id })}
+				/>
 			{/if}
 			{#if steps.deposit}
-				<Button loading={busy} onclick={() => deposit.mutate({ id })}>Deposit</Button>
+				<ConfirmButton
+					label="Deposit"
+					description="The cheque is recorded as given to the bank. This cannot be undone."
+					loading={busy}
+					onConfirm={() => deposit.mutate({ id })}
+				/>
 			{/if}
 			{#if steps.clear}
-				<Button loading={busy} onclick={() => clear.mutate({ id })}>Mark cleared</Button>
+				<ConfirmButton
+					label="Mark cleared"
+					description="The money is recorded as received. This cannot be undone."
+					loading={busy}
+					onConfirm={() => clear.mutate({ id })}
+				/>
 			{/if}
 		{/snippet}
 

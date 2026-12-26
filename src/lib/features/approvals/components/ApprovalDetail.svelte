@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList, Progress } from '#lib/components/ui/index.ts';
@@ -149,9 +150,12 @@
 			{#if a.can_decide}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (rejecting = true)}>Reject</Button>
-					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: a.id })}>
-						Approve
-					</Button>
+					<ConfirmButton
+						label="Approve"
+						description="What was asked for is carried out. This cannot be undone."
+						loading={approve.isPending}
+						onConfirm={() => approve.mutate({ id: a.id })}
+					/>
 				</span>
 			{/if}
 		{/snippet}

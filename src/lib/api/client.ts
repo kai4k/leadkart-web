@@ -11,8 +11,13 @@
  * ONE transport (`send`) serves both `api` and the deprecated `apiLegacy`.
  */
 import { z } from 'zod';
+import { spentCommandIds } from '#lib/utils/command-id.ts';
+import { createCommandIds } from '#lib/utils/command-ids.ts';
+import { needsCommandId } from '#lib/utils/command-routes.ts';
+import { ALREADY_APPLIED } from './already-applied.ts';
 import {
 	ApiError,
+	ConflictError,
 	DownloadCutOffError,
 	DownloadTooLargeError,
 	DownloadTooLongError,
@@ -178,6 +183,17 @@ function safeJsonParse(text: string): unknown {
 	}
 }
 
+// The ids of the money and stock writes no screen mints one for. Module level on purpose: a write goes out from the
+// browser only, and the same body sent again after a lost answer (even from a reopened sheet) must be the same command.
+const autoIds = createCommandIds();
+
+function commandFor(path: string, body: unknown, headers: Headers): { settle(): void } | null {
+	if (headers.has('X-Command-Id')) return null;
+	const key = `${path} ${JSON.stringify(body)}`;
+	headers.set('X-Command-Id', autoIds.of(key));
+	return { settle: () => autoIds.settle(key) };
+}
+
 async function send(
 	method: Method,
 	path: string,
@@ -213,6 +229,8 @@ async function send(
 		const csrf = getCsrfToken();
 		if (csrf) headers.set('X-CSRF-Token', csrf);
 	}
+	const command =
+		method === 'POST' && needsCommandId(path) ? commandFor(path, body, headers) : null;
 	const caller = via
 		? anySignal(opts.signal ? [opts.signal, via.signal] : [via.signal])
 		: { signal: opts.signal, cleanup: () => {} };
@@ -292,11 +310,18 @@ async function send(
 			name: dispositionName(response.headers.get('content-disposition'))
 		} satisfies DownloadedFile;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
-	if (!response.ok)
-		throw ApiError.fromResponse(
+	if (!response.ok) {
+		const error = ApiError.fromResponse(
 			via ? loadResponseHead(response) : response,
 			(data ?? null) as ApiErrorBody | null
 		);
+		// Saved by an earlier send of this id: the next send of the same body is a new command.
+		const id = headers.get('X-Command-Id');
+		if (id && error instanceof ConflictError && error.code === ALREADY_APPLIED)
+			spentCommandIds.add(id);
+		throw error;
+	}
+	command?.settle();
 	if (expectJson === true && data === undefined)
 		throw new SchemaError(`${method} ${path}`, [], {
 			message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`

@@ -109,6 +109,15 @@ const click = (label: string) => {
 	b.click();
 	flushSync();
 };
+/** The second click of a step that cannot be undone. */
+const confirm = (label: string) => {
+	const b = [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].find(
+		(x) => x.textContent?.trim() === label
+	);
+	if (!b) throw new Error(`no "${label}" confirm step`);
+	b.click();
+	flushSync();
+};
 const probe = () =>
 	JSON.parse(document.querySelector('[data-probe-json]')?.getAttribute('data-probe-json') ?? '{}');
 
@@ -591,6 +600,7 @@ describe('a cheque', () => {
 			expect(button('Hand back')).toBeDefined();
 			expect(button('Bounced')).toBeUndefined();
 			click('Deposit');
+			confirm('Deposit');
 			expect(muts.depositCheque.mutate).toHaveBeenCalledWith({ id: ID });
 		});
 
@@ -611,6 +621,7 @@ describe('a cheque', () => {
 			state.cheque = cheque({ state: 'deposited' });
 			render(ChequeDetail);
 			click('Mark cleared');
+			confirm('Mark cleared');
 			expect(muts.clearCheque.mutate).toHaveBeenCalledWith({ id: ID });
 			click('Bounced');
 			expect(text()).toContain('Record the bounce');
@@ -627,6 +638,7 @@ describe('a cheque', () => {
 			state.cheque = cheque({ state: 'bounced', days_to_stale: 30 });
 			render(ChequeDetail);
 			click('Present again');
+			confirm('Present again');
 			expect(muts.representCheque.mutate).toHaveBeenCalledWith({ id: ID });
 		});
 
@@ -669,6 +681,7 @@ describe('a cheque', () => {
 			});
 			render(ChequeDetail);
 			click('Mark settled');
+			confirm('Mark settled');
 			expect(muts.settleCheque.mutate).toHaveBeenCalledWith({ id: ID });
 		});
 
@@ -838,6 +851,7 @@ describe('a deposit slip', () => {
 	it('a draft is deposited in one step, or its cheques changed', () => {
 		render(SlipDetail);
 		click('Deposit slip');
+		confirm('Deposit slip');
 		expect(muts.depositSlip.mutate).toHaveBeenCalledWith({ id: ID });
 		click('Change cheques');
 		expect(text()).toContain('Change DS-0007');
