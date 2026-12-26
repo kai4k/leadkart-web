@@ -1388,7 +1388,8 @@
 			"toGo": "{amount} to go",
 			"noGoal": "No targets set. Set them under Reports.",
 			"pace": "{trend, select, ahead {{amount} ahead of last month at this day} behind {{amount} behind last month at this day} other {Level with last month at this day}}",
-			"empty": "Nothing sold yet this month."
+			"empty": "Nothing sold yet this month.",
+			"pacePeriod": "{trend, select, ahead {{amount} ahead of the previous period at this point} behind {{amount} behind the previous period at this point} other {Level with the previous period at this point}}"
 		},
 		"target": {
 			"title": "My target",
@@ -1396,7 +1397,8 @@
 			"sold": "sold so far (before tax)",
 			"toGo": "{amount} to go, {days, plural, one {# day} other {# days}} left, about {perDay} a day",
 			"done": "Target reached",
-			"empty": "No target set."
+			"empty": "No target set.",
+			"short": "{amount} short"
 		},
 		"packing": {
 			"title": "Packing progress",
@@ -1409,7 +1411,8 @@
 			"title": "Collections",
 			"meta": "last 7 days",
 			"today": "today",
-			"week": "{amount} this week"
+			"week": "{amount} this week",
+			"inPeriod": "in this period"
 		},
 		"orders": {
 			"title": "Orders this month",
@@ -1417,7 +1420,8 @@
 			"stages": "Orders by stage",
 			"open": "{open} still open",
 			"waiting": "{count} waiting over 24 hours for an invoice",
-			"stage": "{stage, select, quote {Quote} pack {To pack} invoice {To invoice} send {To send} sent {Sent} other {}}"
+			"stage": "{stage, select, quote {Quote} pack {To pack} invoice {To invoice} send {To send} sent {Sent} other {}}",
+			"titleOther": "Orders"
 		},
 		"nextVisit": {
 			"title": "Next visit",
@@ -1487,6 +1491,98 @@
 			"start": "Start day",
 			"end": "End day",
 			"openReport": "Daily report"
+		},
+		"period": {
+			"label": "Period",
+			"this_month": "This month",
+			"last_month": "Last month",
+			"this_quarter": "This quarter",
+			"this_fy": "This FY"
+		},
+		"periodEmpty": "No sales in this period.",
+		"teamFollowUps": {
+			"title": "Team follow-ups",
+			"meta": "{count} overdue",
+			"empty": "No follow-ups are overdue."
+		},
+		"hotNotCalled": {
+			"title": "Hot leads not called",
+			"meta": "{count} waiting",
+			"empty": "Every hot lead has been called."
+		},
+		"teamActivity": {
+			"title": "Team activity",
+			"meta": "calls today",
+			"row": "{calls, plural, one {# call} other {# calls}}, {connected} connected",
+			"empty": "No calls logged today."
+		},
+		"leaderboard": {
+			"title": "Leaderboard",
+			"me": "You are {rank} of {of}",
+			"rank": "Rank {rank}",
+			"empty": "No sales to rank yet."
+		},
+		"leadLoad": {
+			"title": "Lead load",
+			"meta": "{count} open leads",
+			"empty": "No open leads."
+		},
+		"pipeline": {
+			"title": "Pipeline",
+			"converted": "Converted",
+			"lost": "{count} lost",
+			"empty": "No leads in the pipeline."
+		},
+		"leadPool": {
+			"title": "Lead pool",
+			"unassigned": "unassigned",
+			"newToday": "{count} new today",
+			"empty": "No unassigned leads."
+		},
+		"cards": {
+			"today": "Today",
+			"workday": "Workday",
+			"approvals": "Approvals waiting",
+			"payments_age": "Payments by days overdue",
+			"sales_target": "Sales against target",
+			"orders_month": "Orders",
+			"pipeline": "Pipeline",
+			"purchase": "Purchase",
+			"data_completeness": "Data completeness",
+			"top_products": "Top products",
+			"leaderboard": "Leaderboard",
+			"team_performance": "Team performance",
+			"recent_activity": "Recent activity",
+			"on_the_road": "On the road",
+			"packing_progress": "Packing progress",
+			"stock_alerts": "Stock alerts",
+			"next_visit": "Next visit",
+			"my_reminders": "My reminders",
+			"follow_ups": "Follow-ups",
+			"target": "My target",
+			"my_orders": "My orders",
+			"cheques": "Cheques",
+			"payment_reminders": "Payment reminders",
+			"collections": "Collections",
+			"invoices_to_raise": "Invoices to raise",
+			"team_follow_ups": "Team follow-ups",
+			"hot_not_called": "Hot leads not called",
+			"team_activity": "Team activity",
+			"lead_load": "Lead load",
+			"lead_pool": "Lead pool"
+		},
+		"customize": {
+			"open": "Customize",
+			"title": "Customize Home",
+			"noun": "Home layout",
+			"column": "Column {n}",
+			"columnOf": "Column of {card}",
+			"up": "Move {card} up",
+			"down": "Move {card} down",
+			"add": "Add a card",
+			"reset": "Reset to the role's board",
+			"resetTitle": "Reset your Home?",
+			"resetBody": "Your cards go back to the standard board for your role."
 		}
 	},
 	"purchase": {
@@ -1607,6 +1703,13 @@
 			}
 		},
 		"request": {
+			"put:/home/layouts": "Changed their Home layout",
+			"post:/home/layout-resets": "Reset their Home layout",
+			"post:/people/daily-reports/export": "Requested an export of the daily reports",
+			"post:/analytics/reports/follow-up-compliances/export": "Requested the follow-up compliance report",
+			"post:/analytics/reports/rep-activities/export": "Requested the rep activity report",
+			"post:/analytics/reports/lead-source-rois/export": "Requested the lead source returns report",
+			"post:/analytics/reports/marketplace-rois/export": "Requested the marketplace returns report",
 			"post:/auth/login": "Signed in",
 			"post:/auth/login/companies": "Listed the companies to sign in to",
 			"post:/auth/login/company": "Chose a company to sign in to",

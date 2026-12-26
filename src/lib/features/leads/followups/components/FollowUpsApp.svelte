@@ -39,6 +39,7 @@
 	import ExportAction from '#lib/components/data/ExportAction.svelte';
 	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { EXPORT_ACCESS } from '#lib/config/nav.ts';
+	import { takeHomeMembers } from '../../home-members.svelte';
 	import { leadSearchParams, searchHint } from '../../search';
 	import { LEADS_NAV_LABEL, leadSectionViews } from '../../views';
 	import { FOLLOW_UP_FILTER_FIELDS } from '../list-config';
@@ -80,6 +81,11 @@
 	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	takeHomeMembers((ids) => {
+		if (!ownerOffered || !pageFilters) return false;
+		pageFilters.setMany({ owner: ids, team: undefined });
+		return true;
+	});
 	// who reads no team's leads sees the reminders that remind them; so does one Home's "View all" of My reminders sent
 	// here (page state, never the URL). It is a filter like the others: a chip says so, removing the chip lifts it, and
 	// choosing an owner or a team replaces it (`responsibleMe`). Back or a refresh keeps the hand-over unless the chip was

@@ -13,6 +13,7 @@
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { CALLS_LIST, companyCallParams } from '../calls';
+	import { takeHomeMembers } from '../home-members.svelte';
 	import { companyCallsList } from '../queries';
 	import type { CompanyCall } from '../schemas';
 	import { CALL_OUTCOME_LABEL } from '../view-models';
@@ -25,6 +26,12 @@
 	// the member typeahead needs `crm.leads.assign`, as on the leads list
 	const memberOffered = $derived(session.canAny(...ACTION.leadAssign));
 	nameMemberFilters(() => (memberOffered ? listState.page : undefined));
+	// the calls filter takes one member
+	takeHomeMembers((ids) => {
+		if (!memberOffered || !listState.page || ids.length !== 1) return false;
+		listState.page.setMany({ logged_by: ids[0] });
+		return true;
+	});
 	const fields = $derived<FilterBarField[]>(
 		memberOffered
 			? [

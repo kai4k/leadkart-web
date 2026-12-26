@@ -2,7 +2,10 @@
  * The bar cards of Home as keyed config: ageing buckets, best sellers, the team against target, packing
  * progress. Each entry turns the data into a title, an optional headline number, the meters and a footer note. Pure.
  */
-import { formatMoneyShort, formatPeriodLong, percentOf } from '#lib/utils/format.ts';
+import { formatMoneyShort, percentOf } from '#lib/utils/format.ts';
+import { leadStageLabel } from '#lib/utils/wire-labels.ts';
+import type { HomeDrill } from './drill.ts';
+import { periodName, type HomePeriod } from './period.ts';
 import type { Meter } from './meter.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
@@ -17,6 +20,8 @@ export interface MeterWidget {
 	/** True when the card has nothing to show: then `empty` is drawn in place of the bars. */
 	readonly isEmpty: boolean;
 	readonly empty: string;
+	/** The list behind the whole card. */
+	readonly drill?: HomeDrill;
 }
 
 export const METER_WIDGET_KEYS = [
@@ -25,14 +30,14 @@ export const METER_WIDGET_KEYS = [
 	'team_performance',
 	'packing_progress',
 	'sales_target',
-	'target'
+	'target',
+	'lead_load',
+	'pipeline',
+	'lead_pool'
 ] as const satisfies readonly WidgetKey[];
 type MeterWidgetKey = (typeof METER_WIDGET_KEYS)[number];
 
 type Data<K extends MeterWidgetKey> = NonNullable<HomeWidgets[K]>;
-
-/** "2026-11" as "November" (the one period name of every feature, `formatPeriodLong`). */
-const monthName = formatPeriodLong;
 
 /** A meter's "64%": what is sold of the target. */
 const percentLabel = (sold: number, target: number) => `${percentOf(sold, Math.max(1, target))}%`;
@@ -51,7 +56,9 @@ const BUCKETS: Record<string, { key: string; tone: Tone }> = {
 
 /** A bar card is empty when it has no bar; packing (no bars by design) says so itself. */
 type Built = Omit<MeterWidget, 'isEmpty'> & { readonly isEmpty?: boolean };
-type Builders = { [K in MeterWidgetKey]: (data: Data<K>, t: Translate) => Built };
+type Builders = {
+	[K in MeterWidgetKey]: (data: Data<K>, t: Translate, period: HomePeriod) => Built;
+};
 
 const METER_WIDGETS: Builders = {
 	payments_age: (d, t) => {
@@ -88,11 +95,12 @@ const METER_WIDGETS: Builders = {
 			empty: t('home.paymentsAge.empty')
 		};
 	},
-	top_products: (d, t) => {
+	top_products: (d, t, period) => {
 		const max = Math.max(1, ...d.items.map((i) => i.value_paise));
 		return {
 			title: t('home.topProducts.title'),
-			meta: t('home.topProducts.meta', { month: monthName(d.period) }),
+			meta: t('home.topProducts.meta', { month: periodName(d.period, period) }),
+			drill: d.drill,
 			meters: d.items.map((i) => ({
 				id: i.id,
 				label: i.label,
@@ -100,15 +108,16 @@ const METER_WIDGETS: Builders = {
 				value: i.value_paise,
 				max
 			})),
-			empty: t('home.topProducts.empty')
+			empty: t(period === 'this_month' ? 'home.topProducts.empty' : 'home.periodEmpty')
 		};
 	},
 	// A member's bar is measured against their target when one is set, else against the best seller of the month.
-	team_performance: (d, t) => {
+	team_performance: (d, t, period) => {
 		const best = Math.max(1, ...d.items.map((i) => i.sold_paise));
 		return {
 			title: t('home.team.title'),
-			meta: t('home.team.meta', { month: monthName(d.period) }),
+			meta: t('home.team.meta', { month: periodName(d.period, period) }),
+			drill: d.drill,
 			meters: d.items.map((i) => ({
 				id: i.person_id,
 				label: i.name,
@@ -120,20 +129,28 @@ const METER_WIDGETS: Builders = {
 				max: i.target_paise !== undefined && i.target_paise > 0 ? i.target_paise : best,
 				person: true
 			})),
-			empty: t('home.team.empty')
+			empty: t(period === 'this_month' ? 'home.team.empty' : 'home.periodEmpty')
 		};
 	},
 	// The owner's month against the sum of the targets in scope, and against last month at the same day.
-	sales_target: (d, t) => {
+	sales_target: (d, t, period) => {
 		const base = {
 			title: t('home.salesTarget.title'),
-			meta: t('home.salesTarget.meta', { month: monthName(d.period), day: d.day, days: d.days })
+			meta: t('home.salesTarget.meta', {
+				month: periodName(d.period, period),
+				day: d.day,
+				days: d.days
+			}),
+			drill: d.drill
 		};
 		const gap = d.sold_paise - d.previous_pace_paise;
-		const pace = t('home.salesTarget.pace', {
-			trend: gap > 0 ? 'ahead' : gap < 0 ? 'behind' : 'level',
-			amount: formatMoneyShort(Math.abs(gap))
-		});
+		const pace = t(
+			period === 'this_month' ? 'home.salesTarget.pace' : 'home.salesTarget.pacePeriod',
+			{
+				trend: gap > 0 ? 'ahead' : gap < 0 ? 'behind' : 'level',
+				amount: formatMoneyShort(Math.abs(gap))
+			}
+		);
 		if (d.goal_paise === undefined) {
 			return {
 				...base,
@@ -162,11 +179,12 @@ const METER_WIDGETS: Builders = {
 		};
 	},
 	// The rep's own month: what is sold of what is asked, and the pace the rest of the month has to hold.
-	target: (d, t) => {
+	target: (d, t, period) => {
 		const left = Math.max(0, d.target_paise - d.sold_paise);
 		return {
 			title: t('home.target.title'),
-			meta: t('home.target.meta', { month: monthName(d.period) }),
+			meta: t('home.target.meta', { month: periodName(d.period, period) }),
+			drill: d.drill,
 			headline: { value: formatMoneyShort(d.sold_paise), label: t('home.target.sold') },
 			meters: [
 				{
@@ -180,11 +198,13 @@ const METER_WIDGETS: Builders = {
 			note:
 				left === 0
 					? t('home.target.done')
-					: t('home.target.toGo', {
-							amount: formatMoneyShort(left),
-							days: d.days_left,
-							perDay: formatMoneyShort(d.days_left > 0 ? Math.ceil(left / d.days_left) : left)
-						}),
+					: d.days_left <= 0
+						? t('home.target.short', { amount: formatMoneyShort(left) })
+						: t('home.target.toGo', {
+								amount: formatMoneyShort(left),
+								days: d.days_left,
+								perDay: formatMoneyShort(Math.ceil(left / d.days_left))
+							}),
 			isEmpty: false,
 			empty: t('home.target.empty')
 		};
@@ -210,13 +230,79 @@ const METER_WIDGETS: Builders = {
 					note: t('home.packing.note', { packed: d.packed, left: Math.max(0, d.total - d.packed) }),
 					isEmpty: false,
 					empty: t('home.packing.empty')
-				}
+				},
+	// The three opt-in lead cards a manager adds (Customize).
+	lead_load: (d, t) => {
+		const members = d.members ?? [];
+		const max = Math.max(1, ...members.map((m) => m.count ?? 0));
+		return {
+			title: t('home.leadLoad.title'),
+			meta: t('home.leadLoad.meta', { count: d.total ?? 0 }),
+			drill: d.drill,
+			meters: members.map((m) => ({
+				id: m.person_id ?? '',
+				label: m.name ?? '',
+				valueLabel: String(m.count ?? 0),
+				value: m.count ?? 0,
+				max,
+				person: true,
+				drill: m.drill
+			})),
+			empty: t('home.leadLoad.empty')
+		};
+	},
+	pipeline: (d, t) => {
+		const rows = [
+			...(d.open ?? []).map((s) => ({
+				id: s.stage ?? '',
+				label: leadStageLabel(s.stage ?? ''),
+				count: s.count ?? 0,
+				drill: s.drill
+			})),
+			{
+				id: 'converted',
+				label: t('home.pipeline.converted'),
+				count: d.converted?.count ?? 0,
+				drill: d.converted?.drill
+			}
+		];
+		const max = Math.max(1, ...rows.map((r) => r.count));
+		return {
+			title: t('home.pipeline.title'),
+			meters: rows.map(({ count, ...r }) => ({
+				...r,
+				valueLabel: String(count),
+				value: count,
+				max
+			})),
+			note: t('home.pipeline.lost', { count: d.lost ?? 0 }),
+			empty: t('home.pipeline.empty')
+		};
+	},
+	lead_pool: (d, t) => ({
+		title: t('home.leadPool.title'),
+		drill: d.drill,
+		headline: { value: String(d.count ?? 0), label: t('home.leadPool.unassigned') },
+		meters: [],
+		note: t('home.leadPool.newToday', { count: d.new_today ?? 0 }),
+		isEmpty: !d.count,
+		empty: t('home.leadPool.empty')
+	})
 };
 
 /** The card for `key`, or null when `key` is not a bar card. */
-export function meterWidgetOf(key: CardKey, data: unknown, t: Translate): MeterWidget | null {
+export function meterWidgetOf(
+	key: CardKey,
+	data: unknown,
+	t: Translate,
+	period: HomePeriod = 'this_month'
+): MeterWidget | null {
 	if (!(METER_WIDGET_KEYS as readonly string[]).includes(key)) return null;
-	const build = METER_WIDGETS[key as MeterWidgetKey] as (d: unknown, t: Translate) => Built;
-	const card = build(data, t);
+	const build = METER_WIDGETS[key as MeterWidgetKey] as (
+		d: unknown,
+		t: Translate,
+		p: HomePeriod
+	) => Built;
+	const card = build(data, t, period);
 	return { ...card, isEmpty: card.isEmpty ?? card.meters.length === 0 };
 }

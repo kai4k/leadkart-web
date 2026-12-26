@@ -12,6 +12,7 @@ import type { LoadTransport } from '#lib/api/client.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 import { HOME_BOARDS, homeVariantOf, webCardsFor, type WebCardKey } from './home-layout.ts';
 import { HOME_LIST_ROWS } from './list-rows.ts';
+import { readHomePeriod } from './period.ts';
 import { homeSummaryRead, myRemindersRead, purchaseSummaryRead } from './queries.ts';
 
 const WEB_CARD_READS: Record<WebCardKey, ((via: LoadTransport) => Seed) | null> = {
@@ -22,6 +23,7 @@ const WEB_CARD_READS: Record<WebCardKey, ((via: LoadTransport) => Seed) | null> 
 
 export function homeFirstScreen({
 	data,
+	url,
 	via
 }: FirstScreenContext<{ capabilities?: Capabilities | null }>): Seed[] {
 	const variant = homeVariantOf(data.capabilities);
@@ -32,7 +34,7 @@ export function homeFirstScreen({
 		.map((slot) => slot.key)
 		.filter((key): key is WebCardKey => web.has(key as WebCardKey));
 	return [
-		seedQuery(homeSummaryRead(variant, via)),
+		seedQuery(homeSummaryRead(variant, readHomePeriod(url), via)),
 		...webCards.flatMap((key) => WEB_CARD_READS[key]?.(via) ?? [])
 	];
 }

@@ -75,8 +75,9 @@
 				value: chipValue(chip.key, chip.value),
 				remove: () => urlFilters?.clearValue(chip.key as keyof TFilters & string, chip.value)
 			})),
-		...extra.map((chip) => ({
-			id: `page:${chip.key}:${chip.value}`,
+		// two members read the same until their names load (or share a name): the position keeps the key unique
+		...extra.map((chip, i) => ({
+			id: `page:${i}:${chip.key}:${chip.value}`,
 			label: chip.label,
 			value: chip.value,
 			remove: chip.onRemove

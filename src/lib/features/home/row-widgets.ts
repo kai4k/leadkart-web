@@ -4,7 +4,15 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
-import { formatClock, formatDayMonth, formatMoneyWhole, parseApiDate } from '#lib/utils/format.ts';
+import type { DrillLink, HomeDrill } from './drill.ts';
+import { leadStageLabel } from '#lib/utils/wire-labels.ts';
+import {
+	formatClock,
+	formatDayMonth,
+	formatMoneyShort,
+	formatMoneyWhole,
+	parseApiDate
+} from '#lib/utils/format.ts';
 import type { HomeWidgets, PurchaseSummaryDto, RowFlag, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
 import { HOME_LIST_ROWS } from './list-rows.ts';
@@ -47,7 +55,9 @@ interface MoreRows {
 export interface ViewAllAction {
 	readonly label: string;
 	readonly name: string;
-	readonly link: HomeLinkKey;
+	/** Where it leads: an app's link, or the list behind the card's figure (`drill`). */
+	readonly link?: HomeLinkKey;
+	readonly drill?: HomeDrill;
 	/** The page state the link opens the list with (never the address): the card's own set, narrowed the way the card is. */
 	readonly state?: Partial<App.PageState>;
 }
@@ -76,7 +86,7 @@ export interface ShownFooter {
  */
 export function viewAll(
 	t: Translate,
-	link: HomeLinkKey,
+	to: HomeLinkKey | HomeDrill,
 	card: string,
 	total?: { count: number; capped?: boolean },
 	state?: Partial<App.PageState>
@@ -84,23 +94,35 @@ export function viewAll(
 	const label = total
 		? t('home.viewAllCount', { count: total.count, capped: String(total.capped === true) })
 		: t('home.viewAll');
-	return { label, name: t('home.viewAllName', { label, card }), link, ...(state ? { state } : {}) };
+	return {
+		label,
+		name: t('home.viewAllName', { label, card }),
+		...(typeof to === 'string' ? { link: to } : { drill: to }),
+		...(state ? { state } : {})
+	};
 }
 
 /**
  * The one place a card's footer is gated: the link only into an app the caller may open, and no footer at all when
  * neither a note nor a link is left (a card never ends with an empty bar).
  */
-export function shownFooter(footer: ViewAll | undefined, links: AppLinks): ShownFooter | undefined {
+export function shownFooter(
+	footer: ViewAll | undefined,
+	links: AppLinks,
+	drillOf: (drill: HomeDrill | undefined) => DrillLink | undefined = () => undefined
+): ShownFooter | undefined {
 	if (!footer) return undefined;
-	const href = footer.action ? links[footer.action.link] : undefined;
+	const wanted = footer.action;
+	const to = wanted?.link
+		? { href: links[wanted.link], state: wanted.state }
+		: drillOf(wanted?.drill);
 	const action =
-		footer.action && href
+		wanted && to?.href
 			? {
-					label: footer.action.label,
-					name: footer.action.name,
-					href,
-					...(footer.action.state ? { state: footer.action.state } : {})
+					label: wanted.label,
+					name: wanted.name,
+					href: to.href,
+					...(to.state ? { state: to.state } : {})
 				}
 			: undefined;
 	return footer.note || action ? { note: footer.note, action } : undefined;
@@ -125,7 +147,11 @@ export const ROW_WIDGET_KEYS = [
 	'payment_reminders',
 	'cheques',
 	'on_the_road',
-	'recent_activity'
+	'recent_activity',
+	'team_follow_ups',
+	'hot_not_called',
+	'team_activity',
+	'leaderboard'
 ] as const satisfies readonly WidgetKey[];
 type RowWidgetKey = (typeof ROW_WIDGET_KEYS)[number];
 
@@ -271,6 +297,61 @@ const ROW_WIDGETS: Builders = {
 		rows: compact(d.items.map((i) => activityRow(i, t))),
 		empty: t('home.activity.empty'),
 		footer: { action: viewAll(t, 'payments', t('home.activity.title')) }
+	}),
+	// The four opt-in lists a manager adds (Customize): each figure opens the list behind it.
+	team_follow_ups: (d, t) => ({
+		title: t('home.teamFollowUps.title'),
+		meta: t('home.teamFollowUps.meta', { count: d.total ?? 0 }),
+		rows: (d.members ?? []).map((m) => ({
+			id: m.person_id ?? '',
+			person: m.name ?? '',
+			title: m.name ?? '',
+			amount: String(m.count ?? 0),
+			drill: m.drill
+		})),
+		empty: t('home.teamFollowUps.empty'),
+		footer: d.drill ? { action: viewAll(t, d.drill, t('home.teamFollowUps.title')) } : undefined
+	}),
+	hot_not_called: (d, t) => ({
+		title: t('home.hotNotCalled.title'),
+		meta: t('home.hotNotCalled.meta', { count: d.count ?? 0 }),
+		rows: (d.items ?? []).map((l) => ({
+			id: l.id ?? '',
+			app: 'leads' as const,
+			title: l.name ?? '',
+			sub: [l.city, l.stage && leadStageLabel(l.stage)].filter(Boolean).join(' · '),
+			path: l.id
+		})),
+		empty: t('home.hotNotCalled.empty'),
+		footer: d.drill
+			? { action: viewAll(t, d.drill, t('home.hotNotCalled.title'), { count: d.count ?? 0 }) }
+			: undefined
+	}),
+	team_activity: (d, t) => ({
+		title: t('home.teamActivity.title'),
+		meta: t('home.teamActivity.meta'),
+		rows: (d.members ?? []).map((m) => ({
+			id: m.person_id ?? '',
+			person: m.name ?? '',
+			title: m.name ?? '',
+			sub: t('home.teamActivity.row', { calls: m.calls ?? 0, connected: m.connected ?? 0 }),
+			drill: m.drill
+		})),
+		empty: t('home.teamActivity.empty'),
+		footer: d.drill ? { action: viewAll(t, d.drill, t('home.teamActivity.title')) } : undefined
+	}),
+	// The web has no leaderboard report yet, so the card opens nothing.
+	leaderboard: (d, t) => ({
+		title: t('home.leaderboard.title'),
+		meta: d.me?.rank ? t('home.leaderboard.me', { rank: d.me.rank, of: d.of ?? 0 }) : undefined,
+		rows: (d.entries ?? []).map((e) => ({
+			id: e.person_id ?? String(e.rank),
+			person: e.name ?? '',
+			title: e.name ?? '',
+			sub: t('home.leaderboard.rank', { rank: e.rank ?? 0 }),
+			amount: formatMoneyShort(e.value_paise ?? 0)
+		})),
+		empty: t('home.leaderboard.empty')
 	})
 };
 
