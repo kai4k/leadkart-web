@@ -500,7 +500,7 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 	{
 		name: 'reports.leaderboard.view',
-		description: 'Read the leaderboard',
+		description: 'See the leaderboard with names',
 		group: 'reports'
 	},
 	{
@@ -510,12 +510,12 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 	{
 		name: 'reports.marketplace.view',
-		description: 'Read the marketplace returns report',
+		description: 'Read what bought leads returned',
 		group: 'reports'
 	},
 	{
 		name: 'reports.marketplace.export',
-		description: 'Download the marketplace returns report as a file',
+		description: 'Download the lead return report as a file',
 		group: 'reports'
 	},
 	{

@@ -214,6 +214,11 @@ export const P = {
 	reportsCrmExport: 'reports.crm.export',
 	reportsPerformanceView: 'reports.performance.view',
 	reportsPerformanceViewTeam: 'reports.performance.view_team',
+	reportsPerformanceExport: 'reports.performance.export',
+	reportsLeaderboardView: 'reports.leaderboard.view',
+	reportsGrowthView: 'reports.growth.view',
+	reportsMarketplaceView: 'reports.marketplace.view',
+	reportsMarketplaceExport: 'reports.marketplace.export',
 	analyticsActivityTargetsManage: 'analytics.activity_targets.manage'
 } as const;
 

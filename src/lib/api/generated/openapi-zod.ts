@@ -12313,7 +12313,8 @@ follows its order&#x27;s lead scope (ADR 0076 N-9): the caller&#x27;s ORDERS sco
 (&#x60;orders.orders.read_team&#x60; / &#x60;read_all&#x60;; dispatch and accounts roles hold &#x60;read_all&#x60;)
 decides which notes they read and work. An order outside it answers 404 &#x60;order_not_found&#x60;,
 as an unknown order, on this create, and 404 &#x60;consignment_note_not_found&#x60; on the reads
-and the four transitions; nothing is written.
+and the transitions; nothing is written. Only an order that is packed or invoiced takes a
+note; any other (cancelled, not yet packed, already dispatched) is 409 &#x60;order_not_packed&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -12363,11 +12364,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `The tenant selected by &#x60;X-Tenant-Id&#x60; is suspended, so it can be
-read and its lifecycle managed but not written otherwise (&#x60;tenant_not_active&#x60;).
-Routes that carry the tenant in the path (&#x60;/api/v1/tenants/{tenantId}/...&#x60;) are
-exempt: the path is authoritative there, with or without the header.
-`,
+				description: `&#x60;order_not_packed&#x60; — the order is not packed or invoiced; or the company is not active`,
 				schema: ErrorResponse
 			},
 			{
@@ -13096,6 +13093,103 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/dispatch/consignment-notes/:consignmentNoteId/redispatch',
+		alias: 'postApiv1dispatchconsignmentNotesConsignmentNoteIdredispatch',
+		description: `&#x60;failed&#x60; → &#x60;dispatched&#x60; with a new docket number. Only for goods that did leave: the note was
+dispatched, its order is still &#x60;dispatched&#x60; and no credit note has taken any goods back.
+Only the note changes (no stock, invoice or order change). To end the sale instead, record a
+credit note with returns (goods received back).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ docket_number: z.string().min(1) }).passthrough()
+			},
+			{
+				name: 'consignmentNoteId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ConsignmentNoteDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;invalid_status_transition&#x60; — the note is not failed, never left, or its goods are not out any more; &#x60;eway_bill_required&#x60;, &#x60;invoice_pending&#x60;.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;missing_field&#x60; — the customer has no address or pincode; &#x60;docket_number_invalid&#x60; and the other docket rules of dispatch`,
 				schema: ErrorResponse
 			},
 			{
@@ -26879,7 +26973,7 @@ missing &#x60;reason&#x60;, 400 &#x60;reason_required&#x60;; a refund without &#
 			},
 			{
 				status: 409,
-				description: `&#x60;order_has_cheques_in_hand&#x60; — cheques allocated to the order are still in hand or deposited: hand them back or allocate them elsewhere, then cancel; the body then also carries &#x60;cheques&#x60;: &#x60;[{id, number, amount_paise, status}]&#x60; (&#x60;status&#x60; &#x60;in_hand&#x60; or &#x60;deposited&#x60;). &#x60;order_dispatch_in_progress&#x60; — a dispatch attempt holds the order (state &#x60;dispatching&#x60;): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to &#x60;invoiced&#x60; when Inventory refused). Otherwise the order is already terminal (&#x60;invalid_state_transition&#x60;). &#x60;payment_duplicate_reference&#x60; — &#x60;refund.reference&#x60; is another payment&#x27;s reference already (a company&#x27;s payment references are unique; read before any lock): give another. &#x60;receivable_opening&#x60; — the order is invoiced and its invoice&#x27;s receivable has not opened yet (a moment after the invoice), so the money on it is not known: try again in a few seconds.`,
+				description: `&#x60;order_has_cheques_in_hand&#x60; — cheques allocated to the order are still in hand or deposited: hand them back or allocate them elsewhere, then cancel; the body then also carries &#x60;cheques&#x60;: &#x60;[{id, number, amount_paise, status}]&#x60; (&#x60;status&#x60; &#x60;in_hand&#x60; or &#x60;deposited&#x60;). &#x60;order_dispatch_in_progress&#x60; — a dispatch attempt holds the order (state &#x60;dispatching&#x60;): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to &#x60;invoiced&#x60; when Inventory refused). Otherwise the order is already terminal, or its goods have left (&#x60;dispatched&#x60; or &#x60;delivered&#x60;: take them back with a credit note instead) (&#x60;invalid_state_transition&#x60;). &#x60;payment_duplicate_reference&#x60; — &#x60;refund.reference&#x60; is another payment&#x27;s reference already (a company&#x27;s payment references are unique; read before any lock): give another. &#x60;receivable_opening&#x60; — the order is invoiced and its invoice&#x27;s receivable has not opened yet (a moment after the invoice), so the money on it is not known: try again in a few seconds.`,
 				schema: ChequesInHandProblem
 			},
 			{
