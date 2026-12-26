@@ -25,6 +25,7 @@ export const PurchaseBillLine = /*#__PURE__*/ z
 		taxable_paise: /*#__PURE__*/ z.number().int(),
 		cgst_paise: /*#__PURE__*/ z.number().int(),
 		sgst_paise: /*#__PURE__*/ z.number().int(),
-		igst_paise: /*#__PURE__*/ z.number().int()
+		igst_paise: /*#__PURE__*/ z.number().int(),
+		debitable_qty: /*#__PURE__*/ z.number().int().optional()
 	})
 	.passthrough();

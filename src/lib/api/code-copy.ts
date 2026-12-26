@@ -249,6 +249,7 @@ const CODES = [
 	'not_quarantined',
 	// cancelling a goods receipt (PBI-18)
 	'receipt_billed',
+	'receipt_has_debit_note',
 	'cancel_in_progress',
 	'not_cancelling',
 	'material_used',

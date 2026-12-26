@@ -647,11 +647,11 @@ export function receiptFailure(receipt: Pick<GoodsReceipt, 'failure'>): {
 }
 
 /**
- * Where a receipt's cancellation stands: whether it may be asked for (received, nothing on a bill), what is being taken
+ * Where a receipt's cancellation stands: whether it may be asked for (received, on no bill and no debit note), what is being taken
  * back while it runs, why the last one was refused (the receipt is then received again) and whether it is stalled.
  */
 export function receiptCancelView(
-	r: Pick<GoodsReceipt, 'status' | 'cancellation' | 'lines'>,
+	r: Pick<GoodsReceipt, 'status' | 'cancellation' | 'lines' | 'has_debit_note'>,
 	copy: (code: string) => string | undefined
 ): {
 	canCancel: boolean;
@@ -663,7 +663,8 @@ export function receiptCancelView(
 	const c = r.cancellation;
 	const code = c?.failure_code;
 	return {
-		canCancel: r.status === 'received' && r.lines.every((l) => l.billed_qty === 0),
+		canCancel:
+			r.status === 'received' && !r.has_debit_note && r.lines.every((l) => l.billed_qty === 0),
 		moving: r.status === 'cancelling',
 		waiting:
 			c?.step === 'materials'
@@ -1261,16 +1262,22 @@ export const toDebitNoteBody = (f: Form<typeof debitNoteFormSchema>): DebitNoteB
 	)
 });
 
-/** The lines of a bill a short or rate-difference note can name: a place on the bill (from 1) and what it says. */
+/**
+ * The lines of a bill a short or rate-difference note can name: a place on the bill (from 1) and what it says. A short
+ * note takes units, so it is offered only what earlier debit notes left of a line.
+ */
 export const billLineChoices = (
-	b: Pick<PurchaseBillDto, 'lines'>
+	b: Pick<PurchaseBillDto, 'lines'>,
+	reason: string
 ): Array<{ value: string; label: string; qty: number; ratePaise: number }> =>
-	b.lines.map((l, i) => ({
-		value: String(i + 1),
-		label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}${l.discount_paise ? ` · ${formatMoney(l.taxable_paise)} after discount` : ''}`,
-		qty: l.qty,
-		ratePaise: l.rate_paise
-	}));
+	b.lines
+		.map((l, i) => ({
+			value: String(i + 1),
+			label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}${l.discount_paise ? ` · ${formatMoney(l.taxable_paise)} after discount` : ''}`,
+			qty: reason === 'short' ? (l.debitable_qty ?? l.qty) : l.qty,
+			ratePaise: l.rate_paise
+		}))
+		.filter((c) => c.qty > 0);
 
 export const toChallanBody = (f: Form<typeof challanFormSchema>): ChallanBody => ({
 	job_worker_id: f.job_worker_id,

@@ -189,10 +189,19 @@ describe('the lines of a bill a short note names', () => {
 				{ ...(two ?? one!), description: 'Carton', qty: 10, rate_paise: 3000 }
 			]
 		};
-		const [first, second] = billLineChoices(bill);
+		const [first, second] = billLineChoices(bill, 'rate_difference');
 		expect(first).toMatchObject({ value: '1', qty: 100, ratePaise: 1250 });
 		expect(first!.label).toContain('Paracip 500');
 		expect(second).toMatchObject({ value: '2', qty: 10 });
+		// a short note is offered only what earlier notes left, and no line they emptied
+		const debited = {
+			...bill,
+			lines: [
+				{ ...bill.lines[0]!, debitable_qty: 40 },
+				{ ...bill.lines[1]!, debitable_qty: 0 }
+			]
+		};
+		expect(billLineChoices(debited, 'short')).toMatchObject([{ value: '1', qty: 40 }]);
 	});
 });
 

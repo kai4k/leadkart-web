@@ -58,6 +58,15 @@ export function markDispatched(id: string, docketNumber: string): Promise<Consig
 	);
 }
 
+/** `failed` -> `dispatched` on the same invoice; Go answers 409 once any goods are back on a credit note. */
+export function redispatch(id: string, docketNumber: string): Promise<ConsignmentNote | null> {
+	return api.postResource(
+		`/v1/dispatch/consignment-notes/${seg(id)}/redispatch`,
+		{ docket_number: docketNumber },
+		consignmentNoteSchema
+	);
+}
+
 /** Records or replaces the note's e-way bill; Go answers 409 `note_closed` on a finished note. */
 export function recordEwayBill(
 	id: string,

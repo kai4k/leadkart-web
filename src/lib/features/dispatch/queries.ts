@@ -96,6 +96,17 @@ export function markDispatchedMutation() {
 	});
 }
 
+export function redispatchMutation() {
+	return createResourceMutation({
+		fn: ({ id, docket }: { id: string; docket: string }) => api.redispatch(id, docket),
+		writes: ({ id }, note) => transitionCache.writes(id, note),
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
+		successToast: 'Dispatched again',
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
+		inlineErrors: true
+	});
+}
+
 export function markInTransitMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.markInTransit(id),

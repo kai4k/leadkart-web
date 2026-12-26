@@ -134,9 +134,9 @@ describe('request schemas', () => {
 
 describe('view-model', () => {
 	it("offers only the steps Go's domain allows", () => {
-		expect(nextTransitions('pending')).toEqual(['dispatch', 'failed']);
+		expect(nextTransitions('pending')).toEqual(['dispatch']);
 		expect(nextTransitions('dispatching')).toEqual([]);
-		expect(nextTransitions('dispatch_failed')).toEqual(['dispatch', 'failed']);
+		expect(nextTransitions('dispatch_failed')).toEqual(['dispatch']);
 		expect(nextTransitions('dispatched')).toEqual(['in_transit', 'delivered', 'failed']);
 		expect(nextTransitions('in_transit')).toEqual(['delivered', 'failed']);
 		expect(nextTransitions('delivered')).toEqual([]);
@@ -178,9 +178,9 @@ describe('view-model', () => {
 	});
 
 	it('the footer: ONE main step, failing at its start, the others beside the main one', () => {
-		expect(noteActions('pending')).toEqual({ main: 'dispatch', others: [], fail: true });
+		expect(noteActions('pending')).toEqual({ main: 'dispatch', others: [], fail: false });
 		expect(noteActions('dispatching')).toEqual({ main: undefined, others: [], fail: false });
-		expect(noteActions('dispatch_failed')).toEqual({ main: 'dispatch', others: [], fail: true });
+		expect(noteActions('dispatch_failed')).toEqual({ main: 'dispatch', others: [], fail: false });
 		expect(noteActions('dispatched')).toEqual({
 			main: 'delivered',
 			others: ['in_transit'],
