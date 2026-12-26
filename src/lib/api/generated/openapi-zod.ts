@@ -360,9 +360,14 @@ import { BulkApproveRequest } from './contract/schema/BulkApproveRequest';
 import { BulkApproveResponse } from './contract/schema/BulkApproveResponse';
 import { RejectApprovalRequest } from './contract/schema/RejectApprovalRequest';
 import { RejectQuotationRequest } from './contract/schema/RejectQuotationRequest';
+import { HomeLayout } from './contract/schema/HomeLayout';
+import { putApiv1homelayouts_Body } from './contract/schema/putApiv1homelayouts_Body';
+import { HomeDrill } from './contract/schema/HomeDrill';
 import { HomePeekRow } from './contract/schema/HomePeekRow';
 import { HomeSubject } from './contract/schema/HomeSubject';
 import { HomeRow } from './contract/schema/HomeRow';
+import { HomeMemberFigure } from './contract/schema/HomeMemberFigure';
+import { HomePlace } from './contract/schema/HomePlace';
 import { HomeChequeTotal } from './contract/schema/HomeChequeTotal';
 import { HomeSummary } from './contract/schema/HomeSummary';
 import { ImportRowKind } from './contract/schema/ImportRowKind';
@@ -707,6 +712,17 @@ import { ShareLinkListDto } from './contract/schema/ShareLinkListDto';
 import { ActivityTargetsMember } from './contract/schema/ActivityTargetsMember';
 import { ActivityTargetsResponse } from './contract/schema/ActivityTargetsResponse';
 import { SetActivityTargetsRequest } from './contract/schema/SetActivityTargetsRequest';
+import { PeriodRange } from './contract/schema/PeriodRange';
+import { ActivityMetrics } from './contract/schema/ActivityMetrics';
+import { ScorecardNode } from './contract/schema/ScorecardNode';
+import { Scorecards } from './contract/schema/Scorecards';
+import { MemberScorecard } from './contract/schema/MemberScorecard';
+import { Leaderboard } from './contract/schema/Leaderboard';
+import { GrowthMonth } from './contract/schema/GrowthMonth';
+import { Growth } from './contract/schema/Growth';
+import { sort__34 } from './contract/schema/sort__34';
+import { sort__35 } from './contract/schema/sort__35';
+import { sort__36 } from './contract/schema/sort__36';
 import { ExportFormat } from './contract/schema/ExportFormat';
 import { Gstr1Section } from './contract/schema/Gstr1Section';
 import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceRequiredProblem';
@@ -1069,9 +1085,14 @@ export {
 	BulkApproveResponse,
 	RejectApprovalRequest,
 	RejectQuotationRequest,
+	HomeLayout,
+	putApiv1homelayouts_Body,
+	HomeDrill,
 	HomePeekRow,
 	HomeSubject,
 	HomeRow,
+	HomeMemberFigure,
+	HomePlace,
 	HomeChequeTotal,
 	HomeSummary,
 	ImportRowKind,
@@ -1416,6 +1437,17 @@ export {
 	ActivityTargetsMember,
 	ActivityTargetsResponse,
 	SetActivityTargetsRequest,
+	PeriodRange,
+	ActivityMetrics,
+	ScorecardNode,
+	Scorecards,
+	MemberScorecard,
+	Leaderboard,
+	GrowthMonth,
+	Growth,
+	sort__34,
+	sort__35,
+	sort__36,
 	ExportFormat,
 	Gstr1Section,
 	CompanyChoiceRequiredProblem,
@@ -1779,9 +1811,14 @@ export const schemas = {
 	BulkApproveResponse,
 	RejectApprovalRequest,
 	RejectQuotationRequest,
+	HomeLayout,
+	putApiv1homelayouts_Body,
+	HomeDrill,
 	HomePeekRow,
 	HomeSubject,
 	HomeRow,
+	HomeMemberFigure,
+	HomePlace,
 	HomeChequeTotal,
 	HomeSummary,
 	ImportRowKind,
@@ -2126,6 +2163,17 @@ export const schemas = {
 	ActivityTargetsMember,
 	ActivityTargetsResponse,
 	SetActivityTargetsRequest,
+	PeriodRange,
+	ActivityMetrics,
+	ScorecardNode,
+	Scorecards,
+	MemberScorecard,
+	Leaderboard,
+	GrowthMonth,
+	Growth,
+	sort__34,
+	sort__35,
+	sort__36,
 	ExportFormat,
 	Gstr1Section,
 	CompanyChoiceRequiredProblem,
@@ -2150,8 +2198,8 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		alias: 'getApiv1analyticsactivityTargets',
 		description: `Members in reporting-forest preorder with their monthly targets and what they achieved, both
 keyed by metric (&#x60;calls&#x60;, &#x60;connected_calls&#x60;, &#x60;new_customers&#x60;, &#x60;collections_paise&#x60;,
-&#x60;quotations&#x60;, &#x60;orders&#x60;); a metric with no value is absent. &#x60;reports.performance.view&#x60; sees the
-caller only, &#x60;view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. A quarter
+&#x60;quotations&#x60;, &#x60;orders&#x60;); a metric with no value is absent. Anyone signed in sees themselves,
+&#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. A quarter
 (&#x60;YYYY-Qn&#x60;, Indian financial year) sums its three months and cannot be saved.
 `,
 		requestFormat: 'json',
@@ -2280,6 +2328,1194 @@ Answers &#x60;200&#x60; with the grid of the month, or &#x60;204&#x60; when the 
 			{
 				status: 422,
 				description: `&#x60;invalid_target_plan&#x60; (unknown metric, negative value, a member twice), &#x60;too_many_plans&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/growth',
+		alias: 'getApiv1analyticsgrowth',
+		description: `The whole company. Send &#x60;fy&#x60; (with optional &#x60;compare_fy&#x60;), or &#x60;from_month&#x60; and &#x60;to_month&#x60; (with optional &#x60;compare&#x3D;previous_year&#x60;). &#x60;mom_bps&#x60; and &#x60;yoy_bps&#x60; are null against a zero or missing base; the last month so far is the one compared.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'fy',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^\d{4}-\d{2}$/)
+					.optional()
+			},
+			{
+				name: 'compare_fy',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^\d{4}-\d{2}$/)
+					.optional()
+			},
+			{
+				name: 'from_month',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+					.optional()
+			},
+			{
+				name: 'to_month',
+				type: 'Query',
+				schema: z
+					.string()
+					.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+					.optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.literal('previous_year').optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Growth,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_compare&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 36 months)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/leaderboards',
+		alias: 'getApiv1analyticsleaderboards',
+		description: `The &#x60;company&#x60; board ranks every seller, the &#x60;team&#x60; board (needs &#x60;reports.performance.view_team&#x60;) the caller&#x27;s tree. &#x60;entries&#x60; are named only for &#x60;reports.leaderboard.view&#x60;; otherwise empty, and &#x60;me&#x60; still gives the caller&#x27;s own place.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'metric',
+				type: 'Query',
+				schema: z.enum(['sales', 'collections', 'conversions', 'calls'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'board',
+				type: 'Query',
+				schema: z.enum(['company', 'team']).optional().default('company')
+			},
+			{
+				name: 'limit',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(20).optional().default(5)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Leaderboard,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_metric&#x60;, &#x60;invalid_board&#x60;, &#x60;invalid_filter&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/reports/follow-up-compliances',
+		alias: 'getApiv1analyticsreportsfollowUpCompliances',
+		description: `One row per member the caller may read: follow-ups due, on time, late and missed in the period.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'root',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'group',
+				type: 'Query',
+				schema: z.literal('team').optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__34
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/analytics/reports/follow-up-compliances/export',
+		alias: 'postApiv1analyticsreportsfollowUpCompliancesexport',
+		description: `The report&#x27;s rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report&#x27;s query and &#x60;format&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx', 'pdf'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'root',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'group',
+				type: 'Query',
+				schema: z.literal('team').optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60;, &#x60;invalid_format&#x60;, &#x60;invalid_sort&#x60;, &#x60;invalid_group&#x60;, &#x60;invalid_compare&#x60; or &#x60;compare_not_supported&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60;, &#x60;report_too_large&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/reports/lead-source-rois',
+		alias: 'getApiv1analyticsreportsleadSourceRois',
+		description: `One row per lead source over the members the caller may read. Purchases not attached to a member show only to &#x60;tenant.admin&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'member',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__35
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/analytics/reports/lead-source-rois/export',
+		alias: 'postApiv1analyticsreportsleadSourceRoisexport',
+		description: `The report&#x27;s rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report&#x27;s query and &#x60;format&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx', 'pdf'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'member',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60;, &#x60;invalid_format&#x60;, &#x60;invalid_sort&#x60;, &#x60;invalid_group&#x60;, &#x60;invalid_compare&#x60; or &#x60;compare_not_supported&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60;, &#x60;report_too_large&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/reports/marketplace-rois',
+		alias: 'getApiv1analyticsreportsmarketplaceRois',
+		description: `One row per month and tier of marketplace purchases, over the members the caller may read.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'tier',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'group',
+				type: 'Query',
+				schema: z.enum(['tier', 'month']).optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__36
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/analytics/reports/marketplace-rois/export',
+		alias: 'postApiv1analyticsreportsmarketplaceRoisexport',
+		description: `The report&#x27;s rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report&#x27;s query and &#x60;format&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx', 'pdf'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'tier',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'group',
+				type: 'Query',
+				schema: z.enum(['tier', 'month']).optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60;, &#x60;invalid_format&#x60;, &#x60;invalid_sort&#x60;, &#x60;invalid_group&#x60;, &#x60;invalid_compare&#x60; or &#x60;compare_not_supported&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60;, &#x60;report_too_large&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/reports/rep-activities',
+		alias: 'getApiv1analyticsreportsrepActivities',
+		description: `One row per member the caller may read with their own activity and money in the period.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'root',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'group',
+				type: 'Query',
+				schema: z.literal('team').optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort__34
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Report,
+		errors: [
+			{
+				status: 400,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter); &#x60;error&#x60; is the code, &#x60;detail&#x60; the
+sentence. &#x60;invalid_sort&#x60;: a &#x60;sort&#x60; value the list does not offer, or &#x60;sort&#x60; sent more than once (&#x60;detail&#x60;
+lists the offered values, comma-separated, in the list&#x27;s order). &#x60;sort_not_offered&#x60;: an offered sort the
+view or filter excludes (its &#x60;x-view-sorts&#x60;; &#x60;detail&#x60; names the view). &#x60;too_many_values&#x60;: more than 25
+distinct values of one repeated filter. &#x60;invalid_filter&#x60;: a filter value the list does not take
+(&#x60;owner&#x3D;none&#x60; beside another owner or a team included). &#x60;invalid_&lt;f&gt;_from&#x60;, &#x60;invalid_&lt;f&gt;_to&#x60;,
+&#x60;invalid_&lt;f&gt;_range&#x60;: a date range that is not &#x60;YYYY-MM-DD&#x60; or ends before it starts. &#x60;invalid_&lt;f&gt;_min&#x60;,
+&#x60;invalid_&lt;f&gt;_max&#x60;, &#x60;invalid_&lt;f&gt;_range&#x60;: an amount range that is not whole non-negative paise or whose max
+is below its min. &#x60;phone_query_too_short&#x60; (fewer than 4 digits), &#x60;search_query_too_short&#x60;,
+&#x60;search_query_too_long&#x60;; &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days) or &#x60;report_too_large&#x60; (with &#x60;max_rows&#x60;, 5,000)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/analytics/reports/rep-activities/export',
+		alias: 'postApiv1analyticsreportsrepActivitiesexport',
+		description: `The report&#x27;s rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report&#x27;s query and &#x60;format&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx', 'pdf'])
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'root',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'group',
+				type: 'Query',
+				schema: z.literal('team').optional()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_filter&#x60;, &#x60;invalid_format&#x60;, &#x60;invalid_sort&#x60;, &#x60;invalid_group&#x60;, &#x60;invalid_compare&#x60; or &#x60;compare_not_supported&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60;, &#x60;report_too_large&#x60; or &#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;)`,
+				schema: RowCapProblem
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/scorecards',
+		alias: 'getApiv1analyticsscorecards',
+		description: `Anyone signed in sees themselves, &#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. Members in reporting-forest preorder; &#x60;own&#x60; is the member, &#x60;team&#x60; the member and everyone under them that the caller may read. &#x60;spark&#x60; is the own net invoiced paise per bucket.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'root',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: Scorecards,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_compare&#x60;, &#x60;invalid_member_id&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;: &#x60;root&#x60; is not among the members the caller may read`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/analytics/scorecards/:membershipId',
+		alias: 'getApiv1analyticsscorecardsMembershipId',
+		description: `Anyone signed in sees themselves, &#x60;reports.performance.view_team&#x60; also everyone under them, &#x60;tenant.admin&#x60; the company. The member&#x27;s own figures, the same as their &#x60;own&#x60; in the team scorecards, with a series.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'membershipId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string()
+			},
+			{
+				name: 'compare',
+				type: 'Query',
+				schema: z.enum(['previous_period', 'previous_year']).optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: MemberScorecard,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_compare&#x60;, &#x60;invalid_member_id&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60;: not a member the caller may read`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_long&#x60; (over 366 days)`,
 				schema: ErrorResponse
 			},
 			{
@@ -13567,6 +14803,145 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/home/layout-resets',
+		alias: 'postApiv1homelayoutResets',
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['owner', 'office', 'rep', 'accounts'])
+			}
+		],
+		response: HomeLayout,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_kind&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `An operator&#x27;s tenant scope or a support session is refused`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;version_conflict&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/home/layouts',
+		alias: 'getApiv1homelayouts',
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['owner', 'office', 'rep', 'accounts'])
+			}
+		],
+		response: HomeLayout,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_kind&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `An operator&#x27;s tenant scope or a support session is refused`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/home/layouts',
+		alias: 'putApiv1homelayouts',
+		description: `The whole layout and the &#x60;version&#x60; it was read at. Needs no permission.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: putApiv1homelayouts_Body
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['owner', 'office', 'rep', 'accounts'])
+			}
+		],
+		response: HomeLayout,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_kind&#x60; or &#x60;invalid_body&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `An operator&#x27;s tenant scope or a support session is refused`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;version_conflict&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_layout&#x60;, with &#x60;fields&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/home/summary',
 		alias: 'getApiv1homesummary',
@@ -13574,8 +14949,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 &#x60;accounts&#x60;); an unknown kind is &#x60;400 invalid_kind&#x60;. Go answers only that kind&#x27;s widgets, and
 only the ones the caller may see: a widget the caller lacks the permission for is ABSENT from
 &#x60;widgets&#x60; (never &#x60;null&#x60;, never a locked placeholder). The Home is every member&#x27;s landing
-page: the route needs only a signed-in member, and a member who may see no widget gets a
-&#x60;200&#x60; whose &#x60;widgets&#x60; is &#x60;{}&#x60; (never a &#x60;403&#x60;).
+page: the route needs only a signed-in member, never a &#x60;403&#x60;. The caller&#x27;s own figures
+(workday, own follow-ups, orders, target, pipeline and leaderboard place) need no permission;
+permissions only widen them to team or company data.
 
 &#x60;scope&#x60; is the widest of &#x60;own&#x60;, &#x60;team&#x60;, &#x60;all&#x60; the caller&#x27;s orders permissions grant
 (&#x60;orders.orders.read_all&#x60; is &#x60;all&#x60;, &#x60;read_team&#x60; is &#x60;team&#x60;), resolved ONCE per request; every
@@ -13604,13 +14980,21 @@ return, never a scan of the invoices.
 				name: 'kind',
 				type: 'Query',
 				schema: z.enum(['owner', 'office', 'rep', 'accounts'])
+			},
+			{
+				name: 'period',
+				type: 'Query',
+				schema: z
+					.enum(['this_month', 'last_month', 'this_quarter', 'this_fy'])
+					.optional()
+					.default('this_month')
 			}
 		],
 		response: HomeSummary,
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_kind&#x60;`,
+				description: `&#x60;invalid_kind&#x60; or &#x60;invalid_period&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -31951,11 +33335,6 @@ pending ones the caller may decide. &#x60;date_from&#x60;/&#x60;date_to&#x60; bo
 				name: 'date_to',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListCorrectionsResponse,
@@ -32107,11 +33486,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'correctionId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: CorrectionDto,
@@ -32631,11 +34005,6 @@ reporting subtree) or &#x60;read_all&#x60;; out of reach is &#x60;404 attendance
 				name: 'date_to',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListAttendanceDaysResponse,
@@ -32718,11 +34087,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'dayId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: AttendanceDayDetailDto,
@@ -32788,15 +34152,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/people/attendance-days/me',
 		alias: 'getApiv1peopleattendanceDaysme',
-		description: `Any attendance permission or &#x60;people.configure&#x60;. &#x60;403 membership_required&#x60; for a session without a membership.`,
+		description: `Your own day needs no permission. &#x60;403 membership_required&#x60; for a session without a membership.`,
 		requestFormat: 'json',
-		parameters: [
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
-			}
-		],
 		response: TodayDto,
 		errors: [
 			{
@@ -32899,11 +34256,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'q',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: MonthRegisterResponse,
@@ -33128,11 +34480,6 @@ submitted ones the caller may decide.
 				name: 'date_to',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListReportsResponse,
@@ -33275,11 +34622,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'dailyReportId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: DailyReportDto,
@@ -33705,17 +35047,101 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/people/daily-reports/export',
+		alias: 'postApiv1peopledailyReportsexport',
+		description: `Asks for every row &#x60;GET /people/daily-reports&#x60; would show for these filters and this caller&#x27;s scope,
+as a CSV or XLSX file built by a job (ADR 0094): poll &#x60;GET /api/v1/exports/{id}&#x60;, then
+&#x60;GET /api/v1/exports/{id}/file&#x60;. Columns: member, date, status, submitted on, calls, connected,
+follow-ups due, follow-ups on time, quotations, orders, orders value, collected, tasks completed,
+notes, plan. Takes the list&#x27;s own query parameters (not &#x60;cursor&#x60; or &#x60;page_size&#x60;) with the same errors; &#x60;sort&#x60; is taken too.
+The caller&#x27;s own company only (&#x60;403 tenant_scope_not_supported&#x60; inside an operator scope), never an
+impersonation session (&#x60;403 impersonation_not_allowed&#x60;). Every call leaves one &#x60;api.export&#x60; audit row
+(ADR 0092). The same ask while it is pending answers the pending id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'format',
+				type: 'Query',
+				schema: z.enum(['csv', 'xlsx'])
+			},
+			{
+				name: 'box',
+				type: 'Query',
+				schema: z.enum(['mine', 'all', 'to_review']).optional()
+			},
+			{
+				name: 'state',
+				type: 'Query',
+				schema: z.enum(['draft', 'submitted', 'approved', 'returned']).optional()
+			},
+			{
+				name: 'member',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'date_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'date_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;export_too_large&#x60; (with &#x60;max_rows&#x60;: 100,000 for CSV, 50,000 for XLSX)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `&#x60;export_pending_limit&#x60; (10 exports of the member are pending; &#x60;Retry-After&#x60;) or the rate limit`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/people/daily-reports/today',
 		alias: 'getApiv1peopledailyReportstoday',
 		requestFormat: 'json',
-		parameters: [
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
-			}
-		],
 		response: ReportTodayDto,
 		errors: [
 			{
@@ -34361,11 +35787,6 @@ be used to probe which tenants exist.
 				name: 'year',
 				type: 'Query',
 				schema: z.number().int().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: LeaveBalancesResponse,
@@ -34551,11 +35972,6 @@ pending ones the caller may decide.
 				name: 'q',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListLeaveRequestsResponse,
@@ -34701,11 +36117,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'requestId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: LeaveRequestDetailDto,
@@ -35033,11 +36444,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'active',
 				type: 'Query',
 				schema: z.boolean().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListLeaveTypesResponse,
@@ -35435,11 +36841,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'month',
 				type: 'Query',
 				schema: z.string().regex(/^[0-9]{4}-[0-9]{2}$/)
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ReviewMonthSummaryDto,
@@ -35525,11 +36926,6 @@ be used to probe which tenants exist.
 			{
 				name: 'member',
 				type: 'Query',
-				schema: z.string().uuid().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
 				schema: z.string().uuid().optional()
 			}
 		],
@@ -35682,11 +37078,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'reviewId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ReviewDto,
@@ -36140,11 +37531,6 @@ be used to probe which tenants exist.
 				name: 'date_to',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListSignInsResponse,
@@ -50228,11 +51614,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'assignee',
 				type: 'Query',
 				schema: z.array(z.string().uuid()).optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListTaskSeriesResponse,
@@ -50314,11 +51695,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'seriesId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: TaskSeriesDto,
@@ -50880,11 +52256,6 @@ keep loading.
 				name: 'due_to',
 				type: 'Query',
 				schema: z.string().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListWorkItemsResponse,
@@ -50969,11 +52340,6 @@ exactly like an unknown id (ADR 0076 V10), and so is every write on it (W1).
 				name: 'workItemId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: WorkItemDto,
@@ -51147,7 +52513,7 @@ bulk and &quot;the task followed its lead&quot;, is one row, newest first, curso
 (ADR 0038). Rows carry membership ids only: the previous and the new assignee, the actor,
 the reason and, for a bulk transfer, the shared &#x60;batch_id&#x60;. Members who have left stay on
 the rows; resolve their names with the member names read, which includes inactive members.
-Gate &#x60;tasks.work_items.read&#x60;; the task must be inside the caller&#x27;s scope, else 404
+The task must be inside the caller&#x27;s scope, else 404
 &#x60;work_item_not_found&#x60; exactly like a missing task. A &#x60;page_size&#x60; that is not a positive
 integer is 400 &#x60;invalid_page_size&#x60;.
 `,
@@ -51167,11 +52533,6 @@ integer is 400 &#x60;invalid_page_size&#x60;.
 				name: 'page_size',
 				type: 'Query',
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListWorkItemAssignmentsResponse,
@@ -51614,11 +52975,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				name: 'workItemId',
 				type: 'Path',
 				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: ListWorkItemReviewsResponse,
@@ -51976,11 +53332,6 @@ reporting subtree for a team caller, the whole company for an all-scope caller.
 				name: 'mine',
 				type: 'Query',
 				schema: z.boolean().optional().default(false)
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
 			}
 		],
 		response: DashboardResponse,

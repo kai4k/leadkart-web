@@ -33,7 +33,7 @@ describe('the summary gateway', () => {
 		);
 		vi.stubGlobal('fetch', f);
 		await getHomeSummary('owner');
-		expect(String(f.mock.calls[0]![0])).toBe('/api/v1/home/summary?kind=owner');
+		expect(String(f.mock.calls[0]![0])).toBe('/api/v1/home/summary?kind=owner&period=this_month');
 	});
 
 	it('a body that breaks the contract is an error, not a half Home', async () => {
@@ -63,11 +63,11 @@ describe('homeSummaryQuery', () => {
 		);
 		homeSummaryQuery(() => 'rep');
 		const options = h.options!();
-		expect(options.queryKey).toEqual(['home', 'summary', 'rep']);
+		expect(options.queryKey).toEqual(['home', 'summary', 'rep', 'this_month']);
 		expect(options.enabled).toBe(true);
 		await options.queryFn({ signal: new AbortController().signal });
 		expect(String((fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toBe(
-			'/api/v1/home/summary?kind=rep'
+			'/api/v1/home/summary?kind=rep&period=this_month'
 		);
 	});
 
@@ -75,7 +75,7 @@ describe('homeSummaryQuery', () => {
 		homeSummaryQuery(() => null);
 		const options = h.options!();
 		expect(options.enabled).toBe(false);
-		expect(options.queryKey).toEqual(['home', 'summary', 'owner']);
+		expect(options.queryKey).toEqual(['home', 'summary', 'owner', 'this_month']);
 	});
 
 	it('does not refetch on a return to the tab once the access was refused', () => {

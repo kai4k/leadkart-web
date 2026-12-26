@@ -25414,69 +25414,7 @@ export interface paths {
 					/** @description Last business day due, inclusive. */
 					due_to?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -25645,69 +25583,7 @@ export interface paths {
 					include_team?: boolean;
 					mine?: boolean;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -26023,7 +25899,7 @@ export interface paths {
 		 *     (ADR 0038). Rows carry membership ids only: the previous and the new assignee, the actor,
 		 *     the reason and, for a bulk transfer, the shared `batch_id`. Members who have left stay on
 		 *     the rows; resolve their names with the member names read, which includes inactive members.
-		 *     Gate `tasks.work_items.read`; the task must be inside the caller's scope, else 404
+		 *     The task must be inside the caller's scope, else 404
 		 *     `work_item_not_found` exactly like a missing task. A `page_size` that is not a positive
 		 *     integer is 400 `invalid_page_size`.
 		 */
@@ -26033,69 +25909,7 @@ export interface paths {
 					cursor?: string;
 					page_size?: number;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					workItemId: string;
 				};
@@ -26143,69 +25957,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					workItemId: components['parameters']['WorkItemId'];
 				};
@@ -26797,69 +26549,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					workItemId: components['parameters']['WorkItemId'];
 				};
@@ -26917,69 +26607,7 @@ export interface paths {
 					active?: boolean;
 					assignee?: string[];
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -27134,69 +26762,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					seriesId: string;
 				};
@@ -32088,6 +31654,235 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/home/layouts': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** The caller's own widget layout of one Home */
+		get: {
+			parameters: {
+				query: {
+					kind: 'owner' | 'office' | 'rep' | 'accounts';
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The layout as stored */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['HomeLayout'];
+					};
+				};
+				/** @description `invalid_kind` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description An operator's tenant scope or a support session is refused */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		/**
+		 * Save the caller's widget layout (show, hide, reorder)
+		 * @description The whole layout and the `version` it was read at. Needs no permission.
+		 */
+		put: {
+			parameters: {
+				query: {
+					kind: 'owner' | 'office' | 'rep' | 'accounts';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': {
+						lanes: string[][];
+						hidden: string[];
+						/** Format: int64 */
+						version: number;
+					};
+				};
+			};
+			responses: {
+				/** @description The layout as stored */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['HomeLayout'];
+					};
+				};
+				/** @description `invalid_kind` or `invalid_body` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description An operator's tenant scope or a support session is refused */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `invalid_layout`, with `fields` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/home/layout-resets': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** Return one Home to its default layout */
+		post: {
+			parameters: {
+				query: {
+					kind: 'owner' | 'office' | 'rep' | 'accounts';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The layout as stored */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['HomeLayout'];
+					};
+				};
+				/** @description `invalid_kind` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description An operator's tenant scope or a support session is refused */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/home/summary': {
 		parameters: {
 			query?: never;
@@ -32101,8 +31896,9 @@ export interface paths {
 		 *     `accounts`); an unknown kind is `400 invalid_kind`. Go answers only that kind's widgets, and
 		 *     only the ones the caller may see: a widget the caller lacks the permission for is ABSENT from
 		 *     `widgets` (never `null`, never a locked placeholder). The Home is every member's landing
-		 *     page: the route needs only a signed-in member, and a member who may see no widget gets a
-		 *     `200` whose `widgets` is `{}` (never a `403`).
+		 *     page: the route needs only a signed-in member, never a `403`. The caller's own figures
+		 *     (workday, own follow-ups, orders, target, pipeline and leaderboard place) need no permission;
+		 *     permissions only widen them to team or company data.
 		 *
 		 *     `scope` is the widest of `own`, `team`, `all` the caller's orders permissions grant
 		 *     (`orders.orders.read_all` is `all`, `read_team` is `team`), resolved ONCE per request; every
@@ -32124,6 +31920,8 @@ export interface paths {
 			parameters: {
 				query: {
 					kind: 'owner' | 'office' | 'rep' | 'accounts';
+					/** @description Range of the period widgets; an unknown value is `400 invalid_period`. */
+					period?: 'this_month' | 'last_month' | 'this_quarter' | 'this_fy';
 				};
 				header?: {
 					/**
@@ -32193,7 +31991,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The Home's widgets (`{}` when the caller may see none) */
+				/** @description The Home's widgets */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -32202,7 +32000,7 @@ export interface paths {
 						'application/json': components['schemas']['HomeSummary'];
 					};
 				};
-				/** @description `invalid_kind` */
+				/** @description `invalid_kind` or `invalid_period` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -51724,74 +51522,12 @@ export interface paths {
 		};
 		/**
 		 * The caller's business day
-		 * @description Any attendance permission or `people.configure`. `403 membership_required` for a session without a membership.
+		 * @description Your own day needs no permission. `403 membership_required` for a session without a membership.
 		 */
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -52101,69 +51837,7 @@ export interface paths {
 					date_from?: string;
 					date_to?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -52208,69 +51882,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					dayId: string;
 				};
@@ -52929,69 +52541,7 @@ export interface paths {
 					date_from?: string;
 					date_to?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -53151,69 +52701,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					correctionId: string;
 				};
@@ -53795,69 +53283,7 @@ export interface paths {
 					manager?: string;
 					q?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -53919,69 +53345,7 @@ export interface paths {
 					date_from?: string;
 					date_to?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -54025,69 +53389,7 @@ export interface paths {
 					page_size?: components['parameters']['PageSize'];
 					active?: boolean;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -54744,69 +54046,7 @@ export interface paths {
 					from_to?: string;
 					q?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -54958,69 +54198,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					requestId: string;
 				};
@@ -55446,69 +54624,7 @@ export interface paths {
 					member?: string;
 					year?: number;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -55795,69 +54911,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -55914,69 +54968,7 @@ export interface paths {
 					date_from?: string;
 					date_to?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -56119,6 +55111,101 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/people/daily-reports/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export the daily reports
+		 * @description Asks for every row `GET /people/daily-reports` would show for these filters and this caller's scope,
+		 *     as a CSV or XLSX file built by a job (ADR 0094): poll `GET /api/v1/exports/{id}`, then
+		 *     `GET /api/v1/exports/{id}/file`. Columns: member, date, status, submitted on, calls, connected,
+		 *     follow-ups due, follow-ups on time, quotations, orders, orders value, collected, tasks completed,
+		 *     notes, plan. Takes the list's own query parameters (not `cursor` or `page_size`) with the same errors; `sort` is taken too.
+		 *     The caller's own company only (`403 tenant_scope_not_supported` inside an operator scope), never an
+		 *     impersonation session (`403 impersonation_not_allowed`). Every call leaves one `api.export` audit row
+		 *     (ADR 0092). The same ask while it is pending answers the pending id.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx';
+					box?: 'mine' | 'all' | 'to_review';
+					state?: 'draft' | 'submitted' | 'approved' | 'returned';
+					member?: string;
+					date_from?: string;
+					date_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': {
+							/** Format: uuid */
+							id: string;
+						};
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `export_too_large` (with `max_rows`: 100,000 for CSV, 50,000 for XLSX) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `export_pending_limit` (10 exports of the member are pending; `Retry-After`) or the rate limit */
+				429: {
+					headers: {
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/people/daily-reports/{dailyReportId}': {
 		parameters: {
 			query?: never;
@@ -56130,69 +55217,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					dailyReportId: string;
 				};
@@ -56769,69 +55794,7 @@ export interface paths {
 					state?: 'draft' | 'shared' | 'acknowledged';
 					member?: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -57110,69 +56073,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: never;
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path: {
 					reviewId: string;
 				};
@@ -57596,69 +56497,7 @@ export interface paths {
 					member?: string;
 					month: string;
 				};
-				header?: {
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
+				header?: never;
 				path?: never;
 				cookie?: never;
 			};
@@ -70913,8 +69752,8 @@ export interface paths {
 		 * The activity-target grid of one month or quarter
 		 * @description Members in reporting-forest preorder with their monthly targets and what they achieved, both
 		 *     keyed by metric (`calls`, `connected_calls`, `new_customers`, `collections_paise`,
-		 *     `quotations`, `orders`); a metric with no value is absent. `reports.performance.view` sees the
-		 *     caller only, `view_team` also everyone under them, `tenant.admin` the company. A quarter
+		 *     `quotations`, `orders`); a metric with no value is absent. Anyone signed in sees themselves,
+		 *     `reports.performance.view_team` also everyone under them, `tenant.admin` the company. A quarter
 		 *     (`YYYY-Qn`, Indian financial year) sums its three months and cannot be saved.
 		 */
 		get: {
@@ -71199,10 +70038,1975 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/analytics/scorecards': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Team scorecards
+		 * @description Anyone signed in sees themselves, `reports.performance.view_team` also everyone under them, `tenant.admin` the company. Members in reporting-forest preorder; `own` is the member, `team` the member and everyone under them that the caller may read. `spark` is the own net invoiced paise per bucket.
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					compare?: 'previous_period' | 'previous_year';
+					/** @description A membership id: only that member and their tree. */
+					root?: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The scorecards */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Scorecards'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_compare`, `invalid_member_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found`: `root` is not among the members the caller may read */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/scorecards/{membershipId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One member's scorecard
+		 * @description Anyone signed in sees themselves, `reports.performance.view_team` also everyone under them, `tenant.admin` the company. The member's own figures, the same as their `own` in the team scorecards, with a series.
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					compare?: 'previous_period' | 'previous_year';
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					membershipId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The scorecard */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MemberScorecard'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_compare`, `invalid_member_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found`: not a member the caller may read */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/leaderboards': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Leaderboard
+		 * @description The `company` board ranks every seller, the `team` board (needs `reports.performance.view_team`) the caller's tree. `entries` are named only for `reports.leaderboard.view`; otherwise empty, and `me` still gives the caller's own place.
+		 */
+		get: {
+			parameters: {
+				query: {
+					metric: 'sales' | 'collections' | 'conversions' | 'calls';
+					from: string;
+					to: string;
+					board?: 'company' | 'team';
+					limit?: number;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The board */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Leaderboard'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_metric`, `invalid_board`, `invalid_filter` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` (over 366 days) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/growth': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Company growth by month
+		 * @description The whole company. Send `fy` (with optional `compare_fy`), or `from_month` and `to_month` (with optional `compare=previous_year`). `mom_bps` and `yoy_bps` are null against a zero or missing base; the last month so far is the one compared.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description Indian financial year, YYYY-YY. */
+					fy?: string;
+					compare_fy?: string;
+					from_month?: string;
+					to_month?: string;
+					compare?: 'previous_year';
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The months */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Growth'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_compare` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `period_too_long` (over 36 months) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/follow-up-compliances': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Follow-up compliance
+		 * @description One row per member the caller may read: follow-ups due, on time, late and missed in the period.
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					/** @description A membership id: only that member and their tree. */
+					root?: string;
+					group?: 'team';
+					/** @description Needs `group` (`400 compare_not_supported`). */
+					compare?: 'previous_period' | 'previous_year';
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'member:asc'
+							| 'member:desc'
+							| 'followups_due:asc'
+							| 'followups_due:desc'
+							| 'followups_on_time:asc'
+							| 'followups_on_time:desc'
+							| 'followups_late:asc'
+							| 'followups_late:desc'
+							| 'followups_missed:asc'
+							| 'followups_missed:desc'
+							| 'on_time_bps:asc'
+							| 'on_time_bps:desc'
+						);
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/follow-up-compliances/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export Follow-up compliance
+		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx' | 'pdf';
+					from: string;
+					to: string;
+					/** @description A membership id: only that member and their tree. */
+					root?: string;
+					group?: 'team';
+					/** @description Needs `group` (`400 compare_not_supported`). */
+					compare?: 'previous_period' | 'previous_year';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/rep-activities': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Rep activity
+		 * @description One row per member the caller may read with their own activity and money in the period.
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					/** @description A membership id: only that member and their tree. */
+					root?: string;
+					group?: 'team';
+					/** @description Needs `group` (`400 compare_not_supported`). */
+					compare?: 'previous_period' | 'previous_year';
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'member:asc'
+							| 'member:desc'
+							| 'calls:asc'
+							| 'calls:desc'
+							| 'connected:asc'
+							| 'connected:desc'
+							| 'leads_touched:asc'
+							| 'leads_touched:desc'
+							| 'leads_converted:asc'
+							| 'leads_converted:desc'
+							| 'followups_due:asc'
+							| 'followups_due:desc'
+							| 'followups_on_time:asc'
+							| 'followups_on_time:desc'
+							| 'followups_late:asc'
+							| 'followups_late:desc'
+							| 'followups_missed:asc'
+							| 'followups_missed:desc'
+							| 'quotations:asc'
+							| 'quotations:desc'
+							| 'orders:asc'
+							| 'orders:desc'
+							| 'orders_paise:asc'
+							| 'orders_paise:desc'
+							| 'invoiced_paise:asc'
+							| 'invoiced_paise:desc'
+							| 'credited_paise:asc'
+							| 'credited_paise:desc'
+							| 'net_invoiced_paise:asc'
+							| 'net_invoiced_paise:desc'
+							| 'collected_paise:asc'
+							| 'collected_paise:desc'
+							| 'new_customers:asc'
+							| 'new_customers:desc'
+							| 'tasks_completed:asc'
+							| 'tasks_completed:desc'
+						);
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/rep-activities/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export Rep activity
+		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx' | 'pdf';
+					from: string;
+					to: string;
+					/** @description A membership id: only that member and their tree. */
+					root?: string;
+					group?: 'team';
+					/** @description Needs `group` (`400 compare_not_supported`). */
+					compare?: 'previous_period' | 'previous_year';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/lead-source-rois': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Lead source ROI
+		 * @description One row per lead source over the members the caller may read. Purchases not attached to a member show only to `tenant.admin`.
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					/** @description A membership id: only that member and their tree. */
+					member?: string;
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'source:asc'
+							| 'source:desc'
+							| 'leads:asc'
+							| 'leads:desc'
+							| 'converted:asc'
+							| 'converted:desc'
+							| 'conversion_bps:asc'
+							| 'conversion_bps:desc'
+							| 'revenue_paise:asc'
+							| 'revenue_paise:desc'
+							| 'spend_paise:asc'
+							| 'spend_paise:desc'
+							| 'revenue_per_lead_paise:asc'
+							| 'revenue_per_lead_paise:desc'
+						);
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/lead-source-rois/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export Lead source ROI
+		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx' | 'pdf';
+					from: string;
+					to: string;
+					/** @description A membership id: only that member and their tree. */
+					member?: string;
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/marketplace-rois': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Marketplace ROI
+		 * @description One row per month and tier of marketplace purchases, over the members the caller may read.
+		 */
+		get: {
+			parameters: {
+				query: {
+					from: string;
+					to: string;
+					tier?: string;
+					group?: 'tier' | 'month';
+					/** @description Needs `group` (`400 compare_not_supported`). */
+					compare?: 'previous_period' | 'previous_year';
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'month:asc'
+							| 'month:desc'
+							| 'tier:asc'
+							| 'tier:desc'
+							| 'leads:asc'
+							| 'leads:desc'
+							| 'converted:asc'
+							| 'converted:desc'
+							| 'conversion_bps:asc'
+							| 'conversion_bps:desc'
+							| 'revenue_paise:asc'
+							| 'revenue_paise:desc'
+							| 'spend_paise:asc'
+							| 'spend_paise:desc'
+							| 'revenue_per_lead_paise:asc'
+							| 'revenue_per_lead_paise:desc'
+						);
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The report */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['Report'];
+					};
+				};
+				400: components['responses']['ListQueryRefused'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/analytics/reports/marketplace-rois/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Export Marketplace ROI
+		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 */
+		post: {
+			parameters: {
+				query: {
+					format: 'csv' | 'xlsx' | 'pdf';
+					from: string;
+					to: string;
+					tier?: string;
+					group?: 'tier' | 'month';
+					/** @description Needs `group` (`400 compare_not_supported`). */
+					compare?: 'previous_period' | 'previous_year';
+				};
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The export is queued */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['FileCreated'];
+					};
+				};
+				/** @description `invalid_period`, `invalid_filter`, `invalid_format`, `invalid_sort`, `invalid_group`, `invalid_compare` or `compare_not_supported` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `member_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `period_too_long`, `report_too_large` or `export_too_large` (with `max_rows`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RowCapProblem'];
+					};
+				};
+				/** @description `export_pending_limit` or the rate limit */
+				429: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 }
 export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
+		ActivityMetrics: {
+			/** Format: int64 */
+			calls: number;
+			/** Format: int64 */
+			connected: number;
+			/** Format: int64 */
+			leads_touched: number;
+			/** Format: int64 */
+			leads_converted: number;
+			/** Format: int64 */
+			followups_due: number;
+			/** Format: int64 */
+			followups_on_time: number;
+			/** Format: int64 */
+			followups_late: number;
+			/** Format: int64 */
+			followups_missed: number;
+			/** Format: int64 */
+			quotations: number;
+			/** Format: int64 */
+			orders: number;
+			/** Format: int64 */
+			orders_paise: number;
+			/** Format: int64 */
+			invoiced_paise: number;
+			/** Format: int64 */
+			credited_paise: number;
+			/** Format: int64 */
+			net_invoiced_paise: number;
+			/** Format: int64 */
+			collected_paise: number;
+			/** Format: int64 */
+			new_customers: number;
+			/** Format: int64 */
+			tasks_completed: number;
+		};
+		PeriodRange: {
+			/** Format: date */
+			from: string;
+			/** Format: date */
+			to: string;
+		};
+		ScorecardNode: {
+			membership_id: string;
+			person_id: string;
+			name: string;
+			reports_to?: string;
+			depth: number;
+			active: boolean;
+			left: boolean;
+			own: components['schemas']['ActivityMetrics'];
+			team: components['schemas']['ActivityMetrics'];
+			compare_own?: components['schemas']['ActivityMetrics'];
+			compare_team?: components['schemas']['ActivityMetrics'];
+			/** Format: int64 */
+			sales_target_paise?: number;
+			activity_targets: {
+				[key: string]: number;
+			};
+			achieved_bps: {
+				[key: string]: number;
+			};
+			spark: number[];
+		};
+		Scorecards: {
+			/** Format: date */
+			from: string;
+			/** Format: date */
+			to: string;
+			compare_period?: components['schemas']['PeriodRange'];
+			basis: string;
+			spark_bucket: string;
+			nodes: components['schemas']['ScorecardNode'][];
+		};
+		MemberScorecard: {
+			/** Format: date */
+			from: string;
+			/** Format: date */
+			to: string;
+			compare_period?: components['schemas']['PeriodRange'];
+			basis: string;
+			member: {
+				membership_id: string;
+				name: string;
+				active: boolean;
+				left: boolean;
+			};
+			metrics: components['schemas']['ActivityMetrics'];
+			compare?: components['schemas']['ActivityMetrics'];
+			/** Format: int64 */
+			sales_target_paise?: number;
+			activity_targets: {
+				[key: string]: number;
+			};
+			achieved_bps: {
+				[key: string]: number;
+			};
+			/** Format: int64 */
+			open_overdue_follow_ups: number;
+			series: {
+				bucket: string;
+				points: {
+					/** Format: date */
+					start: string;
+					/** Format: int64 */
+					calls: number;
+					/** Format: int64 */
+					connected: number;
+					/** Format: int64 */
+					net_invoiced_paise: number;
+					/** Format: int64 */
+					collected_paise: number;
+					/** Format: int64 */
+					orders: number;
+					/** Format: int64 */
+					leads_converted: number;
+				}[];
+			};
+		};
+		Leaderboard: {
+			/** Format: date */
+			from: string;
+			/** Format: date */
+			to: string;
+			metric: string;
+			board: string;
+			basis: string;
+			entries: {
+				rank: number;
+				membership_id: string;
+				name: string;
+				/** Format: int64 */
+				value: number;
+			}[];
+			me: {
+				rank: number;
+				of: number;
+				/** Format: int64 */
+				value: number;
+			} | null;
+		};
+		GrowthMonth: {
+			month: string;
+			metrics: {
+				[key: string]: number;
+			};
+		};
+		Growth: {
+			basis: string;
+			rows: components['schemas']['GrowthMonth'][];
+			compare_months?: components['schemas']['GrowthMonth'][];
+			totals: {
+				[key: string]: number;
+			};
+			compare_totals?: {
+				[key: string]: number;
+			};
+			mom_bps: {
+				[key: string]: number | null;
+			};
+			yoy_bps: {
+				[key: string]: number | null;
+			};
+		};
 		EmployeeDocument: {
 			/** Format: uuid */
 			id: string;
@@ -77614,9 +78418,22 @@ export interface components {
 			 * @enum {string}
 			 */
 			scope: 'own' | 'team' | 'all';
+			/** @description The range the period widgets cover (`?period=`), business days in the company's offset. */
+			period: {
+				/** @enum {string} */
+				key?: 'this_month' | 'last_month' | 'this_quarter' | 'this_fy';
+				/** Format: date */
+				from?: string;
+				/** Format: date */
+				to?: string;
+			};
+			/** @description The opt-in widgets the caller may place. */
+			addable: string[];
+			layout?: components['schemas']['HomeLayout'];
 			widgets: {
 				/** @description Owner, `orders.orders.read_all`. The month's orders by state (`cancelled` and empty states left out, in lifecycle order); `open` is everything not `complete`; `waiting_over_24h_for_invoice` is the packed orders waiting longer than a day. */
 				orders_month?: {
+					drill?: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					/**
@@ -77800,6 +78617,7 @@ export interface components {
 				};
 				/** @description Owner, `inventory.catalog.read` and `orders.orders.read_all`. This month's best sellers, at most five, best first; `value_paise` is what was sold, measured as the value of the lines before tax (quantity times sale price), the same measure as `team_performance.sold_paise`; `of_paise` is null. */
 				top_products?: {
+					drill?: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					items: {
@@ -77813,6 +78631,7 @@ export interface components {
 				};
 				/** @description Owner, `identity.users.view` AND `orders.orders.read` (the names are identity's, the numbers orders data, inside the caller's orders scope). What each member sold this month, at most five, credited to the order's seller and measured on the company's `targets.basis` (billed or booked), the value of the lines before tax, the same measure as `top_products.value_paise`, so the two compare. Also on the rep Home for a caller with the team scope. `target_paise` is the member's target for the month, absent when none is set. */
 				team_performance?: {
+					drill?: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					items: {
@@ -77827,6 +78646,7 @@ export interface components {
 				};
 				/** @description Owner, `orders.orders.read_all`. The month so far against the goal. `goal_paise` is the sum of the monthly targets set inside the caller's scope and is absent while none is set. `series` is what had been sold at the end of each business day so far (cumulative, `day` entries); `previous_pace_paise` is what the month before had sold by the same day. Sold is credited to the order's seller on the company's `targets.basis`. */
 				sales_target?: {
+					drill?: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					/** @description The business day of the month, 1-based. */
@@ -77843,6 +78663,7 @@ export interface components {
 				};
 				/** @description Rep, `orders.orders.read`. The caller's own month against their own target; absent when no target is set for them. */
 				target?: {
+					drill?: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					/** Format: int64 */
@@ -77850,6 +78671,81 @@ export interface components {
 					/** Format: int64 */
 					target_paise: number;
 					days_left: number;
+				};
+				/** @description Opt-in. Overdue follow-ups per member, inside the CRM lead scope; needs `crm.leads.read_team` or `read_all`. */
+				team_follow_ups?: {
+					/** Format: int64 */
+					total?: number;
+					members?: components['schemas']['HomeMemberFigure'][];
+					drill?: components['schemas']['HomeDrill'];
+				};
+				/** @description Opt-in. Open leads per member, inside the CRM lead scope; needs `crm.leads.read_team` or `read_all`. */
+				lead_load?: {
+					/** Format: int64 */
+					total?: number;
+					members?: components['schemas']['HomeMemberFigure'][];
+					drill?: components['schemas']['HomeDrill'];
+				};
+				/** @description Opt-in. Leads nobody holds; needs `crm.leads.read_unassigned`. */
+				lead_pool?: {
+					/** Format: int64 */
+					count?: number;
+					/** Format: int64 */
+					new_today?: number;
+					/** Format: date-time */
+					oldest_at?: string;
+					drill?: components['schemas']['HomeDrill'];
+				};
+				/** @description Opt-in. Interested or negotiating leads not contacted lately, inside the CRM lead scope; needs `crm.leads.read_team` or `read_all`. */
+				hot_not_called?: {
+					/** Format: int64 */
+					count?: number;
+					items?: {
+						id?: string;
+						name?: string;
+						city?: string;
+						stage?: string;
+						/** Format: date-time */
+						last_contacted_at?: string;
+					}[];
+					drill?: components['schemas']['HomeDrill'];
+				};
+				/** @description On the owner board, opt-in elsewhere. Leads by stage inside the CRM lead scope; a caller with no lead permission sees their own, so no permission is needed. `lost` has no drill. */
+				pipeline?: {
+					open?: {
+						stage?: string;
+						/** Format: int64 */
+						count?: number;
+						drill?: components['schemas']['HomeDrill'];
+					}[];
+					converted?: {
+						/** Format: int64 */
+						count?: number;
+						drill?: components['schemas']['HomeDrill'];
+					};
+					/** Format: int64 */
+					lost?: number;
+				};
+				/** @description On the owner board, opt-in elsewhere. The company sales board for the period. Without `reports.leaderboard.view` `entries` is empty and only `me` (own place) is answered. */
+				leaderboard?: {
+					metric?: string;
+					entries?: components['schemas']['HomePlace'][];
+					me?: components['schemas']['HomePlace'];
+					of?: number;
+					drill?: components['schemas']['HomeDrill'];
+				};
+				/** @description Opt-in. The members with the fewest connected calls today; needs `reports.performance.view_team`. */
+				team_activity?: {
+					members?: {
+						person_id?: string;
+						name?: string;
+						/** Format: int64 */
+						calls?: number;
+						/** Format: int64 */
+						connected?: number;
+						drill?: components['schemas']['HomeDrill'];
+					}[];
+					drill?: components['schemas']['HomeDrill'];
 				};
 				/** @description Owner, `orders.payments.read` (the payments list's own permission). The two newest payments received (`kind` `payment_received`), inside the caller's orders scope: receipts (not cancelled, not an order transfer) and payments on an order (cleared cheque money, hand payments; not a refund, a returned cheque or a transfer out), in one order, newest business day first; an item's `id` is the receipt's or the payment's id. Other kinds are not produced yet. */
 				recent_activity?: {
@@ -77929,6 +78825,7 @@ export interface components {
 				};
 				/** @description Accounts, `orders.payments.read`. Seven business days, oldest first, what came in per day: receipts (not cancelled) on the day received, and payments on an order (cleared cheque money on the day the bank took it, hand payments on the day received), less a cheque that came back. Order refunds, advance refunds and an order transfer (its `transfer_out` payment and `order_transfer` receipt: money already counted once) are not collections. */
 				collections?: {
+					drill?: components['schemas']['HomeDrill'];
 					/** Format: int64 */
 					today_paise: number;
 					/** Format: int64 */
@@ -77965,6 +78862,41 @@ export interface components {
 					}[];
 				};
 			};
+		};
+		/** @description The list a figure opens: `app`, its query `filters`, and `page_state` (member ids, never put in the URL). For `app: reports`, the filter `report` names the report. */
+		HomeDrill: {
+			app?: string;
+			filters?: {
+				[key: string]: string[];
+			};
+			page_state?: {
+				members?: string[];
+			};
+		};
+		HomeMemberFigure: {
+			/** @description The membership id, as on team_performance. */
+			person_id?: string;
+			name?: string;
+			/** Format: int64 */
+			count?: number;
+			drill?: components['schemas']['HomeDrill'];
+		};
+		HomePlace: {
+			rank?: number;
+			person_id?: string;
+			name?: string;
+			/** Format: int64 */
+			value_paise?: number;
+		};
+		/** @description The member's own layout of one Home. `reset` true means none is saved (the web shows its default). */
+		HomeLayout: {
+			/** @enum {string} */
+			kind: 'owner' | 'office' | 'rep' | 'accounts';
+			lanes: string[][];
+			hidden: string[];
+			reset: boolean;
+			/** Format: int64 */
+			version: number;
 		};
 		HomeChequeTotal: {
 			/** Format: int64 */

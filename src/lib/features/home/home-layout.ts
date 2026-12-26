@@ -6,7 +6,7 @@
  */
 import { canAny, P, type Capabilities } from '#lib/features/auth/index.ts';
 import type { AppKey } from '#lib/config/nav.ts';
-import type { HomeKind, HomeWidgets, WidgetKey } from './schemas.ts';
+import type { HomeKind, HomeLayoutDto, HomeWidgets, WidgetKey } from './schemas.ts';
 
 type Caps = Capabilities | null | undefined;
 
@@ -116,12 +116,14 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 			[
 				slot('payments_age', 'payments'),
 				slot('sales_target', 'reports'),
-				slot('orders_month', 'orders')
+				slot('orders_month', 'orders'),
+				slot('pipeline', 'leads')
 			],
 			[
 				slot('purchase', 'purchase'),
 				slot('data_completeness', 'home'),
-				slot('top_products', 'reports')
+				slot('top_products', 'reports'),
+				slot('leaderboard', 'reports')
 			],
 			[slot('team_performance', 'team'), slot('recent_activity', 'payments')]
 		],
@@ -157,6 +159,54 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 	}
 };
 
+/** The cards no default board holds (the owner's apart): a member adds one from Customize. */
+const OPT_INS: ReadonlyArray<WidgetSlot> = [
+	slot('team_follow_ups', 'team'),
+	slot('hot_not_called', 'leads'),
+	slot('team_activity', 'team'),
+	slot('lead_load', 'leads'),
+	slot('lead_pool', 'leads'),
+	slot('pipeline', 'leads'),
+	slot('leaderboard', 'reports')
+];
+
+/** The app that heads each card the web can draw in a lane (the world is not one). */
+const APP_OF: ReadonlyMap<string, AppKey> = new Map(
+	[...Object.values(HOME_BOARDS).flatMap((b) => b.lanes.flat()), ...OPT_INS].map((s) => [
+		s.key,
+		s.app
+	])
+);
+
+export const MAX_LANES = 4;
+export const MAX_LANE_CARDS = 12;
+
+/** A member's lanes and hidden cards. Keys the web does not know are kept: Go stores them and another client may. */
+export interface Arrangement {
+	lanes: string[][];
+	hidden: string[];
+}
+
+export const shortestLane = (lanes: readonly string[][]) =>
+	lanes.reduce((best, lane, i) => (lane.length < lanes[best].length ? i : best), 0);
+
+/**
+ * The member's saved layout over the role's board: a card the board gained since they saved (or one hidden without a
+ * place) still gets a lane, so it shows up and Customize has a row for it. No layout, or a reset one, is the board.
+ */
+export function arrangement(kind: HomeKind, layout?: HomeLayoutDto): Arrangement {
+	const saved = layout && !layout.reset ? layout : undefined;
+	const lanes = Array.from({ length: MAX_LANES }, (_, i) => [...(saved?.lanes[i] ?? [])]);
+	const placed = () => new Set(lanes.flat());
+	HOME_BOARDS[kind].lanes.forEach((lane, i) => {
+		for (const { key } of lane) if (!placed().has(key)) lanes[i].push(key);
+	});
+	for (const key of saved?.hidden ?? []) {
+		if (APP_OF.has(key) && !placed().has(key)) lanes[shortestLane(lanes)].push(key);
+	}
+	return { lanes, hidden: [...(saved?.hidden ?? [])] };
+}
+
 const isWebCard = (key: CardKey): key is WebCardKey => WEB_CARDS.has(key as WebCardKey);
 
 /** The board as drawn: the world only in the world view, and only the cards that are there. */
@@ -169,13 +219,15 @@ export interface VisibleBoard {
  * The cards to draw: those Go sent, and the web's own, on the Home's board. Go gates every widget by the caller's
  * permissions and leaves out what the caller may not see, so the web keeps no second copy of those gates (it would
  * drift): an absent key is not drawn, and nothing is rendered locked. A web card's own read answers for its gate
- * (the rep Home is the Home of a lead reader, `homeVariantOf`). A lane left empty keeps its place.
+ * (the rep Home is the Home of a lead reader, `homeVariantOf`). A lane left empty keeps its place. The member's own
+ * layout (`arrangement`) orders the lanes and hides cards; the world stays the board's.
  */
 export function visibleBoard(
 	kind: HomeKind,
 	widgets: HomeWidgets,
 	withWorld = true,
-	webCards: ReadonlySet<WebCardKey> = WEB_CARDS
+	webCards: ReadonlySet<WebCardKey> = WEB_CARDS,
+	layout?: HomeLayoutDto
 ): VisibleBoard {
 	const board = HOME_BOARDS[kind];
 	const shown = (s: WidgetSlot) =>
@@ -185,8 +237,19 @@ export function visibleBoard(
 	const world = withWorld && board.world && shown(board.world) ? mark(board.world) : undefined;
 	return {
 		...(world ? { world } : {}),
-		lanes: board.lanes.map((lane) => lane.filter(shown).map(mark))
+		lanes: lanesOf(kind, layout).map((lane) => lane.filter(shown).map(mark))
 	};
+}
+
+function lanesOf(kind: HomeKind, layout: HomeLayoutDto | undefined): WidgetSlot[][] {
+	const { lanes, hidden } = arrangement(kind, layout);
+	const world = HOME_BOARDS[kind].world?.key;
+	return lanes.map((lane) =>
+		lane.flatMap((key) => {
+			const app = APP_OF.get(key);
+			return app && key !== world && !hidden.includes(key) ? [slot(key as CardKey, app)] : [];
+		})
+	);
 }
 
 /** Every card of a board in reading order: the world, then lane by lane. */

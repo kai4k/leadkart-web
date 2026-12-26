@@ -7,6 +7,7 @@
 	import { _ } from 'svelte-i18n';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { useAppLinks } from '../app-links.ts';
+	import { useDrill } from '../drill.ts';
 	import { rowWidgetOf, shownFooter } from '../row-widgets.ts';
 	import { translator } from '../row-views.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
@@ -19,7 +20,8 @@
 	const t = $derived(translator($_));
 	const card = $derived(rowWidgetOf(slot.key, data, t));
 	const links = useAppLinks();
-	const footer = $derived(shownFooter(card?.footer, links()));
+	const drillOf = useDrill();
+	const footer = $derived(shownFooter(card?.footer, links(), drillOf));
 	let moreOpen = $state(false);
 </script>
 

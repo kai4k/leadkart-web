@@ -5,23 +5,43 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { Badge } from '#lib/components/ui/index.ts';
+	import { useAppLinks } from '../app-links.ts';
+	import { useDrill } from '../drill.ts';
 	import { meterWidgetOf } from '../meter-widgets.ts';
+	import type { HomePeriod } from '../period.ts';
+	import { shownFooter, viewAll } from '../row-widgets.ts';
 	import { translator } from '../row-views.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import MeterList from './MeterList.svelte';
+	import ViewAllFooter from './ViewAllFooter.svelte';
 	import Widget from './Widget.svelte';
 
-	let { slot, data }: { slot: WidgetSlot; data: unknown } = $props();
+	let { slot, data, period }: { slot: WidgetSlot; data: unknown; period?: HomePeriod } = $props();
 
-	const card = $derived(meterWidgetOf(slot.key, data, translator($_)));
+	const t = $derived(translator($_));
+	const card = $derived(meterWidgetOf(slot.key, data, t, period));
+	const links = useAppLinks();
+	const drillOf = useDrill();
+	const footer = $derived(
+		shownFooter(
+			card
+				? {
+						note: card.note,
+						action: card.drill && viewAll(t, card.drill, card.title)
+					}
+				: undefined,
+			links(),
+			drillOf
+		)
+	);
 </script>
 
-{#snippet note()}
-	<span class="text-muted-foreground text-meta">{card?.note ?? ''}</span>
+{#snippet footerOf()}
+	{#if footer}<ViewAllFooter {footer} />{/if}
 {/snippet}
 
 {#if card}
-	<Widget {slot} title={card.title} meta={card.meta} footer={card.note ? note : undefined}>
+	<Widget {slot} title={card.title} meta={card.meta} footer={footer ? footerOf : undefined}>
 		{#if card.headline}
 			<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
 				<span class="text-foreground text-2xl font-semibold tabular-nums">
