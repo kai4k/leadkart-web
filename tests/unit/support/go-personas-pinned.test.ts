@@ -80,8 +80,8 @@ function permissionPaths(src: string): Map<string, string> {
 			stack.pop();
 			continue;
 		}
-		const leaf = /^(\w+):\s+"([^"]+)",?$/.exec(line);
-		if (leaf) out.set([...stack, leaf[1]!].join('.'), leaf[2]!);
+		for (const leaf of line.matchAll(/(\w+):\s+"([^"]+)"/g))
+			out.set([...stack, leaf[1]!].join('.'), leaf[2]!);
 	}
 	return out;
 }

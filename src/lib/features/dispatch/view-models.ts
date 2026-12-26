@@ -92,14 +92,14 @@ export function consignmentStatus(status: ConsignmentStatus): {
 export type TransitionKind = 'dispatch' | 'in_transit' | 'delivered' | 'failed';
 
 /**
- * What a note in `status` may do next (Go): pending and dispatch_failed -> dispatch (the saga settles it) or failed;
- * dispatching and withdrawn -> nothing by hand (a withdrawn note is pending again at the order's next pack); dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
+ * What a note in `status` may do next (Go): pending and dispatch_failed -> dispatch (the saga settles it);
+ * dispatching and withdrawn -> nothing by hand (a withdrawn note is pending again at the order's next pack); dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed; a failed note is sent again or its goods taken back (not a transition).
  */
 const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
-	pending: ['dispatch', 'failed'],
+	pending: ['dispatch'],
 	withdrawn: [],
 	dispatching: [],
-	dispatch_failed: ['dispatch', 'failed'],
+	dispatch_failed: ['dispatch'],
 	dispatched: ['in_transit', 'delivered', 'failed'],
 	in_transit: ['delivered', 'failed'],
 	delivered: [],

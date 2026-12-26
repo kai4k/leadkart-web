@@ -494,6 +494,31 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'reports'
 	},
 	{
+		name: 'reports.performance.export',
+		description: 'Download the activity reports as a file',
+		group: 'reports'
+	},
+	{
+		name: 'reports.leaderboard.view',
+		description: 'See the leaderboard with names',
+		group: 'reports'
+	},
+	{
+		name: 'reports.growth.view',
+		description: 'Read the growth dashboard',
+		group: 'reports'
+	},
+	{
+		name: 'reports.marketplace.view',
+		description: 'Read what bought leads returned',
+		group: 'reports'
+	},
+	{
+		name: 'reports.marketplace.export',
+		description: 'Download the lead return report as a file',
+		group: 'reports'
+	},
+	{
 		name: 'analytics.activity_targets.manage',
 		description: 'Set the monthly activity targets of the members in your team',
 		group: 'analytics'

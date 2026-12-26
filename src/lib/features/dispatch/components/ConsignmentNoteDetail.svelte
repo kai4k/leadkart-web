@@ -3,7 +3,8 @@
 	 * One consignment note, in the detail pane: where it is (its status and timeline), what it carries, and the order
 	 * it ships. The footer carries the note's ONE next step, with failing at its start. Which steps are OFFERED comes
 	 * from Go's transition table (view-model) and `dispatch.consignment_notes.manage`; Go decides each one (409 when the
-	 * note has already moved). A dispatch is a saga (X4E-4): the note reads Dispatching until Go settles it, a refused
+	 * note has already moved). A failed delivery offers the same invoice sent again, or the goods taken back by a
+	 * credit note. A dispatch is a saga (X4E-4): the note reads Dispatching until Go settles it, a refused
 	 * dispatch shows its reason in a tray and may be sent again, and a stalled one offers Try again with its own docket.
 	 */
 	import { resolve } from '$app/paths';
@@ -11,7 +12,12 @@
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { loadDocumentActions } from '#lib/features/documents/index.ts';
-	import { orderQuery } from '#lib/features/orders/index.ts';
+	import {
+		creditNotesQuery,
+		invoiceQuery,
+		loadCreditNoteSheet,
+		orderQuery
+	} from '#lib/features/orders/index.ts';
 	import {
 		Alert,
 		Badge,
@@ -38,7 +44,8 @@
 		markDeliveredMutation,
 		markDispatchedMutation,
 		markFailedMutation,
-		markInTransitMutation
+		markInTransitMutation,
+		redispatchMutation
 	} from '../queries';
 	import EwayBillSheet from './EwayBillSheet.svelte';
 	import { markDispatchedSchema, type ConsignmentNote } from '../schemas';
@@ -71,10 +78,21 @@
 	const inTransit = markInTransitMutation();
 	const delivered = markDeliveredMutation();
 	const failed = markFailedMutation();
+	const again = redispatchMutation();
 
 	const docketDialog = createDialogState();
 	const failDialog = createDialogState();
 	const ewayDialog = createDialogState();
+	const againDialog = createDialogState();
+	const creditDialog = createDialogState();
+
+	// a failed delivery's goods come back by the order's own credit note: its invoice and notes, read when asked for
+	const mayTakeBack = $derived(
+		session.canAny(...ACTION.orderManage) && session.canAny(P.ordersInvoicesRead)
+	);
+	const creditOrderId = () => query.data?.order_id ?? '';
+	const invoice = invoiceQuery(creditOrderId, () => creditDialog.open);
+	const creditNotes = creditNotesQuery(creditOrderId, () => creditDialog.open);
 
 	// Try again: the same press, the docket the note holds (no dialog). The mutation answers its failure inline, so the
 	// tray below says it while no dialog is open.
@@ -91,6 +109,7 @@
 	// the component outlives each surface: detach an observer when its dialog opens or closes
 	useResetOnChange(() => docketDialog.open, dispatched);
 	useResetOnChange(() => failDialog.open, failed);
+	useResetOnChange(() => againDialog.open, again);
 
 	const OPEN_DIALOG: Record<TransitionKind, () => void> = {
 		dispatch: () => docketDialog.show(),
@@ -189,9 +208,15 @@
 		{@const repack = repackLine(note)}
 		{@const eway = ewayTray(note)}
 		{@const slip = !withdrawn && (!readsOrders || Boolean(order.data?.invoice_id))}
+		<!-- goods still out: an order cancelled since (its note failed with it) has nothing to send or take back -->
+		{@const out = note.status === 'failed' && (!readsOrders || order.data?.state === 'dispatched')}
 		<DetailPane
 			testId="consignment-note-detail"
-			footer={slip || (mayManage && (steps.main || steps.fail || retry)) ? noteFooter : undefined}
+			footer={slip ||
+			(mayManage && (steps.main || steps.fail || retry || out)) ||
+			(mayTakeBack && out)
+				? noteFooter
+				: undefined}
 		>
 			{#snippet title()}{noteTitle(note)}{/snippet}
 			{#snippet meta()}<p>
@@ -262,6 +287,14 @@
 					}}
 				/>
 			{/if}
+			{#if mayTakeBack && out}
+				<Button variant="secondary" onclick={() => creditDialog.show()}>Goods received back</Button>
+			{/if}
+			{#if mayManage && out}
+				<Button disabled={dispatchBlockedByEway(note)} onclick={() => againDialog.show()}>
+					Dispatch again
+				</Button>
+			{/if}
 			{#if mayManage && retry}
 				<Button loading={dispatched.isPending} onclick={() => tryAgain(note)}>Try again</Button>
 			{/if}
@@ -329,6 +362,57 @@
 		/>
 	{/snippet}
 </FormDialog>
+
+<FormDialog
+	bind:open={againDialog.open}
+	onOpenChange={againDialog.onOpenChange}
+	title="Dispatch again"
+	description="The same invoice goes out again. Enter the carrier's docket number."
+	submitLabel="Dispatch again"
+	schema={markDispatchedSchema}
+	initial={() => ({ docket_number: '' })}
+	onSubmit={async (values) => {
+		await again.mutateAsync({ id, docket: values.docket_number });
+	}}
+	says={saidByNote}
+	formId="consignment-redispatch-form"
+	errorLines={{
+		403: "You don't have permission to dispatch this note.",
+		404: "This consignment note isn't in your view any more.",
+		409: 'This note cannot be sent again: it has moved on, or goods came back on a credit note.'
+	}}
+>
+	{#snippet fields(form)}
+		<MissingFieldNote
+			error={again.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
+		<TextField
+			label="Docket number"
+			name="docket_number"
+			bind:value={form.values.docket_number}
+			error={form.errors.docket_number}
+			maxlength={100}
+			required
+		/>
+	{/snippet}
+</FormDialog>
+
+{#if query.data}
+	<LazyComponent
+		load={loadCreditNoteSheet}
+		when={creditDialog.open}
+		onerror={() => creditDialog.onOpenChange(false)}
+		props={{
+			orderId: query.data.order_id,
+			invoice,
+			notes: creditNotes,
+			open: creditDialog.open,
+			onOpenChange: creditDialog.onOpenChange
+		}}
+	/>
+{/if}
 
 <EwayBillSheet
 	{id}

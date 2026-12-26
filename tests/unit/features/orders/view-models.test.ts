@@ -286,6 +286,8 @@ describe('the order journey', () => {
 describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () => {
 	it('lets any order that is not finished be cancelled, and a finished one nothing', () => {
 		expect(orderActions('confirmed').cancel).toBe(true);
+		expect(orderActions('dispatched').cancel).toBe(false);
+		expect(orderActions('delivered').cancel).toBe(false);
 		expect(orderActions('complete').cancel).toBe(false);
 		expect(orderActions('cancelled').cancel).toBe(false);
 	});

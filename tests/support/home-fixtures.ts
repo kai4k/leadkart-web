@@ -563,7 +563,15 @@ export function homeSummary(
 ): HomeSummary {
 	const widgets: HomeWidgets = { ...WIDGETS[kind] };
 	for (const key of without) delete widgets[key];
-	return { kind, as_of: AS_OF, company_name: 'Shree Lifecare', scope: 'all', widgets };
+	return {
+		kind,
+		as_of: AS_OF,
+		company_name: 'Shree Lifecare',
+		scope: 'all',
+		period: {},
+		addable: [],
+		widgets
+	};
 }
 
 /**
