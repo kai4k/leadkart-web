@@ -346,11 +346,15 @@ test.describe('Impersonation — negative', () => {
 		await page.getByRole('textbox', { name: /reason/i }).fill('too short');
 		await page.getByLabel(/duration/i).fill('30');
 		await page.getByRole('button', { name: /start impersonation/i }).click();
-		// Field-level error surfaces (Zod schema message); dialog stays open
-		await expect(page.locator('[role="alert"], .text-danger').first()).toBeVisible({
-			timeout: 3000
-		});
+		// Field-level error (the schema's message), the dialog stays open and nothing was sent
+		await expect(page.getByRole('textbox', { name: /reason/i })).toHaveAttribute(
+			'aria-invalid',
+			'true'
+		);
 		await expect(page.getByRole('heading', { name: /impersonate beta meds/i })).toBeVisible();
+		expect(
+			(await listMockCalls()).filter((c) => c.path === '/api/v1/platform/impersonation/sessions')
+		).toEqual([]);
 	});
 
 	test('backend 403 (missing permission): error in form banner', async ({ page }) => {

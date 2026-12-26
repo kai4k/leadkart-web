@@ -33,9 +33,6 @@ async function pickNewLead(page: Page) {
 }
 
 test.describe('the New menu', () => {
-	// Home, where the menu is opened, reads its widgets: they are not what this spec is about
-	test.use({ allowUnregistered: true });
-
 	test('desktop: the top bar offers New lead and it opens the create sheet', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await open(page);

@@ -1,3 +1,5 @@
+import { DEFAULT_PREFERENCES, type Preferences } from '../../src/lib/features/preferences/schema';
+import { encodePreferences } from '../../src/lib/features/preferences/codec';
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { utils, write } from 'xlsx';
@@ -274,24 +276,12 @@ async function sectionsOf(page: Page, violations: Violation[]): Promise<string[]
 
 // Plan Task 17 + G9: every route is scanned in light and in dark, once with a non-default primary, and in Solid (light and dark).
 // The `lk_ui` cookie makes the SERVER write the preferences onto <html>, as for a returning visitor.
-const b64url = (s: string) =>
-	Buffer.from(s, 'utf8')
-		.toString('base64')
-		.replaceAll('+', '-')
-		.replaceAll('/', '_')
-		.replace(/=+$/, '');
-const uiCookie = (mode: string, palette: string, transparency: string, dock: string) =>
-	b64url(
-		JSON.stringify({
-			v: 2,
-			mode,
-			palette,
-			dock,
-			autoHideDock: 'off',
-			density: 'comfortable',
-			transparency
-		})
-	);
+const uiCookie = (
+	mode: Preferences['mode'],
+	palette: Preferences['palette'],
+	transparency: Preferences['transparency'],
+	dock: Preferences['dock']
+) => encodePreferences({ ...DEFAULT_PREFERENCES, mode, palette, transparency, dock });
 // plan G9: mode x transparency. Glass is the default level; Solid (`off`) is every fallback's look, so a pass there covers
 // reduced transparency and increased contrast too (the same opaque tokens). Forced colours REPLACES the tokens with system
 // colours, so Solid says nothing about it and axe is not run under it (contrast is the user agent's there);
@@ -3635,8 +3625,6 @@ function defineRoutes() {
 
 	// A detail page whose record cannot be loaded still has exactly one <h1> (expectClean counts them).
 	test.describe('@a11y detail pages that fail to load', () => {
-		// only the record that fails is this scan's subject: the list the detail opens over is left unanswered
-		test.use({ allowUnregistered: true });
 		test.beforeEach(async () => {
 			await resetMock();
 		});
@@ -3655,6 +3643,13 @@ function defineRoutes() {
 					path: `/api/v1/crm/leads/${ID}`,
 					status: 404,
 					body: { error: 'not_found', message: 'Not found' }
+				},
+				// the list the detail opens over
+				{
+					method: 'GET',
+					path: '/api/v1/crm/leads',
+					status: 200,
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto(`/leads/${ID}`);
@@ -3670,6 +3665,12 @@ function defineRoutes() {
 					path: `/api/v1/permission-requests/${ID}`,
 					status: 404,
 					body: { error: 'not_found', message: 'Not found' }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/permission-requests',
+					status: 200,
+					body: { requests: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto(`/approvals/${ID}`);
@@ -3692,7 +3693,8 @@ function defineRoutes() {
 					path: `/api/v1/email-change-requests/${ID}`,
 					status: 200,
 					body: request
-				}
+				},
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
 			]);
 			await page.goto(`/approvals/queue/email-changes/${ID}`);
 			await page.waitForLoadState('networkidle');

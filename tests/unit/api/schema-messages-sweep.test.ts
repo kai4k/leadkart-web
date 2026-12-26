@@ -237,6 +237,40 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	['globalSuspend', globalSuspendRequestSchema, [{ reason: '' }, { reason: long(600) }]]
 ];
 
+/** Per form, the rules that still read "Check this value." (format, enum and type defaults). */
+const COLLAPSED: Record<string, string[]> = {
+	createQuotation: ['items.0.rate_rupees: Invalid input: expected number, received undefined'],
+	reviseQuotation: ['items.0.rate_rupees: Invalid input: expected number, received undefined'],
+	recordReceipt: [
+		'notes: Invalid input: expected string, received undefined',
+		'received_on: Invalid input: expected string, received undefined',
+		'reference: Invalid input: expected string, received undefined'
+	],
+	creditNote: ['lines.0.condition: Invalid option: expected one of "saleable"|"expired"|"damaged"'],
+	createProduct: [
+		'composition: Invalid input: expected string, received undefined',
+		'dosage_form: Invalid input: expected string, received undefined',
+		'drug_schedule: Invalid input: expected string, received undefined',
+		'generic_name: Invalid input: expected string, received undefined',
+		'gst_rate_id: Invalid input: expected string, received undefined',
+		'manufacturer: Invalid input: expected string, received undefined',
+		'own_brand: Invalid option: expected one of ""|"yes"|"no"',
+		'pack_size: Invalid input: expected string, received undefined',
+		'product_category: Invalid input: expected string, received undefined',
+		'sku: Invalid input: expected string, received undefined',
+		'storage_condition: Invalid input: expected string, received undefined'
+	],
+	addBatch: [
+		'manufacture_date: Invalid input: expected string, received undefined',
+		'manufacturer_name: Invalid input: expected string, received undefined',
+		'manufacturing_licence_number: Invalid input: expected string, received undefined'
+	],
+	logMovement: [
+		'reason: Invalid input: expected string, received undefined',
+		'source_reference: Invalid input: expected string, received undefined'
+	]
+};
+
 const PASSWORD_RULE_CODES = new Set([
 	'requires_uppercase',
 	'requires_lowercase',
@@ -244,14 +278,13 @@ const PASSWORD_RULE_CODES = new Set([
 	'requires_symbol'
 ]);
 const NAMED_DEFAULT = /^Too (?:big|small): expected (?:string|array|set|number) /;
-/** What still reads "Check this value." after M-9 (printed by the last test, listed in the round report). */
-const collapsed = new Set<string>();
 const ZOD_DEFAULT = /^(Too (small|big)|Invalid (input|string|number|option|value|format))/;
 
 describe('no raw Zod default reaches a user', () => {
 	for (const [name, schema, inputs] of cases) {
 		it(name, () => {
 			let issues = 0;
+			const collapsed = new Set<string>();
 			for (const input of inputs) {
 				const r = schema.safeParse(input);
 				for (const issue of r.error?.issues ?? []) {
@@ -275,22 +308,15 @@ describe('no raw Zod default reaches a user', () => {
 					} else {
 						// anything else (a library default for a rule nobody gave a key) reads "Check this value."
 						expect(shown, where).toBe(en.form.invalid);
-						collapsed.add(`${name}.${issue.path.join('.')}: ${m}`);
+						collapsed.add(`${issue.path.join('.')}: ${m}`);
 					}
 					expect(shown, where).not.toBe(m);
 					expect(shown, where).not.toMatch(ZOD_DEFAULT);
 				}
 			}
 			expect(issues).toBeGreaterThan(0);
+			// a rule with no message of its own reads "Check this value.": each one is listed, a new one fails here
+			expect([...collapsed].sort()).toEqual(COLLAPSED[name] ?? []);
 		});
 	}
-});
-
-describe('what still reads "Check this value."', () => {
-	it('lists the rules that collapse', () => {
-		// only enum / format / type defaults and non-length too_small remain; a length or numeric rule never does
-		for (const line of collapsed)
-			expect(line).not.toMatch(/Too (big|small): expected (string|array|number)/);
-		console.info([...collapsed].sort().join(' | '));
-	});
 });

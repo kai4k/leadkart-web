@@ -4,7 +4,7 @@
  * Every detail pane uses it: nobody hand-writes the footer shell again (RW3-I7, RW2-I10).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -110,16 +110,26 @@ describe('detail panes use the one DetailPane', () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it('every *Detail pane of an AppFrame is a DetailPane', () => {
-		const panes = features.filter((f) =>
-			/(Member|Role|Person|Company|Lead|Order|Quotation|Product|PermissionRequest|ConsignmentNote|Contact|Upload)Detail\.svelte$/.test(
-				f
+	/** The feature components a file imports and renders, by the import's own path. */
+	const rendered = (file: string, src: string): string[] =>
+		[...src.matchAll(/import (\w+) from '((?:\.|#lib\/)[^']*\.svelte)'/g)]
+			.filter(([, name]) => new RegExp(`<${name}[\\s/>]`).test(src))
+			.map(([, , from]) =>
+				from!.startsWith('#lib/') ? join('src/lib', from!.slice(5)) : join(dirname(file), from!)
 			)
-		);
-		// 16: ConsignmentNote, Product, leads Lead, marketplace Lead, Person, CatalogueLead, Contact, Upload, Company,
-		// Order, Quotation, PermissionRequest, Purchase's Order (Orders has its own), Role, Member and the scorecard Member
-		expect(panes).toHaveLength(16);
-		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
-		expect(without).toEqual([]);
+			.filter((path) => features.includes(path));
+
+	// itself, or through the components it renders (EmailChangeDetail -> CompanyEmailChange -> EmailChangePane)
+	const isPane = (file: string, seen = new Set<string>()): boolean => {
+		if (seen.has(file)) return false;
+		seen.add(file);
+		const src = readFileSync(file, 'utf8');
+		return src.includes('<DetailPane') || rendered(file, src).some((part) => isPane(part, seen));
+	};
+
+	it('every *Detail.svelte is a DetailPane', () => {
+		const panes = features.filter((f) => f.endsWith('Detail.svelte'));
+		expect(panes.length).toBeGreaterThan(0);
+		expect(panes.filter((f) => !isPane(f))).toEqual([]);
 	});
 });

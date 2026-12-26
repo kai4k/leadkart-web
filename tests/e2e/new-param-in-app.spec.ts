@@ -1,5 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
+import { registerMocks, type MockFixture } from './helpers/mock';
+import { CATALOG_LOOKUPS, EMPTY_STOCK_PAGE } from './helpers/stock-fixtures';
+import { QuotationPricingRulesDto } from '../../src/lib/api/generated/openapi-zod';
+import { fake, fakePage } from '../support/fake/playwright.ts';
 
 /**
  * `?new=1` follows the URL, not the mount (W3 lists plan 2 fix wave, review B C1). Inside the app a create belongs
@@ -14,7 +18,18 @@ interface Case {
 	permissions: string[];
 	entry: string;
 	dialog: string;
+	/** what the page and its create sheet read */
+	reads: MockFixture[];
 }
+
+const get = (path: string, body: unknown): MockFixture => ({
+	method: 'GET',
+	path: `/api/v1/${path}`,
+	status: 200,
+	body
+});
+const NO_ROWS = fakePage(() => null, 0, { sort: 'created:desc' });
+const LEADS = [get('crm/leads', NO_ROWS)];
 
 const CASES: Case[] = [
 	{
@@ -22,14 +37,22 @@ const CASES: Case[] = [
 		start: '/leads/hot',
 		permissions: ['crm.leads.read', 'crm.leads.manage'],
 		entry: 'New lead',
-		dialog: 'Add lead'
+		dialog: 'Add lead',
+		reads: LEADS
 	},
 	{
 		app: 'Orders',
 		start: '/orders/quotations',
 		permissions: ['orders.orders.read', 'orders.quotations.read', 'orders.quotations.manage'],
 		entry: 'New quotation',
-		dialog: 'New quotation'
+		dialog: 'New quotation',
+		reads: [
+			get('orders/quotations', NO_ROWS),
+			get(
+				'orders/quotations/pricing-rules',
+				fake(QuotationPricingRulesDto, {}, { seed: 'pricing-rules' })
+			)
+		]
 	},
 	{
 		app: 'Payments',
@@ -37,21 +60,24 @@ const CASES: Case[] = [
 		start: '/payments/customers',
 		permissions: ['orders.payments.read', 'orders.payments.record'],
 		entry: 'Record receipt',
-		dialog: 'Record receipt'
+		dialog: 'Record receipt',
+		reads: []
 	},
 	{
 		app: 'Stock',
 		start: '/inventory/medicines',
 		permissions: ['inventory.catalog.read', 'inventory.catalog.manage'],
 		entry: 'Add medicine',
-		dialog: 'Add a medicine'
+		dialog: 'Add a medicine',
+		reads: [...CATALOG_LOOKUPS, get('inventory/products', EMPTY_STOCK_PAGE)]
 	},
 	{
 		app: 'Purchase (Suppliers)',
 		start: '/purchase/suppliers',
 		permissions: ['purchase.suppliers.read', 'purchase.suppliers.manage'],
 		entry: 'New supplier',
-		dialog: 'New supplier'
+		dialog: 'New supplier',
+		reads: [get('purchase/suppliers', NO_ROWS)]
 	}
 ];
 
@@ -61,13 +87,11 @@ async function closeSheet(page: Page, dialog: string) {
 }
 
 test.describe('?new=1 inside the app it opens', () => {
-	// the apps' list and picker reads are not what this spec is about: a 404 leaves an error line, never the sheet
-	test.use({ allowUnregistered: true });
-
 	for (const c of CASES) {
 		test(`${c.app}: n and the New menu open the create on the same route`, async ({ page }) => {
 			await page.setViewportSize({ width: 1280, height: 800 });
 			await signInAsTier(page, { tier: 'tenant-user', permissions: c.permissions });
+			await registerMocks(c.reads);
 			await page.goto(c.start);
 			await page.waitForSelector('html[data-hydrated="true"]');
 			const sheet = page.getByRole('dialog', { name: c.dialog });
@@ -101,10 +125,6 @@ test.describe('?new=1 inside the app it opens', () => {
 });
 
 test.describe("?new=1 on the create's own page is shallow", () => {
-	// as above: the page's own list and picker reads are not what this spec is about, and the test asserts
-	// the list is asked for nothing at all — a 404 would be one more call to count
-	test.use({ allowUnregistered: true });
-
 	test('a link with ?new=1 opens the create once; a reload does not reopen it', async ({
 		page
 	}) => {
@@ -113,6 +133,7 @@ test.describe("?new=1 on the create's own page is shallow", () => {
 			tier: 'tenant-user',
 			permissions: ['crm.leads.read', 'crm.leads.manage']
 		});
+		await registerMocks(LEADS);
 		await page.goto('/leads/all?new=1');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		const sheet = page.getByRole('dialog', { name: 'Add lead' });

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { endpoints } from '#lib/api/generated/openapi-zod.ts';
 import {
-	SPEC_OVERRIDES,
-	UNVALIDATED_PATHS,
 	assertFixtures,
 	fileTypeError,
 	findEndpoint,
@@ -83,12 +81,6 @@ describe('validateFixture', () => {
 		).toContain('not a route');
 	});
 
-	it('skips the unvalidated areas by default and validates them when strict', () => {
-		const f = fx({ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: {} });
-		expect(validateFixture(f)).toBeNull();
-		expect(validateFixture(f, { strict: true })).not.toBeNull();
-	});
-
 	it('validates the CRM, orders, dispatch, inventory and Home areas the pin made Go routes', () => {
 		for (const path of [
 			'/api/v1/crm/not-a-go-route',
@@ -124,12 +116,9 @@ describe('validateFixture', () => {
 	it('a mutation that answers a DTO may also answer a bodyless 204, only where Go documents that 204', () => {
 		// `POST /crm/leads/{id}/stage` documents 200 (the lead) and 204 (the caller cannot read it)
 		const stage = `/api/v1/crm/leads/${TEST_MEMBERSHIP_ID}/stage`;
-		// (strict: the CRM paths are still exempt from fixture checks until the Leads rebuild)
+		expect(validateFixture(fx({ method: 'POST', path: stage, status: 204 }))).toBeNull();
 		expect(
-			validateFixture(fx({ method: 'POST', path: stage, status: 204 }), { strict: true })
-		).toBeNull();
-		expect(
-			validateFixture(fx({ method: 'POST', path: stage, status: 204, body: {} }), { strict: true })
+			validateFixture(fx({ method: 'POST', path: stage, status: 204, body: {} }))
 		).not.toBeNull();
 		// `POST /users/{id}/departures` documents only 200: a 204 is not an answer Go gives
 		const deactivate = `/api/v1/users/${TEST_MEMBERSHIP_ID}/departures`;
@@ -400,14 +389,6 @@ describe('fixture guard gaps', () => {
 			validateFixture(fx({ method: 'POST', path: '/api/v1/roles', status: 409, body }))
 		).toBeNull();
 	});
-
-	it('a wildcard fixture does not inherit an exact-path exemption', () => {
-		// `^/api/v1/platform/persons$` is exempt as an exact path only; a wildcard reaches other routes.
-		const f = fx({ method: 'GET', path: '/api/v1/platform/persons*', status: 200, body: {} });
-		expect(validateFixture(f)).not.toBeNull();
-		const exact = fx({ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: {} });
-		expect(validateFixture(exact)).toBeNull();
-	});
 });
 
 describe('fake builders are Go-valid', () => {
@@ -500,19 +481,6 @@ describe('ADR 0076 routes', () => {
 		}
 	});
 });
-
-describe('guard configuration', () => {
-	it('keeps the unvalidated list exactly as agreed (each later task deletes its own entry)', () => {
-		expect(UNVALIDATED_PATHS.map((re) => re.source)).toEqual(EXPECTED_UNVALIDATED);
-	});
-
-	it('every spec override names the Go file that proves it', () => {
-		for (const o of SPEC_OVERRIDES) expect(o.reason).toMatch(/leadkart-go[\\/].+\.go/);
-	});
-});
-
-// Pinned on purpose: adding an entry here must be a reviewed change.
-const EXPECTED_UNVALIDATED: string[] = [String.raw`^\/api\/v1\/platform\/persons$`];
 
 describe('a file answer', () => {
 	const id = '00000000-0000-4000-8000-000000000001';

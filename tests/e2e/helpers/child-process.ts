@@ -12,6 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const WATCHDOG = new URL('./parent-watchdog.mjs', import.meta.url).href;
+const QUIET = new URL('./bff-quiet.mjs', import.meta.url).href;
 /**
  * The server every browser suite runs: production's own entry (`server.ts`: the adapter-node build's handler behind
  * compression), over the build `npm run build` makes, so a suite (Lighthouse above all) measures what production sends.
@@ -37,11 +38,13 @@ export type ChildServer = {
 export function spawnNodeServer(
 	script: string,
 	port: number,
-	env: Record<string, string>
+	env: Record<string, string>,
+	{ reportsQuiet = false } = {}
 ): ChildServer {
-	const child = spawn(process.execPath, ['--import', WATCHDOG, script], {
+	const preload = reportsQuiet ? ['--import', WATCHDOG, '--import', QUIET] : ['--import', WATCHDOG];
+	const child = spawn(process.execPath, [...preload, script], {
 		env: { ...process.env, ...env, PORT: String(port), E2E_PARENT_PID: String(process.pid) },
-		stdio: ['ignore', 'pipe', 'pipe'],
+		stdio: ['ignore', 'pipe', 'pipe', ...(reportsQuiet ? (['ipc'] as const) : [])],
 		windowsHide: true
 	});
 	let out = '';
@@ -59,6 +62,28 @@ export function spawnNodeServer(
 		})
 	);
 	return { child, port, output: () => out, exited, hasExited: () => done };
+}
+
+let asked = 0;
+
+/**
+ * Waits until a server started with `reportsQuiet` is quiet (bff-quiet.mjs): no connection into it is open and no
+ * request of its own is unanswered. Answers how often it has turned its first-screen reads off since it started.
+ */
+export function quiet(run: ChildServer): Promise<number> {
+	const id = ++asked;
+	return new Promise((resolve, reject) => {
+		const answer = (m: { id: number; firstScreenOffs: number }) => {
+			if (m.id !== id) return;
+			run.child.off('message', answer);
+			resolve(m.firstScreenOffs);
+		};
+		run.child.on('message', answer);
+		void run.exited.then((code) =>
+			reject(new Error(`server exited (code ${code}):\n${run.output()}`))
+		);
+		run.child.send({ id });
+	});
 }
 
 export function portBound(port: number): Promise<boolean> {

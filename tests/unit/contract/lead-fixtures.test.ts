@@ -17,6 +17,6 @@ describe('the lead fixture', () => {
 		],
 		['GET', `/api/v1/crm/leads/${ID}`, fakeLead({ id: ID, stage: 'contacted', city: 'Indore' })]
 	] as const)('%s %s is an answer Go could send', (method, path, body) => {
-		expect(validateFixture({ method, path, status: 200, body }, { strict: true })).toBeNull();
+		expect(validateFixture({ method, path, status: 200, body })).toBeNull();
 	});
 });

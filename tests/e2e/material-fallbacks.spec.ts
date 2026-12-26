@@ -222,7 +222,6 @@ test.describe('glass degrades to opaque', () => {
 		await leads(page, {});
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await overlay(page, 'dialog');
-		await page.waitForTimeout(400);
 		await expectNoMotion(page);
 	});
 });

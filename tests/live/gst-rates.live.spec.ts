@@ -27,6 +27,9 @@ interface Rate {
 	active: boolean;
 }
 
+const SETTLE_MS = 60_000;
+const POLL = [500, 1000, 2000];
+
 test("the section lists the company's rates as Go answers them, and switches one off and on with a reason", async ({
 	page,
 	diag
@@ -39,18 +42,23 @@ test("the section lists the company's rates as Go answers them, and switches one
 	await page.goto(PAGE);
 	await hydrated(page);
 	const opts = retryOptions();
-	const list = asRecord((await answered(api, 'GET', RATES, undefined, opts)).body);
-	const items = (list.items ?? []) as Rate[];
+	// Go seeds a new company's rates after it is activated: wait for them, a run with none would test nothing
+	let list: Record<string, unknown> = {};
+	await expect
+		.poll(
+			async () => {
+				list = asRecord((await answered(api, 'GET', RATES, undefined, opts)).body);
+				return ((list.items ?? []) as Rate[]).length;
+				// the seed is Go's worker's: seconds, unless the worker is down
+			},
+			{ timeout: SETTLE_MS, intervals: POLL }
+		)
+		.toBeGreaterThan(0);
+	const items = list.items as Rate[];
+	// the page was loaded before the seed may have landed
+	await page.reload();
+	await hydrated(page);
 	const section = page.getByTestId('gst-rates');
-
-	if (items.length === 0) {
-		// a company whose rates Go is still seeding (version 0) says so; one with none after it, who adds one
-		const empty =
-			Number(list.policy_version) === 0 ? 'Your GST rates are being set up' : 'No GST rate yet';
-		await expect(section.getByText(empty)).toBeVisible();
-		expectClean(diag);
-		return;
-	}
 	// each rate as Go answers it: its name and state, through its switch (the row leads with the percent)
 	for (const rate of items)
 		await expect(

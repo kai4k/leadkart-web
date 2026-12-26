@@ -10,10 +10,11 @@
  */
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test as base } from '@playwright/test';
+import { test as base, type Browser } from '@playwright/test';
 import {
 	BUILT_HANDLER,
 	BUILT_SERVER,
+	quiet,
 	spawnNodeServer,
 	stopServer,
 	waitForFreePort,
@@ -29,25 +30,17 @@ const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.me
 export type WorkerServers = {
 	mockOrigin: string;
 	appOrigin: string;
-	/** how many times the BFF has turned its server-rendered first-screen reads off (`seed-breaker.ts`) */
-	firstScreenOffs: () => number;
+	/** waits until the BFF is quiet (`bff-quiet.mjs`); how often it has turned its first-screen reads off so far */
+	quiet: () => Promise<number>;
 };
 
-/** The BFF's line when its seed breaker opens (`src/lib/api/seed-breaker.ts`). */
-const FIRST_SCREEN_OFF = /^\[first-screen\] .* are off\b/;
-
-/** Counts the lines of a child server's output that match `line`, across chunk boundaries. */
-function countLines(run: ChildServer, line: RegExp): () => number {
-	let count = 0;
-	let partial = '';
-	const read = (d: Buffer) => {
-		const lines = (partial + d.toString()).split('\n');
-		partial = lines.pop() ?? '';
-		count += lines.filter((l) => line.test(l.trim())).length;
-	};
-	run.child.stdout?.on('data', read);
-	run.child.stderr?.on('data', read);
-	return () => count;
+/**
+ * Ends a test's traffic, so that what the mock recorded is all of it and none of it reaches the next test: closes every
+ * browser context, then waits for the worker's BFF to be quiet. Answers the BFF's count of first-screen switch-offs.
+ */
+export async function endTraffic(browser: Browser, servers: WorkerServers): Promise<number> {
+	for (const context of browser.contexts()) await context.close();
+	return servers.quiet();
 }
 
 /** The environment of the e2e BFF (the published e2e secret, NODE_ENV=test), for a server at `origin` talking to `goApi`. */
@@ -114,17 +107,18 @@ export const test = base.extend<
 			const origins = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
 			await Promise.all([waitForFreePort(ports.mock), waitForFreePort(ports.app)]);
 			const started: ChildServer[] = [];
-			const servers = { ...origins, firstScreenOffs: () => 0 };
+			const servers: WorkerServers = { ...origins, quiet: () => Promise.resolve(0) };
 			try {
 				const mock = spawnNodeServer(MOCK_SERVER, ports.mock, { MOCK_PORT: String(ports.mock) });
 				started.push(mock);
 				const app = spawnNodeServer(
 					BUILT_SERVER,
 					ports.app,
-					e2eServerEnv(servers.appOrigin, servers.mockOrigin)
+					e2eServerEnv(servers.appOrigin, servers.mockOrigin),
+					{ reportsQuiet: true }
 				);
 				started.push(app);
-				servers.firstScreenOffs = countLines(app, FIRST_SCREEN_OFF);
+				servers.quiet = () => quiet(app);
 				await Promise.all([
 					waitUntilUp(mock, `${servers.mockOrigin}/_mock/calls`),
 					waitUntilUp(app, `${servers.appOrigin}/signin`)
@@ -139,18 +133,16 @@ export const test = base.extend<
 	/**
 	 * The BFF's seed breaker (`seed-breaker.ts`) is per process, and every test of a worker shares its BFF: a test whose
 	 * loads ran out of time three times in a row turns the server-rendered reads off for the next 30 s, so the next tests
-	 * would render without them. That hidden dependency fails the test that caused it instead (final review M-12).
+	 * would render without them. That hidden dependency fails the test that caused it instead (final review M-12). Every
+	 * test's traffic ends here, the ones of the suites without the e2e checks too.
 	 */
 	firstScreenStaysOn: [
-		async ({ workerServers }, use, testInfo) => {
-			const before = workerServers.firstScreenOffs();
+		async ({ browser, workerServers }, use, testInfo) => {
+			const before = await workerServers.quiet();
 			await use();
-			// the server's output arrives on its pipes: let what it wrote by now be read, so a line logged at the very end
-			// of this test is counted here, not against the next one
-			await new Promise((done) => setImmediate(done));
-			if (workerServers.firstScreenOffs() > before)
+			if ((await endTraffic(browser, workerServers)) > before)
 				throw new Error(
-					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" or at the very end of the test before it on this worker ([first-screen] … are off): ` +
+					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" ([first-screen] … are off): ` +
 						'its loads ran out of time three times in a row, and the next tests on this worker would render without them'
 				);
 		},

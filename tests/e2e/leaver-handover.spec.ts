@@ -80,7 +80,7 @@ test.describe('Leaver handover', () => {
 		const tray = page.getByTestId('handover-counts');
 		await expect(tray).toContainText('2 people report to them');
 		await expect(tray).toContainText('1 permission request they raised will be cancelled');
-		await expect(tray.getByTestId('holdings-leads')).toContainText(/They hold \d+ leads/); // the generator adds stages of its own to the open-ended map
+		await expect(tray.getByTestId('holdings-leads')).toContainText('They hold 40 leads');
 		await expect(tray.getByTestId('holdings-tasks')).toContainText('They hold 3 open tasks');
 		await expect(page.getByRole('radio', { name: /their team lead/i })).toBeChecked();
 		await page.getByRole('radio', { name: /auto-assign/i }).check();
