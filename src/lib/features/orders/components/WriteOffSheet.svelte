@@ -4,6 +4,7 @@
 	 * A write-off is a settlement voucher, never a GST credit note. Within your own limit it posts at once; above it,
 	 * it goes to someone whose limit covers it and posts when they approve. Never more than the customer still owes.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
@@ -22,6 +23,7 @@
 
 	const mutation = postWriteOffMutation();
 	useResetOnChange(() => open, mutation);
+	const submit = createCommandSubmit(mutation, () => open);
 </script>
 
 <FormSheet
@@ -33,7 +35,7 @@
 	schema={writeOffFormSchema}
 	initial={() => ({ amount_rupees: paiseToRupees(outstandingPaise), reason: '' })}
 	onSubmit={(v) =>
-		mutation.mutateAsync({
+		submit({
 			id: orderId,
 			req: { amount_paise: rupeesToPaise(v.amount_rupees), reason: v.reason }
 		})}

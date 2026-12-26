@@ -43,7 +43,7 @@
 
 	const cancel = cancelReceiptMutation();
 	useResetOnChange(() => open, cancel);
-	const submit = createCommandSubmit(cancel);
+	const submit = createCommandSubmit(cancel, () => open);
 
 	const choices = $derived(receipt.cancel?.order_choices ?? []);
 	const money = $derived(receipt.cancel?.money);

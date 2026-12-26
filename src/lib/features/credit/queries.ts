@@ -29,7 +29,7 @@ import type {
 } from './schemas';
 import { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
 
-/** A receipt and the id of its submit: a resend of the same submit carries the same one (`utils/command-id.ts`). */
+/** A receipt and the id of its submit: a resend of the same submit carries the same one (`api/command-submit.ts`). */
 export interface ReceiptSubmit {
 	req: RecordReceiptBody;
 	commandId: string;

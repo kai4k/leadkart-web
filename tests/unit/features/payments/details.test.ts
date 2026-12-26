@@ -109,6 +109,15 @@ const click = (label: string) => {
 	b.click();
 	flushSync();
 };
+/** The second click of a step that cannot be undone. */
+const confirm = (label: string) => {
+	const b = [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].find(
+		(x) => x.textContent?.trim() === label
+	);
+	if (!b) throw new Error(`no "${label}" confirm step`);
+	b.click();
+	flushSync();
+};
 const probe = () =>
 	JSON.parse(document.querySelector('[data-probe-json]')?.getAttribute('data-probe-json') ?? '{}');
 
@@ -591,7 +600,11 @@ describe('a cheque', () => {
 			expect(button('Hand back')).toBeDefined();
 			expect(button('Bounced')).toBeUndefined();
 			click('Deposit');
-			expect(muts.depositCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			confirm('Deposit');
+			expect(muts.depositCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 		});
 
 		it('in hand but post-dated: no Deposit yet', () => {
@@ -611,7 +624,11 @@ describe('a cheque', () => {
 			state.cheque = cheque({ state: 'deposited' });
 			render(ChequeDetail);
 			click('Mark cleared');
-			expect(muts.clearCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			confirm('Mark cleared');
+			expect(muts.clearCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 			click('Bounced');
 			expect(text()).toContain('Record the bounce');
 		});
@@ -627,7 +644,11 @@ describe('a cheque', () => {
 			state.cheque = cheque({ state: 'bounced', days_to_stale: 30 });
 			render(ChequeDetail);
 			click('Present again');
-			expect(muts.representCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			confirm('Present again');
+			expect(muts.representCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 		});
 
 		it('a bounce whose notice is due offers Record notice; once the window is open, the complaint', () => {
@@ -669,7 +690,11 @@ describe('a cheque', () => {
 			});
 			render(ChequeDetail);
 			click('Mark settled');
-			expect(muts.settleCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			confirm('Mark settled');
+			expect(muts.settleCheque.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				commandId: expect.any(String)
+			});
 		});
 
 		it('without the reconcile permission no step is offered, however the cheque stands', () => {
@@ -838,7 +863,11 @@ describe('a deposit slip', () => {
 	it('a draft is deposited in one step, or its cheques changed', () => {
 		render(SlipDetail);
 		click('Deposit slip');
-		expect(muts.depositSlip.mutate).toHaveBeenCalledWith({ id: ID });
+		confirm('Deposit slip');
+		expect(muts.depositSlip.mutateAsync).toHaveBeenCalledWith({
+			id: ID,
+			commandId: expect.any(String)
+		});
 		click('Change cheques');
 		expect(text()).toContain('Change DS-0007');
 	});

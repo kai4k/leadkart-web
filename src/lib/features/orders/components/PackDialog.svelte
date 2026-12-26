@@ -3,6 +3,7 @@
 	 * Pack a confirmed order. Go checks the details before the order moves (carrier, at least one box, weight, a delivery
 	 * day in the future) and refuses expired stock, so a refusal leaves the order confirmed: the dialog shows it.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { DatePicker, FormDialog, NumberInput, TextField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { packOrderMutation } from '../queries';
@@ -14,6 +15,7 @@
 
 	const mutation = packOrderMutation();
 	useResetOnChange(() => open, mutation);
+	const submit = createCommandSubmit(mutation, () => open);
 </script>
 
 <FormDialog
@@ -24,7 +26,7 @@
 	submitLabel="Mark packed"
 	schema={packOrderSchema}
 	initial={() => ({ carrier_name: '', box_count: 1, weight_kg: 0, expected_delivery_date: '' })}
-	onSubmit={(v) => mutation.mutateAsync({ id: orderId, req: packBody(v) })}
+	onSubmit={(v) => submit({ id: orderId, req: packBody(v) })}
 	formId="pack-form"
 	validateOn="blur"
 	errorLines={{

@@ -6,6 +6,7 @@
  * (ADR 0074): those return `T | null`. A record outside the caller's lead scope is 404 on reads AND writes
  * (ADR 0075/0076), before any 409 or 422.
  */
+import { commandHeader } from '#lib/api/command-header.ts';
 import { api, type CreatedId } from '#lib/api/client.ts';
 import { requestExport, type ExportFormat } from '#lib/api/export.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
@@ -92,11 +93,12 @@ export const fillOpeningReceivableBillNumber = (
 	api.patchResource(`/v1/orders/opening-receivables/${seg(id)}`, req, openingReceivableSchema);
 
 /** Goods returned against an opening bill (PBI-20): a credit note that takes the packs back into Stock. */
-export const mintOpeningCreditNote = (id: string, req: OpeningReturnBody) =>
+export const mintOpeningCreditNote = (id: string, req: OpeningReturnBody, commandId: string) =>
 	api.postResource(
 		`/v1/orders/opening-receivables/${seg(id)}/credit-notes`,
 		req,
-		openingCreditNoteResponseSchema
+		openingCreditNoteResponseSchema,
+		{ headers: commandHeader(commandId) }
 	);
 
 /** Moves the CURRENT due date (the printed one never changes); answers the receivable, or null on a 204. */
@@ -128,8 +130,13 @@ export const getCheque = (id: string, signal?: AbortSignal): Promise<ChequeDto> 
 	api.get(`/v1/orders/cheques/${seg(id)}`, chequeSchema, { signal });
 
 /** Logs a cheque the day it arrives: 201 with the cheque, 201 `{ id }` (the caller may not read it back) or null. */
-export const recordCheque = (req: RecordChequeBody): Promise<ChequeDto | CreatedId | null> =>
-	api.createResource('/v1/orders/cheques', req, chequeSchema);
+export const recordCheque = (
+	req: RecordChequeBody,
+	commandId: string
+): Promise<ChequeDto | CreatedId | null> =>
+	api.createResource('/v1/orders/cheques', req, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** Logs the several post-dated cheques of one drawer in ONE transaction (any refused cheque refuses the set): 201 `{ ids }`. */
 export const recordChequeSeries = (req: RecordChequeSeriesBody) =>
@@ -147,23 +154,43 @@ export const setChequeAllocations = (
 
 // One step of the cheque's life each; each answers the cheque, or null on a 204.
 
-export const depositCheque = (id: string): Promise<ChequeDto | null> =>
-	api.postResource(`/v1/orders/cheques/${seg(id)}/deposits`, {}, chequeSchema);
-export const clearCheque = (id: string): Promise<ChequeDto | null> =>
-	api.postResource(`/v1/orders/cheques/${seg(id)}/clearances`, {}, chequeSchema);
-export const representCheque = (id: string): Promise<ChequeDto | null> =>
-	api.postResource(`/v1/orders/cheques/${seg(id)}/representations`, {}, chequeSchema);
-export const bounceCheque = (id: string, req: BounceChequeBody): Promise<ChequeDto | null> =>
-	api.postResource(`/v1/orders/cheques/${seg(id)}/bounces`, req, chequeSchema);
-export const returnCheque = (id: string, req: ReturnChequeBody): Promise<ChequeDto | null> =>
-	api.postResource(`/v1/orders/cheques/${seg(id)}/returns`, req, chequeSchema);
+export const depositCheque = (id: string, commandId: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/deposits`, {}, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
+export const clearCheque = (id: string, commandId: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/clearances`, {}, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
+export const representCheque = (id: string, commandId: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/representations`, {}, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
+export const bounceCheque = (
+	id: string,
+	req: BounceChequeBody,
+	commandId: string
+): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/bounces`, req, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
+export const returnCheque = (
+	id: string,
+	req: ReturnChequeBody,
+	commandId: string
+): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/returns`, req, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
 export const sendChequeNotice = (
 	id: string,
 	req: { sent_on: string; served_on?: string }
 ): Promise<ChequeDto | null> =>
 	api.postResource(`/v1/orders/cheques/${seg(id)}/notices`, req, chequeSchema);
-export const settleCheque = (id: string): Promise<ChequeDto | null> =>
-	api.postResource(`/v1/orders/cheques/${seg(id)}/settlements`, {}, chequeSchema);
+export const settleCheque = (id: string, commandId: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/settlements`, {}, chequeSchema, {
+		headers: commandHeader(commandId)
+	});
 /** Records the Section 138 complaint (`filed_on` blank is the business day). */
 export const fileChequeComplaint = (
 	id: string,
@@ -213,12 +240,24 @@ export const setSlipCheques = (
 	api.putResource(`/v1/orders/deposit-slips/${seg(id)}/cheques`, req, depositSlipSchema);
 
 /** Deposits the slip and every cheque on it in one transaction. */
-export const depositSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
-	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/deposits`, req, depositSlipSchema);
+export const depositSlip = (
+	id: string,
+	req: SlipDayBody,
+	commandId: string
+): Promise<DepositSlipDto | null> =>
+	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/deposits`, req, depositSlipSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** Clears every still-deposited cheque on the slip but the excepted ones. */
-export const clearSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
-	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/clearances`, req, depositSlipSchema);
+export const clearSlip = (
+	id: string,
+	req: SlipDayBody,
+	commandId: string
+): Promise<DepositSlipDto | null> =>
+	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/clearances`, req, depositSlipSchema, {
+		headers: commandHeader(commandId)
+	});
 
 /** The Due list's filters and sort, as a file (W1 exports). */
 export const exportReceivables = (params: ListReceivablesParams, format: ExportFormat) =>

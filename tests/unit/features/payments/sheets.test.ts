@@ -202,6 +202,7 @@ describe('log a cheque', () => {
 		submit('record-cheque-form');
 		await vi.waitFor(() => expect(m.record.mutateAsync).toHaveBeenCalledTimes(1));
 		expect(m.record.mutateAsync).toHaveBeenCalledWith({
+			commandId: expect.any(String),
 			req: {
 				customer_lead_id: CUSTOMER,
 				drawee_bank: 'HDFC Bank',

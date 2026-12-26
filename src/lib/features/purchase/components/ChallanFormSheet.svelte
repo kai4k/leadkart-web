@@ -4,6 +4,7 @@
 	 * challan is open until the worker returns it or reports it consumed, and the goods must come back within one year
 	 * (three for capital goods) or the return is reported as a supply. Go keeps the balance per worker for the ITC-04.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import {
 		DatePicker,
 		FormSheet,
@@ -30,6 +31,7 @@
 
 	const send = sendChallanMutation();
 	useResetOnChange(() => open, send);
+	const submit = createCommandSubmit(send, () => open);
 
 	const COLUMNS: LineColumn<ChallanLineForm>[] = [
 		{ key: 'qty_sent', label: 'Quantity sent', kind: 'integer', min: 1 },
@@ -53,7 +55,7 @@
 	initial={() => ({ job_worker_id: '', challan_date: todayIso(), purpose: '', lines: [] })}
 	onSubmit={async (v) => {
 		try {
-			const made = await send.mutateAsync(toChallanBody(v));
+			const made = await submit({ body: toChallanBody(v) });
 			if (made) onCreated?.(made.id);
 		} catch (e) {
 			throw onField(e, { date_in_future: 'challan_date' });

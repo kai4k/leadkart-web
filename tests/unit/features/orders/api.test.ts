@@ -55,12 +55,12 @@ const bodyOf = (f: ReturnType<typeof answer>) =>
 describe("an order's child writes (invoice, credit note)", () => {
 	it('answers the invoice envelope, or null on a 204', async () => {
 		answer(fake(InvoiceOrderResponse, { invoice_id: U(5), number_display: 'INV-2041' }));
-		await expect(generateInvoice(U(1))).resolves.toEqual({
+		await expect(generateInvoice(U(1), 'c1')).resolves.toEqual({
 			invoice_id: U(5),
 			number_display: 'INV-2041'
 		});
 		answer(null, 204);
-		await expect(generateInvoice(U(1))).resolves.toBeNull();
+		await expect(generateInvoice(U(1), 'c1')).resolves.toBeNull();
 	});
 
 	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {
@@ -69,20 +69,20 @@ describe("an order's child writes (invoice, credit note)", () => {
 			fake(MintCreditNoteResponse, { credit_note_id: U(7), number_display: 'CN-0007' }),
 			201
 		);
-		await expect(mintCreditNote(U(1), req)).resolves.toEqual({
+		await expect(mintCreditNote(U(1), req, 'c1')).resolves.toEqual({
 			credit_note_id: U(7),
 			number_display: 'CN-0007'
 		});
 		expect(bodyOf(f)).toEqual(req);
 		answer(null, 204);
-		await expect(mintCreditNote(U(1), req)).resolves.toBeNull();
+		await expect(mintCreditNote(U(1), req, 'c1')).resolves.toBeNull();
 	});
 });
 
 describe('bodies are the generated requests', () => {
 	it('a pack sends exactly what Go takes', async () => {
 		const f = answer(null, 204);
-		await packOrder(U(1), { carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
+		await packOrder(U(1), { carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 }, 'c1');
 		expect(bodyOf(f)).toEqual({ carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
 	});
 
@@ -111,13 +111,13 @@ describe('discount approvals and write-offs', () => {
 	it('posts a write-off as its amount and reason, and reads a 204 as committed (null)', async () => {
 		const f = answer(fake(PostWriteOffResponse, { id: U(21), status: 'posted' }), 201);
 		await expect(
-			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' })
+			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' }, 'c1')
 		).resolves.toEqual({ id: U(21), status: 'posted' });
 		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs`);
 		expect(bodyOf(f)).toEqual({ amount_paise: 4_500, reason: 'Short payment' });
 		answer(null, 204);
 		await expect(
-			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' })
+			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' }, 'c1')
 		).resolves.toBeNull();
 	});
 
@@ -164,7 +164,7 @@ describe('discount approvals and write-offs', () => {
 describe('a confirm refused for a short advance', () => {
 	it('carries the amounts for its copy', async () => {
 		answer({ error: 'advance_not_met', required_paise: 50_000, paid_paise: 10_000 }, 409);
-		const e = await confirmOrder(U(1)).catch((x: unknown) => x);
+		const e = await confirmOrder(U(1), {}, 'c1').catch((x: unknown) => x);
 		expect((e as ApiError).copyValues).toMatchObject({ required: '₹500.00', paid: '₹100.00' });
 	});
 });
@@ -172,7 +172,7 @@ describe('a confirm refused for a short advance', () => {
 describe("an any_amount advance refused (Go's one-paisa sentinel)", () => {
 	it('names no sum', async () => {
 		answer({ error: 'advance_not_met', required_paise: 1, paid_paise: 0 }, 409);
-		const e = (await confirmOrder(U(1)).catch((x: unknown) => x)) as ApiError;
+		const e = (await confirmOrder(U(1), {}, 'c1').catch((x: unknown) => x)) as ApiError;
 		expect(e.message).toBe('No advance has been received.');
 		expect(
 			get(_)('form.errors.belowAdvance', { values: { amount: e.copyValues!.required! } })

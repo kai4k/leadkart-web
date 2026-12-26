@@ -34,7 +34,6 @@
 		listQuery,
 		type ListState
 	} from '#lib/hooks/index.ts';
-	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { leadSearchParams, searchHint } from '../search';
@@ -189,7 +188,6 @@
 	);
 	let bulk = $state<LeadBulkKind>();
 	// the ids of the bulk commands live with the list, so a dialog closed and opened again with the same request sends the same command
-	const commandIds = createCommandIds();
 	const pickedIds = $derived([...picked.selected]);
 	const openBulk = (kind: LeadBulkKind) => {
 		const refused = bulkLimitError(
@@ -407,7 +405,6 @@
 	onerror={() => (bulk = undefined)}
 	props={{
 		ids: pickedIds,
-		commandIds,
 		open: bulk === 'stage',
 		onOpenChange: closeBulk,
 		onDone: bulkDone
@@ -419,7 +416,6 @@
 	onerror={() => (bulk = undefined)}
 	props={{
 		ids: pickedIds,
-		commandIds,
 		open: bulk === 'temperature',
 		onOpenChange: closeBulk,
 		onDone: bulkDone
@@ -431,7 +427,6 @@
 	onerror={() => (bulk = undefined)}
 	props={{
 		ids: pickedIds,
-		commandIds,
 		open: bulk === 'follow-up',
 		onOpenChange: closeBulk,
 		onDone: bulkDone

@@ -101,9 +101,9 @@ describe('cancelling a supplier payment', () => {
 		await until(() => expect(sentTo('cancelPayment')).toHaveLength(1));
 		expect(sentTo('cancelPayment')[0]).toEqual({
 			id: ID,
-			reason: 'keyed on the wrong supplier',
-			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+			reason: 'keyed on the wrong supplier'
 		});
+		expect(world.commandIds.cancelPayment![0]).toMatch(/^[0-9a-f-]{36}$/);
 	});
 
 	it('already_cancelled closes the dialog and says it was already cancelled', async () => {

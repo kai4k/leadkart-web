@@ -85,10 +85,14 @@ describe('Write off balance', () => {
 		reason('Short payment on delivery');
 		submit('write-off-form');
 		await vi.waitFor(() => expect(gw.postWriteOff).toHaveBeenCalledTimes(1));
-		expect(gw.postWriteOff).toHaveBeenCalledWith(U(1), {
-			amount_paise: 45_000,
-			reason: 'Short payment on delivery'
-		});
+		expect(gw.postWriteOff).toHaveBeenCalledWith(
+			U(1),
+			{
+				amount_paise: 45_000,
+				reason: 'Short payment on delivery'
+			},
+			expect.any(String)
+		);
 		await vi.waitFor(() =>
 			expect(toastMock.success.mock.calls[0]?.[0]).toBe('Write-off sent for approval')
 		);

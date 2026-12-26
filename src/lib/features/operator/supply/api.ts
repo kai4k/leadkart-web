@@ -2,7 +2,7 @@
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
-import { commandHeader } from '#lib/utils/command-id.ts';
+import { commandHeader } from '#lib/api/command-header.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	callListResponseSchema,

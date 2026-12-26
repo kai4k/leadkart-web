@@ -6,6 +6,7 @@
 	 * `search`, `category`), read in SQL before the page is cut, never narrowed in the browser. The view and the filters
 	 * live in the URL; the text typed in the search box is page state, never the address bar.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import ExportAction from '#lib/components/data/ExportAction.svelte';
 	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
@@ -29,7 +30,6 @@
 	import { activeGstRatesQuery } from '#lib/features/company-settings/index.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
-	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { EXPORT_ACCESS, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
@@ -85,20 +85,21 @@
 	listState.readBack(() => products);
 	const filtered = $derived(listState.filters.hasActive || listState.search.value !== '');
 
-	// the ticked medicines (cleared when the view, filters or search change); the command ids live with the list
+	// the ticked medicines (cleared when the view, filters or search change)
 	const picked = createBulkSelection<{ id: string }>(
 		() => `${view}|${listState.scopeKey}`,
 		() => products.items
 	);
-	const commandIds = createCommandIds();
 	const bulk = bulkProductsMutation();
+	// other ticks are another intent
+	const submitBulk = createCommandSubmit(bulk, () => [...picked.selected].join());
 	const runBulk = async (kind: ProductBulkKind) => {
 		const refused = selectionLimitError(picked.count, PRODUCT_BULK_LIMIT);
 		if (refused) return void toast.error(refused);
 		// a failure is toasted by the mutation and the ticks stay for another try
-		const result = await bulk
-			.mutateAsync({ kind, ids: [...picked.selected], commandIds })
-			.catch(() => undefined);
+		const result = await submitBulk({ kind, ids: [...picked.selected] }, kind).catch(
+			() => undefined
+		);
 		if (result) keepSkipped(picked, result.skipped, (s) => s.product_id);
 	};
 	const bulkActions = $derived(

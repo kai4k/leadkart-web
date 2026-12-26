@@ -129,13 +129,16 @@ describe('gateway', () => {
 			.mockResolvedValueOnce(json(fakeCreatedNumber({ id: U(8), number: 'SP-0001' }), 201))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		vi.stubGlobal('fetch', f);
-		await postBill({
-			supplier_id: U(1),
-			invoice_no: 'INV-9',
-			bill_date: '2026-11-30',
-			invoice_total_paise: 560,
-			lines: [{ grn_id: U(3), grn_line_no: 1, qty: 5 }]
-		});
+		await postBill(
+			{
+				supplier_id: U(1),
+				invoice_no: 'INV-9',
+				bill_date: '2026-11-30',
+				invoice_total_paise: 560,
+				lines: [{ grn_id: U(3), grn_line_no: 1, qty: 5 }]
+			},
+			'c1'
+		);
 		await recordPayment(
 			{
 				supplier_id: U(1),
@@ -145,7 +148,7 @@ describe('gateway', () => {
 			},
 			U(9)
 		);
-		await acceptVariance(U(7));
+		await acceptVariance(U(7), 'c1');
 		expect(call(f, 0).url.pathname).toBe('/api/v1/purchase/bills');
 		expect(call(f, 1).url.pathname).toBe('/api/v1/purchase/payments');
 		expect(call(f, 2).url.pathname).toBe(`/api/v1/purchase/bills/${U(7)}/variance-acceptances`);

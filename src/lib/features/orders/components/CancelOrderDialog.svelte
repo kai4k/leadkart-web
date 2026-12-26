@@ -32,7 +32,7 @@
 	const cancel = cancelOrderMutation();
 	useResetOnChange(() => open, cancel);
 	// one id per submit: a press sent again after a lost answer cancels once, a changed form is a new command
-	const submit = createCommandSubmit(cancel);
+	const submit = createCommandSubmit(cancel, () => open);
 
 	const held = $derived(order.held_money);
 	const options = $derived(

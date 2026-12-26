@@ -5,9 +5,8 @@
  */
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { sharedKeys } from '#lib/api/query-keys.ts';
-import type { CommandIds } from '#lib/utils/command-ids.ts';
 import * as api from './api';
-import { lineOutcomes, sendCheckout, sendPurchase } from './checkout';
+import { lineOutcomes } from './checkout';
 import { marketplaceKeys } from './queries';
 import type { CheckoutBody, Purchase, RequestPurchaseBody } from './schemas';
 
@@ -21,19 +20,17 @@ const afterPurchase = (leadId: string) =>
 		[...marketplaceKeys.all, 'wallet-entries']
 	] as const;
 
-/**
- * One buy. Its command id belongs to what is asked, not to the press (`commandIds`, one set per pane): pressing Buy again
- * after a lost answer sends the same id, and Go replays the 201.
- */
-export function requestPurchaseMutation(commandIds: CommandIds) {
+/** One buy; `id` is the lead, so each lead holds its own command id until its request is answered. */
+export function requestPurchaseMutation() {
 	return createResourceMutation({
-		fn: (body: RequestPurchaseBody) => sendPurchase(body, commandIds),
+		fn: (v: { id: string; body: RequestPurchaseBody; commandId: string }) =>
+			api.requestPurchase(v.body, v.commandId),
 		// the key is the purchase's own id, which only the answer holds; the answer is never a 204 here (a purchase
 		// request that answers no purchase throws in the gateway), so the "keys must not depend on data" fallback
 		// to invalidation is never needed
-		writes: (_body, answer) =>
+		writes: (_vars, answer) =>
 			answer.purchase ? [[marketplaceKeys.purchase(answer.id), answer.purchase]] : [],
-		invalidate: (body) => afterPurchase(body.lead_id),
+		invalidate: (v) => afterPurchase(v.id),
 		// a refused member (422) is no longer offered: the picker searches again
 		invalidateOnError: () => [sharedKeys.memberSearches()],
 		// the pane says "Confirming..." itself: no toast for a request that has not finished
@@ -45,10 +42,11 @@ export function requestPurchaseMutation(commandIds: CommandIds) {
  * The cart's checkout: one command, one outcome per line. Every read is re-read whatever the answer (a failed call may
  * have requested some lines), and the member search too (a refused member is no longer offered).
  */
-export function checkoutMutation(commandIds: CommandIds) {
+export function checkoutMutation() {
 	const after = () => [marketplaceKeys.all, sharedKeys.memberSearches()];
 	return createResourceMutation({
-		fn: async (body: CheckoutBody) => lineOutcomes(await sendCheckout(body, commandIds)),
+		fn: async (v: { body: CheckoutBody; commandId: string }) =>
+			lineOutcomes(await api.checkout(v.body, v.commandId)),
 		invalidate: after,
 		invalidateOnError: after,
 		successToast: '',
@@ -59,7 +57,8 @@ export function checkoutMutation(commandIds: CommandIds) {
 /** "Try again" for a stalled purchase, or a confirmed one whose CRM link is not recorded yet. */
 export function retryPurchaseMutation() {
 	return createResourceMutation({
-		fn: (purchase: Pick<Purchase, 'id' | 'lead_id'>) => api.retryPurchase(purchase.id),
+		fn: (v: Pick<Purchase, 'id' | 'lead_id'> & { commandId: string }) =>
+			api.retryPurchase(v.id, v.commandId),
 		writes: (purchase, answer) => [[marketplaceKeys.purchase(purchase.id), answer]],
 		invalidate: (purchase) => afterPurchase(purchase.lead_id),
 		inlineErrors: true

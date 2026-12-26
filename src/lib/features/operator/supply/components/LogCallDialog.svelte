@@ -15,7 +15,7 @@
 	}: { open?: boolean; id: string; tiers: readonly Tier[] } = $props();
 
 	const save = logCallMutation(() => id);
-	const submit = createCommandSubmit(save);
+	const submit = createCommandSubmit(save, () => open);
 	useResetOnChange(() => open, save);
 	// no tier is picked during a call: the question is asked with the standard tier's limit
 	const asked = $derived(verifyDefaults(tiers, 'standard'));

@@ -3,7 +3,7 @@
  * (Go does NOT normalise: it refuses " 29abcde1234f1z5 ") and tells them what is wrong before anything is sent.
  *
  * Every rule mirrors leadkart-go at 44ff2b16 and is NEVER STRICTER than it (a table test holds Go's own vectors):
- *   - GSTIN   internal/common/gst/gst.go               15 chars, pattern, state code 01-37 or 97, no checksum
+ *   - GSTIN   internal/common/gst/gst.go               15 chars and pattern; Go alone judges the state code
  *   - PAN     internal/common/pan/pan.go                pattern + 4th letter one of PFHCATBLJG
  *   - GST+PAN internal/identity/domain/tenant/statutory.go   the PAN inside the GSTIN (characters 3-12) equals the PAN
  *   - licence internal/common/druglicence/druglicence.go    8-30 of A-Z 0-9 space / -, one letter and one digit
@@ -85,9 +85,7 @@ export type FieldCode = string;
 
 export function checkGstin(value: string): FieldCode | null {
 	if (value === '') return null;
-	if (value.length !== 15 || !GSTIN_PATTERN.test(value)) return 'invalid_gstin';
-	const state = Number(value.slice(0, 2));
-	return (state >= 1 && state <= 37) || state === 97 ? null : 'invalid_gstin';
+	return value.length === 15 && GSTIN_PATTERN.test(value) ? null : 'invalid_gstin';
 }
 
 export function checkPan(value: string): FieldCode | null {

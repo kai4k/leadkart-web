@@ -5,6 +5,7 @@
 	 * A return is a saga (X4E-5): it reads Pending until Stock sends the goods back, then Issued or Failed (final: its
 	 * reason is shown and the bill is restored); a stalled one offers Try again.
 	 */
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import { onField } from '#lib/api/on-field.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -44,15 +45,17 @@
 	const dialog = createDialogState();
 	const apply = createDialogState();
 	useResetOnChange(() => dialog.open, credit);
+	const submitCredit = createCommandSubmit(credit, () => dialog.open);
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const again = retryDebitNoteMutation();
+	const submitAgain = createRowSubmit(again, () => query.data);
 
 	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
 	async function tryAgain() {
 		try {
-			await again.mutateAsync({ id });
+			await submitAgain({ id });
 		} catch {
 			/* said in the tray */
 		}
@@ -213,7 +216,7 @@
 	initial={() => ({ supplier_credit_ref: '' })}
 	onSubmit={async (v) => {
 		try {
-			await credit.mutateAsync({ id, body: v });
+			await submitCredit({ id, body: v });
 		} catch (e) {
 			throw onField(e, { credit_note_recorded: 'supplier_credit_ref' });
 		}

@@ -5,6 +5,7 @@
 	 * Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
 	 * offered follow what the batch holds; Go still decides (409 when the batch changed under the screen).
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import {
 		FormDialog,
 		NumberInput,
@@ -31,6 +32,8 @@
 
 	const log = logMovementMutation();
 	const ask = requestStockChangeMutation();
+	const submitMove = createCommandSubmit(log, () => open);
+	const submitAsk = createCommandSubmit(ask, () => open);
 	const options = $derived(movementOptions(batch));
 	// the kind picked, for the footer's button: the form lives inside the dialog
 	let picked = $state('');
@@ -70,10 +73,10 @@
 	})}
 	onSubmit={async (values) => {
 		if (needsApproval(values.type)) {
-			await ask.mutateAsync({ body: stockChangeBody(batch.id, values.type, values) });
+			await submitAsk({ body: stockChangeBody(batch.id, values.type, values) });
 			return;
 		}
-		await log.mutateAsync({
+		await submitMove({
 			productId: batch.product_id,
 			batchId: batch.id,
 			body: logMovementBody(values)

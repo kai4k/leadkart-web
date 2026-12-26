@@ -3,9 +3,11 @@
 	 * One stock write-off or adjustment request, in the detail pane. Its requester may withdraw it; anyone else
 	 * holding `inventory.stock.approve` approves (the stock moves then) or rejects it. Go decides who may.
 	 */
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
@@ -27,6 +29,7 @@
 
 	const detail = stockChangeDetailQuery(() => id);
 	const approve = approveStockChangeMutation();
+	const submitApprove = createRowSubmit(approve, () => detail.data);
 	const reject = rejectStockChangeMutation();
 	const cancel = cancelStockChangeMutation();
 	let rejecting = $state(false);
@@ -99,9 +102,12 @@
 			{#if decidable}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (rejecting = true)}>Reject</Button>
-					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: c.id })}>
-						Approve
-					</Button>
+					<ConfirmButton
+						label="Approve"
+						description="The stock change is posted. This cannot be undone."
+						loading={approve.isPending}
+						onConfirm={() => void submitApprove({ id: c.id }).catch(() => {})}
+					/>
 				</span>
 			{/if}
 		{/snippet}

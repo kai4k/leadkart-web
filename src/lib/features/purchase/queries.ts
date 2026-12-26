@@ -14,7 +14,6 @@ import { getExport, type ExportJob } from '#lib/api/export.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
-import type { CommandIds } from '#lib/utils/command-ids.ts';
 import { plural } from '#lib/utils/format.ts';
 import { EXPORT_ACCESS, type AccessRule } from '#lib/config/nav.ts';
 import * as api from './api';
@@ -531,7 +530,8 @@ export const setMaterialActiveMutation = () =>
 export const adjustMaterialMutation = () =>
 	changing(
 		'material',
-		({ id, body }: { id: string; body: AdjustBody }) => api.adjustMaterial(id, body),
+		(v: { id: string; body: AdjustBody; commandId: string }) =>
+			api.adjustMaterial(v.id, v.body, v.commandId),
 		'Stock adjusted'
 	);
 
@@ -540,8 +540,8 @@ export const createOrderMutation = () =>
 /** The reorder screen's ticked shortages, one order per supplier; failures come back in the answer, never thrown. */
 export const bulkReorderMutation = () =>
 	createResourceMutation({
-		fn: (v: { orders: SupplierOrder[]; commandIds: CommandIds }) =>
-			orderEach(v.orders, v.commandIds, api.createOrderOnce),
+		fn: (v: { orders: SupplierOrder[]; commandIdFor: (supplierId: string) => string }) =>
+			orderEach(v.orders, v.commandIdFor, api.createOrderOnce),
 		invalidate: () => touches('order'),
 		successToast: (_v, r) =>
 			r.made.length > 0
@@ -582,25 +582,43 @@ export const cancelPaymentMutation = () =>
 	);
 
 export const postReceiptMutation = () =>
-	creating('receipt', api.postReceipt, savedOrPending('Goods in', 'taking stock in'));
+	creating(
+		'receipt',
+		(v: { body: Parameters<typeof api.postReceipt>[0]; commandId: string }) =>
+			api.postReceipt(v.body, v.commandId),
+		savedOrPending('Goods in', 'taking stock in')
+	);
 /** Sends a stalled receipt to Inventory again: the answer fills its detail, whose poll then watches it settle. */
 export const retryReceiptMutation = () =>
-	changing('receipt', (v: { id: string }) => api.retryReceipt(v.id), 'Sent again', {
-		rereadOnError: true
-	});
+	changing(
+		'receipt',
+		(v: { id: string; commandId: string }) => api.retryReceipt(v.id, v.commandId),
+		'Sent again',
+		{ rereadOnError: true }
+	);
 export const cancelReceiptMutation = () =>
 	changing(
 		'receipt',
-		({ id, reason }: { id: string; reason: string }) => api.cancelReceipt(id, reason),
+		(v: { id: string; reason: string; commandId: string }) =>
+			api.cancelReceipt(v.id, v.reason, v.commandId),
 		'Cancel sent',
 		{ rereadOnError: true }
 	);
 export const retryReceiptCancelMutation = () =>
-	changing('receipt', (v: { id: string }) => api.retryReceiptCancel(v.id), 'Sent again', {
-		rereadOnError: true
-	});
+	changing(
+		'receipt',
+		(v: { id: string; commandId: string }) => api.retryReceiptCancel(v.id, v.commandId),
+		'Sent again',
+		{ rereadOnError: true }
+	);
 export const postBillMutation = () =>
-	creating('bill', api.postBill, named('Bill'), () => [billPreviewRoot]); // a refused save: read the figures again
+	creating(
+		'bill',
+		(v: { body: Parameters<typeof api.postBill>[0]; commandId: string }) =>
+			api.postBill(v.body, v.commandId),
+		named('Bill'),
+		() => [billPreviewRoot] // a refused save: read the figures again
+	);
 export const cancelBillMutation = () =>
 	changing(
 		'bill',
@@ -610,7 +628,11 @@ export const cancelBillMutation = () =>
 		{ rereadOnError: true }
 	);
 export const acceptVarianceMutation = () =>
-	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
+	changing(
+		'bill',
+		(v: { id: string; commandId: string }) => api.acceptVariance(v.id, v.commandId),
+		'Rate difference accepted'
+	);
 /** A supplier payment and the id of its submit: a resend of the same submit carries the same one. */
 export interface PaymentSubmit {
 	req: PaymentBody;
@@ -623,15 +645,24 @@ export const recordPaymentMutation = () =>
 		named('Payment')
 	);
 export const issueDebitNoteMutation = () =>
-	creating('debitNote', api.issueDebitNote, savedOrPending('Return', 'taking stock out'));
+	creating(
+		'debitNote',
+		(v: { body: Parameters<typeof api.issueDebitNote>[0]; commandId: string }) =>
+			api.issueDebitNote(v.body, v.commandId),
+		savedOrPending('Return', 'taking stock out')
+	);
 export const retryDebitNoteMutation = () =>
-	changing('debitNote', (v: { id: string }) => api.retryDebitNote(v.id), 'Sent again', {
-		rereadOnError: true
-	});
+	changing(
+		'debitNote',
+		(v: { id: string; commandId: string }) => api.retryDebitNote(v.id, v.commandId),
+		'Sent again',
+		{ rereadOnError: true }
+	);
 export const recordCreditNoteMutation = () =>
 	changing(
 		'debitNote',
-		({ id, body }: { id: string; body: CreditNoteBody }) => api.recordCreditNote(id, body),
+		(v: { id: string; body: CreditNoteBody; commandId: string }) =>
+			api.recordCreditNote(v.id, v.body, v.commandId),
 		'Credit note recorded'
 	);
 /** An opening bill's number, added once; "Complete your data", which counts it, is re-read too. */
@@ -644,11 +675,18 @@ export const fillOpeningPayableBillNumberMutation = () =>
 		successToast: 'Bill number added',
 		inlineErrors: true
 	});
-export const sendChallanMutation = () => creating('challan', api.sendChallan, named('Challan'));
+export const sendChallanMutation = () =>
+	creating(
+		'challan',
+		(v: { body: Parameters<typeof api.sendChallan>[0]; commandId: string }) =>
+			api.sendChallan(v.body, v.commandId),
+		named('Challan')
+	);
 export const receiveChallanMutation = () =>
 	changing(
 		'challan',
-		({ id, body }: { id: string; body: ChallanReceiptBody }) => api.receiveChallan(id, body),
+		(v: { id: string; body: ChallanReceiptBody; commandId: string }) =>
+			api.receiveChallan(v.id, v.body, v.commandId),
 		'Job-work receipt recorded'
 	);
 

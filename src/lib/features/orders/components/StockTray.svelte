@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** The order's stock while Inventory has not held it: reserving, or short with what is missing. */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
@@ -11,7 +11,7 @@
 	let { vm, orderId, canRetry }: Props = $props();
 
 	const again = retryStockReservationMutation();
-	const submit = createCommandSubmit(again);
+	const submit = createRowSubmit(again, () => vm);
 	async function tryAgain() {
 		try {
 			await submit({ id: orderId });

@@ -4,8 +4,10 @@
 	 * at once, so nothing typed is lost) and sends it for approval; someone else holding `inventory.stock.approve`
 	 * approves it (the stock changes then) or sends it back. Go decides who may.
 	 */
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { Alert, Badge, Button, ConfirmDialog } from '#lib/components/ui/index.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
@@ -41,6 +43,9 @@
 	const approve = approveStockCountMutation();
 	const sendBack = returnStockCountMutation();
 	const cancel = cancelStockCountMutation();
+	const submitCount = createRowSubmit(submit, () => detail.data);
+	const submitApprove = createRowSubmit(approve, () => detail.data);
+	const submitCancel = createRowSubmit(cancel, () => detail.data);
 	let returning = $state(false);
 	let cancelling = $state(false);
 
@@ -143,7 +148,7 @@
 				<Button
 					loading={submit.isPending}
 					disabled={c.counted_count === 0}
-					onclick={() => submit.mutate({ id: c.id })}
+					onclick={() => void submitCount({ id: c.id }).catch(() => {})}
 				>
 					Send for approval
 				</Button>
@@ -151,9 +156,12 @@
 			{#if decidable}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (returning = true)}>Send back</Button>
-					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: c.id })}>
-						Approve
-					</Button>
+					<ConfirmButton
+						label="Approve"
+						description="The counted quantities are posted to stock. This cannot be undone."
+						loading={approve.isPending}
+						onConfirm={() => void submitApprove({ id: c.id }).catch(() => {})}
+					/>
 				</span>
 			{/if}
 		{/snippet}
@@ -180,7 +188,7 @@
 			loading={cancel.isPending}
 			onConfirm={() => {
 				cancelling = false;
-				cancel.mutate({ id: c.id });
+				void submitCancel({ id: c.id }).catch(() => {});
 			}}
 		/>
 	{/snippet}

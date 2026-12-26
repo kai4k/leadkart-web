@@ -30,7 +30,7 @@
 	const cancelling = createDialogState();
 	const cancel = cancelPaymentMutation();
 	// one id per cancel: pressed again after a lost answer it is carried out once
-	const submit = createCommandSubmit(cancel);
+	const submit = createCommandSubmit(cancel, () => cancelling.open);
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const facts = (p: SupplierPayment): DescriptionItem[] => [

@@ -5,9 +5,11 @@
 	 * answer only (`can_decide`, `can_withdraw`): Go holds the rule (above in the chain, senior, permitted, limit
 	 * covers it). Approve is the one primary action; Reject takes a reason.
 	 */
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList, Progress } from '#lib/components/ui/index.ts';
@@ -27,6 +29,7 @@
 
 	const detail = approvalQuery(() => id);
 	const approve = approveApprovalMutation();
+	const submitApprove = createRowSubmit(approve, () => detail.data);
 	const reject = rejectApprovalMutation();
 	const withdraw = withdrawApprovalMutation();
 	let rejecting = $state(false);
@@ -149,9 +152,12 @@
 			{#if a.can_decide}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (rejecting = true)}>Reject</Button>
-					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: a.id })}>
-						Approve
-					</Button>
+					<ConfirmButton
+						label="Approve"
+						description="What was asked for is carried out. This cannot be undone."
+						loading={approve.isPending}
+						onConfirm={() => void submitApprove({ id: a.id }).catch(() => {})}
+					/>
 				</span>
 			{/if}
 		{/snippet}

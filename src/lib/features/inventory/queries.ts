@@ -12,8 +12,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
-import { bulkRequestKey, bulkToast } from '#lib/utils/bulk.ts';
-import type { CommandIds } from '#lib/utils/command-ids.ts';
+import { bulkToast } from '#lib/utils/bulk.ts';
 import * as api from './api';
 import type { ProductBulkKind } from './bulk-actions';
 import type {
@@ -259,10 +258,8 @@ const BULK_SKIP_REASON = {
 /** Many medicines at once: their pages, the lists and "Complete your data" are all re-read. */
 export function bulkProductsMutation() {
 	return createResourceMutation({
-		fn: (v: { kind: ProductBulkKind; ids: string[]; commandIds: CommandIds }) =>
-			v.commandIds.run(bulkRequestKey(v.ids, { kind: v.kind }), (commandId) =>
-				BULK_PRODUCTS[v.kind].send(v.ids, commandId)
-			),
+		fn: (v: { kind: ProductBulkKind; ids: string[]; commandId: string }) =>
+			BULK_PRODUCTS[v.kind].send(v.ids, v.commandId),
 		invalidate: () => [keys.lists(), sharedKeys.products(), queryRoots.completeness],
 		successToast: (v, data) =>
 			bulkToast(
@@ -278,7 +275,8 @@ export function bulkProductsMutation() {
 /** A new batch changes the product's batches, totals and ledger; its lists show the totals. */
 export function addBatchMutation() {
 	return createResourceMutation({
-		fn: (v: { productId: string; body: AddBatchBody }) => api.addBatch(v.productId, v.body),
+		fn: (v: { productId: string; body: AddBatchBody; commandId: string }) =>
+			api.addBatch(v.productId, v.body, v.commandId),
 		invalidate: (v) => [keys.product(v.productId), keys.lists()],
 		successToast: 'Batch added',
 		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),
@@ -313,7 +311,8 @@ export function correctBatchMutation() {
 
 export function requestStockChangeMutation() {
 	return createResourceMutation({
-		fn: (v: { body: StockChangeBody }) => api.requestStockChange(v.body),
+		fn: (v: { body: StockChangeBody; commandId: string }) =>
+			api.requestStockChange(v.body, v.commandId),
 		invalidate: () => [queryRoots.stockChanges],
 		successToast: 'Sent for approval',
 		inlineErrors: true
@@ -323,8 +322,8 @@ export function requestStockChangeMutation() {
 /** A movement answers the new balances, not the batch: everything that shows this product's stock is re-read. */
 export function logMovementMutation() {
 	return createResourceMutation({
-		fn: (v: { productId: string; batchId: string; body: LogMovementBody }) =>
-			api.logMovement(v.batchId, v.body),
+		fn: (v: { productId: string; batchId: string; body: LogMovementBody; commandId: string }) =>
+			api.logMovement(v.batchId, v.body, v.commandId),
 		invalidate: (v) => [keys.product(v.productId), keys.batchLedger(v.batchId), keys.lists()],
 		successToast: 'Stock updated',
 		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),

@@ -21,7 +21,7 @@
 	let { open = $bindable(false), onOpenChange, productId, batch }: Props = $props();
 
 	const correct = correctBatchMutation();
-	const submit = createCommandSubmit(correct);
+	const submit = createCommandSubmit(correct, () => open);
 	useResetOnChange(() => open, correct);
 	const printed = $derived(batchCorrectionInitial(batch));
 </script>

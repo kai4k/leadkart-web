@@ -34,7 +34,7 @@
 	} = $props();
 
 	const detail = leadDetailQuery(() => id);
-	const flow = createBuyFlow();
+	const flow = createBuyFlow(() => detail.data);
 	onDestroy(flow.stop);
 
 	const canBuy = $derived(session.canAny(P.marketplaceLeadsPurchase));

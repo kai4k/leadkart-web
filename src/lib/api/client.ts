@@ -3,12 +3,12 @@
  * Two call styles, because Go mutations answer 204 or an id-only 201/200 (backend-checklist #9):
  *   api.post(path, body)                 → void (any 2xx)
  *   api.postJson(path, body, schema)     → parsed body (only when the caller needs the id)
+ * A write whose route requires `X-Command-Id` does not compile without it (`command-paths.ts`).
  * Paths are literals; query params go in opts.query (arrays serialise as
  * repeated keys: `{ s: ['a','b'] }` -> `?s=a&s=b`; NaN/Infinity throw).
  * Timeouts: reads default to DEFAULT_TIMEOUT_MS, which MUST stay above 3 x the BFF's
  * UPSTREAM_TIMEOUT_MS (attempt -> refresh -> retry; see timeouts.ts). Mutations have NO
  * default client timeout (the BFF bounds them); `timeoutMs` overrides, 0/Infinity = none.
- * ONE transport (`send`) serves both `api` and the deprecated `apiLegacy`.
  */
 import { z } from 'zod';
 import {
@@ -31,6 +31,7 @@ import { page } from '$app/state';
 import { dispositionName } from './content-disposition.ts';
 import { refreshCapabilities } from './capabilities-refresh.ts';
 import { SCOPE_CONTEXT_HEADER, SESSION_RENEWED_HEADER } from './scope-header.ts';
+import type { NeedsCommandId, WriteMethod } from './command-paths.ts';
 
 /**
  * A download's body may take as long as it needs, but not stand still: no chunk for this long and it
@@ -44,6 +45,23 @@ export const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 /** Default client timeout for reads. Must exceed 3 x the BFF upstream timeout; see timeouts.ts. */
 export const DEFAULT_TIMEOUT_MS = DEFAULT_READ_TIMEOUT_MS;
+/**
+ * The 5xx codes that state the write never ran: the BFF did not forward it (or Go refused the session first), or Go
+ * refused before any work. Every other 5xx, coded or not, may follow a commit.
+ */
+const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
+	'refresh_unavailable',
+	'upload_not_replayed',
+	'service_busy'
+]);
+export const MAYBE_SAVED_COPY = 'This may already be saved. Check before you enter it again.';
+
+/** `failure`, saying the write may be saved: only a write with a command id can be doubled by entering it again. */
+function maybeSaved<E extends Error>(failure: E, opts: RequestOptions | undefined): E {
+	if (new Headers(opts?.headers).has('X-Command-Id') && !opts?.resendSafe)
+		failure.message = MAYBE_SAVED_COPY;
+	return failure;
+}
 export type QueryValue =
 	string | number | boolean | null | undefined | readonly (string | number)[];
 export type QueryParams = Readonly<Record<string, QueryValue>>;
@@ -60,6 +78,8 @@ export interface RequestOptions {
 	anonymous?: boolean;
 	/** A read made by a page's load (`first-screen.ts`), not by the committed page: reads only. */
 	via?: LoadTransport;
+	/** A write Go works through item by item: sending it again is safe, so no reply needs no warning. */
+	resendSafe?: boolean;
 }
 
 /**
@@ -86,6 +106,8 @@ interface BlobLimits {
 	maxBytes: number;
 }
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+const verb = (method: WriteMethod) => method.toUpperCase() as Method;
 
 function queryScalar(key: string, value: unknown): string {
 	if (typeof value === 'number' && !Number.isFinite(value))
@@ -273,9 +295,9 @@ async function send(
 		)
 			throw cause;
 		// The deadline's own signal decides, not the rejection reason (a stalled body read may reject with anything).
-		if (timedOut()) throw new TimeoutError();
+		if (timedOut()) throw maybeSaved(new TimeoutError(), opts);
 		if (receivingFile) throw new DownloadCutOffError(cause);
-		throw ApiError.transport(cause);
+		throw maybeSaved(ApiError.transport(cause), opts);
 	} finally {
 		dispose();
 		caller.cleanup();
@@ -292,21 +314,30 @@ async function send(
 			name: dispositionName(response.headers.get('content-disposition'))
 		} satisfies DownloadedFile;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
-	if (!response.ok)
-		throw ApiError.fromResponse(
+	if (!response.ok) {
+		const error = ApiError.fromResponse(
 			via ? loadResponseHead(response) : response,
 			(data ?? null) as ApiErrorBody | null
 		);
+		const mayBeWritten = response.status >= 500 && !NOT_WRITTEN_CODES.has(error.code ?? '');
+		throw mayBeWritten ? maybeSaved(error, opts) : error;
+	}
 	if (expectJson === true && data === undefined)
-		throw new SchemaError(`${method} ${path}`, [], {
-			message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`
-		});
+		throw maybeSaved(
+			new SchemaError(`${method} ${path}`, [], {
+				message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`
+			}),
+			opts
+		);
 	// A body that may be absent (a 204) but, when there is one, must be JSON: an HTML page from a proxy
 	// is never "nothing to show".
 	if (expectJson === 'optional' && data === undefined && text.length > 0)
-		throw new SchemaError(`${method} ${path}`, [], {
-			message: `expected a JSON body or none, got ${response.status} with a non-JSON body`
-		});
+		throw maybeSaved(
+			new SchemaError(`${method} ${path}`, [], {
+				message: `expected a JSON body or none, got ${response.status} with a non-JSON body`
+			}),
+			opts
+		);
 	return data;
 }
 
@@ -336,20 +367,49 @@ export function parseWith<S extends z.ZodType>(
 	throw new SchemaError(endpoint, issues);
 }
 
+/** `parseWith` for a write's 2xx: the write happened, so a body that cannot be read says so. */
+function parseWritten<S extends z.ZodType>(
+	schema: S,
+	data: unknown,
+	endpoint: string,
+	opts: RequestOptions | undefined
+): z.output<S> {
+	try {
+		return parseWith(schema, data, endpoint);
+	} catch (error) {
+		throw maybeSaved(error as SchemaError, opts);
+	}
+}
+
+type CommandOptions = RequestOptions & { headers: { 'X-Command-Id': string } };
+/** The options of a write: required, with the header, when the path can be a route that requires the id. */
+type WriteOptions<M extends WriteMethod, P extends string> =
+	NeedsCommandId<M, P> extends true ? [opts: CommandOptions] : [opts?: RequestOptions];
+
 const voidCall =
-	(method: Method) =>
-	async (path: string, body?: unknown, opts?: RequestOptions): Promise<void> => {
-		await send(method, path, body, opts);
+	<M extends WriteMethod>(method: M) =>
+	async <P extends string>(
+		path: P,
+		...[body, opts]: NeedsCommandId<M, P> extends true
+			? [body: unknown, opts: CommandOptions]
+			: [body?: unknown, opts?: RequestOptions]
+	): Promise<void> => {
+		await send(verb(method), path, body, opts);
 	};
 const jsonCall =
-	(method: Method) =>
-	async <S extends z.ZodType>(
-		path: string,
+	<M extends WriteMethod>(method: M) =>
+	async <P extends string, S extends z.ZodType>(
+		path: P,
 		body: unknown,
 		schema: S,
-		opts?: RequestOptions
+		...[opts]: WriteOptions<M, P>
 	): Promise<z.output<S>> =>
-		parseWith(schema, await send(method, path, body, opts, true), `${method} ${path}`);
+		parseWritten(
+			schema,
+			await send(verb(method), path, body, opts, true),
+			`${verb(method)} ${path}`,
+			opts
+		);
 
 /**
  * A mutation (Go's ADR 0038 answer): 200/201 with the GET-identical DTO when the caller can read the
@@ -357,15 +417,15 @@ const jsonCall =
  * is nothing to show, so the caller re-reads. A body that does not match the schema is still a SchemaError.
  */
 const resourceCall =
-	(method: Method) =>
-	async <S extends z.ZodType>(
-		path: string,
+	<M extends WriteMethod>(method: M) =>
+	async <P extends string, S extends z.ZodType>(
+		path: P,
 		body: unknown,
 		schema: S,
-		opts?: RequestOptions
+		...[opts]: WriteOptions<M, P>
 	): Promise<z.output<S> | null> => {
-		const data = await send(method, path, body, opts, 'optional');
-		return data === undefined ? null : parseWith(schema, data, `${method} ${path}`);
+		const data = await send(verb(method), path, body, opts, 'optional');
+		return data === undefined ? null : parseWritten(schema, data, `${verb(method)} ${path}`, opts);
 	};
 
 /** The create envelope Go falls back to when the caller may not read the new record (ADR 0074): `201 {"id"}`. */
@@ -381,20 +441,21 @@ const createdIdSchema = z.object({ id: z.string().uuid() }).strict();
  * Any other body must match the schema, so a malformed DTO is still a SchemaError.
  */
 const createCall =
-	(method: Method) =>
-	async <S extends z.ZodType>(
-		path: string,
+	<M extends WriteMethod>(method: M) =>
+	async <P extends string, S extends z.ZodType>(
+		path: P,
 		body: unknown,
 		schema: S,
-		opts?: RequestOptions
+		...[opts]: WriteOptions<M, P>
 	): Promise<z.output<S> | CreatedId | null> => {
-		const data = await send(method, path, body, opts, 'optional');
+		const endpoint = `${verb(method)} ${path}`;
+		const data = await send(verb(method), path, body, opts, 'optional');
 		if (data === undefined) return null;
 		const idOnly =
 			typeof data === 'object' && data !== null && Object.keys(data as object).join() === 'id';
 		return idOnly
-			? parseWith(createdIdSchema, data, `${method} ${path}`)
-			: parseWith(schema, data, `${method} ${path}`);
+			? parseWritten(createdIdSchema, data, endpoint, opts)
+			: parseWritten(schema, data, endpoint, opts);
 	};
 
 export const api = {
@@ -405,13 +466,13 @@ export const api = {
 	): Promise<z.output<S>> =>
 		parseWith(schema, await send('GET', path, undefined, opts, true), `GET ${path}`),
 	/** Multipart upload (a `FormData`) through the same transport: CSRF, context fingerprint, error mapping. */
-	postForm: async <S extends z.ZodType>(
-		path: string,
+	postForm: async <P extends string, S extends z.ZodType>(
+		path: P,
 		form: FormData,
 		schema: S,
-		opts?: RequestOptions
+		...[opts]: WriteOptions<'post', P>
 	): Promise<z.output<S>> =>
-		parseWith(schema, await send('POST', path, form, opts, true), `POST ${path}`),
+		parseWritten(schema, await send('POST', path, form, opts, true), `POST ${path}`, opts),
 	/**
 	 * A download (an export): a `Blob` and the name from Content-Disposition: a plain link cannot carry the context header, this can. The
 	 * caller names the type it expects and the Blob carries THAT, never whatever the response said
@@ -423,39 +484,27 @@ export const api = {
 		return { blob: new Blob([file.blob], { type }), name: file.name };
 	},
 	/** `getFile` for an export Go serves as a POST (it records who downloaded). */
-	postFile: async (path: string, type: string, opts?: RequestOptions): Promise<DownloadedFile> => {
+	postFile: async <P extends string>(
+		path: P,
+		type: string,
+		...[opts]: WriteOptions<'post', P>
+	): Promise<DownloadedFile> => {
 		const file = (await send('POST', path, undefined, opts, false, true)) as DownloadedFile;
 		return { blob: new Blob([file.blob], { type }), name: file.name };
 	},
-	post: voidCall('POST'),
-	put: voidCall('PUT'),
-	patch: voidCall('PATCH'),
-	delete: voidCall('DELETE'),
-	postJson: jsonCall('POST'),
-	putJson: jsonCall('PUT'),
-	patchJson: jsonCall('PATCH'),
-	deleteJson: jsonCall('DELETE'),
-	postResource: resourceCall('POST'),
-	createResource: createCall('POST'),
-	putResource: resourceCall('PUT'),
-	patchResource: resourceCall('PATCH'),
-	deleteResource: resourceCall('DELETE')
+	post: voidCall('post'),
+	put: voidCall('put'),
+	patch: voidCall('patch'),
+	delete: voidCall('delete'),
+	postJson: jsonCall('post'),
+	putJson: jsonCall('put'),
+	patchJson: jsonCall('patch'),
+	deleteJson: jsonCall('delete'),
+	postResource: resourceCall('post'),
+	createResource: createCall('post'),
+	putResource: resourceCall('put'),
+	patchResource: resourceCall('patch'),
+	deleteResource: resourceCall('delete')
 };
-
-/** @deprecated Old call style (parsed JSON or null) for gateways not yet re-contracted; deleted in Task 30. */
-export const apiLegacy = {
-	get: <T>(path: string) => send('GET', path, undefined).then((d) => (d ?? null) as T),
-	post: <T>(path: string, json?: unknown) => send('POST', path, json).then((d) => (d ?? null) as T),
-	put: <T>(path: string, json?: unknown) => send('PUT', path, json).then((d) => (d ?? null) as T),
-	patch: <T>(path: string, json?: unknown) =>
-		send('PATCH', path, json).then((d) => (d ?? null) as T),
-	delete: <T>(path: string, json?: unknown) =>
-		send('DELETE', path, json).then((d) => (d ?? null) as T)
-};
-
-/** @deprecated Use api.get/postJson with a schema; deleted in Task 30. */
-export function parseResponse<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
-	return parseWith(schema, raw, 'legacy');
-}
 
 export { isApiError };

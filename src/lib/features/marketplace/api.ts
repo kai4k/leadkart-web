@@ -5,6 +5,7 @@
  * what it does not name). A purchase request answers the PENDING purchase (the saga finishes in Go's worker): the
  * caller watches it with `getPurchase` (`purchase-watch.svelte.ts`).
  */
+import { commandHeader } from '#lib/api/command-header.ts';
 import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
@@ -90,7 +91,8 @@ export async function requestPurchase(
  */
 export async function checkout(body: CheckoutBody, commandId: string): Promise<CheckoutLine[]> {
 	const answer = await api.postJson('/v1/marketplace/checkouts', body, checkoutResponseSchema, {
-		headers: { 'X-Command-Id': commandId }
+		headers: { 'X-Command-Id': commandId },
+		resendSafe: true
 	});
 	return answer.lines;
 }
@@ -104,8 +106,10 @@ export function getPurchase(
 }
 
 /** `POST /marketplace/purchases/{id}/retry`: "Try again" for a stalled purchase, or one not yet linked into the CRM. */
-export function retryPurchase(id: string): Promise<Purchase> {
-	return api.postJson(`/v1/marketplace/purchases/${seg(id)}/retry`, {}, purchaseSchema);
+export function retryPurchase(id: string, commandId: string): Promise<Purchase> {
+	return api.postJson(`/v1/marketplace/purchases/${seg(id)}/retry`, {}, purchaseSchema, {
+		headers: commandHeader(commandId)
+	});
 }
 
 /** The company's purchases (every member's), newest first unless `sort` says otherwise. */

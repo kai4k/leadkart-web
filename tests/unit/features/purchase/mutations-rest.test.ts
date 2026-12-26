@@ -92,8 +92,11 @@ describe('creates: say the number, re-read what shows it', () => {
 	] as const)('%s', async (_n, make, fn, message, list) => {
 		const number = message.match(/([A-Z]{2}-1)/)![1];
 		gw[fn].mockResolvedValue(fakeCreatedNumber({ id: 'n1', number }, { lenient: true }));
-		await run(make, { body: 1 });
-		expect(gw[fn].mock.calls[0]![0]).toEqual({ body: 1 });
+		const vars = { body: 1, commandId: 'c1' };
+		await run(make, vars);
+		// a guarded create sends the body with its command id apart; the rest send what they were given
+		const guarded = fn === 'postBill' || fn === 'sendChallan';
+		expect(gw[fn].mock.calls[0]!.slice(0, guarded ? 2 : 1)).toEqual(guarded ? [1, 'c1'] : [vars]);
 		expect(toast.success).toHaveBeenCalledWith(message, undefined);
 		expect(invalidated).toContainEqual(['purchase', 'list', list]);
 		expect(invalidated).toContainEqual(['purchase', 'derived']);
@@ -173,16 +176,16 @@ describe('changes: the answer is the detail', () => {
 
 	it('a stock adjustment writes the material and says so', async () => {
 		gw.adjustMaterial.mockResolvedValue({ id: 'm1', quantity_on_hand: 7 });
-		await run(adjustMaterialMutation, { id: 'm1', body: { delta: -3 } });
-		expect(gw.adjustMaterial).toHaveBeenCalledWith('m1', { delta: -3 });
+		await run(adjustMaterialMutation, { id: 'm1', body: { delta: -3 }, commandId: 'c1' });
+		expect(gw.adjustMaterial).toHaveBeenCalledWith('m1', { delta: -3 }, 'c1');
 		expect(detail('material', 'm1')).toMatchObject({ quantity_on_hand: 7 });
 		expect(toast.success).toHaveBeenCalledWith('Stock adjusted', undefined);
 	});
 
 	it('accepting a rate difference releases the bill: its detail is the answer, and the receipts and supplier re-read', async () => {
 		gw.acceptVariance.mockResolvedValue({ id: 'b1', review: 'ok' });
-		await run(acceptVarianceMutation, { id: 'b1' });
-		expect(gw.acceptVariance).toHaveBeenCalledWith('b1');
+		await run(acceptVarianceMutation, { id: 'b1', commandId: 'c1' });
+		expect(gw.acceptVariance).toHaveBeenCalledWith('b1', 'c1');
 		expect(detail('bill', 'b1')).toEqual({ id: 'b1', review: 'ok' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'receipt']);
 		expect(toast.success).toHaveBeenCalledWith('Rate difference accepted', undefined);
@@ -190,16 +193,20 @@ describe('changes: the answer is the detail', () => {
 
 	it('a credit note lands on the return', async () => {
 		gw.recordCreditNote.mockResolvedValue({ id: 'd1', supplier_credit_ref: 'CN-1' });
-		await run(recordCreditNoteMutation, { id: 'd1', body: { credit_ref: 'CN-1' } });
-		expect(gw.recordCreditNote).toHaveBeenCalledWith('d1', { credit_ref: 'CN-1' });
+		await run(recordCreditNoteMutation, {
+			id: 'd1',
+			body: { credit_ref: 'CN-1' },
+			commandId: 'c1'
+		});
+		expect(gw.recordCreditNote).toHaveBeenCalledWith('d1', { credit_ref: 'CN-1' }, 'c1');
 		expect(detail('debitNote', 'd1')).toMatchObject({ supplier_credit_ref: 'CN-1' });
 		expect(toast.success).toHaveBeenCalledWith('Credit note recorded', undefined);
 	});
 
 	it('a job-work receipt lands on the challan and re-reads the materials', async () => {
 		gw.receiveChallan.mockResolvedValue({ id: 'j1', state: 'closed' });
-		await run(receiveChallanMutation, { id: 'j1', body: { fg_qty: 3 } });
-		expect(gw.receiveChallan).toHaveBeenCalledWith('j1', { fg_qty: 3 });
+		await run(receiveChallanMutation, { id: 'j1', body: { fg_qty: 3 }, commandId: 'c1' });
+		expect(gw.receiveChallan).toHaveBeenCalledWith('j1', { fg_qty: 3 }, 'c1');
 		expect(detail('challan', 'j1')).toMatchObject({ state: 'closed' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'material']);
 		expect(toast.success).toHaveBeenCalledWith('Job-work receipt recorded', undefined);
@@ -208,7 +215,7 @@ describe('changes: the answer is the detail', () => {
 	it('a 204 leaves the detail to be re-read, never writes null over it', async () => {
 		h.qc.setQueryData(['purchase', 'detail', 'bill', 'b1'], { id: 'b1', review: 'needs_review' });
 		gw.acceptVariance.mockResolvedValue(null);
-		await run(acceptVarianceMutation, { id: 'b1' });
+		await run(acceptVarianceMutation, { id: 'b1', commandId: 'c1' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'bill', 'b1']);
 	});
 });

@@ -55,7 +55,8 @@ export async function landRows<Row>(
 	commandId: string
 ): Promise<LandedRow[]> {
 	const { import_id, results } = await api.postJson(path, body, BulkLandingAnswer, {
-		headers: { 'X-Command-Id': commandId }
+		headers: { 'X-Command-Id': commandId },
+		resendSafe: body.dry_run
 	});
 	if (import_id !== body.import_id)
 		throw new SchemaError(path, [

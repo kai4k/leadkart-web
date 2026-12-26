@@ -19,9 +19,10 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { isApiError } from '#lib/api/errors.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
@@ -45,8 +46,9 @@
 	const accept = acceptVarianceMutation();
 	const cancel = cancelBillMutation();
 	// one id per cancel: pressed again after a lost answer it is carried out once
-	const submit = createCommandSubmit(cancel);
 	const cancelling = createDialogState();
+	const submit = createCommandSubmit(cancel, () => cancelling.open);
+	const submitAccept = createRowSubmit(accept, () => query.data);
 	const pay = createDialogState();
 	const giveBack = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
@@ -194,13 +196,13 @@
 				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel bill</Button>
 			{/if}
 			{#if canAccept}
-				<Button
+				<ConfirmButton
+					label="Accept the difference"
 					variant="secondary"
+					description="The bill is accepted as it was entered. This cannot be undone."
 					loading={accept.isPending}
-					onclick={() => accept.mutate({ id })}
-				>
-					Accept the difference
-				</Button>
+					onConfirm={() => void submitAccept({ id }).catch(() => {})}
+				/>
 			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
 			{/if}

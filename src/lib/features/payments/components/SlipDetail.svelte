@@ -4,8 +4,10 @@
 	 * (every cheque on it moves to "in clearing" together); once the bank has cleared them, one step clears every cheque
 	 * still in clearing, so a bounced one is handled on its own cheque first. Needs `orders.cheques.reconcile`.
 	 */
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { resolve } from '$app/paths';
@@ -24,6 +26,7 @@
 	const detail = depositSlipQuery(() => id);
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	const deposit = depositSlipMutation();
+	const submitDeposit = createRowSubmit(deposit, () => detail.data);
 	const failure = $derived(deposit.error ? describeError(deposit.error) : undefined);
 
 	let dialog = $state<'cheques' | 'clear' | null>(null);
@@ -89,9 +92,12 @@
 			/>
 			{#if canReconcile && s.state === 'draft'}
 				<Button variant="ghost" onclick={() => (dialog = 'cheques')}>Change cheques</Button>
-				<Button loading={deposit.isPending} onclick={() => deposit.mutate({ id })}>
-					Deposit slip
-				</Button>
+				<ConfirmButton
+					label="Deposit slip"
+					description="Every cheque on the slip is recorded as given to the bank. This cannot be undone."
+					loading={deposit.isPending}
+					onConfirm={() => void submitDeposit({ id }).catch(() => {})}
+				/>
 			{:else if canReconcile && inClearing}
 				<Button onclick={() => (dialog = 'clear')}>Clear cheques</Button>
 			{/if}

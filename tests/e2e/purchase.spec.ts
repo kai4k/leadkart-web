@@ -251,6 +251,10 @@ test.describe('Purchase', () => {
 		);
 		await expect(page.getByRole('button', { name: 'Pay this bill' })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Accept the difference' }).click();
+		await page
+			.getByRole('alertdialog')
+			.getByRole('button', { name: 'Accept the difference' })
+			.click();
 		await expect(detail.getByTestId('bill-variance')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Pay this bill' })).toBeVisible();
 	});

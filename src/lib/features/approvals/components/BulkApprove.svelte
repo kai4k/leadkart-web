@@ -3,10 +3,10 @@
 	 * Approving the ticked discounts or write-offs at once: one confirm with an optional note, and, when Go refused
 	 * some of them, the count and each refused request with why.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import { Dialog } from '#lib/components/ui/index.ts';
-	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import { bulkApproveMutation } from '../queries';
 	import type { Approval, BulkApproveResult } from '../schemas';
@@ -22,17 +22,13 @@
 	let { requests, onClose, onApproved }: Props = $props();
 
 	const approve = bulkApproveMutation();
-	const commandIds = createCommandIds();
+	const submit = createCommandSubmit(approve, () => requests.length > 0);
 	let summary = $state.raw<TransferSummary>();
 
 	const confirm = async (note: string) => {
 		// named before the send: the refetch that follows may drop the rows
 		const names = new Map(requests.map((r) => [r.id, approvalRow(r).title]));
-		const result = await approve.mutateAsync({
-			ids: requests.map((r) => r.id),
-			note,
-			commandIds
-		});
+		const result = await submit({ ids: requests.map((r) => r.id), note });
 		onApproved(result);
 		if (result.skipped.length > 0) {
 			summary = bulkApproveSummary(result, (id) => names.get(id) ?? 'Request');

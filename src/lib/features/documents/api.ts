@@ -9,7 +9,7 @@ import { seg } from '#lib/utils/path-segment.ts';
 import type { DocumentRef } from './types';
 
 const base = (source: DocumentRef) =>
-	`/v1/documents/${seg(source.kind)}/${seg(source.id)}/share-links`;
+	`/v1/documents/${seg(source.kind)}/${seg(source.id)}/share-links` as const;
 
 /** Go answers the token once. A replayed create answers `{id}` alone (`createResource` reads both). */
 export const createShareLink = (source: DocumentRef, expiresInDays: number) =>

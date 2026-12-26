@@ -5,6 +5,7 @@
 	 * and expiry dates and the MRP, because that is what puts the stock into the godown, batch by batch, once the receipt is confirmed.
 	 * A line may also carry free stock and rejected stock: rejected units are counted but never enter the godown.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { onField } from '#lib/api/on-field.ts';
 	import {
@@ -42,6 +43,7 @@
 
 	const post = postReceiptMutation();
 	useResetOnChange(() => open, post);
+	const submit = createCommandSubmit(post, () => open);
 	const client = useQueryClient();
 	const mayDirect = $derived(session.canAny(P.purchaseReceiptsDirect));
 
@@ -120,7 +122,7 @@
 	})}
 	onSubmit={async (v) => {
 		try {
-			const made = await post.mutateAsync(toReceiptBody(v));
+			const made = await submit({ body: toReceiptBody(v) });
 			if (made) onCreated?.(made.id);
 		} catch (e) {
 			// a bad batch spec and a date after today are said on what caused them; a delivery already booked
