@@ -9,7 +9,7 @@
  * `purchase_pending`: that is "Confirming…"
  * and the lead is re-read so its own purchase is watched; it is never shown as a refusal.
  */
-import { createCommandSubmit } from '#lib/api/command-submit.ts';
+import { createRowSubmit } from '#lib/api/command-submit.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { ApiError, describeError } from '#lib/api/errors.ts';
 import type { PurchaseRequested } from './api';
@@ -92,11 +92,14 @@ export interface BuyFlow {
 	stop(): void;
 }
 
-export function createBuyFlow(): BuyFlow {
+export function createBuyFlow(
+	/** the lead being bought, as the screen reads it */
+	lead: () => unknown
+): BuyFlow {
 	const client = useQueryClient();
 	const mutation = requestPurchaseMutation();
 	// one intent per (lead, member)
-	const submit = createCommandSubmit(mutation);
+	const submit = createRowSubmit(mutation, lead);
 	const watch = createPurchaseWatch({
 		read: (id) => api.getPurchase(id),
 		// the end of the watch re-reads what a purchase changes: the storefront, the lead, purchases, the account

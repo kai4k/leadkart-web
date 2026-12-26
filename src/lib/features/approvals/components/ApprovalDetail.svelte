@@ -5,7 +5,7 @@
 	 * answer only (`can_decide`, `can_withdraw`): Go holds the rule (above in the chain, senior, permitted, limit
 	 * covers it). Approve is the one primary action; Reject takes a reason.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -29,7 +29,7 @@
 
 	const detail = approvalQuery(() => id);
 	const approve = approveApprovalMutation();
-	const submitApprove = createCommandSubmit(approve);
+	const submitApprove = createRowSubmit(approve, () => detail.data);
 	const reject = rejectApprovalMutation();
 	const withdraw = withdrawApprovalMutation();
 	let rejecting = $state(false);

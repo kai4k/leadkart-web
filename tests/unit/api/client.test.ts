@@ -277,15 +277,40 @@ describe('a write that carries a command id', () => {
 		expect(header()).toBe('c1');
 	});
 
+	const answered = (status: number, error?: string) => () =>
+		Promise.resolve(error ? Response.json({ error }, { status }) : new Response(null, { status }));
+
 	it.each([
 		['no reply', () => Promise.reject(new TypeError('offline'))],
-		['502', () => Promise.resolve(new Response(null, { status: 502 }))],
-		['503', () => Promise.resolve(new Response(null, { status: 503 }))],
-		['504', () => Promise.resolve(new Response(null, { status: 504 }))]
+		['502', answered(502, 'upstream_unavailable')],
+		['503 with no code', answered(503)],
+		['504', answered(504, 'upstream_timeout')],
+		['500', answered(500, 'internal_error')],
+		['500 second write', answered(500, 'idempotency.second_write')]
 	])('%s: says it may already be saved, unless sending again is safe', async (_n, answer) => {
 		fetchMock.mockImplementation(answer);
 		expect(await failure({ headers })).toBe(MAYBE_SAVED_COPY);
 		expect(await failure({ headers, resendSafe: true })).not.toBe(MAYBE_SAVED_COPY);
 		expect(await failure({})).not.toBe(MAYBE_SAVED_COPY);
+	});
+
+	it.each(['refresh_unavailable', 'upload_not_replayed', 'service_busy'])(
+		'503 %s: nothing was written, so it does not say saved',
+		async (code) => {
+			fetchMock.mockImplementation(answered(503, code));
+			expect(await failure({ headers })).not.toBe(MAYBE_SAVED_COPY);
+		}
+	);
+
+	it.each([
+		['not JSON', () => Promise.resolve(new Response('<html>'))],
+		['off the contract', () => Promise.resolve(Response.json({ nope: 1 }))]
+	])('a 2xx that is %s says it may already be saved', async (_n, answer) => {
+		fetchMock.mockImplementation(answer);
+		const schema = z.object({ id: z.string() });
+		for (const send of [api.postJson, api.postResource, api.createResource]) {
+			await expect(send(PATH, {}, schema, { headers })).rejects.toThrow(MAYBE_SAVED_COPY);
+			await expect(send(PATH, {}, schema)).rejects.not.toThrow(MAYBE_SAVED_COPY);
+		}
 	});
 });

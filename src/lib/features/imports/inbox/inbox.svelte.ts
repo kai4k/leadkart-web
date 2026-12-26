@@ -8,7 +8,7 @@
  * closes). A stale version is read again by the mutation itself (`invalidateOnError`), so a second press works. A press
  * repeated at the same version repeats its command id, so a lost answer is replayed, never landed twice.
  */
-import { createCommandSubmit } from '#lib/api/command-submit.ts';
+import { createRowSubmit } from '#lib/api/command-submit.ts';
 import { onDestroy } from 'svelte';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { ConflictError, describeError } from '#lib/api/errors.ts';
@@ -57,7 +57,7 @@ export function createInboxRowActions(): InboxRowActions {
 	let twinId = $state<string | null>(null);
 	let result = $state.raw<RetryResult | null>(null);
 	// one intent per (row, version): the same press again is the same command, until one goes through
-	const submitRetry = createCommandSubmit(retryMutation);
+	const submitRetry = createRowSubmit(retryMutation, null);
 
 	/** Land the row at `version` in its module; its answer is shown now and the inbox is polled until it follows. */
 	async function land(row: Pick<InboxRowDto, 'id' | 'kind'>, version: number): Promise<void> {

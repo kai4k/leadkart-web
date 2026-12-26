@@ -4,7 +4,7 @@
 	 * in your Leads ("Added to an existing lead" when the number was already there). A purchase that stalled, or was
 	 * confirmed but not yet linked, offers Try again.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -20,7 +20,7 @@
 
 	const detail = purchaseQuery(() => id);
 	const retry = retryPurchaseMutation();
-	const submitRetry = createCommandSubmit(retry);
+	const submitRetry = createRowSubmit(retry, () => detail.data);
 	const names = memberNamesQuery(() => (detail.data ? [detail.data.buyer_membership_id] : []));
 	const me = $derived(session.principal?.membershipId ?? '');
 	const canBuy = $derived(session.canAny(P.marketplaceLeadsPurchase));

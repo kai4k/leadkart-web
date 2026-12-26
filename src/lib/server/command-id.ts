@@ -2,8 +2,9 @@
  * The one header the proxy takes from the browser: `X-Command-Id`, the idempotency key of a write. Go replays the
  * stored 2xx for a repeated id, so a command sent again after a lost answer is not done twice. Go scopes the replay to
  * the verified caller (person, membership, tenant, session, method and path), so a browser-chosen id only ever replays
- * that caller's own answer. An answer holding a secret is never replayed whole: Go stores none for the auth routes and
- * keeps only an id for the others (`common/idempotency`, `WithReplayFields`).
+ * that caller's own answer. An answer holding a secret is never replayed whole: Go stores nothing for the auth routes,
+ * password resets, activations and reactivate, and only named fields for impersonation sessions and share links
+ * (`common/idempotency`, `WithReplayFields`).
  */
 import { isUuid } from '#lib/utils/uuid.ts';
 

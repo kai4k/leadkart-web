@@ -7,7 +7,6 @@
 	 * final. The page owns the dialogs; this section asks for them.
 	 */
 	import { resolve } from '$app/paths';
-	import { SvelteMap } from 'svelte/reactivity';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
@@ -20,7 +19,7 @@
 		receiptsList,
 		retryReceiptMutation
 	} from '#lib/features/credit/index.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import type { paymentsQuery } from '../queries';
@@ -58,14 +57,8 @@
 
 	const receipts = receiptsList(() => ({ sort: 'date:desc', order_id: order.id }));
 	const again = retryReceiptMutation();
-	// one submitter per waiting receipt: another receipt's answer never drops this one's id
-	const submits = new SvelteMap<string, (req: { id: string }) => Promise<unknown>>();
+	const submit = createRowSubmit(again, () => order);
 	async function tryAgain(receiptId: string) {
-		let submit = submits.get(receiptId);
-		if (!submit) {
-			submit = createCommandSubmit(again);
-			submits.set(receiptId, submit);
-		}
 		try {
 			await submit({ id: receiptId });
 		} catch {

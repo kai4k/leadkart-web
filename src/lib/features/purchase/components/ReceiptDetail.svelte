@@ -6,7 +6,7 @@
 	 * offers Try again. It is never edited: a received, unbilled one can be cancelled (Cancelling while the material and
 	 * stock are taken back out, then Cancelled), else a mistake is put right by a stock adjustment or a return.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
@@ -52,9 +52,9 @@
 	const cancel = cancelReceiptMutation();
 	const againCancel = retryReceiptCancelMutation();
 	const cancelling = createDialogState();
-	const submitRetry = createCommandSubmit(again);
+	const submitRetry = createRowSubmit(again, () => query.data);
 	const submitCancel = createCommandSubmit(cancel, () => cancelling.open);
-	const submitCancelRetry = createCommandSubmit(againCancel);
+	const submitCancelRetry = createRowSubmit(againCancel, () => query.data);
 
 	const cancelWith = async (reason: string) => {
 		await submitCancel({ id, reason });

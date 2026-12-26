@@ -5,7 +5,7 @@
 	 * A return is a saga (X4E-5): it reads Pending until Stock sends the goods back, then Issued or Failed (final: its
 	 * reason is shown and the bill is restored); a stalled one offers Try again.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import { onField } from '#lib/api/on-field.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -50,7 +50,7 @@
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const again = retryDebitNoteMutation();
-	const submitAgain = createCommandSubmit(again);
+	const submitAgain = createRowSubmit(again, () => query.data);
 
 	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
 	async function tryAgain() {

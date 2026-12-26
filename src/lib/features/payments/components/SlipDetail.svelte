@@ -4,7 +4,7 @@
 	 * (every cheque on it moves to "in clearing" together); once the bank has cleared them, one step clears every cheque
 	 * still in clearing, so a bounced one is handled on its own cheque first. Needs `orders.cheques.reconcile`.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
@@ -26,7 +26,7 @@
 	const detail = depositSlipQuery(() => id);
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	const deposit = depositSlipMutation();
-	const submitDeposit = createCommandSubmit(deposit);
+	const submitDeposit = createRowSubmit(deposit, () => detail.data);
 	const failure = $derived(deposit.error ? describeError(deposit.error) : undefined);
 
 	let dialog = $state<'cheques' | 'clear' | null>(null);

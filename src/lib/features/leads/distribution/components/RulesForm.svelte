@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** The whole rule set, edited and saved at once: Go replaces it whole, with the reason in its history. */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { toast } from 'svelte-sonner';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import FormOutcome from '#lib/components/form/FormOutcome.svelte';
@@ -24,7 +24,7 @@
 	let { current, nameOf }: Props = $props();
 
 	const mutation = setDistributionRulesMutation();
-	const submit = createCommandSubmit(mutation);
+	const submit = createRowSubmit(mutation, () => current);
 	const fallback = createMemberPicker('lead', { activeOnly: true });
 	// the form starts from what was read: a later refetch must not overwrite what is being typed
 	// svelte-ignore state_referenced_locally

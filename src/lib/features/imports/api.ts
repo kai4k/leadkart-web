@@ -48,7 +48,8 @@ export async function sendChunk<Row>(
 ): Promise<ChunkAnswer> {
 	try {
 		const { results } = await api.postJson(path, body, bulkImportAnswerSchema, {
-			headers: { 'X-Command-Id': commandId }
+			headers: { 'X-Command-Id': commandId },
+			resendSafe: body.dry_run
 		});
 		return { refused: false, results: results.map(strictAnswer) };
 	} catch (err) {

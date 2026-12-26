@@ -16,7 +16,7 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { ConflictError } from '#lib/api/errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -99,8 +99,8 @@
 		reviewDialog.show();
 	}
 	const me = $derived(session.principal?.membershipId ?? '');
-	const submitStart = createCommandSubmit(start);
-	const submitComplete = createCommandSubmit(complete);
+	const submitStart = createRowSubmit(start, () => query.data);
+	const submitComplete = createRowSubmit(complete, () => query.data);
 
 	const completeDialog = createDialogState();
 	const cancelDialog = createDialogState();

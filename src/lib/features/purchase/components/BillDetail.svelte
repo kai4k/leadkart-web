@@ -19,7 +19,7 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { isApiError } from '#lib/api/errors.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
@@ -48,7 +48,7 @@
 	// one id per cancel: pressed again after a lost answer it is carried out once
 	const cancelling = createDialogState();
 	const submit = createCommandSubmit(cancel, () => cancelling.open);
-	const submitAccept = createCommandSubmit(accept);
+	const submitAccept = createRowSubmit(accept, () => query.data);
 	const pay = createDialogState();
 	const giveBack = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));

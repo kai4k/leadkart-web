@@ -7,7 +7,7 @@
 	 * credit note. A dispatch is a saga (X4E-4): the note reads Dispatching until Go settles it, a refused
 	 * dispatch shows its reason in a tray and may be sent again, and a stalled one offers Try again with its own docket.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -112,10 +112,10 @@
 	useResetOnChange(() => failDialog.open, failed);
 	useResetOnChange(() => againDialog.open, again);
 
-	const submitTryAgain = createCommandSubmit(dispatched);
+	const submitTryAgain = createRowSubmit(dispatched, () => query.data);
 	const submitDocket = createCommandSubmit(dispatched, () => docketDialog.open);
-	const submitInTransit = createCommandSubmit(inTransit);
-	const submitDelivered = createCommandSubmit(delivered);
+	const submitInTransit = createRowSubmit(inTransit, () => query.data);
+	const submitDelivered = createRowSubmit(delivered, () => query.data);
 	const submitFailed = createCommandSubmit(failed, () => failDialog.open);
 	const submitAgain = createCommandSubmit(again, () => againDialog.open);
 

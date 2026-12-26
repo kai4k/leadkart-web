@@ -3,7 +3,7 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
@@ -13,7 +13,7 @@
 	let { id }: { id: string } = $props();
 
 	const detail = taskSeriesQuery(() => id);
-	const toggle = createCommandSubmit(taskSeriesActiveMutation());
+	const toggle = createRowSubmit(taskSeriesActiveMutation(), () => detail.data);
 	const names = memberNamesQuery(() =>
 		[detail.data?.assigned_to_membership_id, detail.data?.reviewer_membership_id].filter(
 			(m) => m !== undefined

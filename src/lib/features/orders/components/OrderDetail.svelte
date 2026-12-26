@@ -41,7 +41,7 @@
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import {
 		completeOrderMutation,
@@ -149,9 +149,9 @@
 	const againToken = retryReceiptMutation();
 	const againStock = retryStockReleaseMutation();
 	const againSettle = retryOrderCancellationMutation();
-	const submitToken = createCommandSubmit(againToken);
-	const submitStock = createCommandSubmit(againStock);
-	const submitSettle = createCommandSubmit(againSettle);
+	const submitToken = createRowSubmit(againToken, () => detail.data);
+	const submitStock = createRowSubmit(againStock, () => detail.data);
+	const submitSettle = createRowSubmit(againSettle, () => detail.data);
 	const retry = $derived.by(() => {
 		const o = detail.data;
 		if (!o || !wait) return undefined;
@@ -176,8 +176,8 @@
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
 	const makeInvoice = generateInvoiceMutation();
-	const submitConfirm = createCommandSubmit(confirm);
-	const submitInvoice = createCommandSubmit(makeInvoice);
+	const submitConfirm = createRowSubmit(confirm, () => detail.data);
+	const submitInvoice = createRowSubmit(makeInvoice, () => detail.data);
 
 	let dialog = $state<
 		| 'advance'

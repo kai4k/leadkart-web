@@ -4,7 +4,7 @@
 	 * at once, so nothing typed is lost) and sends it for approval; someone else holding `inventory.stock.approve`
 	 * approves it (the stock changes then) or sends it back. Go decides who may.
 	 */
-	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
@@ -43,9 +43,9 @@
 	const approve = approveStockCountMutation();
 	const sendBack = returnStockCountMutation();
 	const cancel = cancelStockCountMutation();
-	const submitCount = createCommandSubmit(submit);
-	const submitApprove = createCommandSubmit(approve);
-	const submitCancel = createCommandSubmit(cancel);
+	const submitCount = createRowSubmit(submit, () => detail.data);
+	const submitApprove = createRowSubmit(approve, () => detail.data);
+	const submitCancel = createRowSubmit(cancel, () => detail.data);
 	let returning = $state(false);
 	let cancelling = $state(false);
 

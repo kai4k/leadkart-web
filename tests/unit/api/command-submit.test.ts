@@ -3,7 +3,7 @@
  * calls `submit(payload)` and never touches an id.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { createCommandSubmit } from '#lib/api/command-submit.ts';
+import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 import { ApiError } from '#lib/api/errors.ts';
 
 // the surface's effect, run by hand
@@ -23,7 +23,7 @@ const mutation = (answer: () => Promise<unknown> = () => Promise.resolve('ok')) 
 describe('createCommandSubmit', () => {
 	it('sends the payload with a command id', async () => {
 		const m = mutation();
-		const submit = createCommandSubmit(m);
+		const submit = createRowSubmit(m, null);
 		await submit({ req: { n: 1 } });
 		expect(m.mutateAsync).toHaveBeenCalledWith({
 			req: { n: 1 },
@@ -32,13 +32,16 @@ describe('createCommandSubmit', () => {
 	});
 
 	it('answers what the mutation answered', async () => {
-		const submit = createCommandSubmit(mutation(() => Promise.resolve({ id: 'x' })));
+		const submit = createRowSubmit(
+			mutation(() => Promise.resolve({ id: 'x' })),
+			null
+		);
 		expect(await submit({ req: { n: 1 } })).toEqual({ id: 'x' });
 	});
 
 	it('keeps the id of a submit that failed, so a press sent again asks once', async () => {
 		const m = mutation(() => Promise.reject(new Error('network')));
-		const submit = createCommandSubmit(m);
+		const submit = createRowSubmit(m, null);
 		await expect(submit({ req: { n: 1 } })).rejects.toThrow('network');
 		await expect(submit({ req: { n: 1 } })).rejects.toThrow('network');
 		const [a, b] = m.mutateAsync.mock.calls.map(([p]) => p.commandId);
@@ -47,7 +50,7 @@ describe('createCommandSubmit', () => {
 
 	it('gives the next submit after an answer a new id', async () => {
 		const m = mutation();
-		const submit = createCommandSubmit(m);
+		const submit = createRowSubmit(m, null);
 		await submit({ req: { n: 1 } });
 		await submit({ req: { n: 1 } });
 		const [a, b] = m.mutateAsync.mock.calls.map(([p]) => p.commandId);
@@ -56,7 +59,7 @@ describe('createCommandSubmit', () => {
 
 	it('keeps the id of the open intent when the payload changes after a failure', async () => {
 		const m = mutation(() => Promise.reject(new Error('x')));
-		const submit = createCommandSubmit(m);
+		const submit = createRowSubmit(m, null);
 		await submit({ req: { n: 1 } }).catch(() => undefined);
 		await submit({ req: { n: 2 } }).catch(() => undefined);
 		const [a, b] = m.mutateAsync.mock.calls.map(([p]) => p.commandId);
@@ -65,7 +68,7 @@ describe('createCommandSubmit', () => {
 
 	it('gives each row its own id', async () => {
 		const m = mutation(() => Promise.reject(new Error('x')));
-		const submit = createCommandSubmit(m);
+		const submit = createRowSubmit(m, null);
 		await submit({ req: { n: 1 } }, 'row-1').catch(() => undefined);
 		await submit({ req: { n: 1 } }, 'row-2').catch(() => undefined);
 		const [a, b] = m.mutateAsync.mock.calls.map(([p]) => p.commandId);
@@ -78,7 +81,7 @@ describe('createCommandSubmit', () => {
 			const rejecting = () => mutation(() => Promise.reject(new ApiError(409, undefined, code)));
 			const row = rejecting();
 			const form = rejecting();
-			const rowSubmit = createCommandSubmit(row);
+			const rowSubmit = createRowSubmit(row, null);
 			const formSubmit = createCommandSubmit(form, () => true);
 			for (const submit of [rowSubmit, rowSubmit, formSubmit, formSubmit])
 				await submit({ req: { n: 1 } }).catch(() => undefined);
@@ -103,5 +106,29 @@ describe('createCommandSubmit', () => {
 		const [a, b, c] = m.mutateAsync.mock.calls.map(([p]) => p.commandId);
 		expect(b).toBe(a);
 		expect(c).not.toBe(b);
+	});
+
+	it('a row action is a new intent once the screen has read the record in another state', async () => {
+		// pause is saved but its answer is lost; the screen reads it paused, resume succeeds, pause again
+		const series = { id: 's', active: true };
+		let lost = true;
+		const m = mutation(() => (lost ? Promise.reject(new Error('lost')) : Promise.resolve('ok')));
+		const toggle = createRowSubmit(m, () => series);
+		const press = async () => {
+			await toggle({ req: { n: 1 } }, 's').catch(() => undefined);
+			surface.rerun();
+		};
+		await press();
+		await press(); // nothing changed: the same command
+		series.active = false;
+		surface.rerun();
+		lost = false;
+		await press(); // resume
+		series.active = true;
+		surface.rerun();
+		await press(); // pause again
+		const [pause, retried, , again] = m.mutateAsync.mock.calls.map(([p]) => p.commandId);
+		expect(retried).toBe(pause);
+		expect(again).not.toBe(pause);
 	});
 });
