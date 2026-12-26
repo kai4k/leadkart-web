@@ -6,14 +6,10 @@ vi.mock('svelte-sonner', () => ({ toast: { error: h.error } }));
 
 import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 import Shown from '../stubs/LazyShown.svelte';
+import { drained } from '../helpers/wait.ts';
 
 // A component fetched on first need (`LazyComponent`): the shell's overlays (palette, inbox, shortcut sheet), the
 // toaster and the apps' sheets all load through it.
-const settle = async () => {
-	for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-	flushSync();
-};
-
 let target: HTMLElement;
 let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
@@ -62,17 +58,17 @@ describe('LazyComponent', () => {
 	it('loads nothing until it is needed, then once, and stays', async () => {
 		const load = vi.fn<Load>(() => Promise.resolve({ default: Shown }));
 		const props = host(load, {});
-		await settle();
+		await drained();
 		expect(load).not.toHaveBeenCalled();
 		props.when = true;
 		flushSync();
-		await settle();
+		await drained();
 		expect(target.textContent).toContain('the palette');
 		props.when = false;
 		flushSync();
 		props.when = true;
 		flushSync();
-		await settle();
+		await drained();
 		expect(load).toHaveBeenCalledTimes(1);
 		expect(target.textContent).toContain('the palette');
 	});
@@ -86,7 +82,7 @@ describe('LazyComponent', () => {
 		const props = host(load, { onerror });
 		props.when = true;
 		flushSync();
-		await settle();
+		await drained();
 		expect(onerror).toHaveBeenCalledTimes(1);
 		expect(h.error).toHaveBeenCalledTimes(1);
 		expect(target.textContent).not.toContain('the palette');
@@ -96,7 +92,7 @@ describe('LazyComponent', () => {
 		flushSync();
 		props.when = true;
 		flushSync();
-		await settle();
+		await drained();
 		expect(load).toHaveBeenCalledTimes(2);
 		expect(target.textContent).toContain('the palette');
 	});
@@ -109,7 +105,7 @@ describe('LazyComponent', () => {
 		const props = host(load, { preload: true });
 		expect(load).not.toHaveBeenCalled();
 		idle.forEach((cb) => cb());
-		await settle();
+		await drained();
 		expect(load).toHaveBeenCalledTimes(1);
 		expect(target.textContent).not.toContain('the palette');
 		props.when = true;
@@ -126,7 +122,7 @@ describe('LazyComponent', () => {
 		const onerror = vi.fn();
 		host(load, { preload: true, onerror });
 		idle.forEach((cb) => cb());
-		await settle();
+		await drained();
 		expect(onerror).not.toHaveBeenCalled();
 		expect(h.error).not.toHaveBeenCalled();
 	});

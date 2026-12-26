@@ -18,6 +18,7 @@ import {
 	unexpected,
 	type Diagnostics
 } from '../../live/diagnostics.ts';
+import { answered, retryOptions } from '../../live/api.ts';
 
 const diag = (over: Partial<Diagnostics> = {}): Diagnostics => ({
 	consoleErrors: [],
@@ -146,6 +147,16 @@ describe('cleanup', () => {
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(String(warn.mock.calls[0]![0])).toContain('member live-x@leadkart.local');
 		expect(String(warn.mock.calls[0]![0])).toContain('page closed');
+		warn.mockRestore();
+	});
+
+	it('a write Go refuses is reported with its status and code, not swallowed', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const refusing = () => Promise.resolve({ status: 409, body: { error: 'not_cancellable' } });
+		await cleanup('receipt live-x', () =>
+			answered(refusing, 'POST', '/api/v1/receipts/x/cancel', {}, retryOptions())
+		);
+		expect(String(warn.mock.calls[0]![0])).toContain('answered 409 not_cancellable');
 		warn.mockRestore();
 	});
 });

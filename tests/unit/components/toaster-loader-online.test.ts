@@ -23,7 +23,7 @@ describe('the lazy toaster after a failed fetch', () => {
 		const target = document.body.appendChild(document.createElement('div'));
 		app = mount(Toaster, { target, props: {} });
 		await vi.waitFor(() => expect(h.asked).toBe(1));
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await vi.dynamicImportSettled();
 		flushSync();
 		expect(target.querySelector('section[aria-live]')).toBeNull();
 

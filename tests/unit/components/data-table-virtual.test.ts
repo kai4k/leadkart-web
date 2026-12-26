@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
 import { createBulkSelection, createKeyboardListNav } from '#lib/hooks/index.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { drained } from '../helpers/wait.ts';
 
 type Row = { id: string; name: string };
 
@@ -100,12 +101,13 @@ const checkbox = createRawSnippet<[Row]>((row) => ({
 	render: () => `<span>${row().name}</span>`
 }));
 
+/** Until measuring and re-windowing stop changing the table. */
 async function settle() {
-	for (let i = 0; i < 4; i++) {
-		await tick();
-		await new Promise((r) => setTimeout(r, 0));
-		flushSync();
-	}
+	let before: string;
+	do {
+		before = target.innerHTML;
+		await drained();
+	} while (target.innerHTML !== before);
 }
 
 async function render(props: Record<string, unknown> = {}) {

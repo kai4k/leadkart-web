@@ -135,7 +135,7 @@ import {
 	sentTo,
 	world
 } from './support.ts';
-import { shown, until } from '../../helpers/wait.ts';
+import { shown, until, drained } from '../../helpers/wait.ts';
 import { flushSync } from 'svelte';
 
 const g = globalThis as never as {
@@ -912,20 +912,20 @@ describe('payment form', () => {
 		fill(document, 'amount_rupees', '100');
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		// the answer was lost: pressing again is the same command
-		await new Promise((r) => setTimeout(r, 30));
+		await drained();
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(2));
 		const ids = world.commandIds.recordPayment!;
 		expect(ids[1]).toBe(ids[0]);
 		// changed while the sheet is open: still the same intent (Go refuses it if the first one was saved)
 		fill(document, 'amount_rupees', '120');
-		await new Promise((r) => setTimeout(r, 30));
+		await drained();
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(3));
 		expect(ids[2]).toBe(ids[1]);
 		// that one is answered: the same form sent once more is the next payment
 		delete world.rejects.recordPayment;
-		await new Promise((r) => setTimeout(r, 30));
+		await drained();
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(4));
-		await new Promise((r) => setTimeout(r, 30));
+		await drained();
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(5));
 		expect(ids[3]).toBe(ids[2]);
 		expect(ids[4]).not.toBe(ids[3]);

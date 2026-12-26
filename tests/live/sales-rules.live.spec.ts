@@ -146,7 +146,7 @@ test('advance rule and stock gate', async ({ page, diag }) => {
 		});
 		await cleanup('the sales rules spec product', async () => {
 			if (api && productId)
-				await api('POST', `/api/v1/inventory/products/${productId}/deactivate`, {});
+				await liveCalls(api).call('POST', `/api/v1/inventory/products/${productId}/deactivate`, {});
 		});
 		await endImpersonation(page);
 	}

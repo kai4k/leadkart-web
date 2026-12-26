@@ -28,7 +28,7 @@ describe("the lazy toaster's failure and another piece's", () => {
 		const target = document.body.appendChild(document.createElement('div'));
 		app = mount(Toaster, { target, props: {} });
 		await vi.waitFor(() => expect(h.asked).toBe(1));
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await vi.dynamicImportSettled();
 		flushSync();
 		expect(toast.getActiveToasts()).toEqual([]);
 
@@ -38,7 +38,7 @@ describe("the lazy toaster's failure and another piece's", () => {
 		});
 		flushSync();
 		await vi.waitFor(() => expect(h.asked).toBe(2));
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await vi.dynamicImportSettled();
 		flushSync();
 
 		expect(toast.getActiveToasts().map((t) => t.id)).toEqual([LAZY_FAILED_TOAST]);

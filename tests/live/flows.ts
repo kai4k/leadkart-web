@@ -314,6 +314,12 @@ export async function deactivateRole(page: Page, name: string): Promise<void> {
 	await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 }
 
+/** `deactivateRole` for a cleanup: the dialog stays open on a refusal, so waiting it out reports one. */
+export async function retireRole(page: Page, name: string): Promise<void> {
+	await deactivateRole(page, name);
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+}
+
 /**
  * Inside a company: switch the suite's member off (never deleted; ADR 0079), from the footer of their pane. Nothing is
  * handed over: they only cannot sign in. The reason is required and audited; the dialog closes only once Go answered.

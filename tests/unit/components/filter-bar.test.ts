@@ -5,6 +5,7 @@ import FilterBar, {
 	type FilterBarField
 } from '#lib/components/data/FilterBar.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { shown } from '../helpers/wait.ts';
 
 type Filters = Record<string, string | string[] | undefined>;
 
@@ -95,10 +96,8 @@ const button = (name: string) =>
 async function openStage() {
 	const trigger = target.querySelector<HTMLElement>('#filterbar-stage')!;
 	trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-	await tick();
-	flushSync();
-	await new Promise((r) => setTimeout(r, 0));
-	flushSync();
+	// bits highlights an item once the list is up
+	await shown('[role="option"][data-selected]');
 }
 const options = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')];
 

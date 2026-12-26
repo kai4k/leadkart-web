@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import EditableCell from '#lib/components/data/EditableCell.svelte';
+import { until } from '../helpers/wait.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -47,9 +48,13 @@ const type = (el: HTMLInputElement, text: string) => {
 const open = async () => {
 	cell().focus();
 	cell().click();
-	flushSync();
-	await new Promise((r) => setTimeout(r, 0));
-	flushSync();
+	// open: the popover holds the field and has taken focus
+	await until(() => {
+		expect(field()).not.toBeNull();
+		expect(
+			field()!.closest('[data-slot="popover-content"]')!.contains(document.activeElement)
+		).toBe(true);
+	});
 };
 
 describe('EditableCell', () => {
@@ -63,17 +68,19 @@ describe('EditableCell', () => {
 		type(field()!, 'new@example.test');
 		key(field()!, 'Enter');
 		expect(onSave).toHaveBeenCalledExactlyOnceWith('new@example.test');
-		await new Promise((r) => setTimeout(r, 50));
-		expect(field()).toBeNull();
-		expect(document.activeElement).toBe(cell());
+		await until(() => {
+			expect(field()).toBeNull();
+			expect(document.activeElement).toBe(cell());
+		});
 
 		await open();
 		type(field()!, 'discarded@example.test');
 		key(field()!, 'Escape');
-		await new Promise((r) => setTimeout(r, 50));
+		await until(() => {
+			expect(field()).toBeNull();
+			expect(document.activeElement).toBe(cell());
+		});
 		expect(onSave).toHaveBeenCalledTimes(1);
-		expect(field()).toBeNull();
-		expect(document.activeElement).toBe(cell());
 
 		// a cancelled edit never leaks into the next one
 		await open();
@@ -96,9 +103,8 @@ describe('EditableCell', () => {
 		const { onSave } = render();
 		await open();
 		key(field()!, 'Enter');
-		await new Promise((r) => setTimeout(r, 50));
+		await until(() => expect(field()).toBeNull());
 		expect(onSave).not.toHaveBeenCalled();
-		expect(field()).toBeNull();
 	});
 
 	// WCAG 2.5.3 (axe label-content-name-mismatch): the name holds the visible value, first, then what the cell is

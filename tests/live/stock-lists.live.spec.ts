@@ -147,7 +147,11 @@ test('the Stock and Dispatch lists sort, filter and bulk-change on Go', async ({
 		// a product is never deleted: made inactive, so a rerun starts from the same state
 		await cleanup('the stock lists spec product', async () => {
 			if (api && made.productId)
-				await api('POST', `/api/v1/inventory/products/${made.productId}/deactivate`, {});
+				await liveCalls(api).call(
+					'POST',
+					`/api/v1/inventory/products/${made.productId}/deactivate`,
+					{}
+				);
 		});
 		await endImpersonation(page);
 	}

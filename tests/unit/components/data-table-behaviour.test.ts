@@ -5,6 +5,7 @@ import type { DataTableColumn, DataTableProps } from '#lib/components/data/data-
 import { createBulkSelection, createKeyboardListNav } from '#lib/hooks/index.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createFakeInfiniteQuery } from './fake-infinite-query.svelte.ts';
+import { drained, until } from '../helpers/wait.ts';
 
 type Item = { id: string; name: string; rank?: number | null; label?: string };
 
@@ -229,11 +230,7 @@ describe('DataTable focus follows the row, by id', () => {
 		row.focus();
 		flushSync();
 		props.data = items(6).filter((i) => i.id !== 'i-3');
-		await tick();
-		await new Promise((r) => setTimeout(r, 0));
-		flushSync();
-		await frame();
-		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-4');
+		await until(() => expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-4'));
 	});
 
 	// heavy run 2026-12-12 (data-table.spec "rows reordered under the focused row ... do not scroll", WebKit, 2-3% under
@@ -249,14 +246,14 @@ describe('DataTable focus follows the row, by id', () => {
 		rows()[1]!.focus();
 		flushSync();
 		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		const runFrame = holdFrames();
 		props.data = items(6).reverse();
 		flushSync();
 		// the browser drops focus from the moved row (jsdom keeps it: dropped here, as Chromium reports it)
 		(document.activeElement as HTMLElement).blur();
-		await tick();
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		expect(focus).not.toHaveBeenCalled();
-		await frame();
+		runFrame();
 		expect(focus.mock.contexts.map((el) => (el as HTMLElement).dataset.rowId)).toEqual(['i-2']);
 		expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
 		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-2');
@@ -278,21 +275,30 @@ describe('DataTable focus follows the row, by id', () => {
 		flushSync();
 		rows()[1]!.focus();
 		flushSync();
+		const runFrame = holdFrames();
 		props.data = items(6).reverse();
 		flushSync();
 		(document.activeElement as HTMLElement).blur();
-		await tick();
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		const box = target.querySelector<HTMLElement>(
 			'tr[data-row-id="i-2"] input[type="checkbox"], tr[data-row-id="i-2"] [role="checkbox"]'
 		)!;
 		box.focus();
-		await frame();
+		runFrame();
 		expect(document.activeElement).toBe(box);
 	});
 });
 
-const frame = () => new Promise((r) => requestAnimationFrame(r));
+/** Holds the animation frames asked for from here on; the returned call runs them. */
+function holdFrames(): () => void {
+	const held: FrameRequestCallback[] = [];
+	vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => held.push(cb));
+	return () => {
+		expect(held.length).toBeGreaterThan(0);
+		for (const cb of held.splice(0)) cb(performance.now());
+		flushSync();
+	};
+}
 
 describe('DataTable sorting', () => {
 	const run = (data: Item[], column: Partial<DataTableColumn<Item>>) => {

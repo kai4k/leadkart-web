@@ -41,6 +41,15 @@ export async function quiet(ms = 50): Promise<void> {
 	flushSync();
 }
 
+/**
+ * Every promise chain already under way has run: a task boundary comes after all microtasks, however slow the machine,
+ * so this is an ordering, not a duration. For work that waits on a timer or an `import()`, wait on what it shows.
+ */
+export async function drained(): Promise<void> {
+	await new Promise((resolve) => setTimeout(resolve));
+	flushSync();
+}
+
 /** The open dialog (or alert dialog) once it shows `text`: bits-ui mounts it on a later tick. */
 export function openDialog(text = ''): Promise<HTMLElement> {
 	return shown('[role="dialog"], [role="alertdialog"]', text);

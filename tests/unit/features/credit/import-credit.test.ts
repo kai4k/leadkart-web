@@ -120,8 +120,11 @@ describe('the import credit run', () => {
 			)
 			.mockRejectedValueOnce(new NetworkError(new Error('down')));
 		const r = run(apply);
+		vi.useFakeTimers();
 		await r.start('fp1', 5);
-		await new Promise((res) => setTimeout(res, 20));
+		// whatever it put off runs now: nothing sends the batch again
+		await vi.runAllTimersAsync();
+		vi.useRealTimers();
 		expect(apply).toHaveBeenCalledTimes(2);
 		expect(r.state).toBe('failed');
 		expect(r.applied).toBe(2);

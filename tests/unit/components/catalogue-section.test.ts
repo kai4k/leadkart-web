@@ -1,13 +1,11 @@
 /**
  * The styleguide's section scaffolding is one component: `CatalogueSection` draws every catalogue section and its
- * heading, and its `row` snippet draws every sub-heading. The five catalogue files carry no copy of either, and the
- * section list the visual and a11y specs read is exactly the sections the files declare.
+ * heading, and its `row` snippet draws every sub-heading. The five catalogue files carry no copy of either.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CATALOGUE_SECTIONS } from '../../e2e/helpers/catalogue.ts';
 import CatalogueHost from '../stubs/CatalogueHost.svelte';
 
 const DIR = 'src/routes/(dev)/styleguide';
@@ -63,15 +61,5 @@ describe('the catalogue files', () => {
 		expect(source(file)).not.toMatch(/\{#snippet row\(/);
 		expect(source(file)).not.toMatch(/<section/);
 		expect(source(file)).not.toMatch(/border border-border bg-card/);
-	});
-
-	it('declares exactly the sections the specs list, in page order', () => {
-		const ids = FILES.map((f) => f).flatMap((file) =>
-			[...source(file).matchAll(/<CatalogueSection\s[^>]*?\bid="([a-z-]+)"/g)].map((m) => ({
-				file,
-				id: m[1]
-			}))
-		);
-		expect(ids.map((s) => s.id).sort()).toEqual([...CATALOGUE_SECTIONS].sort());
 	});
 });

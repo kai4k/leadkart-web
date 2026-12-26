@@ -3,14 +3,10 @@ import { flushSync, mount, unmount, type Component } from 'svelte';
 
 import LazyPage from '#lib/components/layout/LazyPage.svelte';
 import Shown from '../stubs/LazyShown.svelte';
+import { drained } from '../helpers/wait.ts';
 
 // A page fetched as it opens (`LazyPage`): the import pages and the Import inbox. A chunk that fails to arrive must
 // never leave the page on "Loading…" for good: it says so in place, and Try again asks for it again.
-const settle = async () => {
-	for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-	flushSync();
-};
-
 let target: HTMLElement;
 let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
@@ -46,7 +42,7 @@ describe('LazyPage', () => {
 		const load = vi.fn<Load>(() => Promise.resolve({ default: Shown }));
 		host(load);
 		expect(status()).toContain('Loading the import');
-		await settle();
+		await drained();
 		expect(target.textContent).toContain('the import page');
 		expect(target.querySelector('[role="status"]')).toBeNull();
 		expect(load).toHaveBeenCalledTimes(1);
@@ -58,7 +54,7 @@ describe('LazyPage', () => {
 			.mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
 			.mockResolvedValueOnce({ default: Shown });
 		host(load);
-		await settle();
+		await drained();
 		expect(target.textContent).toContain("Couldn't load the import");
 		expect(target.textContent).toContain('Check your network');
 		expect(target.textContent).not.toContain('Loading the import');
@@ -66,7 +62,7 @@ describe('LazyPage', () => {
 
 		tryAgain()?.click();
 		flushSync();
-		await settle();
+		await drained();
 		expect(load).toHaveBeenCalledTimes(2);
 		expect(target.textContent).toContain('the import page');
 		expect(target.textContent).not.toContain("Couldn't load");
@@ -75,8 +71,8 @@ describe('LazyPage', () => {
 	it('a failure is not retried on its own: only Try again asks again', async () => {
 		const load = vi.fn<Load>(() => Promise.reject(new TypeError('offline')));
 		host(load);
-		await settle();
-		await settle();
+		await drained();
+		await drained();
 		expect(load).toHaveBeenCalledTimes(1);
 		expect(tryAgain()).toBeDefined();
 	});

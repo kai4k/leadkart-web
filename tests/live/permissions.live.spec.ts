@@ -21,7 +21,7 @@ import {
 	changeMemberRole,
 	createRole,
 	switchOffMember,
-	deactivateRole,
+	retireRole,
 	dockApps,
 	dockNav,
 	firstSignIn,
@@ -60,9 +60,10 @@ test.afterAll(async ({ browser, baseURL }) => {
 		// a role somebody still holds cannot be deactivated: let go of it first
 		await cleanup(`role revoke from ${member.email}`, async () => {
 			const sheet = await changeMemberRole(page, member.email, role, 'Revoke');
+			await expect(page.getByText('Role revoked')).toBeVisible();
 			await sheet.getByRole('button', { name: 'Done' }).click();
 		});
-		await cleanup(`role ${role}`, () => deactivateRole(page, role));
+		await cleanup(`role ${role}`, () => retireRole(page, role));
 		await cleanup(`member ${member.email}`, () => switchOffMember(page, member.email));
 	});
 });

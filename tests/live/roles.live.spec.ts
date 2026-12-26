@@ -17,6 +17,7 @@ import {
 	createRole,
 	switchOffMember,
 	deactivateRole,
+	retireRole,
 	enterCompany,
 	findRoleLink,
 	firstSignIn,
@@ -162,7 +163,10 @@ test.afterAll(async ({ browser, baseURL }) => {
 				.getByRole('listitem')
 				.filter({ has: page.getByText(renamed, { exact: true }) })
 				.getByRole('button', { name: 'Revoke' });
-			if ((await revoke.count()) > 0) await revoke.click();
+			if ((await revoke.count()) > 0) {
+				await revoke.click();
+				await expect(page.getByText('Role revoked')).toBeVisible();
+			}
 			await sheet.getByRole('button', { name: 'Done' }).click();
 		});
 		for (const m of [holder, tenantAdmin]) {
@@ -170,7 +174,7 @@ test.afterAll(async ({ browser, baseURL }) => {
 		}
 		for (const name of [renamed, roleName]) {
 			await cleanup(`role ${name}`, async () => {
-				if (await findRoleLink(page, name)) await deactivateRole(page, name);
+				if (await findRoleLink(page, name)) await retireRole(page, name);
 			});
 		}
 	});
