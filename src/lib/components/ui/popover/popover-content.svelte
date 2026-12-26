@@ -15,6 +15,8 @@
 		onCloseAutoFocus,
 		...restProps
 	}: PopoverPrimitive.ContentProps & {
+		/** The content is a dialog: it must be named. */
+		'aria-label': string;
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof PopoverPortal>>;
 	} = $props();
 

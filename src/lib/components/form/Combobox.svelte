@@ -207,6 +207,7 @@
 		<Popover.Content
 			align="start"
 			class="w-(--bits-popover-anchor-width) min-w-56 gap-0 p-0"
+			aria-label={label}
 			onOpenAutoFocus={(event) => event.preventDefault()}
 		>
 			{#if placed}

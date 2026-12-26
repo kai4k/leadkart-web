@@ -347,7 +347,7 @@
 					</Button>
 				{/snippet}
 			</Popover.Trigger>
-			<Popover.Content align="end" class="w-auto p-0 sm:flex-row">
+			<Popover.Content align="end" aria-label={label} class="w-auto p-0 sm:flex-row">
 				{#if offered.length > 0}
 					{@const chosen = chosenPreset()}
 					<div

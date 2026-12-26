@@ -5,6 +5,7 @@
 	let {
 		ref = $bindable(null),
 		class: className,
+		children,
 		...restProps
 	}: CalendarPrimitive.HeaderProps = $props();
 </script>
@@ -16,4 +17,9 @@
 		className
 	)}
 	{...restProps}
-/>
+>
+	<!-- a `header` element would be a second banner landmark inside the popover -->
+	{#snippet child({ props })}
+		<div {...props}>{@render children?.()}</div>
+	{/snippet}
+</CalendarPrimitive.Header>
