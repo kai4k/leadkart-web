@@ -73,6 +73,9 @@ function satisfies(c: Claims, required: string): boolean {
 	return false;
 }
 
+/** The claims Go mints for an impersonation session, whoever the operator is: the token is downgraded. */
+export const IMPERSONATION_CLAIMS = { permissions: [TENANT_ADMIN], isImpersonation: true } as const;
+
 /** Go `EffectivePermissions`: every catalogue name the caller satisfies, sorted. */
 export function effectivePermissions(c: Claims): string[] {
 	return ALL_PERMISSIONS.filter((name) => satisfies(c, name)).sort();

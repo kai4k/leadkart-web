@@ -33,7 +33,7 @@ import {
 } from './fake-jwt';
 import { registerMocks, type MockFixture } from './mock';
 import { preferencesMocks } from './preferences-mock';
-import { effectivePermissions, tierOfRank } from '../../support/go-personas';
+import { effectivePermissions, IMPERSONATION_CLAIMS, tierOfRank } from '../../support/go-personas';
 import {
 	homeKindFor,
 	homeSummaryFor,
@@ -140,7 +140,9 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 	// still override it to model a state the rules cannot produce.
 	const effective =
 		opts.effective_permissions ??
-		effectivePermissions({ permissions, isPlatform, isSuperUser, rank });
+		effectivePermissions(
+			opts.impersonation ? IMPERSONATION_CLAIMS : { permissions, isPlatform, isSuperUser, rank }
+		);
 
 	const capabilities = fakeCapabilitiesResponse({
 		permissions,
