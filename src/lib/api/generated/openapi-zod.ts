@@ -43816,7 +43816,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;receipt_not_received&#x60;, &#x60;receipt_billed&#x60;, &#x60;already_cancelled&#x60;, &#x60;cancel_in_progress&#x60;, &#x60;material_used&#x60; (&#x60;errors[&quot;lines[i]&quot;]&#x60;)`,
+				description: `&#x60;receipt_not_received&#x60;, &#x60;receipt_billed&#x60;, &#x60;receipt_has_debit_note&#x60;, &#x60;already_cancelled&#x60;, &#x60;cancel_in_progress&#x60;, &#x60;material_used&#x60; (&#x60;errors[&quot;lines[i]&quot;]&#x60;)`,
 				schema: ErrorResponse
 			},
 			{

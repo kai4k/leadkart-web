@@ -19,7 +19,16 @@ import {
 	CreateReminderResponse,
 	CreateLeadResponse,
 	CrmLeadDto,
+	CreateLeadContactResponse,
+	type DuplicateLeadDto,
 	GstStateCode,
+	type LeadContactDto,
+	type LeadContactRequest,
+	LeadContactsResponse,
+	LeadDuplicatesResponse,
+	type LeadLicenceDto,
+	LeadLicencesResponse,
+	type ReplaceLeadLicencesRequest,
 	type LeadAssignmentDto,
 	type LeadCallDto,
 	type LeadNoteDto,
@@ -37,12 +46,23 @@ import {
 	type RescheduleReminderRequest as GoRescheduleReminderRequest
 } from '#lib/api/generated/contract/crm.ts';
 import type { ReminderType } from '#lib/utils/reminder-type.ts';
-import { checkGstin, checkPan, PIN_PATTERN, tidyIdentifier } from '#lib/utils/indian-formats.ts';
-import { formEmailField, mobileField } from '#lib/api/request-schema.ts';
+import {
+	checkDrugLicence,
+	checkGstin,
+	checkPan,
+	PIN_PATTERN,
+	tidyDrugLicence,
+	tidyIdentifier
+} from '#lib/utils/indian-formats.ts';
+import { formEmailField, mobileField, optionalMobileField } from '#lib/api/request-schema.ts';
 
 // ── The lead ────────────────────────────────────────────────────────
 
-export const crmLeadDtoSchema = CrmLeadDto;
+// shortcut: Go's openapi.yaml leaves `channel` and `campaign` out, so they are added here; drop when it has them
+export const crmLeadDtoSchema = CrmLeadDto.extend({
+	channel: z.string().optional(),
+	campaign: z.string().optional()
+});
 export type CrmLeadDto = z.output<typeof crmLeadDtoSchema>;
 
 export const listLeadsResponseSchema = ListLeadsResponse;
@@ -190,6 +210,18 @@ export const bulkTemperatureSchema = z.object({
 
 // ── Create and edit ─────────────────────────────────────────────────
 
+const LEAD_CHANNELS = [
+	'walk_in',
+	'phone',
+	'whatsapp',
+	'website',
+	'referral',
+	'exhibition',
+	'field',
+	'other'
+] as const;
+export type LeadChannel = (typeof LEAD_CHANNELS)[number];
+
 const billingText = z.string().trim().max(200).optional();
 const taxId = z.string().transform(tidyIdentifier);
 
@@ -211,7 +243,10 @@ const leadProfileFields = {
 	address_line2: billingText,
 	contact_person: billingText,
 	email: z.union([z.literal(''), formEmailField]).optional(),
-	drug_licence_numbers: billingText
+	drug_licence_numbers: billingText,
+	// how the lead reached the company; `''` is "not recorded" (left out on create, clears on edit)
+	channel: z.enum([...LEAD_CHANNELS, '']).optional(),
+	campaign: z.string().trim().max(80).optional()
 };
 
 /** The billing fields of a lead: an edit sends one only when it changed. */
@@ -364,3 +399,44 @@ export const listLeadAssignmentsResponseSchema = ListLeadAssignmentsResponse;
 export const listLeadHistoryResponseSchema = ListLeadHistoryResponse;
 export const listLeadReminderAssignmentsResponseSchema = ListLeadReminderAssignmentsResponse;
 export type LeadReminderAssignment = z.output<typeof LeadReminderAssignmentDto>;
+
+// ── Contacts, licences, duplicates ──────────────────────────────────
+
+export const leadContactsResponseSchema = LeadContactsResponse;
+export const createLeadContactResponseSchema = CreateLeadContactResponse;
+export type LeadContact = z.output<typeof LeadContactDto>;
+export type LeadContactBody = z.input<typeof LeadContactRequest>;
+export const leadLicencesResponseSchema = LeadLicencesResponse;
+export type LeadLicence = z.output<typeof LeadLicenceDto>;
+export type LeadLicenceBody = z.input<typeof ReplaceLeadLicencesRequest>['items'][number];
+export const leadDuplicatesResponseSchema = LeadDuplicatesResponse;
+export type LeadDuplicates = z.output<typeof LeadDuplicatesResponse>;
+export type DuplicateLead = z.output<typeof DuplicateLeadDto>;
+/** What a lead not yet saved is looked up by (`GET /crm/lead-duplicates`). */
+export type DuplicateKeys = { phone?: string; gstin?: string; name?: string; city?: string };
+
+export const leadContactSchema = z.object({
+	name: z.string().trim().min(1, 'form.required').max(100),
+	role: z.string().trim().max(60),
+	phone_e164: optionalMobileField,
+	email: z.union([z.literal(''), formEmailField])
+});
+
+export const leadLicenceSchema = z
+	.object({
+		number: z
+			.string()
+			.transform(tidyDrugLicence)
+			.superRefine((v, ctx) => {
+				if (v === '') ctx.addIssue({ code: 'custom', message: 'form.required' });
+				else if (checkDrugLicence(v))
+					ctx.addIssue({ code: 'custom', message: 'form.errors.drugLicenceInvalid' });
+			}),
+		forms: z.array(z.string()),
+		valid_from: z.string().optional(),
+		valid_to: z.string().optional()
+	})
+	.refine((v) => !v.valid_to || !v.valid_from || v.valid_to >= v.valid_from, {
+		path: ['valid_to'],
+		message: 'form.errors.beforeValidFrom'
+	});

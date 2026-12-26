@@ -12,6 +12,7 @@ vi.mock('$app/paths', () => ({
 }));
 const m = vi.hoisted(() => ({ error: null as unknown }));
 vi.mock('#lib/features/leads/queries.ts', () => ({
+	duplicateCheckQuery: () => ({ data: undefined }),
 	createLeadMutation: () => ({
 		isPending: false,
 		get error() {

@@ -26,6 +26,9 @@ import type {
 	CreateLeadRequest,
 	CreateReminderRequest,
 	CrmLeadDto,
+	DuplicateKeys,
+	LeadContactBody,
+	LeadLicenceBody,
 	LeadTemperature,
 	ListLeadsParams,
 	LogCallRequest,
@@ -56,7 +59,11 @@ export const leadsKeys = {
 	/** Who held the lead / who its reminders were moved between. */
 	history: (id: string) => [...leadsKeys.all, 'history', id] as const,
 	reminderHistory: (id: string) => [...leadsKeys.all, 'reminder-history', id] as const,
-	record: (id: string) => [...leadsKeys.all, 'record', id] as const
+	record: (id: string) => [...leadsKeys.all, 'record', id] as const,
+	contacts: (id: string) => [...leadsKeys.all, 'contacts', id] as const,
+	licences: (id: string) => [...leadsKeys.all, 'licences', id] as const,
+	duplicates: (id: string) => [...leadsKeys.all, 'duplicates', id] as const,
+	duplicateCheck: (keys: DuplicateKeys) => [...leadsKeys.all, 'duplicate-check', keys] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -105,7 +112,9 @@ export function leadDetailQuery(getId: () => string) {
 	return createQuery(() => ({
 		queryKey: leadsKeys.detail(getId()),
 		queryFn: ({ signal }) => api.getLead(getId(), signal),
-		enabled: Boolean(getId())
+		enabled: Boolean(getId()),
+		// Orders answers an undo of a conversion later: read again until it has
+		refetchInterval: (query) => (query.state.data?.conversion_undo === 'pending' ? 4000 : false)
 	}));
 }
 
@@ -364,4 +373,94 @@ export function companyCallsList(
 			queryFn: ({ cursor, signal }) => api.listCompanyCalls({ ...getParams(), cursor }, signal)
 		})
 	});
+}
+
+// ── Contacts, licences, duplicates, merge, undo ─────────────────────
+
+export function leadContactsQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: leadsKeys.contacts(getId()),
+		queryFn: ({ signal }) => api.listLeadContacts(getId(), signal)
+	}));
+}
+
+export function leadLicencesQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: leadsKeys.licences(getId()),
+		queryFn: ({ signal }) => api.listLeadLicences(getId(), signal)
+	}));
+}
+
+export function leadDuplicatesQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: leadsKeys.duplicates(getId()),
+		queryFn: ({ signal }) => api.listLeadDuplicates(getId(), signal)
+	}));
+}
+
+/** What a new lead's mobile or GSTIN already matches; asked only once one of them is whole. */
+export function duplicateCheckQuery(getKeys: () => DuplicateKeys) {
+	return createQuery(() => {
+		const keys = getKeys();
+		return {
+			queryKey: leadsKeys.duplicateCheck(keys),
+			queryFn: ({ signal }) => api.findLeadDuplicates(keys, signal),
+			enabled: Boolean(keys.phone || keys.gstin)
+		};
+	});
+}
+
+const contactKeys = (leadId: string) => [
+	leadsKeys.contacts(leadId),
+	leadsKeys.duplicates(leadId),
+	leadsKeys.record(leadId)
+];
+
+export function saveLeadContactMutation() {
+	return createResourceMutation({
+		fn: async (v: { leadId: string; contactId?: string; body: LeadContactBody }): Promise<void> => {
+			if (v.contactId) await api.updateLeadContact(v.leadId, v.contactId, v.body);
+			else await api.addLeadContact(v.leadId, v.body);
+		},
+		invalidate: (v) => contactKeys(v.leadId),
+		successToast: 'Contact saved',
+		inlineErrors: true
+	});
+}
+
+export function deactivateLeadContactMutation() {
+	return createResourceMutation({
+		fn: (v: { leadId: string; contactId: string }) =>
+			api.deactivateLeadContact(v.leadId, v.contactId),
+		invalidate: (v) => contactKeys(v.leadId),
+		successToast: 'Contact deactivated'
+	});
+}
+
+export function replaceLeadLicencesMutation() {
+	return createResourceMutation({
+		fn: (v: { leadId: string; items: LeadLicenceBody[] }) =>
+			api.replaceLeadLicences(v.leadId, v.items),
+		invalidate: (v) => [
+			leadsKeys.licences(v.leadId),
+			leadsKeys.detail(v.leadId),
+			leadsKeys.record(v.leadId),
+			...lists()
+		],
+		successToast: 'Licences saved',
+		inlineErrors: true
+	});
+}
+
+export function mergeLeadMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; loserId: string }) => api.mergeLead(v.id, v.loserId),
+		// both leads, their reminders, contacts and lists change
+		invalidate: () => [leadsKeys.all],
+		successToast: 'Leads merged'
+	});
+}
+
+export function undoConversionMutation() {
+	return leadWrite((v: { id: string }) => api.undoConversion(v.id), 'Undo requested', false);
 }

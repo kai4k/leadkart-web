@@ -111,6 +111,7 @@ const receipt = fakeGoodsReceipt({
 	supplier_id: SUPPLIER_ID,
 	supplier_name: 'Sun Pharma',
 	supplier_ref: 'CH-118',
+	has_debit_note: false,
 	billing: 'unbilled',
 	bills: [],
 	lines: [
@@ -501,6 +502,7 @@ test.describe('Purchase writes', () => {
 	const pendingReceipt = (over: Record<string, unknown> = {}) =>
 		fakeGoodsReceipt({
 			id: GRN_ID,
+			has_debit_note: false,
 			billing: 'unbilled',
 			bills: [],
 			lines: [],

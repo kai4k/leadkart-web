@@ -115,6 +115,17 @@ const CODES = [
 	'credit_override_denied',
 	'customer_account_not_found',
 	'version_conflict',
+	// CRM depth: merge, undo, contacts, and the licence check at order confirm
+	'licence_missing',
+	'licence_expired',
+	'customer_not_active',
+	'conversion_too_old',
+	'conversion_undo_pending',
+	'lead_not_converted',
+	'lead_merged',
+	'merge_loser_converted',
+	'too_many_merged',
+	'contact_not_found',
 	// drug licences (Settings)
 	'drug_licence_limit',
 	'drug_licence_version_conflict',
@@ -238,6 +249,7 @@ const CODES = [
 	'not_quarantined',
 	// cancelling a goods receipt (PBI-18)
 	'receipt_billed',
+	'receipt_has_debit_note',
 	'cancel_in_progress',
 	'not_cancelling',
 	'material_used',
