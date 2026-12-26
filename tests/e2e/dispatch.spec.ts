@@ -119,7 +119,7 @@ test.describe('Dispatch', () => {
 		]);
 		await page.goto(`/dispatch/all/${NOTE_ID}`);
 		await expect(footer(page).getByRole('button', { name: 'Mark dispatched' })).toBeVisible();
-		await expect(footer(page).getByRole('button', { name: 'Mark failed' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Mark failed' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Mark delivered' })).toHaveCount(0);
 
 		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
@@ -187,6 +187,26 @@ test.describe('Dispatch', () => {
 		await expect(page.getByTestId('dispatch-progress')).toHaveCount(0, { timeout: 15_000 });
 		await expect(detail.getByText('Dispatched').first()).toBeVisible();
 		await expect(footer(page).getByRole('button', { name: 'Mark delivered' })).toBeVisible();
+	});
+
+	test('a failed delivery is sent again on the same invoice', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
+		await serve(note({ status: 'failed', docket_number: 'DKT-1', failure_reason: 'door closed' }));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `${LIST}/${NOTE_ID}/redispatch`,
+				status: 200,
+				body: note({ status: 'dispatched', docket_number: 'DKT-2' })
+			}
+		]);
+		await page.goto(`/dispatch/all/${NOTE_ID}`);
+		await footer(page).getByRole('button', { name: 'Dispatch again' }).click();
+		await page.getByLabel('Docket number').fill('DKT-2');
+		await page.getByRole('button', { name: 'Dispatch again' }).last().click();
+		await expect
+			.poll(async () => (await listMockCalls()).some((c) => c.path.endsWith('/redispatch')))
+			.toBe(true);
 	});
 
 	test('a failed dispatch shows its reason and can be dispatched again', async ({ page }) => {

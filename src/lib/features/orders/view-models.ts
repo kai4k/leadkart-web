@@ -552,10 +552,13 @@ const INVOICED_ON: ReadonlyArray<OrderState> = [
 	'complete'
 ];
 
-/** The secondary actions: cancel until the order is finished, receipts and credit notes once invoiced. */
+/** Goods that left come back by a credit note, never by cancelling (Go: CheckCancel). */
+const NO_CANCEL: ReadonlyArray<OrderState> = ['dispatched', 'delivered', 'complete', 'cancelled'];
+
+/** The secondary actions: cancel until the goods leave, receipts and credit notes once invoiced. */
 export function orderActions(state: OrderState): OrderActions {
 	return {
-		cancel: state !== 'complete' && state !== 'cancelled',
+		cancel: !NO_CANCEL.includes(state),
 		cancelBlocked: state === 'dispatching',
 		balance: INVOICED_ON.includes(state),
 		creditNote: INVOICED_ON.includes(state)
@@ -761,12 +764,10 @@ export function quotationRow(q: QuotationDto): RecordRowVm {
 
 /**
  * What cancelling does to the order's own records, by where it stands: stock held for it comes back before the invoice,
- * an invoice not yet delivered is reversed by a credit note, and a delivered order keeps its invoice. Said above the
- * form; what happens to the money is Go's choice list (`held_money`), never decided here.
+ * and an invoice whose goods have not left is reversed by a credit note. Said above the form; what happens to the money is Go's choice list (`held_money`), never decided here.
  */
 export function cancelEffect(state: OrderState): string {
-	if (state === 'delivered') return 'Its invoice stays. Make a credit note if goods came back.';
-	if (state === 'invoiced' || state === 'dispatching' || state === 'dispatched')
+	if (state === 'invoiced' || state === 'dispatching')
 		return 'Its invoice is reversed by a credit note.';
 	return 'Stock held for it is released.';
 }

@@ -5,6 +5,8 @@ import { until } from '../../helpers/wait.ts';
 
 const h = vi.hoisted(() => ({
 	note: undefined as unknown,
+	order: undefined as unknown,
+	again: vi.fn().mockResolvedValue(null),
 	record: vi.fn().mockResolvedValue(null),
 	transit: vi.fn().mockResolvedValue(null),
 	delivered: vi.fn().mockResolvedValue(null)
@@ -39,10 +41,16 @@ vi.mock('#lib/features/dispatch/queries', () => {
 		markDispatchedMutation: mutation(vi.fn()),
 		markInTransitMutation: mutation(h.transit),
 		markDeliveredMutation: mutation(h.delivered),
-		markFailedMutation: mutation(vi.fn())
+		markFailedMutation: mutation(vi.fn()),
+		redispatchMutation: mutation(h.again)
 	};
 });
-vi.mock('#lib/features/orders/index.ts', () => ({ orderQuery: () => ({ data: undefined }) }));
+vi.mock('#lib/features/orders/index.ts', () => ({
+	orderQuery: () => ({ data: h.order }),
+	invoiceQuery: () => ({ data: undefined }),
+	creditNotesQuery: () => ({ data: undefined }),
+	loadCreditNoteSheet: () => import('../../stubs/PropsJson.svelte')
+}));
 vi.mock('#lib/features/documents/index.ts', () => ({
 	loadDocumentActions: () => import('../../stubs/PropsJson.svelte')
 }));
@@ -59,7 +67,10 @@ afterEach(() => {
 	component = undefined;
 	document.body.innerHTML = '';
 });
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	h.order = undefined;
+});
 
 const render = (over: Record<string, unknown>) => {
 	h.note = { ...fakeConsignmentNote(), ...over };
@@ -114,5 +125,19 @@ describe('ConsignmentNoteDetail', () => {
 		button('Mark delivered')!.click();
 		await until(() => h.delivered.mock.calls.length > 0);
 		expect(h.delivered).toHaveBeenCalledWith('n1');
+	});
+
+	it('offers both ways out of a failed delivery while the order is still dispatched', () => {
+		h.order = { state: 'dispatched' };
+		render({ status: 'failed' });
+		expect(button('Dispatch again')).toBeDefined();
+		expect(button('Goods received back')).toBeDefined();
+	});
+
+	it('offers neither once the order was cancelled', () => {
+		h.order = { state: 'cancelled' };
+		render({ status: 'failed' });
+		expect(button('Dispatch again')).toBeUndefined();
+		expect(button('Goods received back')).toBeUndefined();
 	});
 });
