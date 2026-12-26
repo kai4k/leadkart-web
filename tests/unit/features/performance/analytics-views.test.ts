@@ -1,9 +1,9 @@
 import { parseDate } from '@internationalized/date';
-import { describe, expect, it, expectTypeOf } from 'vitest';
-import type { paths } from '#lib/api/generated/index.ts';
+import { describe, expect, it } from 'vitest';
 import { barHeights } from '#lib/components/data/charts/bar-heights.ts';
 import {
-	BOARD_METRICS,
+	BOARD,
+	GROWTH,
 	boardValue,
 	growthParams,
 	growthValue,
@@ -12,6 +12,8 @@ import {
 	scorecardRows,
 	today
 } from '#lib/features/performance/analytics-views.ts';
+import { TARGET_METRICS } from '#lib/features/performance/view-models.ts';
+import en from '#lib/i18n/locales/en.json';
 import { Performance, Scorecards } from '#lib/api/generated/contract/analytics.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
@@ -56,9 +58,10 @@ describe('analytics view-models', () => {
 		});
 	});
 
-	it('ranks by exactly the metrics Go takes', () => {
-		type Query = paths['/api/v1/analytics/leaderboards']['get']['parameters']['query'];
-		expectTypeOf(BOARD_METRICS).toEqualTypeOf<Query['metric'][]>();
+	it('names every metric in the locale', () => {
+		for (const map of [BOARD, GROWTH, TARGET_METRICS]) {
+			for (const { label } of Object.values(map)) expect(en).toHaveProperty(label);
+		}
 	});
 
 	it('formats values by metric', () => {

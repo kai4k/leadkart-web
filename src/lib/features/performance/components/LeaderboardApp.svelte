@@ -13,7 +13,14 @@
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { formatCount, formatDate } from '#lib/utils/format.ts';
-	import { BOARD_METRICS, boardValue, leaderboardParams, PRESETS, today } from '../analytics-views';
+	import {
+		BOARD,
+		BOARD_METRICS,
+		boardValue,
+		leaderboardParams,
+		PRESETS,
+		today
+	} from '../analytics-views';
 	import { leaderboardRead } from '../queries';
 
 	const urlFilters = createUrlFilters<{
@@ -44,7 +51,7 @@
 			value={params.metric}
 			options={BOARD_METRICS.map((metric) => ({
 				value: metric,
-				label: $_('leaderboard.metrics', { values: { metric } })
+				label: $_(BOARD[metric].label)
 			}))}
 			onchange={(e) => urlFilters.setFilter('metric', e.currentTarget.value)}
 		/>
@@ -75,7 +82,7 @@
 			<h2 class="h5">
 				{metric === 'sales'
 					? $_('leaderboard.salesBasis', { values: { basis: meta.basis } })
-					: $_('leaderboard.metrics', { values: { metric } })}
+					: $_(BOARD[metric].label)}
 			</h2>
 			{#if meta.total === 0}
 				<EmptyState

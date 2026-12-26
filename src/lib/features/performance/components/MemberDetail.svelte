@@ -6,11 +6,12 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Progress, StatCard } from '#lib/components/ui/index.ts';
+	import type { ActivityChanges } from '#lib/api/generated/contract/analytics.ts';
 	import { NotFoundError } from '#lib/api/errors.ts';
 	import { formatCount, formatDate, formatMoney, formatMoneyShort } from '#lib/utils/format.ts';
 	import { memberScorecardQuery } from '../queries';
 	import type { MemberScorecard, ScorecardNode } from '../schemas';
-	import { metricValue, METRICS } from '../view-models';
+	import { metricValue, METRICS, TARGET_METRICS } from '../view-models';
 
 	type Props = {
 		id: string;
@@ -36,7 +37,7 @@
 		const tile = (
 			key: string,
 			value: number,
-			metric?: string,
+			metric?: keyof typeof ActivityChanges.shape,
 			format: (n: number) => string = formatCount,
 			timeframe = `${formatDate(data.from)} – ${formatDate(data.to)}`
 		) => {
@@ -125,7 +126,7 @@
 				{#if target !== undefined && achieved !== undefined}
 					<Progress
 						variant="meter"
-						label={$_('activityTargets.metric', { values: { metric } })}
+						label={$_(TARGET_METRICS[metric].label)}
 						value={achieved}
 						max={target}
 						valueLabel={$_('performance.detail.ofTarget', {

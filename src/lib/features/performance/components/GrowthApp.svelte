@@ -13,26 +13,18 @@
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { formatBps, formatDate, formatPeriodLong } from '#lib/utils/format.ts';
-	import { growthParams, growthValue, today } from '../analytics-views';
+	import {
+		GROWTH,
+		GROWTH_METRICS,
+		growthParams,
+		growthValue,
+		today,
+		type GrowthMetric
+	} from '../analytics-views';
 	import { growthQuery } from '../queries';
 	import type { Growth } from '../schemas';
 
-	const METRICS = [
-		'sales_paise',
-		'credited_paise',
-		'collected_paise',
-		'refunded_paise',
-		'customers_new',
-		'customers_active',
-		'customers_lapsed',
-		'leads_new',
-		'leads_converted',
-		'conversion_bps',
-		'purchased_leads',
-		'purchased_converted',
-		'team_size'
-	];
-	const TILES = [
+	const TILES: readonly GrowthMetric[] = [
 		'sales_paise',
 		'collected_paise',
 		'customers_new',
@@ -47,7 +39,7 @@
 	});
 	const params = $derived(growthParams(page.url.searchParams, today()));
 	const metric = $derived(
-		METRICS.find((m) => m === page.url.searchParams.get('metric')) ?? 'sales_paise'
+		GROWTH_METRICS.find((m) => m === page.url.searchParams.get('metric')) ?? 'sales_paise'
 	);
 	const growth = growthQuery(() => params);
 	const years = $derived.by(() => {
@@ -55,10 +47,10 @@
 		return known.includes(params.fy ?? '') ? known : [params.fy ?? '', ...known];
 	});
 	// sales are booked or billed by the company's setting, which only Go's answer says
-	const name = (m: string) =>
+	const name = (m: GrowthMetric) =>
 		m === 'sales_paise' && growth.data
 			? $_('leaderboard.salesBasis', { values: { basis: growth.data.basis } })
-			: $_('growth.names', { values: { metric: m } });
+			: $_(GROWTH[m].label);
 	const range = (r: { from: string; to: string }) => `${formatDate(r.from)} – ${formatDate(r.to)}`;
 	const compared = (c: Growth['mom_compared']) => ({
 		values: {
@@ -68,11 +60,11 @@
 		}
 	});
 
-	type Total = { measure: string };
+	type Total = { measure: GrowthMetric };
 	type MonthRow = {
 		month: string;
 		through: string | undefined;
-		value: number | undefined;
+		value: number;
 		before: number | undefined;
 	};
 	const months = $derived<MonthRow[]>(
@@ -153,7 +145,7 @@
 		<Select
 			label={$_('growth.metric')}
 			value={metric}
-			options={METRICS.map((m) => ({ value: m, label: name(m) }))}
+			options={GROWTH_METRICS.map((m) => ({ value: m, label: name(m) }))}
 			onchange={(e) => urlFilters.setFilter('metric', e.currentTarget.value)}
 		/>
 		<div class="flex items-center gap-2">
@@ -194,10 +186,8 @@
 						label={name(m)}
 						value={growthValue(m, data.totals[m])}
 						timeframe={$_('growth.thisYear', { values: { year: params.fy } })}
-						delta={mom === null || mom === undefined
-							? undefined
-							: { value: mom / 100, period: $_('growth.vsMonth') }}
-						hint={yoy === null || yoy === undefined
+						delta={mom === null ? undefined : { value: mom / 100, period: $_('growth.vsMonth') }}
+						hint={yoy === null
 							? undefined
 							: $_('growth.yoy', { values: { change: formatBps(yoy) } })}
 					/>
@@ -205,7 +195,7 @@
 			</div>
 			<section class="stack stack-tight" aria-label={name(metric)}>
 				<h2 class="h5">{name(metric)}</h2>
-				<BarColumns compact items={months.map((r) => ({ key: r.month, value: r.value ?? 0 }))} />
+				<BarColumns compact items={months.map((r) => ({ key: r.month, value: r.value }))} />
 			</section>
 			<div class="stack stack-tight">
 				<h2 class="h5">{$_('growth.months')}</h2>
@@ -221,7 +211,7 @@
 				<h2 class="h5">{$_('growth.totals')}</h2>
 				<DataTable
 					columns={totalColumns}
-					data={METRICS.map((measure) => ({ measure }))}
+					data={GROWTH_METRICS.map((measure) => ({ measure }))}
 					getRowId={(r) => r.measure}
 					noun="rows"
 					caption={$_('growth.totals')}

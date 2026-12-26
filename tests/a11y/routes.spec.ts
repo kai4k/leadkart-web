@@ -109,6 +109,7 @@ import {
 import {
 	ActivityTargetsResponse,
 	Growth,
+	GrowthFigures,
 	Leaderboard,
 	MemberScorecard,
 	Scorecards
@@ -2984,7 +2985,7 @@ function defineRoutes() {
 			await signInAsTier(page, { tier: 'tenant-user', permissions: ['reports.growth.view'] });
 			const rows = ['2026-04', '2026-05'].map((month) => ({
 				month,
-				metrics: { sales_paise: 100 }
+				metrics: fake(GrowthFigures, { sales_paise: 100 }, { seed: month })
 			}));
 			await registerMocks([
 				{

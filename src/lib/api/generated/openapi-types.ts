@@ -70189,7 +70189,7 @@ export interface paths {
 		get: {
 			parameters: {
 				query: {
-					metric: 'sales' | 'collections' | 'conversions' | 'calls';
+					metric: components['schemas']['LeaderboardMetric'];
 					from: string;
 					to: string;
 					board?: 'company' | 'team';
@@ -71756,6 +71756,132 @@ export interface components {
 			/** Format: int64 */
 			tasks_completed: number;
 		};
+		/** @enum {string} */
+		LeaderboardMetric: 'sales' | 'collections' | 'conversions' | 'calls';
+		/** @description Keyed by target metric; a metric with no value is absent. */
+		ActivityTargetValues: {
+			/** Format: int64 */
+			calls?: number;
+			/** Format: int64 */
+			connected_calls?: number;
+			/** Format: int64 */
+			new_customers?: number;
+			/** Format: int64 */
+			collections_paise?: number;
+			/** Format: int64 */
+			quotations?: number;
+			/** Format: int64 */
+			orders?: number;
+		};
+		/** @description A value sets the metric, null clears it, a metric not named stays. */
+		ActivityTargetChanges: {
+			/** Format: int64 */
+			calls?: number | null;
+			/** Format: int64 */
+			connected_calls?: number | null;
+			/** Format: int64 */
+			new_customers?: number | null;
+			/** Format: int64 */
+			collections_paise?: number | null;
+			/** Format: int64 */
+			quotations?: number | null;
+			/** Format: int64 */
+			orders?: number | null;
+		};
+		ActivityChanges: {
+			/** Format: int64 */
+			sales_paise: number | null;
+			/** Format: int64 */
+			calls: number | null;
+			/** Format: int64 */
+			connected: number | null;
+			/** Format: int64 */
+			leads_touched: number | null;
+			/** Format: int64 */
+			leads_converted: number | null;
+			/** Format: int64 */
+			followups_due: number | null;
+			/** Format: int64 */
+			followups_on_time: number | null;
+			/** Format: int64 */
+			followups_late: number | null;
+			/** Format: int64 */
+			followups_missed: number | null;
+			/** Format: int64 */
+			quotations: number | null;
+			/** Format: int64 */
+			orders: number | null;
+			/** Format: int64 */
+			orders_paise: number | null;
+			/** Format: int64 */
+			invoiced_paise: number | null;
+			/** Format: int64 */
+			credited_paise: number | null;
+			/** Format: int64 */
+			net_invoiced_paise: number | null;
+			/** Format: int64 */
+			collected_paise: number | null;
+			/** Format: int64 */
+			new_customers: number | null;
+			/** Format: int64 */
+			tasks_completed: number | null;
+		};
+		GrowthFigures: {
+			/** Format: int64 */
+			sales_paise: number;
+			/** Format: int64 */
+			credited_paise: number;
+			/** Format: int64 */
+			collected_paise: number;
+			/** Format: int64 */
+			refunded_paise: number;
+			/** Format: int64 */
+			customers_new: number;
+			/** Format: int64 */
+			customers_active: number;
+			/** Format: int64 */
+			customers_lapsed: number;
+			/** Format: int64 */
+			leads_new: number;
+			/** Format: int64 */
+			leads_converted: number;
+			/** Format: int64 */
+			conversion_bps: number;
+			/** Format: int64 */
+			purchased_leads: number;
+			/** Format: int64 */
+			purchased_converted: number;
+			/** Format: int64 */
+			team_size: number;
+		};
+		GrowthChanges: {
+			/** Format: int64 */
+			sales_paise: number | null;
+			/** Format: int64 */
+			credited_paise: number | null;
+			/** Format: int64 */
+			collected_paise: number | null;
+			/** Format: int64 */
+			refunded_paise: number | null;
+			/** Format: int64 */
+			customers_new: number | null;
+			/** Format: int64 */
+			customers_active: number | null;
+			/** Format: int64 */
+			customers_lapsed: number | null;
+			/** Format: int64 */
+			leads_new: number | null;
+			/** Format: int64 */
+			leads_converted: number | null;
+			/** Format: int64 */
+			conversion_bps: number | null;
+			/** Format: int64 */
+			purchased_leads: number | null;
+			/** Format: int64 */
+			purchased_converted: number | null;
+			/** Format: int64 */
+			team_size: number | null;
+		};
 		PeriodRange: {
 			/** Format: date */
 			from: string;
@@ -71782,17 +71908,11 @@ export interface components {
 			 * @description Absent without a target above zero.
 			 */
 			sales_achieved_bps?: number;
-			activity_targets: {
-				[key: string]: number;
-			};
+			activity_targets: components['schemas']['ActivityTargetValues'];
 			/** @description The figure achieved for each metric in `activity_targets`. */
-			achieved: {
-				[key: string]: number;
-			};
+			achieved: components['schemas']['ActivityTargetValues'];
 			/** @description Per metric with a target above zero. */
-			achieved_bps: {
-				[key: string]: number;
-			};
+			achieved_bps: components['schemas']['ActivityTargetValues'];
 			/** @description `sales_paise` of each `spark_bucket` of the period. */
 			trend: number[];
 		};
@@ -71880,9 +72000,7 @@ export interface components {
 				}[];
 			};
 			/** @description `metrics` against `compare`, in basis points; null against nothing. Present with `compare`. */
-			change_bps?: {
-				[key: string]: number | null;
-			};
+			change_bps?: components['schemas']['ActivityChanges'];
 			own_performance: components['schemas']['Performance'];
 			team_performance: components['schemas']['Performance'];
 			/** @description The months whose targets apply. Targets are monthly, so present only when the period starts on the 1st of a month and ends on a month end or today; otherwise no sales or activity target and no achieved percentage is given. */
@@ -71918,9 +72036,7 @@ export interface components {
 		};
 		GrowthMonth: {
 			month: string;
-			metrics: {
-				[key: string]: number;
-			};
+			metrics: components['schemas']['GrowthFigures'];
 			/**
 			 * Format: date
 			 * @description The last day counted; present when the row counts less than the whole month.
@@ -71931,18 +72047,10 @@ export interface components {
 			basis: components['schemas']['SalesBasis'];
 			rows: components['schemas']['GrowthMonth'][];
 			compare_months?: components['schemas']['GrowthMonth'][];
-			totals: {
-				[key: string]: number;
-			};
-			compare_totals?: {
-				[key: string]: number;
-			};
-			mom_bps: {
-				[key: string]: number | null;
-			};
-			yoy_bps: {
-				[key: string]: number | null;
-			};
+			totals: components['schemas']['GrowthFigures'];
+			compare_totals?: components['schemas']['GrowthFigures'];
+			mom_bps: components['schemas']['GrowthChanges'];
+			yoy_bps: components['schemas']['GrowthChanges'];
 			period?: components['schemas']['PeriodRange'];
 			compare_period?: components['schemas']['PeriodRange'];
 			mom_compared: components['schemas']['Compared'];
@@ -79272,21 +79380,15 @@ export interface components {
 			depth: number;
 			can_set: boolean;
 			version: number;
-			targets: {
-				[key: string]: number;
-			};
-			achieved: {
-				[key: string]: number;
-			};
+			targets: components['schemas']['ActivityTargetValues'];
+			achieved: components['schemas']['ActivityTargetValues'];
 		};
 		SetActivityTargetsRequest: {
 			plans: {
 				/** Format: uuid */
 				membership_id: string;
 				version: number;
-				targets: {
-					[key: string]: number | null;
-				};
+				targets: components['schemas']['ActivityTargetChanges'];
 			}[];
 		};
 		SetSalesTargetsRequest: {

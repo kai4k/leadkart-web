@@ -20,7 +20,7 @@
 	import { calendarAt, quarterName } from '#lib/utils/business-calendar.ts';
 	import { formatPeriodLong } from '#lib/utils/format.ts';
 	import { activityGridQuery } from '../queries';
-	import { METRICS, metricValue, quarterPeriod, targetsMet } from '../view-models';
+	import { METRICS, TARGET_METRICS, metricValue, quarterPeriod, targetsMet } from '../view-models';
 	import SetActivityTargetsGrid from './SetActivityTargetsGrid.svelte';
 
 	let { view }: { view: 'month' | 'quarter' | 'set' } = $props();
@@ -56,7 +56,6 @@
 			? $_('targets.quarter', { values: quarterName(calendar.thisMonth) })
 			: formatPeriodLong(calendar.thisMonth)
 	);
-	const metricName = (metric: string) => $_('activityTargets.metric', { values: { metric } });
 </script>
 
 <svelte:head><title>{$_('activityTargets.pageTitle')}</title></svelte:head>
@@ -119,7 +118,7 @@
 							<Progress
 								variant="meter"
 								layout="inline"
-								label={metricName(metric)}
+								label={$_(TARGET_METRICS[metric].label)}
 								value={achieved}
 								max={target}
 								valueLabel={$_('activityTargets.detail.ofTarget', {
@@ -131,7 +130,7 @@
 							/>
 						{:else}
 							<div class="flex items-baseline justify-between gap-3">
-								<span>{metricName(metric)}</span>
+								<span>{$_(TARGET_METRICS[metric].label)}</span>
 								<span class="text-muted-foreground tabular-nums">
 									{$_(
 										target === 0

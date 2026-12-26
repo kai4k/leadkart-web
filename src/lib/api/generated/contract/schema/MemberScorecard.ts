@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { ActivityChanges } from './ActivityChanges';
 import { ActivityMetrics } from './ActivityMetrics';
 import { MonthRange } from './MonthRange';
 import { Performance } from './Performance';
@@ -48,12 +49,7 @@ export const MemberScorecard = /*#__PURE__*/ z
 				)
 			})
 			.passthrough(),
-		change_bps: /*#__PURE__*/ z
-			.record(
-				/*#__PURE__*/ z.string(),
-				/*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()])
-			)
-			.optional(),
+		change_bps: /*#__PURE__*/ ActivityChanges.optional(),
 		own_performance: Performance,
 		team_performance: Performance,
 		target_months: /*#__PURE__*/ MonthRange.optional()

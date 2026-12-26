@@ -1,5 +1,7 @@
 /** Pure view-models of the scorecards, leaderboard and growth screens: URL to Go query, and what is shown. */
 import { parseDate, type CalendarDate } from '@internationalized/date';
+import type * as z from 'zod';
+import { GrowthFigures, LeaderboardMetric } from '#lib/api/generated/contract/analytics.ts';
 import { calendarAt } from '#lib/utils/business-calendar.ts';
 import { isDateOnly } from '#lib/utils/date-only.ts';
 import { formatBps, formatCount, formatMoneyShort } from '#lib/utils/format.ts';
@@ -15,15 +17,36 @@ export const PRESETS: readonly PeriodPresetKey[] = [
 	'last-fy'
 ];
 export const COMPARES = ['previous_period', 'previous_year'] as const;
-type BoardMetric = 'sales' | 'collections' | 'conversions' | 'calls';
-// analytics-views.test.ts fails typecheck when this union and Go's `metric` enum differ
-const BOARD_FORMATS: Record<BoardMetric, (value: number) => string> = {
-	sales: formatMoneyShort,
-	collections: formatMoneyShort,
-	conversions: formatCount,
-	calls: formatCount
+export type BoardMetric = z.infer<typeof LeaderboardMetric>;
+export type GrowthMetric = keyof typeof GrowthFigures.shape;
+
+/** What is shown for one of Go's metrics: the message id of its name and how its values read. */
+type Shown = { label: string; format: (value: number) => string };
+
+export const BOARD: Record<BoardMetric, Shown> = {
+	sales: { label: 'leaderboard.metrics.sales', format: formatMoneyShort },
+	collections: { label: 'leaderboard.metrics.collections', format: formatMoneyShort },
+	conversions: { label: 'leaderboard.metrics.conversions', format: formatCount },
+	calls: { label: 'leaderboard.metrics.calls', format: formatCount }
 };
-export const BOARD_METRICS = Object.keys(BOARD_FORMATS) as BoardMetric[];
+export const BOARD_METRICS = LeaderboardMetric.options;
+
+export const GROWTH: Record<GrowthMetric, Shown> = {
+	sales_paise: { label: 'growth.names.sales_paise', format: formatMoneyShort },
+	credited_paise: { label: 'growth.names.credited_paise', format: formatMoneyShort },
+	collected_paise: { label: 'growth.names.collected_paise', format: formatMoneyShort },
+	refunded_paise: { label: 'growth.names.refunded_paise', format: formatMoneyShort },
+	customers_new: { label: 'growth.names.customers_new', format: formatCount },
+	customers_active: { label: 'growth.names.customers_active', format: formatCount },
+	customers_lapsed: { label: 'growth.names.customers_lapsed', format: formatCount },
+	leads_new: { label: 'growth.names.leads_new', format: formatCount },
+	leads_converted: { label: 'growth.names.leads_converted', format: formatCount },
+	conversion_bps: { label: 'growth.names.conversion_bps', format: formatBps },
+	purchased_leads: { label: 'growth.names.purchased_leads', format: formatCount },
+	purchased_converted: { label: 'growth.names.purchased_converted', format: formatCount },
+	team_size: { label: 'growth.names.team_size', format: formatCount }
+};
+export const GROWTH_METRICS = GrowthFigures.keyof().options;
 
 /** The business day, as a calendar date. */
 export function today(now: Date = new Date()): CalendarDate {
@@ -75,13 +98,11 @@ export function growthParams(params: Params, day: CalendarDate): Record<string, 
 }
 
 export const boardValue = (metric: BoardMetric, value: number): string =>
-	BOARD_FORMATS[metric](value);
+	BOARD[metric].format(value);
 
-export const growthValue = (metric: string, value: number | undefined): string => {
-	if (value === undefined) return '—';
-	if (metric.endsWith('_paise')) return formatMoneyShort(value);
-	return metric.endsWith('_bps') ? formatBps(value) : formatCount(value);
-};
+/** `undefined`: nothing to compare against. */
+export const growthValue = (metric: GrowthMetric, value: number | undefined): string =>
+	value === undefined ? '—' : GROWTH[metric].format(value);
 
 /** The tree without leavers, keeping those whom someone shown reports to (the tree is in preorder). */
 function withoutLeavers(nodes: readonly ScorecardNode[]): ScorecardNode[] {

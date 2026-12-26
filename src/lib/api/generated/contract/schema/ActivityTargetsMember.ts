@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { ActivityTargetValues } from './ActivityTargetValues';
 
 export const ActivityTargetsMember = /*#__PURE__*/ z
 	.object({
@@ -14,7 +15,7 @@ export const ActivityTargetsMember = /*#__PURE__*/ z
 		depth: /*#__PURE__*/ z.number().int(),
 		can_set: /*#__PURE__*/ z.boolean(),
 		version: /*#__PURE__*/ z.number().int(),
-		targets: /*#__PURE__*/ z.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.number().int()),
-		achieved: /*#__PURE__*/ z.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.number().int())
+		targets: ActivityTargetValues,
+		achieved: ActivityTargetValues
 	})
 	.passthrough();

@@ -709,8 +709,10 @@ import { CreatedShareLinkDto } from './contract/schema/CreatedShareLinkDto';
 import { ReplayedShareLinkDto } from './contract/schema/ReplayedShareLinkDto';
 import { ShareLinkDto } from './contract/schema/ShareLinkDto';
 import { ShareLinkListDto } from './contract/schema/ShareLinkListDto';
+import { ActivityTargetValues } from './contract/schema/ActivityTargetValues';
 import { ActivityTargetsMember } from './contract/schema/ActivityTargetsMember';
 import { ActivityTargetsResponse } from './contract/schema/ActivityTargetsResponse';
+import { ActivityTargetChanges } from './contract/schema/ActivityTargetChanges';
 import { SetActivityTargetsRequest } from './contract/schema/SetActivityTargetsRequest';
 import { PeriodRange } from './contract/schema/PeriodRange';
 import { SalesBasis } from './contract/schema/SalesBasis';
@@ -719,14 +721,18 @@ import { Performance } from './contract/schema/Performance';
 import { ScorecardNode } from './contract/schema/ScorecardNode';
 import { MonthRange } from './contract/schema/MonthRange';
 import { Scorecards } from './contract/schema/Scorecards';
+import { ActivityChanges } from './contract/schema/ActivityChanges';
 import { MemberScorecard } from './contract/schema/MemberScorecard';
 import { Leaderboard } from './contract/schema/Leaderboard';
+import { GrowthFigures } from './contract/schema/GrowthFigures';
 import { GrowthMonth } from './contract/schema/GrowthMonth';
+import { GrowthChanges } from './contract/schema/GrowthChanges';
 import { Compared } from './contract/schema/Compared';
 import { Growth } from './contract/schema/Growth';
 import { sort__34 } from './contract/schema/sort__34';
 import { sort__35 } from './contract/schema/sort__35';
 import { sort__36 } from './contract/schema/sort__36';
+import { LeaderboardMetric } from './contract/schema/LeaderboardMetric';
 import { ExportFormat } from './contract/schema/ExportFormat';
 import { Gstr1Section } from './contract/schema/Gstr1Section';
 import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceRequiredProblem';
@@ -1438,8 +1444,10 @@ export {
 	ReplayedShareLinkDto,
 	ShareLinkDto,
 	ShareLinkListDto,
+	ActivityTargetValues,
 	ActivityTargetsMember,
 	ActivityTargetsResponse,
+	ActivityTargetChanges,
 	SetActivityTargetsRequest,
 	PeriodRange,
 	SalesBasis,
@@ -1448,14 +1456,18 @@ export {
 	ScorecardNode,
 	MonthRange,
 	Scorecards,
+	ActivityChanges,
 	MemberScorecard,
 	Leaderboard,
+	GrowthFigures,
 	GrowthMonth,
+	GrowthChanges,
 	Compared,
 	Growth,
 	sort__34,
 	sort__35,
 	sort__36,
+	LeaderboardMetric,
 	ExportFormat,
 	Gstr1Section,
 	CompanyChoiceRequiredProblem,
@@ -2168,8 +2180,10 @@ export const schemas = {
 	ReplayedShareLinkDto,
 	ShareLinkDto,
 	ShareLinkListDto,
+	ActivityTargetValues,
 	ActivityTargetsMember,
 	ActivityTargetsResponse,
+	ActivityTargetChanges,
 	SetActivityTargetsRequest,
 	PeriodRange,
 	SalesBasis,
@@ -2178,14 +2192,18 @@ export const schemas = {
 	ScorecardNode,
 	MonthRange,
 	Scorecards,
+	ActivityChanges,
 	MemberScorecard,
 	Leaderboard,
+	GrowthFigures,
 	GrowthMonth,
+	GrowthChanges,
 	Compared,
 	Growth,
 	sort__34,
 	sort__35,
 	sort__36,
+	LeaderboardMetric,
 	ExportFormat,
 	Gstr1Section,
 	CompanyChoiceRequiredProblem,

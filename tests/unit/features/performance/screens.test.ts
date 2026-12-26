@@ -10,7 +10,10 @@ import {
 	MemberScorecard,
 	Performance,
 	ScorecardNode,
-	Scorecards
+	Scorecards,
+	ActivityChanges,
+	GrowthChanges,
+	GrowthFigures
 } from '#lib/api/generated/contract/analytics.ts';
 
 const h = vi.hoisted(() => ({
@@ -237,7 +240,7 @@ describe('scorecards', () => {
 	it('names the compared period, dates the overdue count today and reads out a long trend', () => {
 		h.member = member({
 			compare_period: { from: '2026-11-01', to: '2026-11-30' },
-			change_bps: { calls: 1000 },
+			change_bps: fake(ActivityChanges, { calls: 1000 }),
 			open_overdue_follow_ups: 3
 		});
 		const text = show(MemberDetail, detail());
@@ -315,7 +318,9 @@ describe('leaderboard', () => {
 });
 
 describe('growth', () => {
-	const month = (m: string, sales: number) => ({ month: m, metrics: { sales_paise: sales } });
+	const figures = (sales_paise: number) => fake(GrowthFigures, { sales_paise });
+	const changes = (sales_paise: number | null) => fake(GrowthChanges, { sales_paise });
+	const month = (m: string, sales: number) => ({ month: m, metrics: figures(sales) });
 	const compared = {
 		current: { from: '2026-05-01', to: '2026-05-26' },
 		against: { from: '2026-04-01', to: '2026-04-26' },
@@ -329,14 +334,14 @@ describe('growth', () => {
 			financial_years: ['2025-26', '2026-27'],
 			rows: [month('2026-04', 100_000), { ...month('2026-05', 200_000), through: '2026-05-26' }],
 			compare_months: [month('2025-04', 50_000), month('2025-05', 60_000)],
-			totals: { sales_paise: 300_000 },
-			compare_totals: { sales_paise: 110_000 },
+			totals: figures(300_000),
+			compare_totals: figures(110_000),
 			period: { from: '2026-04-01', to: '2026-05-26' },
 			compare_period: { from: '2025-04-01', to: '2025-05-26' },
 			mom_compared: compared,
 			yoy_compared: compared,
-			mom_bps: { sales_paise: 10_000 },
-			yoy_bps: { sales_paise: null }
+			mom_bps: changes(10_000),
+			yoy_bps: changes(null)
 		} as never);
 		const text = show(GrowthApp);
 		expect(text).toContain('2025-26');

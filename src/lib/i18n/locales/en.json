@@ -2449,7 +2449,14 @@
 			"view": "{view, select, month {This month} quarter {Quarter} set {Set targets} other {Activity targets}}",
 			"sales": "Sales targets"
 		},
-		"metric": "{metric, select, calls {Calls} connected_calls {Connected calls} new_customers {New customers} collections_paise {Collections} quotations {Quotations} orders {Orders} other {{metric}}}",
+		"metric": {
+			"calls": "Calls",
+			"connected_calls": "Connected calls",
+			"new_customers": "New customers",
+			"collections_paise": "Collections",
+			"quotations": "Quotations",
+			"orders": "Orders"
+		},
 		"row": {
 			"met": "{met} of {set} targets met",
 			"noTarget": "No target set"
@@ -2670,7 +2677,12 @@
 		"company": "Company",
 		"team": "My team",
 		"period": "Period",
-		"metrics": "{metric, select, sales {Sales} collections {Collections} conversions {Conversions} calls {Calls} other {{metric}}}",
+		"metrics": {
+			"sales": "Sales",
+			"collections": "Collections",
+			"conversions": "Conversions",
+			"calls": "Calls"
+		},
 		"salesBasis": "{basis, select, booked {Sales (booked)} other {Sales (billed)}}",
 		"rank": "#{rank}",
 		"youAre": "You are #{rank} of {of}",
@@ -2689,7 +2701,21 @@
 		"year": "Financial year",
 		"compare": "Compare with the year before",
 		"metric": "Trend of",
-		"names": "{metric, select, sales_paise {Sales} credited_paise {Credit notes} collected_paise {Collections} refunded_paise {Refunds} customers_new {New customers} customers_active {Active customers} customers_lapsed {Lapsed customers} leads_new {New leads} leads_converted {Leads converted} conversion_bps {Conversion} purchased_leads {Bought leads} purchased_converted {Bought leads converted} team_size {Team size} other {{metric}}}",
+		"names": {
+			"sales_paise": "Sales",
+			"credited_paise": "Credit notes",
+			"collected_paise": "Collections",
+			"refunded_paise": "Refunds",
+			"customers_new": "New customers",
+			"customers_active": "Active customers",
+			"customers_lapsed": "Lapsed customers",
+			"leads_new": "New leads",
+			"leads_converted": "Leads converted",
+			"conversion_bps": "Conversion",
+			"purchased_leads": "Bought leads",
+			"purchased_converted": "Bought leads converted",
+			"team_size": "Team size"
+		},
 		"vsMonth": "vs the month before",
 		"counted": "Totals count {range}.",
 		"countedAgainst": "Compared totals count {range}.",
