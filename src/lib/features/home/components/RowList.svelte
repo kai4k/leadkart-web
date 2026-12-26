@@ -11,6 +11,7 @@
 	import type { AppKey } from '#lib/config/nav.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import { useAppLinks } from '../app-links.ts';
+	import { handOver, useDrill, type DrillLink } from '../drill.ts';
 	import type { RowView } from '../row-views.ts';
 
 	type Props = {
@@ -23,10 +24,15 @@
 	let { rows, app, empty }: Props = $props();
 
 	const links = useAppLinks();
-	/** A row leads to its own app, else to the card's; an app the caller cannot open gives no link. */
-	function hrefOf(row: RowView): string | undefined {
+	const drillOf = useDrill();
+	/**
+	 * A row about a figure opens the list behind it; else it leads to its own app, else to the card's. An app the caller
+	 * cannot open gives no link.
+	 */
+	function linkOf(row: RowView): Partial<DrillLink> {
+		if (row.drill) return drillOf(row.drill) ?? {};
 		const base = links()[row.to ?? row.app ?? app];
-		return base && row.path ? `${base}/${row.path}` : base;
+		return { href: base && row.path ? `${base}/${row.path}` : base };
 	}
 </script>
 
@@ -37,8 +43,13 @@
 {:else}
 	<ul class="m-0 flex list-none flex-col p-0">
 		{#each rows as row (row.id)}
+			{@const link = linkOf(row)}
 			<li class="border-border border-b last:border-b-0">
-				<ListRow href={hrefOf(row)} wrap>
+				<ListRow
+					href={link.href}
+					onclick={link.href ? handOver({ href: link.href, state: link.state }) : undefined}
+					wrap
+				>
 					{#snippet leading()}
 						{#if row.person}
 							<Avatar initials={initials(row.person)} size="sm" />

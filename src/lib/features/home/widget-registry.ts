@@ -17,9 +17,10 @@ import WorkdayCard from './components/WorkdayCard.svelte';
 import { METER_WIDGET_KEYS } from './meter-widgets.ts';
 import { ROW_WIDGET_KEYS } from './row-widgets.ts';
 import type { CardKey, WidgetSlot } from './home-layout.ts';
+import type { HomePeriod } from './period.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each component types its own data; the key picks it
-type Card = Component<{ slot: WidgetSlot; data: any }>;
+type Card = Component<{ slot: WidgetSlot; data: any; period?: HomePeriod }>;
 
 const SHARED: Partial<Record<CardKey, Card>> = {
 	collections: CollectionsCard,

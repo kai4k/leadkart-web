@@ -68,6 +68,8 @@ declare global {
 			 * the URL.
 			 */
 			followUpsResponsible?: 'me';
+			/** The members a Home number was about: the list filters by them. In the state, never the URL. */
+			homeMembers?: string[];
 		}
 		// interface Platform {}
 	}

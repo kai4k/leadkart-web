@@ -89,6 +89,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'form:Switch': {
 		file: 'form/Switch.svelte',
 		readers: [
+			'src/lib/features/home/**',
 			'src/lib/features/operator/supply/**',
 			'src/lib/features/company-settings/**',
 			'src/lib/features/tenant/**',

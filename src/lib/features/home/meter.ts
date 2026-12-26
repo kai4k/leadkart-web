@@ -1,3 +1,4 @@
+import type { HomeDrill } from './drill.ts';
 import type { Tone } from './row-views.ts';
 
 /** One bar of a `MeterList`: a visible label and value, how full it is, and (for an at-risk bucket) its tone. */
@@ -11,4 +12,6 @@ export interface Meter {
 	tone?: Tone;
 	/** A monogram in front (a person). */
 	person?: boolean;
+	/** The list behind the figure. */
+	drill?: HomeDrill;
 }

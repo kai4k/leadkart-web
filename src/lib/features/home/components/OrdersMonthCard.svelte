@@ -6,22 +6,49 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import * as Stepper from '#lib/components/ui/stepper/index.ts';
-	import { formatPeriodLong } from '#lib/utils/format.ts';
+	import { useAppLinks } from '../app-links.ts';
+	import { useDrill } from '../drill.ts';
+	import { periodName, type HomePeriod } from '../period.ts';
+	import { shownFooter, viewAll } from '../row-widgets.ts';
+	import { translator } from '../row-views.ts';
 	import { stoneCounts } from '../view-models.ts';
 	import type { WidgetProps } from '../widget-props.ts';
+	import ViewAllFooter from './ViewAllFooter.svelte';
 	import Widget from './Widget.svelte';
 
-	let { slot, data }: WidgetProps<'orders_month'> = $props();
+	let {
+		slot,
+		data,
+		period = 'this_month'
+	}: WidgetProps<'orders_month'> & { period?: HomePeriod } = $props();
+
+	const title = $derived(
+		period === 'this_month' ? $_('home.orders.title') : $_('home.orders.titleOther')
+	);
+	const links = useAppLinks();
+	const drillOf = useDrill();
+	const footer = $derived(
+		shownFooter(
+			{ action: data.drill && viewAll(translator($_), data.drill, title) },
+			links(),
+			drillOf
+		)
+	);
 
 	const stones = $derived(stoneCounts(data.by_state));
 </script>
 
+{#snippet footerOf()}
+	{#if footer}<ViewAllFooter {footer} />{/if}
+{/snippet}
+
 <Widget
 	{slot}
-	title={$_('home.orders.title')}
+	{title}
 	meta={$_('home.orders.meta', {
-		values: { month: formatPeriodLong(data.period), total: data.total }
+		values: { month: periodName(data.period, period), total: data.total }
 	})}
+	footer={footer ? footerOf : undefined}
 >
 	<Stepper.Root variant="stones" ariaLabel={$_('home.orders.stages')}>
 		{#each stones as stone, i (stone.id)}

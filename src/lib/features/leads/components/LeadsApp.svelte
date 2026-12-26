@@ -7,6 +7,7 @@
 	 * bar, so they are page state (the members with named chips). The page owns the list's state (`createListState`, its
 	 * snapshot brings Back's search and members back).
 	 */
+	import { takeHomeMembers } from '../home-members.svelte';
 	import ExportAction from '#lib/components/data/ExportAction.svelte';
 	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
@@ -111,6 +112,11 @@
 	const ownerOffered = $derived(offersOwnerFilter(view, session.canAny(...ACTION.leadAssign)));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	takeHomeMembers((ids) => {
+		if (!ownerOffered || !pageFilters) return false;
+		pageFilters.setMany({ owner: ids, team: undefined });
+		return true;
+	});
 	const fields = $derived<FilterBarField[]>(
 		ownerOffered
 			? [

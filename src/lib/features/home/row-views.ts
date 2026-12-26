@@ -4,6 +4,7 @@
  * translator the caller passes (so this stays a pure module the tests drive with a stub).
  */
 import type { AppKey } from '#lib/config/nav.ts';
+import type { HomeDrill } from './drill.ts';
 import type { HomeLinkKey } from './app-links.ts';
 import { leadStageLabel, orderStateLabel } from '#lib/utils/wire-labels.ts';
 import {
@@ -43,6 +44,8 @@ export interface RowView {
 	readonly to?: HomeLinkKey;
 	/** The record under the row's destination the row opens (a lead's id, a request's id), when it opens one. */
 	readonly path?: string;
+	/** The list behind the row's figure: where the row leads instead of `to` / `app`. */
+	readonly drill?: HomeDrill;
 }
 
 /** Overdue, late and expired are at risk (red); the rest need attention (amber). Never an app colour. */

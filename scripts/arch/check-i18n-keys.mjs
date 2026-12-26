@@ -42,6 +42,23 @@ function literalsBetween(src, startRe, endRe) {
  */
 export const REGISTRY = [
 	{
+		template: 'home.period.${}',
+		expand: (read) =>
+			literalsBetween(
+				read('src/lib/features/home/period.ts'),
+				/HOME_PERIODS\s*=\s*\[/,
+				/\]\s*as const/
+			).map((p) => `home.period.${p}`)
+	},
+	{
+		// every card a board or Customize can name; the campus is the world, never a row of Customize
+		template: 'home.cards.${}',
+		expand: (read) =>
+			[...read('src/lib/features/home/home-layout.ts').matchAll(/slot\('(\w+)'/g)]
+				.filter(([, key]) => key !== 'campus')
+				.map(([, key]) => `home.cards.${key}`)
+	},
+	{
 		template: 'errors.code.${}',
 		expand: (read) =>
 			literalsBetween(read('src/lib/api/code-copy.ts'), /CODES\s*=\s*\[/, /\]\s*as const/).map(

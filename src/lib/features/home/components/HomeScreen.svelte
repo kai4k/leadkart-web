@@ -11,15 +11,20 @@
 	 */
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
+	import { page } from '$app/state';
 	import { QueryState } from '#lib/components/feedback/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { businessHour } from '#lib/utils/business-zone.ts';
 	import { formatLongDate } from '#lib/utils/format.ts';
 	import { emailFirstName } from '#lib/utils/person-name.ts';
 	import { appLinksOf, provideAppLinks } from '../app-links.ts';
+	import { drillLink, provideDrill } from '../drill.ts';
+	import { readHomePeriod } from '../period.ts';
 	import { homeSummaryQuery } from '../queries.ts';
-	import type { HomeKind } from '../schemas.ts';
+	import type { HomeKind, HomeSummary } from '../schemas.ts';
 	import {
 		boardCards,
 		cardData,
@@ -34,15 +39,22 @@
 	import CampusCard from './CampusCard.svelte';
 	import HomeEmpty from './HomeEmpty.svelte';
 	import HomeLanes from './HomeLanes.svelte';
+	import HomePeriodSwitch from './HomePeriodSwitch.svelte';
 	import HomeViewSwitch from './HomeViewSwitch.svelte';
 
 	const variant = $derived(homeVariantOf(session.capabilities));
 	const kind = $derived<HomeKind | null>(variant === 'platform' ? null : variant);
-	const query = homeSummaryQuery(() => kind);
+	const period = $derived(readHomePeriod(page.url));
+	const query = homeSummaryQuery(
+		() => kind,
+		() => period
+	);
 
 	provideAppLinks(() => appLinksOf(session.capabilities, session.inTenantContext));
+	provideDrill((drill) => drillLink(drill, session.capabilities, session.inTenantContext));
 
 	let view = $state<HomeView>('world');
+	let customizing = $state(false);
 	let now = $state<Date | null>(null);
 	onMount(() => {
 		now = new Date();
@@ -71,9 +83,28 @@
 		{#if line}<span class="text-muted-foreground text-sm">{line}</span>{/if}
 	{/snippet}
 	{#snippet actions()}
+		{#if query.data?.layout}
+			<Button variant="secondary" size="sm" onclick={() => (customizing = true)}>
+				{$_('home.customize.open')}
+			</Button>
+		{/if}
+		{#if kind}<HomePeriodSwitch />{/if}
 		{#if kind && hasWorld(kind)}<HomeViewSwitch bind:value={view} />{/if}
 	{/snippet}
 </PageHeader>
+
+<!-- the layout is the member's: Go sends none while impersonating, and then nothing is offered -->
+<LazyComponent
+	load={() => import('./CustomizeHomeSheet.svelte')}
+	when={customizing && Boolean(query.data?.layout)}
+	onerror={() => (customizing = false)}
+	props={{
+		summary: query.data as HomeSummary,
+		webCards: webCardsFor(session.capabilities),
+		open: customizing,
+		onOpenChange: (open: boolean) => (customizing = open)
+	}}
+/>
 
 {#if variant === 'platform'}
 	<!-- the staff Home is its own chunk: it reads the operator feature, which no other Home loads -->
@@ -87,7 +118,8 @@
 				summary.kind,
 				summary.widgets,
 				view === 'world',
-				webCardsFor(session.capabilities)
+				webCardsFor(session.capabilities),
+				summary.layout
 			)}
 			{#if boardCards(board).length === 0}
 				<HomeEmpty />
@@ -103,7 +135,14 @@
 							/>
 						{:else}
 							{@const Card = WIDGET_COMPONENTS[slot.key]}
-							{#if Card}<Card {slot} data={cardData(summary.widgets, slot.key)} />{/if}
+							{#if Card}
+								<!-- the period of the answer on screen: the last one stays while the next is read -->
+								<Card
+									{slot}
+									data={cardData(summary.widgets, slot.key)}
+									period={summary.period?.key}
+								/>
+							{/if}
 						{/if}
 					{/snippet}
 				</HomeLanes>
