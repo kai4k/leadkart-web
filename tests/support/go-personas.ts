@@ -181,6 +181,12 @@ const ordersTeamScope = [P.ordersQuotationsReadTeam, P.ordersOrdersReadTeam];
 const targetsSet = [P.ordersTargetsManage, P.analyticsActivityTargetsManage];
 const activityOwn = [P.reportsPerformanceView];
 const activityTeam = [P.reportsPerformanceView, P.reportsPerformanceViewTeam];
+const reportsPerformanceManager = [
+	P.reportsPerformanceExport,
+	P.reportsLeaderboardView,
+	P.reportsMarketplaceView,
+	P.reportsMarketplaceExport
+];
 // The accounts roles read and record payments on every order of the company.
 const accountsRead = [
 	P.ordersOrdersRead,
@@ -327,6 +333,7 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersTeamScope,
 			...targetsSet,
 			...activityTeam,
+			...reportsPerformanceManager,
 			P.ordersDiscountsApprove,
 			P.ordersQuotationsOverrideRate,
 			...purchaseView
@@ -344,6 +351,7 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersTeamScope,
 			...targetsSet,
 			...activityTeam,
+			...reportsPerformanceManager,
 			...directory,
 			...approver,
 			...crmManager,
@@ -415,6 +423,7 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersTeamScope,
 			...targetsSet,
 			...activityTeam,
+			P.reportsLeaderboardView,
 			P.ordersDiscountsApprove,
 			P.ordersQuotationsOverrideRate
 		]

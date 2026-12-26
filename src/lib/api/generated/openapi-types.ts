@@ -62089,7 +62089,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `receipt_not_received`, `receipt_billed`, `already_cancelled`, `cancel_in_progress`, `material_used` (`errors["lines[i]"]`) */
+				/** @description `receipt_not_received`, `receipt_billed`, `receipt_has_debit_note`, `already_cancelled`, `cancel_in_progress`, `material_used` (`errors["lines[i]"]`) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -81867,6 +81867,8 @@ export interface components {
 			 * @enum {string}
 			 */
 			billing: 'unbilled' | 'part_billed' | 'billed' | 'nothing_to_bill';
+			/** @description A live debit note names this receipt, so it cannot be cancelled. */
+			has_debit_note: boolean;
 			notes?: string;
 			lines: components['schemas']['PurchaseReceiptLine'][];
 			bills: components['schemas']['PurchaseLinkedDoc'][];
@@ -82047,6 +82049,11 @@ export interface components {
 			sgst_paise: number;
 			/** Format: int64 */
 			igst_paise: number;
+			/**
+			 * Format: int64
+			 * @description Billed units no live debit note has taken money for. Only on a bill read back that is not cancelled.
+			 */
+			debitable_qty?: number;
 		};
 		/** @description PurchaseBillRequest, half filled: only `supplier_id` is needed */
 		PurchaseBillPreviewRequest: {

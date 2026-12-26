@@ -830,6 +830,7 @@
 			"not_pending": "This was already settled, so there is nothing to send again.",
 			"receipt_not_received": "This goods receipt has not been received yet, so it can't be billed. Wait for it to be received.",
 			"receipt_billed": "A bill already took this receipt. Cancel the bill first.",
+			"receipt_has_debit_note": "A debit note already names this receipt, so it can't be cancelled.",
 			"cancel_in_progress": "This receipt is already being cancelled.",
 			"not_cancelling": "This receipt is no longer being cancelled.",
 			"material_used": "Some of the packing material from this receipt has already been used, so it can't be cancelled.",
