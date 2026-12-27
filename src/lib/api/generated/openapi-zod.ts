@@ -21774,7 +21774,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		alias: 'postApiv1ordersapprovalsApprovalIdapprove',
 		description: `The decide rule: 403 &#x60;self_decision&#x60;, &#x60;not_senior&#x60; (the caller does not strictly outrank the
 requester), &#x60;over_your_limit&#x60;, &#x60;permission_required&#x60; (&#x60;orders.discounts.approve&#x60; /
-&#x60;orders.write_offs.approve&#x60;), &#x60;impersonation_cannot_decide&#x60;; 404 &#x60;approval_not_found&#x60; for a
+&#x60;orders.write_offs.approve&#x60;), &#x60;impersonation_not_allowed&#x60;; 404 &#x60;approval_not_found&#x60; for a
 request outside the caller&#x27;s chain. Approving a write-off posts it in the same transaction,
 under the customer&#x27;s money lock, against the balance still outstanding; when a payment or a credit note
 settled that balance while the request waited, the decision closes the request (it reads
@@ -21808,7 +21808,7 @@ settled that balance while the request waited, the decision closes the request (
 			},
 			{
 				status: 403,
-				description: `&#x60;self_decision&#x60;, &#x60;not_senior&#x60;, &#x60;over_your_limit&#x60;, &#x60;permission_required&#x60;, &#x60;impersonation_cannot_decide&#x60;, &#x60;tenant_scope_not_supported&#x60;`,
+				description: `&#x60;self_decision&#x60;, &#x60;not_senior&#x60;, &#x60;over_your_limit&#x60;, &#x60;permission_required&#x60;, &#x60;impersonation_not_allowed&#x60;, &#x60;tenant_scope_not_supported&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -22015,9 +22015,10 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 &#x60;decision_reason&#x60;. Each request goes through the single approve route&#x27;s rules in its own transaction. A
 refused one is skipped with a code: &#x60;not_pending&#x60; (already decided or withdrawn), &#x60;approval_not_found&#x60;
 (outside the caller&#x27;s chain), &#x60;not_decider&#x60; (self decision, not senior, over the caller&#x27;s limit, no decide
-permission for that kind, or an impersonation session), otherwise the code that route answers
+permission for that kind), otherwise the code that route answers
 (&#x60;write_off_outlived&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;receivable_opening&#x60;, ...). A fault answers 500; what was
-approved before it stays approved, and a retry skips it as &#x60;not_pending&#x60;.
+approved before it stays approved, and a retry skips it as &#x60;not_pending&#x60;. An impersonation session is
+refused as a whole (403 &#x60;impersonation_not_allowed&#x60;).
 The answer is its own envelope, not a request; &#x60;approved&#x60; is a count.
 `,
 		requestFormat: 'json',
@@ -22047,7 +22048,7 @@ The answer is its own envelope, not a request; &#x60;approved&#x60; is a count.
 			},
 			{
 				status: 403,
-				description: `&#x60;permission_required&#x60;, &#x60;tenant_scope_not_supported&#x60;`,
+				description: `&#x60;permission_required&#x60;, &#x60;tenant_scope_not_supported&#x60;, &#x60;impersonation_not_allowed&#x60;`,
 				schema: ErrorResponse
 			},
 			{

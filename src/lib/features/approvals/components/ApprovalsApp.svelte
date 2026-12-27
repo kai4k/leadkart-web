@@ -300,7 +300,11 @@
 		if (refused) return void toast.error(refused);
 		approving = orderRequests.items.filter((r) => picked.selected.has(r.id));
 	};
-	const bulkActions = $derived(mayDecide(kind) ? bulkApproveActions({ box, kind }, openBulk) : []);
+	const bulkActions = $derived(
+		mayDecide(kind) && offers(session.capabilities, 'POST /v1/orders/approvals/bulk-approve')
+			? bulkApproveActions({ box, kind }, openBulk)
+			: []
+	);
 
 	const unfiltered = $derived(
 		box === 'queue'

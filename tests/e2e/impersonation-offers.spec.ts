@@ -365,6 +365,8 @@ for (const [name, can, hidden] of [
 		await open(page, `/approvals/${box}/discounts/${U(5)}`, ['orders.discounts.approve']);
 		await expect(page.getByTestId('approval-detail')).toContainText('distributor rate');
 		for (const action of hidden) await expect(button(page, action)).toHaveCount(0);
+		// no bulk approve either: its rows cannot be ticked
+		await expect(page.getByRole('checkbox', { name: /^Select/ })).toHaveCount(0);
 	});
 }
 

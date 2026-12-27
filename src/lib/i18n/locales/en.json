@@ -855,7 +855,6 @@
 			"not_senior": "Only someone senior to the person who asked can decide this.",
 			"over_your_limit": "This is above your own limit. Someone with a higher limit has to decide it.",
 			"permission_required": "You don't have permission to decide this kind of request.",
-			"impersonation_cannot_decide": "Approvals can't be decided during an impersonation session.",
 			"not_requester": "Only the person who asked can withdraw this request.",
 			"approval_invalid": "The request could not be accepted. Give a reason of at least 10 characters.",
 			"exceeds_outstanding": "That is more than this bill owes.",

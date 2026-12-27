@@ -92,7 +92,7 @@ export function createMemberPermissions() {
 		},
 		/** Activate switched-off members in this company: who may bring a member back here at all (the target's rule is Go's). */
 		activateIn(scope: 'own' | 'operator'): boolean {
-			return this.mayReactivateIn(scope);
+			return this.mayReturnIn(scope) && offers(session.capabilities, 'POST /v1/users/activations');
 		},
 		/**
 		 * The mark-as-left dialog's "Someone else" names a receiver through the assignee search (`GET /v1/users/search`),
@@ -112,11 +112,16 @@ export function createMemberPermissions() {
 		 * permission is not enough there. Whose account is the target's rule (rank, owner), Go's last.
 		 */
 		mayReactivateIn(scope: 'own' | 'operator'): boolean {
+			return (
+				this.mayReturnIn(scope) &&
+				offers(session.capabilities, 'POST /v1/users/{userId}/reactivate')
+			);
+		},
+		/** The authority to bring a member back, shared by activate and reactivate; each then asks `offers` for its own call. */
+		mayReturnIn(scope: 'own' | 'operator'): boolean {
 			return scope === 'operator'
 				? may(ACTION.userReactivateAsStaff)
-				: may(ACTION.userReactivate) &&
-						this.recoverAccounts &&
-						offers(session.capabilities, 'POST /v1/users/{userId}/reactivate');
+				: may(ACTION.userReactivate) && this.recoverAccounts;
 		},
 		/** Reactivating an owner from outside the company also needs `platform.tenants.ownership`. */
 		get ownership() {

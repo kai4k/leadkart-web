@@ -267,7 +267,6 @@ const CODES = [
 	'not_senior',
 	'over_your_limit',
 	'permission_required',
-	'impersonation_cannot_decide',
 	'not_requester',
 	'approval_invalid',
 	'exceeds_outstanding',

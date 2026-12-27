@@ -31202,9 +31202,10 @@ export interface paths {
 		 *     `decision_reason`. Each request goes through the single approve route's rules in its own transaction. A
 		 *     refused one is skipped with a code: `not_pending` (already decided or withdrawn), `approval_not_found`
 		 *     (outside the caller's chain), `not_decider` (self decision, not senior, over the caller's limit, no decide
-		 *     permission for that kind, or an impersonation session), otherwise the code that route answers
+		 *     permission for that kind), otherwise the code that route answers
 		 *     (`write_off_outlived`, `exceeds_outstanding`, `receivable_opening`, ...). A fault answers 500; what was
-		 *     approved before it stays approved, and a retry skips it as `not_pending`.
+		 *     approved before it stays approved, and a retry skips it as `not_pending`. An impersonation session is
+		 *     refused as a whole (403 `impersonation_not_allowed`).
 		 *     The answer is its own envelope, not a request; `approved` is a count.
 		 */
 		post: {
@@ -31255,7 +31256,7 @@ export interface paths {
 					};
 				};
 				401: components['responses']['Unauthorized'];
-				/** @description `permission_required`, `tenant_scope_not_supported` */
+				/** @description `permission_required`, `tenant_scope_not_supported`, `impersonation_not_allowed` */
 				403: {
 					headers: {
 						[name: string]: unknown;
@@ -31343,7 +31344,7 @@ export interface paths {
 		 * Approve a discount or write-off request
 		 * @description The decide rule: 403 `self_decision`, `not_senior` (the caller does not strictly outrank the
 		 *     requester), `over_your_limit`, `permission_required` (`orders.discounts.approve` /
-		 *     `orders.write_offs.approve`), `impersonation_cannot_decide`; 404 `approval_not_found` for a
+		 *     `orders.write_offs.approve`), `impersonation_not_allowed`; 404 `approval_not_found` for a
 		 *     request outside the caller's chain. Approving a write-off posts it in the same transaction,
 		 *     under the customer's money lock, against the balance still outstanding; when a payment or a credit note
 		 *     settled that balance while the request waited, the decision closes the request (it reads
@@ -31384,7 +31385,7 @@ export interface paths {
 				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
-				/** @description `self_decision`, `not_senior`, `over_your_limit`, `permission_required`, `impersonation_cannot_decide`, `tenant_scope_not_supported` */
+				/** @description `self_decision`, `not_senior`, `over_your_limit`, `permission_required`, `impersonation_not_allowed`, `tenant_scope_not_supported` */
 				403: {
 					headers: {
 						[name: string]: unknown;
