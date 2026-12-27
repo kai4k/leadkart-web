@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { ConflictError, ValidationError } from '#lib/api/errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet } from '../helpers/wait.ts';
+import { settledAfter } from '../helpers/wait.ts';
 import { beforeNavigate } from '$app/navigation';
 import Host from '../stubs/FormSurfaceHost.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
@@ -123,8 +123,7 @@ describe.each(['sheet', 'dialog'] as const)('Form surface: %s', (surface) => {
 		props.open = true;
 		flushSync();
 		onOpenChange.mockClear();
-		resolve();
-		await quiet();
+		await settledAfter(resolve);
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 

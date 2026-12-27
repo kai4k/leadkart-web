@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet, until } from '../helpers/wait.ts';
+import { until, settledAfter } from '../helpers/wait.ts';
 import SheetHost from '../stubs/SheetHost.svelte';
 
 /**
@@ -37,8 +37,8 @@ const closeButton = () =>
 	[...document.querySelectorAll('button')].find((b) => b.textContent === 'Close it')!;
 const builtInClose = () =>
 	[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Close')!;
-// bits-ui settles an outside press 10ms after the pointerdown (a debounce): a check that it closes waits with
-// `until`, a check that it does not gives it `quiet()`.
+// bits-ui settles an outside press after a debounce: a check that it closes waits with `until`, a check that it
+// does not runs the press through `settledAfter`.
 const pressOutside = () => {
 	const init = {
 		bubbles: true,
@@ -70,8 +70,7 @@ describe('Sheet `busy`', () => {
 	});
 
 	it('an outside press does nothing while a save is in flight', async () => {
-		pressOutside();
-		await quiet();
+		await settledAfter(pressOutside);
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(props.open).toBe(true);
 	});

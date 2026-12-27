@@ -57,7 +57,7 @@ import {
 	type FakeRow
 } from '../features/imports/fake-kind.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { openDialog, quiet, shown, until } from '../helpers/wait.ts';
+import { openDialog, shown, until, settledAfter, drained } from '../helpers/wait.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -243,7 +243,6 @@ describe('ImportWizard', () => {
 		send.mockClear();
 
 		await press(/, Edit name, row 4$/);
-		await quiet();
 		const field = await shown<HTMLInputElement>('[data-slot="popover-content"] input');
 		field.value = 'b';
 		field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -408,8 +407,7 @@ describe('ImportWizard', () => {
 		await until(() => expect(one.value).toBe('t1'));
 		expect((await selectLabelled('Other')).value).toBe('');
 
-		select(one, '');
-		await quiet();
+		await settledAfter(() => select(one, ''));
 		expect((await selectLabelled('tag ONE')).value).toBe('');
 	});
 
@@ -427,7 +425,7 @@ describe('ImportWizard', () => {
 		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
 
 		const one = await selectLabelled('Tag one');
-		await quiet();
+		await drained();
 		expect(one.value).toBe('');
 
 		list.options = [{ value: 't1', label: 'Tag one' }];

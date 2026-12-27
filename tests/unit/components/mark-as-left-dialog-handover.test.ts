@@ -70,7 +70,7 @@ import { createQueryClient } from '#lib/api/query-client.ts';
 import MarkAsLeftDialog from '#lib/features/users/components/MarkAsLeftDialog.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
 import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/combobox.ts';
-import { quiet } from '../helpers/wait.ts';
+import { settledAfter } from '../helpers/wait.ts';
 import { fakeHandoverPreview } from '../../support/fake/vitest.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 
@@ -157,8 +157,7 @@ describe('a named receiver', () => {
 		radio('Someone else').click();
 		flushSync();
 		expect(text()).toContain('New owner of their leads and tasks');
-		reasonAndSubmit();
-		await quiet();
+		await settledAfter(reasonAndSubmit);
 		expect(gw.markMemberLeft).not.toHaveBeenCalled();
 	});
 

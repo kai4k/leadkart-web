@@ -27,7 +27,7 @@ vi.mock('#lib/features/orders/api.ts', async (importOriginal) => ({
 }));
 
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
-import { quiet } from '../../helpers/wait.ts';
+import { settledAfter } from '../../helpers/wait.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import WriteOffSheet from '#lib/features/orders/components/WriteOffSheet.svelte';
 import DiscountApprovalSheet from '#lib/features/orders/components/DiscountApprovalSheet.svelte';
@@ -101,8 +101,7 @@ describe('Write off balance', () => {
 	it('a reason under ten characters is refused before Go is asked', async () => {
 		open();
 		reason('short');
-		submit('write-off-form');
-		await quiet();
+		await settledAfter(() => submit('write-off-form'));
 		expect(gw.postWriteOff).not.toHaveBeenCalled();
 	});
 });

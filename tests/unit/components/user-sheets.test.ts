@@ -107,7 +107,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet } from '../helpers/wait.ts';
+import { settledAfter } from '../helpers/wait.ts';
 import {
 	clearCombobox,
 	comboboxOptions,
@@ -252,8 +252,7 @@ describe('ManagerSelectorDrawer', () => {
 	it('a manager no longer known stays visible, and saving without a change sends nothing', async () => {
 		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
 		expect(field().textContent).toContain('Current manager (no longer with the company)');
-		save();
-		await quiet();
+		await settledAfter(save);
 		expect(gw.assignManager).not.toHaveBeenCalled();
 		expect(gw.removeManager).not.toHaveBeenCalled();
 	});
@@ -296,8 +295,7 @@ describe('ManagerSelectorDrawer', () => {
 
 	it('no manager for a user who has none sends nothing', async () => {
 		open(users[1]);
-		save();
-		await quiet();
+		await settledAfter(save);
 		expect(gw.assignManager).not.toHaveBeenCalled();
 		expect(gw.removeManager).not.toHaveBeenCalled();
 	});

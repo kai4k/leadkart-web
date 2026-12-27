@@ -18,7 +18,7 @@ import {
 	INLINE_ERRORS_META,
 	resourceMutationOptions
 } from '#lib/api/mutations.ts';
-import { quiet } from '../helpers/wait.ts';
+import { drained } from '../helpers/wait.ts';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -178,7 +178,8 @@ describe('resourceMutationOptions', () => {
 		toastOpts.action.onClick();
 		await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(1));
 		expect(toastMock.error).toHaveBeenCalledWith('An unexpected error occurred.');
-		await quiet();
+		// node reports an unhandled rejection before the next task
+		await drained();
 		process.off('unhandledRejection', unhandled);
 		expect(unhandled).not.toHaveBeenCalled();
 	});

@@ -35,7 +35,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 import { ApiError } from '#lib/api/errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import MarkAsLeftDialog from '#lib/features/users/components/MarkAsLeftDialog.svelte';
-import { quiet, shown, until } from '../helpers/wait.ts';
+import { shown, until, drained } from '../helpers/wait.ts';
 import type { UserDto } from '#lib/features/users/types.ts';
 
 const LEAVER = { membership_id: 'm-leaver', first_name: 'Leaver', status: 'active' } as UserDto;
@@ -110,7 +110,8 @@ describe('MarkAsLeftDialog -> the leaver prompt', () => {
 		);
 		await deactivate();
 		await until(() => expect(gw.markMemberLeft).toHaveBeenCalledTimes(1));
-		await quiet();
+		// the refusal has been handled
+		await drained();
 		expect(onLeft).not.toHaveBeenCalled();
 	});
 });

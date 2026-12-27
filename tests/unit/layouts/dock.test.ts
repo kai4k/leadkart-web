@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS, type AppKey } from '#lib/config/nav.ts';
 import { caps } from '../../support/go-personas.ts';
 import { fakeScrollRow, lefts } from '../helpers/scroll-row.ts';
-import { openDialog, quiet } from '../helpers/wait.ts';
+import { openDialog, settledAfter } from '../helpers/wait.ts';
 
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto: nav.goto }));
@@ -198,11 +198,12 @@ describe('g chords', () => {
 			box.setAttribute('role', role);
 			const inner = box.appendChild(document.createElement('button'));
 			inner.focus();
-			press('g', {}, inner);
-			press('t', {}, inner);
-			press('?', { shiftKey: true }, inner);
+			await settledAfter(() => {
+				press('g', {}, inner);
+				press('t', {}, inner);
+				press('?', { shiftKey: true }, inner);
+			});
 		}
-		await quiet();
 		expect(nav.goto).not.toHaveBeenCalled();
 		expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
 	});
@@ -258,10 +259,11 @@ describe('g chords', () => {
 		await render();
 		document.documentElement.setAttribute('data-shortcuts', 'off');
 		try {
-			press('g');
-			press('t');
-			press('?', { shiftKey: true });
-			await quiet();
+			await settledAfter(() => {
+				press('g');
+				press('t');
+				press('?', { shiftKey: true });
+			});
 			expect(nav.goto).not.toHaveBeenCalled();
 			expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0);
 		} finally {
@@ -292,8 +294,7 @@ describe('shortcut sheet', () => {
 		await render();
 		const input = document.body.appendChild(document.createElement('input'));
 		input.focus();
-		press('?', { shiftKey: true }, input);
-		await quiet();
+		await settledAfter(() => press('?', { shiftKey: true }, input));
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 });

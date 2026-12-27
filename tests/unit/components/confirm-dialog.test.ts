@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet, shown } from '../helpers/wait.ts';
+import { shown, settledAfter } from '../helpers/wait.ts';
 import Host from '../stubs/ConfirmHost.svelte';
 
 /**
@@ -111,10 +111,11 @@ describe('ConfirmDialog on the alert-dialog primitive', () => {
 			clientX: 3,
 			clientY: 3
 		};
-		document.body.dispatchEvent(new PointerEvent('pointerdown', init));
-		document.body.dispatchEvent(new PointerEvent('pointerup', init));
-		document.body.dispatchEvent(new MouseEvent('click', init));
-		await quiet();
+		await settledAfter(() => {
+			document.body.dispatchEvent(new PointerEvent('pointerdown', init));
+			document.body.dispatchEvent(new PointerEvent('pointerup', init));
+			document.body.dispatchEvent(new MouseEvent('click', init));
+		});
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 		expect(content()).not.toBeNull();
 	});

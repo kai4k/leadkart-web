@@ -32,13 +32,22 @@ export function shown<E extends Element = HTMLElement>(
 }
 
 /**
- * Before a check that something does NOT happen: gives the app `ms` (past bits-ui's 10 ms outside-press debounce) to
- * do it, then flushes. The one wait with no condition to wait on, so it never comes before a positive check: on a slow
- * machine it can only miss a regression, never fail a correct build.
+ * For a check that something does NOT happen: runs `act`, then everything it set going — every promise chain, timer,
+ * frame and `import()` — so what was going to happen has happened. The clock is faked while it runs, so a timer armed
+ * before the call is not one of them: put what arms it inside `act`.
  */
-export async function quiet(ms = 50): Promise<void> {
-	await new Promise((resolve) => setTimeout(resolve, ms));
-	flushSync();
+export async function settledAfter(act: () => unknown): Promise<void> {
+	const faked = vi.isFakeTimers();
+	if (!faked) vi.useFakeTimers();
+	try {
+		await act();
+		await vi.runAllTimersAsync();
+		await vi.dynamicImportSettled();
+		await vi.runAllTimersAsync();
+		flushSync();
+	} finally {
+		if (!faked) vi.useRealTimers();
+	}
 }
 
 /**
