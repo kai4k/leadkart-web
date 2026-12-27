@@ -64,6 +64,17 @@ describe('the New menu', () => {
 		expect(visibleCreates(SALES_EXECUTIVE).map((c) => c.label)).toContain('New lead');
 	});
 
+	it('offers an impersonation session no Buy leads: Go refuses it the purchase', () => {
+		const labels = (held: typeof OWNER) => visibleCreates(held).map((c) => c.label);
+		const impersonating = {
+			...OWNER,
+			impersonation: { session_id: 'session', tenant_display_name: 'Sunrise Pharma' }
+		};
+		expect(labels(OWNER)).toContain('Buy leads');
+		expect(labels(impersonating)).not.toContain('Buy leads');
+		expect(labels(impersonating)).toContain('New lead');
+	});
+
 	it('an owner sees every company create', () => {
 		const labels = visibleCreates(OWNER).map((c) => c.label);
 		for (const label of [

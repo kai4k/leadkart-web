@@ -12,10 +12,10 @@ export type { Operation };
 export type Bearer = 'impersonation' | 'own';
 
 /**
- * The operator's own account, which Go refuses a session (change password, the sessions list and sign-out of
- * devices, own activity): tenant-independent and about the person, so they go out as the operator.
+ * The operator's own account, which Go refuses a session (change password, step-up, the sessions list and sign-out
+ * of devices, own activity): tenant-independent and about the person, so they go out as the operator.
  */
-const OWN_ACCOUNT = /^v1\/auth\/(?:change-password|me\/activity|sessions(?:\/[^/]+)?)$/;
+const OWN_ACCOUNT = /^v1\/auth\/(?:change-password|step-up|me\/activity|sessions(?:\/[^/]+)?)$/;
 
 /**
  * THE route decision while a session is held, the same for every method: the scoped token for the tenant plane
