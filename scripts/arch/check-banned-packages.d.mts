@@ -1,5 +1,4 @@
 export const BANNED: string[];
-export const OWNED: Record<string, string>;
 export function findImportViolations(
 	src: string,
 	rel?: string
