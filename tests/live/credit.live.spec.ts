@@ -493,11 +493,15 @@ test('customer and supplier credit: figures before and after each step', async (
 				// cancelled already, or its money is on bills or paid back
 				if (receipt.cancelled_at || Number(receipt.on_account_paise) < Number(receipt.amount_paise))
 					return;
-				// a token still held needs a word to its order: the first Go offers never cancels the order
-				const [order] = (asRecord(receipt.cancel).order_choices ?? []) as string[];
+				// a token still held needs a word to its order: one that keeps the order where Go offers it, and
+				// cancel_order needs a word on the money too
+				const offered = asRecord(receipt.cancel);
+				const choices = (offered.order_choices ?? []) as string[];
+				const order = choices.find((c) => c !== 'cancel_order') ?? choices[0];
 				await call('POST', `${path}/cancellations`, {
 					reason: 'live spec cleanup',
-					...(order && { order })
+					...(order && { order }),
+					...(order === 'cancel_order' && offered.money ? { money: 'keep_as_advance' } : {})
 				});
 			});
 		for (const id of payments)

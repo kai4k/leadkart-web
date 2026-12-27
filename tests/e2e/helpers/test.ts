@@ -7,7 +7,7 @@
  * test never described.
  *
  * A spec that deliberately leaves calls unanswered names each one, for the whole file or a describe block; any other
- * unanswered call still fails:
+ * unanswered call still fails, and so does a name a test under it never called (name it only where it is made):
  *   test.use({ unanswered: ['GET /api/v1/orders/orders'] });   // say why next to it
  */
 import type { Page } from '@playwright/test';
@@ -20,10 +20,14 @@ export async function assertNoUnregisteredCalls(
 	testTitle?: string,
 	unanswered: string[] = []
 ): Promise<void> {
-	const calls = await listUnregisteredCalls();
+	const calls = (await listUnregisteredCalls()).map((c) => `${c.method} ${c.path}`);
 	expect(
-		calls.map((c) => `${c.method} ${c.path}`).filter((call) => !unanswered.includes(call)),
+		calls.filter((call) => !unanswered.includes(call)),
 		`calls the mock Go API had no fixture for${testTitle ? ` while "${testTitle}" ran` : ''} (register one, or name it in test.use({ unanswered: [...] }) with a reason)`
+	).toEqual([]);
+	expect(
+		unanswered.filter((call) => !calls.includes(call)),
+		`names in test.use({ unanswered }) that were never called${testTitle ? ` while "${testTitle}" ran` : ''} (remove them, or narrow the block to the tests that call them)`
 	).toEqual([]);
 }
 
