@@ -13,6 +13,7 @@
 	import type { BulkAction } from '#lib/components/data/BulkActionBar.svelte';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { Button, EmptyState, toast } from '#lib/components/ui/index.ts';
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		createPaneSelection,
@@ -72,7 +73,11 @@
 	let filtersOpen = $state(false);
 
 	// the cart: leads ticked in the list go into it through the list's one bulk bar; Checkout buys them (Task 10)
-	const canBuy = $derived(session.canAny(P.marketplaceLeadsPurchase));
+	const canBuy = $derived(
+		session.canAny(P.marketplaceLeadsPurchase) &&
+			offers(session.capabilities, 'POST /v1/marketplace/purchases') &&
+			offers(session.capabilities, 'POST /v1/marketplace/checkouts')
+	);
 	const cart = createCart(() => session.principal?.tenantId ?? '');
 	const picked = createBulkSelection<{ id: string }>(() => listState.scopeKey);
 	let cartOpen = $state(false);

@@ -2,12 +2,13 @@
 	/**
 	 * ExportAction — a list's way to take its rows out as a file, for `ListToolbar`'s `export` slot: one file is a
 	 * secondary button, several are a menu named by each. It guards itself: the export permission, never inside an
-	 * operator's company scope and never in an impersonation session (Go refuses both). The caller passes its
+	 * operator's company scope, and each file only where its operation is offered (`offers`). The caller passes its
 	 * capabilities: a shared component never reads the auth feature.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { createExport } from '#lib/hooks/use-export.svelte.ts';
 	import type { ExportFormat } from '#lib/api/export.ts';
+	import { offers, type Operation } from '#lib/api/offers.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Dropdown, Spinner } from '#lib/components/ui/index.ts';
 	import { meetsAccess, type AccessRule, type Caps } from '#lib/config/nav.ts';
@@ -17,6 +18,8 @@
 		key: string;
 		label: string;
 		format: ExportFormat;
+		/** The Go operation `request` asks. */
+		op: Operation;
 		/** Asks Go for the file and answers the export's id. */
 		request: () => Promise<{ id: string }>;
 	};
@@ -31,13 +34,11 @@
 	let { access, caps, inTenantContext, files, label }: Props = $props();
 
 	const download = createExport();
+	const offered = $derived(files.filter((f) => offers(caps, f.op)));
 	const shown = $derived(
-		files.length > 0 &&
-			!inTenantContext &&
-			!caps?.impersonation &&
-			meetsAccess(caps, { access }, inTenantContext)
+		offered.length > 0 && !inTenantContext && meetsAccess(caps, { access }, inTenantContext)
 	);
-	const only = $derived(files.length === 1 ? files[0] : undefined);
+	const only = $derived(offered.length === 1 ? offered[0] : undefined);
 	const take = (file: ExportFileOption) => download.start(file.key, file.request);
 </script>
 
@@ -68,7 +69,7 @@
 				{@render face()}
 			</Dropdown.Trigger>
 			<Dropdown.Menu align="end">
-				{#each files as file (file.key)}
+				{#each offered as file (file.key)}
 					<Dropdown.Item
 						closeOnSelect={false}
 						disabled={download.busy !== null}

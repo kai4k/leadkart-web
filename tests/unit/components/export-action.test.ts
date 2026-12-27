@@ -14,8 +14,9 @@ vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: save }));
 const access = { kind: 'all', permissions: [P.purchaseJobworkRead] } as const;
 const held = () => caps([P.purchaseJobworkRead]);
 const never = () => new Promise<{ id: string }>(() => {});
-const csv = { key: 'csv', label: 'CSV', format: 'csv', request: never };
-const xlsx = { key: 'xlsx', label: 'Excel', format: 'xlsx', request: never };
+const op = 'POST /v1/purchase/job-work-challans/export'; // one Go refuses a session
+const csv = { key: 'csv', label: 'CSV', format: 'csv', op, request: never };
+const xlsx = { key: 'xlsx', label: 'Excel', format: 'xlsx', op, request: never };
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

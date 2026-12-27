@@ -3,6 +3,7 @@
 	import { Pause, Play, Icon } from '#lib/icons/index.ts';
 	import { canSuspend, canActivate } from '../view-models';
 	import { activateTenantMutation } from '../queries';
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant } from '#lib/features/tenant/index.ts';
 	import type { TenantDto } from '../types';
@@ -15,8 +16,14 @@
 	let { tenant, onSuspend }: Props = $props();
 
 	// One Go permission per lifecycle action (suspend, activate).
-	const maySuspend = $derived(session.can(P.identityTenantsSuspend));
-	const mayActivate = $derived(session.can(P.identityTenantsActivate));
+	const maySuspend = $derived(
+		session.can(P.identityTenantsSuspend) &&
+			offers(session.capabilities, 'POST /v1/tenants/{tenantId}/suspend')
+	);
+	const mayActivate = $derived(
+		session.can(P.identityTenantsActivate) &&
+			offers(session.capabilities, 'POST /v1/tenants/{tenantId}/activate')
+	);
 	const canManage = $derived(maySuspend || mayActivate);
 	/** Platform tenant is immutable — backend rejects lifecycle mutations via
 	 *  ensureNotPlatformTenant. Hide the buttons rather than let them 422. */

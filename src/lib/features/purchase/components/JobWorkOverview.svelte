@@ -4,6 +4,7 @@
 	 * returned less consumed, with the oldest challan date so a worker nearing the one-year limit is seen), and the ITC-04
 	 * return for a period, to read here or (with the export permission) ask for as a CSV file. Filing the return stays on the GST portal.
 	 */
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { DateRangePicker } from '#lib/components/form/index.ts';
@@ -14,9 +15,10 @@
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ExportStatus from './ExportStatus.svelte';
 
-	// Go gates the file apart from the screen (the export route needs its own permission) and never in impersonation
+	// Go gates the file apart from the screen: the export route needs its own permission
 	const mayExport = $derived(
-		session.canAny(P.purchaseJobworkExport) && !session.capabilities?.impersonation
+		session.canAny(P.purchaseJobworkExport) &&
+			offers(session.capabilities, 'POST /v1/purchase/job-work-returns/export')
 	);
 	const balances = balancesQuery();
 	let period = $state({ start: '', end: '' });

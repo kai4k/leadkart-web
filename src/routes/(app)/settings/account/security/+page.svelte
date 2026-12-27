@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
+	import { offers } from '#lib/api/offers.ts';
 	import { Card } from '#lib/components/ui/index.ts';
 	import { ChangePasswordForm, TwoStepCard } from '#lib/features/auth/account.ts';
 	import { session } from '#lib/features/auth/index.ts';
@@ -8,13 +9,24 @@
 
 	/**
 	 * /settings/account/security — the password form action (changePassword) and the member's own email change request.
-	 * An impersonation session and an operator inside a company cannot ask for either change (Go refuses it), so the
-	 * email card is not drawn there. The second factor is the person's own: an impersonation session is refused it too.
+	 * Go refuses an impersonation session both the email change and the second factor (the person's own), and an
+	 * operator inside a company the email change, so those cards are not drawn there.
 	 */
 	let { form }: { form: ActionData } = $props();
 
-	const impersonating = $derived(session.capabilities?.impersonation !== undefined);
-	const mayRequestEmail = $derived(!impersonating && !session.inTenantContext);
+	const mayTwoStep = $derived(
+		(
+			[
+				'GET /v1/auth/me/mfa',
+				'POST /v1/auth/me/mfa/enrolment',
+				'POST /v1/auth/me/mfa/enrolment/confirmation',
+				'POST /v1/auth/me/mfa/recovery-codes'
+			] as const
+		).every((op) => offers(session.capabilities, op))
+	);
+	const mayRequestEmail = $derived(
+		offers(session.capabilities, 'POST /v1/email-change-requests') && !session.inTenantContext
+	);
 </script>
 
 <svelte:head>
@@ -37,7 +49,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	{#if !impersonating}
+	{#if mayTwoStep}
 		<TwoStepCard />
 	{/if}
 

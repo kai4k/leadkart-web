@@ -1,4 +1,5 @@
 import { isApiError } from '#lib/api/errors.ts';
+import { offers } from '#lib/api/offers.ts';
 import { getServerPreferences, saveServerPreferences, type SavedLook } from './api';
 import { SERVER_PREFERENCE_KEYS, serverPart, type ServerPreferences } from './schema';
 import type { PreferencesStore } from './store.svelte';
@@ -14,7 +15,11 @@ const NO_SERVER_COPY = new Set(['impersonation_not_allowed', 'password_change_re
 export function hasServerCopy(
 	caps: { impersonation?: unknown; must_change_password?: boolean } | null | undefined
 ): boolean {
-	return caps?.impersonation === undefined && caps?.must_change_password !== true;
+	return (
+		offers(caps, 'GET /v1/auth/me/preferences') &&
+		offers(caps, 'PUT /v1/auth/me/preferences') &&
+		caps?.must_change_password !== true
+	);
 }
 
 export interface PreferencesSyncOptions {

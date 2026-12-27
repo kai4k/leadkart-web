@@ -24,6 +24,7 @@
 		).map(([key, label, format, section]) => ({
 			key,
 			format,
+			op: `POST ${entry.path}/export` as const,
 			label: $_(label),
 			request: () =>
 				requestReportExport(entry.path, format, section ? { ...period, section } : period)

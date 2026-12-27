@@ -13,6 +13,7 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList, Progress } from '#lib/components/ui/index.ts';
+	import { offers } from '#lib/api/offers.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
@@ -32,6 +33,13 @@
 	const submitApprove = createRowSubmit(approve, () => detail.data);
 	const reject = rejectApprovalMutation();
 	const withdraw = withdrawApprovalMutation();
+	const mayDecide = $derived(
+		offers(session.capabilities, 'POST /v1/orders/approvals/{approvalId}/approve') &&
+			offers(session.capabilities, 'POST /v1/orders/approvals/{approvalId}/reject')
+	);
+	const mayWithdraw = $derived(
+		offers(session.capabilities, 'POST /v1/orders/approvals/{approvalId}/cancel')
+	);
 	let rejecting = $state(false);
 
 	function related(a: Approval) {
@@ -103,7 +111,7 @@
 		{@const decided = decisionLine(a)}
 		<DetailPane
 			testId="approval-detail"
-			footer={a.can_decide || a.can_withdraw ? actions : undefined}
+			footer={(mayDecide && a.can_decide) || (mayWithdraw && a.can_withdraw) ? actions : undefined}
 		>
 			{#snippet title()}<span data-testid="approval-title">
 					{a.kind === 'discount' ? 'Discount' : 'Write-off'} · {a.ref}
@@ -140,7 +148,7 @@
 		</DetailPane>
 
 		{#snippet actions()}
-			{#if a.can_withdraw}
+			{#if mayWithdraw && a.can_withdraw}
 				<Button
 					variant="ghost"
 					loading={withdraw.isPending}
@@ -149,7 +157,7 @@
 					Withdraw
 				</Button>
 			{/if}
-			{#if a.can_decide}
+			{#if mayDecide && a.can_decide}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (rejecting = true)}>Reject</Button>
 					<ConfirmButton

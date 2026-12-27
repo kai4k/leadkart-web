@@ -18,6 +18,7 @@
  *   access   any-of permissions (or just "signed in").
  */
 import type { ResolvedPathname } from '$app/types';
+import { offers, type Operation } from '#lib/api/offers.ts';
 import { can, canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
 
@@ -1178,7 +1179,8 @@ export interface App {
 	/** Section entries that are not a route of their own (a filtered view of a route owned elsewhere). */
 	readonly links?: readonly AppLink[];
 	/** Creates that exist as routes today; each reads that route's access rule. */
-	readonly create?: readonly AppLink[];
+	/** `op`: the Go operation the form ends in, when an impersonation session is refused it. */
+	readonly create?: readonly (AppLink & { readonly op?: Operation })[];
 	/** Badge source. No app has one yet. */
 	readonly count?: () => Promise<{ n: number; urgent: boolean } | null>;
 }
@@ -1251,7 +1253,8 @@ export const APPS: readonly App[] = [
 				label: 'Buy leads',
 				href: '/marketplace/browse',
 				access: anyOf(P.marketplaceLeadsPurchase),
-				context: 'own'
+				context: 'own',
+				op: 'POST /v1/marketplace/purchases'
 			}
 		]
 	},
@@ -1491,6 +1494,7 @@ export function visibleCreates(
 				const landing = routeForPath(c.href.split('?')[0] ?? c.href);
 				return (
 					contextMatches({ context: c.context ?? a.context }, inTenantContext) &&
+					(c.op === undefined || offers(caps, c.op)) &&
 					meetsAccess(caps, c, inTenantContext) &&
 					(landing === null || meetsAccess(caps, landing, inTenantContext))
 				);

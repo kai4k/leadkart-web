@@ -182,7 +182,9 @@
 		access={EXPORT_ACCESS.leads}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportReminders(followUpParams, format))}
+		files={sheetFiles('POST /v1/crm/reminders/export', (format) =>
+			exportReminders(followUpParams, format)
+		)}
 	/>
 {/snippet}
 

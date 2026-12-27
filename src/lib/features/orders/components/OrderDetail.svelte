@@ -7,6 +7,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import { offers } from '#lib/api/offers.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -138,7 +139,10 @@
 	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
 	// an invoice that holds more than it bills: what can be paid back to the customer (Go's figure, never re-computed)
 	const overpaid = $derived(invoiced ? invoiceCredit(detail.data?.receivable) : 0);
-	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
+	const canWriteOff = $derived(
+		session.canAny(P.ordersWriteOffsManage) &&
+			offers(session.capabilities, 'POST /v1/orders/orders/{orderId}/write-offs')
+	);
 
 	// what the order waits for by event, and Try again for the step that has stalled (the step's own permission)
 	const wait = $derived(detail.data ? orderWait(detail.data, canSeeInvoice) : null);

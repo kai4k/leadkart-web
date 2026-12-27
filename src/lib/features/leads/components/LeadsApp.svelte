@@ -254,7 +254,7 @@
 		access={EXPORT_ACCESS.leads}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportLeads(leadParams, format))}
+		files={sheetFiles('POST /v1/crm/leads/export', (format) => exportLeads(leadParams, format))}
 	/>
 {/snippet}
 

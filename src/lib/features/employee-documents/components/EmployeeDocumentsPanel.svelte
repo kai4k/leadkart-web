@@ -5,6 +5,7 @@
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
@@ -27,6 +28,9 @@
 	let { member }: { member: string } = $props();
 
 	const manages = $derived(session.can(P.identityUsersEmploymentManage));
+	const mayDownload = $derived(
+		offers(session.capabilities, 'POST /v1/users/{userId}/documents/{documentId}/export')
+	);
 	let archived = $state(false);
 	let adding = $state(false);
 	let archiving = $state<EmployeeDocument | null>(null);
@@ -80,14 +84,16 @@
 							</span>
 						</span>
 						<span class="flex gap-2">
-							<Button
-								variant="secondary"
-								size="sm"
-								aria-label="Download {doc.title}"
-								onclick={() => download.mutate({ member, doc })}
-							>
-								Download
-							</Button>
+							{#if mayDownload}
+								<Button
+									variant="secondary"
+									size="sm"
+									aria-label="Download {doc.title}"
+									onclick={() => download.mutate({ member, doc })}
+								>
+									Download
+								</Button>
+							{/if}
 							{#if manages && !doc.archived_at}
 								<Button
 									variant="ghost"

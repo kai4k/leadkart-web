@@ -6,6 +6,7 @@
 	import { createEnterScope, EnterScopeDialog, PERSON_PANE } from '#lib/features/operator/index.ts';
 	import { gotoPaneEntry } from '#lib/hooks/index.ts';
 	import { searchReady } from '#lib/utils/search-text.ts';
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
@@ -37,7 +38,10 @@
 	let { open = $bindable(false), onOpenChange }: Props = $props();
 
 	let q = $state('');
-	const canSearchDirectory = $derived(session.canAny(P.platformTenantsView, P.platformUsersView));
+	const canSearchDirectory = $derived(
+		session.canAny(P.platformTenantsView, P.platformUsersView) &&
+			offers(session.capabilities, 'GET /v1/search')
+	);
 	const canSearchRecords = $derived(
 		session.capabilities?.is_platform === false && session.canAny(...RECORD_PERMISSIONS)
 	);

@@ -25,7 +25,7 @@
 		unread: number;
 		canManage?: boolean;
 		/** An export notice was chosen: the host downloads the file (it outlives this overlay). */
-		onExport: (id: string) => void;
+		onExport?: (id: string) => void;
 	} = $props();
 
 	const list = inboxList();
@@ -44,7 +44,7 @@
 
 	function open(row: InboxRow, event: MouseEvent): void {
 		if (canManage && row.unread) writes.markRead.mutate(row.id);
-		if (row.exportId) onExport(row.exportId);
+		if (row.exportId) onExport?.(row.exportId);
 		// a member opens in Team as page state, never with their id in the URL (rule 10; owner decision 4)
 		if (row.href && row.pane)
 			paneEntryClick(row.href as ResolvedPathname, row.pane.key, row.pane.id)(event);

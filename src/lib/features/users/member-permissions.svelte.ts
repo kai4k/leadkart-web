@@ -1,4 +1,5 @@
 import { ACTION, isBelowAdminTier, session } from '#lib/features/auth/index.ts';
+import { offers } from '#lib/api/offers.ts';
 
 /**
  * What the caller may do to a team member, by the permission each Go route needs
@@ -68,7 +69,8 @@ export function createMemberPermissions() {
 			return (
 				may(ACTION.userUpdate) &&
 				caps !== null &&
-				caps.impersonation === undefined &&
+				offers(caps, 'PUT /v1/users/{userId}/email') &&
+				offers(caps, 'POST /v1/users/{userId}/password-resets') &&
 				!isBelowAdminTier(caps.rank)
 			);
 		},
@@ -112,7 +114,9 @@ export function createMemberPermissions() {
 		mayReactivateIn(scope: 'own' | 'operator'): boolean {
 			return scope === 'operator'
 				? may(ACTION.userReactivateAsStaff)
-				: may(ACTION.userReactivate) && this.recoverAccounts;
+				: may(ACTION.userReactivate) &&
+						this.recoverAccounts &&
+						offers(session.capabilities, 'POST /v1/users/{userId}/reactivate');
 		},
 		/** Reactivating an owner from outside the company also needs `platform.tenants.ownership`. */
 		get ownership() {

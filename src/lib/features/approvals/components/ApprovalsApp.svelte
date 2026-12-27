@@ -11,6 +11,7 @@
 	 * and the permission queue sort and filter as Go offers them (oldest first), with saved views; the queue of discounts
 	 * or write-offs also approves in bulk.
 	 */
+	import { offers } from '#lib/api/offers.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -181,7 +182,10 @@
 	});
 	const create = createDialogState();
 	// Go: submitting needs identity.meta.request_permission_elevation.
-	const maySubmit = $derived(session.canAny(...ACTION.requestSubmit));
+	const maySubmit = $derived(
+		session.canAny(...ACTION.requestSubmit) &&
+			offers(session.capabilities, 'POST /v1/permission-requests')
+	);
 
 	// ── discount and write-off requests (Orders) ──
 	const orderKind = $derived(

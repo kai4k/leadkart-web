@@ -18,6 +18,7 @@
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
@@ -38,7 +39,9 @@
 	const enter = createEnterScope();
 	const filters = createUrlFilters(COMPANY_URL_FILTERS);
 
-	const canCreate = $derived(session.can(P.platformTenantsCreate));
+	const canCreate = $derived(
+		session.can(P.platformTenantsCreate) && offers(session.capabilities, 'POST /v1/tenants')
+	);
 	const status = $derived(companyStatusOf(filters.filters.status));
 	// the chips' value (the toolbar's `status` snippet shadows the name inside it)
 	const statusValue = $derived(status);

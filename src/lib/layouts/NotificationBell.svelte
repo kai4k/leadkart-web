@@ -9,6 +9,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { offers } from '#lib/api/offers.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createExport } from '#lib/hooks/index.ts';
 	import { loadInbox, unreadCountQuery } from '#lib/features/notifications/index.ts';
@@ -31,6 +32,10 @@
 	let open = $state(false);
 	// owned here, not by the inbox: choosing a notice closes the overlay, which would stop the download
 	const exports = createExport();
+	const mayDownload = $derived(
+		offers(session.capabilities, 'GET /v1/exports/{id}') &&
+			offers(session.capabilities, 'GET /v1/exports/{id}/file')
+	);
 	function download(id: string): void {
 		open = false;
 		void exports.open(id);
@@ -52,7 +57,7 @@
 	<BellButton {count} ready={unread.isSuccess} bind:open>
 		<LazyComponent
 			load={loadInbox}
-			props={{ unread: count, canManage, onExport: download }}
+			props={{ unread: count, canManage, onExport: mayDownload ? download : undefined }}
 			onerror={() => (open = false)}
 		/>
 	</BellButton>

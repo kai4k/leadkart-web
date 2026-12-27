@@ -49,7 +49,9 @@
 		access={EXPORT_ACCESS.stock}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportBatches(batchParams, format))}
+		files={sheetFiles('POST /v1/inventory/batches/export', (format) =>
+			exportBatches(batchParams, format)
+		)}
 	/>
 {/snippet}
 

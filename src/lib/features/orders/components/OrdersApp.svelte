@@ -178,7 +178,9 @@
 		access={EXPORT_ACCESS.orders}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportOrders(orderParams, format))}
+		files={sheetFiles('POST /v1/orders/orders/export', (format) =>
+			exportOrders(orderParams, format)
+		)}
 	/>
 {/snippet}
 
@@ -187,7 +189,9 @@
 		access={EXPORT_ACCESS.quotations}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportQuotations(quotationParams, format))}
+		files={sheetFiles('POST /v1/orders/quotations/export', (format) =>
+			exportQuotations(quotationParams, format)
+		)}
 	/>
 {/snippet}
 

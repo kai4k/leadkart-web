@@ -246,7 +246,7 @@
 			access={fileExport.access}
 			caps={session.capabilities}
 			inTenantContext={session.inTenantContext}
-			files={sheetFiles((format) => fileExport.run(listParams, format))}
+			files={sheetFiles(fileExport.op, (format) => fileExport.run(listParams, format))}
 		/>
 	{/if}
 {/snippet}

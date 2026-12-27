@@ -1,3 +1,4 @@
+import { offers } from '#lib/api/offers.ts';
 import { describe, expect, it } from 'vitest';
 import { can } from '#lib/features/auth/capabilities.ts';
 import { P } from '#lib/features/auth/permissions.ts';
@@ -43,7 +44,7 @@ describe('the marketplace names (tenant plane)', () => {
 		const held = [P.marketplaceLeadsPurchase, P.marketplaceLeadsBrowse];
 		expect(can(caps(held), P.marketplaceLeadsPurchase)).toBe(true);
 		const session = caps(held, { impersonation: fake(ImpersonationContextDto) });
-		expect(can(session, P.marketplaceLeadsPurchase)).toBe(false);
+		expect(offers(session, 'POST /v1/marketplace/purchases')).toBe(false);
 		expect(can(session, P.marketplaceLeadsBrowse)).toBe(true); // a session may browse; only buying is refused
 		const op = persona({
 			isPlatform: true,

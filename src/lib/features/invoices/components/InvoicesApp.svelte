@@ -52,7 +52,9 @@
 		access={EXPORT_ACCESS.invoices}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportInvoices(invoiceParams, format))}
+		files={sheetFiles('POST /v1/orders/invoices/export', (format) =>
+			exportInvoices(invoiceParams, format)
+		)}
 	/>
 {/snippet}
 
