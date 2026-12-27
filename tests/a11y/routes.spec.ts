@@ -295,7 +295,7 @@ function defineSchemeSamples() {
 			await expectClean(page);
 		});
 
-		for (const path of ['/styleguide/layout', '/data-table-bench']) {
+		for (const path of ['/styleguide/layout', '/styleguide/shell', '/data-table-bench']) {
 			test(`developer fixture ${path}`, async ({ page }) => {
 				await page.goto(path);
 				await expectClean(page);
