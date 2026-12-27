@@ -26,7 +26,6 @@ const operationOf = new Map(
 	})
 );
 
- 
 type Node = any;
 
 function walk(node: Node, visit: (n: Node) => void): void {

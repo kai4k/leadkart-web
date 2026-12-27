@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { APPS, routeForPath, visibleCreates } from '#lib/config/nav.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
+import { ImpersonationContextDto } from '#lib/api/generated/index.ts';
 import { SECTION_VIEWS } from '#lib/features/purchase/components/sections.ts';
+import { fake } from '../../support/fake/vitest.ts';
 import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
 
 /**
@@ -66,10 +68,7 @@ describe('the New menu', () => {
 
 	it('offers an impersonation session no Buy leads: Go refuses it the purchase', () => {
 		const labels = (held: typeof OWNER) => visibleCreates(held).map((c) => c.label);
-		const impersonating = {
-			...OWNER,
-			impersonation: { session_id: 'session', tenant_display_name: 'Sunrise Pharma' }
-		};
+		const impersonating = { ...OWNER, impersonation: fake(ImpersonationContextDto) };
 		expect(labels(OWNER)).toContain('Buy leads');
 		expect(labels(impersonating)).not.toContain('Buy leads');
 		expect(labels(impersonating)).toContain('New lead');
