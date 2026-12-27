@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet, until } from '../helpers/wait.ts';
+import { until, settledAfter } from '../helpers/wait.ts';
 import DialogHost from '../stubs/DialogHost.svelte';
 import DrawerHost from '../stubs/DrawerHost.svelte';
 import SheetHost from '../stubs/SheetHost.svelte';
@@ -38,8 +38,8 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-// bits-ui settles an outside press 10ms after the pointerdown (a debounce): a check that it closes waits with
-// `until`, a check that it does not gives it `quiet()`.
+// bits-ui settles an outside press after a debounce: a check that it closes waits with `until`, a check that it
+// does not runs the press through `settledAfter`.
 const pressOutside = () => {
 	const init = {
 		bubbles: true,
@@ -67,8 +67,7 @@ describe.each([
 	beforeEach(() => mountHost(Host as typeof DialogHost));
 
 	it('refuses an outside press while a save is in flight', async () => {
-		pressOutside();
-		await quiet();
+		await settledAfter(pressOutside);
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(props.open).toBe(true);
 		expect(field()).not.toBeNull();
@@ -117,8 +116,7 @@ describe('Drawer shim: the vaul props it still accepts', () => {
 		props.busy = false;
 		flushSync();
 		escape();
-		pressOutside();
-		await quiet();
+		await settledAfter(pressOutside);
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(props.open).toBe(true);
 	});

@@ -2,11 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../../e2e/helpers/servers';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 import { PREFERENCE_VALUES } from '../../../src/lib/features/preferences/schema';
-import {
-	CATALOGUE_SECTIONS,
-	catalogueSection,
-	type CatalogueSectionName
-} from '../../e2e/helpers/catalogue';
+import { CATALOGUE_SECTIONS, catalogueSection } from '../../e2e/helpers/catalogue';
 
 /**
  * Visual regression: the design-system catalogue (`/styleguide`, plan Task 12).
@@ -26,8 +22,8 @@ const PALETTE_SECTIONS = ['buttons', 'badges', 'patterns'] as const;
 
 async function shootSections(
 	page: Page,
-	sections: readonly CatalogueSectionName[],
-	file: (name: CatalogueSectionName) => string
+	sections: readonly string[],
+	file: (name: string) => string
 ): Promise<void> {
 	// a dozen shots of the heaviest page in one test: three times the default budget
 	test.slow();

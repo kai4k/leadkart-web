@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
 
 /**
@@ -251,14 +251,7 @@ test('axe finds no serious or critical violation, at the top and scrolled', asyn
 	await open(page);
 	for (const top of [0, 6000]) {
 		await scroller(page).evaluate((el, y) => el.scrollTo(0, y), top);
-		const results = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-			.include('main')
-			.analyze();
-		const blocking = results.violations.filter(
-			(v) => v.impact === 'critical' || v.impact === 'serious'
-		);
-		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
+		await expectAccessible(page, 'main');
 	}
 });
 

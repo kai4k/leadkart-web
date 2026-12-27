@@ -7,23 +7,38 @@
  *   - `lucide-svelte` → `@lucide/svelte`, only through the `#lib/icons` registry
  *   - `mode-watcher`  → the preferences store (`<html data-mode>`)
  *   - `tailwind-variants` → `class-variance-authority` (CLAUDE.md: cva is the one variants library)
- * It is a violation to import any of them under `src/` or `tests/`, or to list one in
+ * It is a violation to import any of them under `src/`, `tests/` or `scripts/`, or to list one in
  * `package.json` (dependencies, devDependencies, peerDependencies, optionalDependencies).
+ * The axe scanner has a single owner, `tests/e2e/helpers/axe.ts`, which holds the rule set and the blocking impacts:
+ * no other file names `axe-core` or `@axe-core/*` in a string (import, require, resolve) or the path of the script a
+ * page could be injected with.
  *
  * Exit code: 0 on clean, 1 on any import or dependency entry.
  */
 import { readFileSync, globSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { importSpecifiers, isPackage } from './lib/import-specifiers.mjs';
+import { blankComments, importSpecifiers, isPackage } from './lib/import-specifiers.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const BANNED = ['vaul-svelte', 'lucide-svelte', 'mode-watcher', 'tailwind-variants'];
+const AXE_OWNER = 'tests/e2e/helpers/axe.ts';
+const AXE =
+	/['"`]((?:[^'"`\n]*node_modules\/)?(?:@axe-core\/[\w-]+|axe-core)(?:\/[^'"`\n]*)?|[^'"`\n]*\baxe(?:\.min)?\.js)['"`]/g;
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
-/** @returns {Array<{ line: number, specifier: string }>} */
-export function findImportViolations(src) {
-	return importSpecifiers(src).filter((i) => BANNED.some((b) => isPackage(i.specifier, b)));
+/**
+ * @param {string} src
+ * @param {string} [rel] the file's repo-relative path, with forward slashes
+ * @returns {Array<{ line: number, specifier: string }>}
+ */
+export function findImportViolations(src, rel) {
+	const found = importSpecifiers(src).filter((i) => BANNED.some((b) => isPackage(i.specifier, b)));
+	if (rel === AXE_OWNER) return found;
+	const text = blankComments(src);
+	for (const m of text.matchAll(AXE))
+		found.push({ line: text.slice(0, m.index).split('\n').length, specifier: m[1] });
+	return found;
 }
 
 /** @returns {string[]} the banned names listed in a package.json text. */
@@ -35,13 +50,16 @@ export function findManifestViolations(packageJson) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-	const files = ['src', 'tests'].flatMap((dir) =>
-		globSync(`${dir}/**/*.{ts,js,mjs,svelte}`, { cwd: ROOT })
-	);
+	const files = globSync('{src,tests,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,svelte}', {
+		cwd: ROOT,
+		exclude: ['**/node_modules/**']
+	});
 	const violations = [];
-	for (const rel of files)
-		for (const v of findImportViolations(readFileSync(join(ROOT, rel), 'utf8')))
-			violations.push(`${rel.replaceAll('\\', '/')}:${v.line}  imports '${v.specifier}'`);
+	for (const file of files) {
+		const rel = file.replaceAll('\\', '/');
+		for (const v of findImportViolations(readFileSync(join(ROOT, rel), 'utf8'), rel))
+			violations.push(`${rel}:${v.line}  imports '${v.specifier}'`);
+	}
 	for (const entry of findManifestViolations(readFileSync(join(ROOT, 'package.json'), 'utf8')))
 		violations.push(`package.json  ${entry}`);
 

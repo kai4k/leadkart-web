@@ -201,11 +201,9 @@ test.describe('Leads: bulk changes', () => {
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toBeHidden();
 		}
-		for (const name of ['Change stage']) {
-			await bar.getByRole('button', { name: new RegExp(`^${name}`) }).click();
-			await expect(page.getByRole('dialog', { name })).toBeVisible();
-			await page.keyboard.press('Escape');
-		}
+		await bar.getByRole('button', { name: /^Change stage/ }).click();
+		await expect(page.getByRole('dialog', { name: 'Change stage' })).toBeVisible();
+		await page.keyboard.press('Escape');
 		// clearing puts the toolbar back and the focus in the list
 		await bar.getByRole('button', { name: 'Clear selection' }).click();
 		await expect(page.getByPlaceholder(/Search by name/)).toBeVisible();

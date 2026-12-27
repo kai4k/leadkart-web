@@ -75,7 +75,7 @@
 	];
 </script>
 
-<main class="p-4">
+<main id="main-content" class="p-4" tabindex="-1">
 	<!-- the settings frame brings its own page header (the area's h1) -->
 	{#if section !== 'settings'}<h1 class="sr-only">Layout patterns</h1>{/if}
 	<div data-testid="box" style:inline-size={width ? `${width / 16}rem` : undefined}>

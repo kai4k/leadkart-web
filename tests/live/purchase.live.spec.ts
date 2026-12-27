@@ -1,4 +1,5 @@
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
+import { liveCalls } from './consignment-flow.ts';
 import {
 	cleanup,
 	expect,
@@ -179,11 +180,15 @@ test('a receipt and a return settle on Go: Pending, then Received and Issued', a
 		// nothing is deleted: the product and the supplier are made inactive, so a rerun starts from the same state
 		await cleanup('the purchase spec product', async () => {
 			if (api && productId)
-				await api('POST', `/api/v1/inventory/products/${productId}/deactivate`, {});
+				await liveCalls(api).call('POST', `/api/v1/inventory/products/${productId}/deactivate`, {});
 		});
 		await cleanup('the purchase spec supplier', async () => {
 			if (api && supplierId)
-				await api('POST', `/api/v1/purchase/suppliers/${supplierId}/deactivate`, {});
+				await liveCalls(api).call(
+					'POST',
+					`/api/v1/purchase/suppliers/${supplierId}/deactivate`,
+					{}
+				);
 		});
 		await endImpersonation(page);
 	}

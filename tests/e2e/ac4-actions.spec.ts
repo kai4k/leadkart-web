@@ -43,7 +43,7 @@ const line = fakeOrderLine(
 	},
 	{ seed: 'ac4-actions.spec: the one line' }
 );
-const order = (over: Record<string, unknown> = {}) =>
+const order = (over: Parameters<typeof fakeOrder>[0] = {}) =>
 	fakeOrder({
 		id: ORDER,
 		tenant_id: TEST_TENANT_ID,
@@ -57,8 +57,8 @@ const order = (over: Record<string, unknown> = {}) =>
 		stock_release: undefined,
 		held_money: undefined,
 		...over
-	} as never);
-const receipt = (over: Record<string, unknown> = {}) =>
+	});
+const receipt = (over: Parameters<typeof fakeReceipt>[0] = {}) =>
 	fakeReceipt({
 		id: RECEIPT,
 		number: 'RCT-0007',
@@ -78,7 +78,7 @@ const receipt = (over: Record<string, unknown> = {}) =>
 		refunds: [],
 		cancel: { order_choices: [] },
 		...over
-	} as never);
+	});
 const empty = { items: [], has_more: false };
 
 async function open(page: Page, path: string) {
@@ -354,7 +354,7 @@ test.describe('cancel a receipt', () => {
 	test('asks what its order does from Go’s choices; cancelling the order asks about its other money', async ({
 		page
 	}) => {
-		const cancel = {
+		const cancel: NonNullable<Parameters<typeof fakeReceipt>[0]>['cancel'] = {
 			order_choices: ['back_to_quotation', 'cancel_order'],
 			money: fakeHeldMoney({
 				amount_paise: 20_000,

@@ -1,6 +1,6 @@
+import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
 import { expectCookiesGone } from './helpers/cookies';
-import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
@@ -123,14 +123,7 @@ test.describe('Operator tenants list', () => {
 		await page.goto('/operator/tenants');
 		await expect(page.getByText('Acme Pharma').first()).toBeVisible();
 
-		const results = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-			.include('main')
-			.analyze();
-		const blocking = results.violations.filter(
-			(v) => v.impact === 'critical' || v.impact === 'serious'
-		);
-		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
+		await expectAccessible(page, 'main');
 	});
 
 	test('list 500: shows error message in the table area', async ({ page }) => {

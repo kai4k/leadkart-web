@@ -1,4 +1,33 @@
-import type { Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type Request } from '@playwright/test';
+
+/** The fetches of a context that have not been answered yet (`trackRequests`). */
+const unanswered = new WeakMap<BrowserContext, Set<Request>>();
+
+/** Watch a context from before its first request, so `requestsAnswered` knows what is still open (helpers/test.ts). */
+export function trackRequests(context: BrowserContext): void {
+	const open = new Set<Request>();
+	unanswered.set(context, open);
+	context.on('request', (r) => {
+		if (r.resourceType() === 'fetch' || r.resourceType() === 'xhr') open.add(r);
+	});
+	context.on('requestfinished', (r) => open.delete(r));
+	context.on('requestfailed', (r) => open.delete(r));
+}
+
+/** Every fetch the page made has been answered, and two painted frames later it has made no further one. */
+export async function requestsAnswered(page: Page): Promise<void> {
+	const open = unanswered.get(page.context());
+	if (!open)
+		throw new Error(
+			'requestsAnswered: the context is not tracked (use helpers/servers or helpers/test)'
+		);
+	do {
+		await expect.poll(() => [...open].map((r) => r.url())).toEqual([]);
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+	} while (open.size > 0);
+}
 
 /**
  * Every finite animation has ended (a popover or a sheet fading in, a card rising): what a test reads as painted, and
@@ -58,11 +87,12 @@ export async function pointerOffDock(page: Page, x: number, y: number): Promise<
  *
  * The pages are interactive only once hydrated: a scan that starts at the load event can see a page whose
  * client-side state (the Home's greeting, a countdown) has not run yet. And axe reads colours
- * as painted: a card still fading in is measured half transparent. So: wait for hydration, then settle
- * every finite animation (reduced motion removes them) before the scan.
+ * as painted: a card still fading in is measured half transparent. So: wait for hydration and for every
+ * fetch to be answered, then settle every finite animation (reduced motion removes them) before the scan.
  */
 export async function settleForScan(page: Page): Promise<void> {
 	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
 	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await requestsAnswered(page);
 	await animationsEnded(page);
 }

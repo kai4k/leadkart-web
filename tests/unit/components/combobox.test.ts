@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Combobox from '#lib/components/form/Combobox.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet } from '../helpers/wait.ts';
+import { settledAfter } from '../helpers/wait.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 // jsdom has no scrollIntoView; bits Command scrolls the highlighted item into view.
@@ -104,10 +104,9 @@ describe('Combobox', () => {
 	it('server mode: relays the query and does not filter locally', async () => {
 		const onInput = vi.fn();
 		const input = await open(render({ onInput }));
-		await type(input, 'zzz');
+		// any async filter pass runs before the check that nothing was filtered out
+		await settledAfter(() => type(input, 'zzz'));
 		expect(onInput).toHaveBeenCalledWith('zzz');
-		// Give any async filter pass its chance before asserting nothing was filtered out.
-		await quiet();
 		expect(optionTexts()).toHaveLength(3);
 	});
 

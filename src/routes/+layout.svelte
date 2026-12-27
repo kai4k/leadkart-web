@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { browser } from '$app/env';
+	import { page } from '$app/state';
 	import { markAppStarted } from '#lib/api/app-started.ts';
 	import { _, locale } from 'svelte-i18n';
 	import { Toaster, Tooltip } from '#lib/components/ui/index.ts';
@@ -37,6 +38,13 @@
 	onMount(() => {
 		document.documentElement.dataset.hydrated = 'true';
 		markAppStarted();
+	});
+
+	// Which route's page is on screen: unset while an error page stands in for it (the a11y coverage gate reads it).
+	$effect(() => {
+		const route = page.error ? null : page.route.id;
+		if (route) document.documentElement.dataset.route = route;
+		else delete document.documentElement.dataset.route;
 	});
 
 	// The old localStorage customiser keys are dead weight now that preferences live in the lk_ui cookie.

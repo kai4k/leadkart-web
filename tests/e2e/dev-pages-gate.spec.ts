@@ -13,7 +13,7 @@ import { mockOrigin } from './helpers/worker-ports';
  * The developer pages (the `(dev)` route group: `/styleguide`, `/data-table-bench`) are not public.
  * The same build answers 404 for them when it runs as production and serves them when it runs as the
  * e2e build (NODE_ENV=test), which the specs that use the styleguide rely on. The production copy is
- * started here on a free port; no browser is used.
+ * started here on a port of its own; no browser is used.
  */
 test.skip(
 	({ browserName }) => browserName !== 'chromium',
@@ -41,7 +41,7 @@ const PRODUCTION_ENV = {
 };
 
 test.describe('developer pages are served by vite dev and the e2e build only', () => {
-	// Each test starts (and its afterEach stops) its own copy on a free port: no test depends on another.
+	// Each test starts (and its afterEach stops) its own copy on a port of its own: no test depends on another.
 	let run: BuiltServer | undefined;
 	test.afterEach(async () => {
 		if (run) await stopBuiltServer(run);
@@ -53,11 +53,11 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 	});
 
 	test('a production server answers 404 on every developer page (and still serves /signin)', async () => {
-		run = await spawnBuiltServer(() => ({
+		run = spawnBuiltServer({
 			...PRODUCTION_ENV,
 			GO_API_URL: mockOrigin(),
 			NODE_ENV: 'production'
-		}));
+		});
 		await waitUntilUp(run);
 
 		for (const path of PATHS) {
@@ -73,11 +73,11 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 	});
 
 	test('a server with no NODE_ENV is production: 404 as well', async () => {
-		run = await spawnBuiltServer(() => ({
+		run = spawnBuiltServer({
 			...PRODUCTION_ENV,
 			GO_API_URL: mockOrigin(),
 			NODE_ENV: ''
-		}));
+		});
 		await waitUntilUp(run);
 		expect((await fetch(`http://localhost:${run.port}/styleguide`)).status).toBe(404);
 	});

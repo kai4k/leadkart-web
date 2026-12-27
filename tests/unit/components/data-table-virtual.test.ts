@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
 import { createBulkSelection, createKeyboardListNav } from '#lib/hooks/index.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
@@ -47,6 +47,7 @@ let component: ReturnType<typeof mount> | undefined;
 const realRO = globalThis.ResizeObserver;
 
 beforeEach(() => {
+	vi.useFakeTimers();
 	// virtua compensates size changes by scrolling the element; jsdom has no layout and no scroll methods
 	Element.prototype.scrollBy = function (this: Element, opts?: ScrollToOptions | number) {
 		const top = typeof opts === 'object' ? (opts.top ?? 0) : 0;
@@ -94,18 +95,17 @@ afterEach(() => {
 	delete HTMLElement.prototype.offsetHeight;
 	// @ts-expect-error restore jsdom's own accessors
 	delete HTMLElement.prototype.offsetParent;
+	vi.useRealTimers();
 });
 
 const checkbox = createRawSnippet<[Row]>((row) => ({
 	render: () => `<span>${row().name}</span>`
 }));
 
+/** Measuring and re-windowing run out: every microtask, timer and frame they set going (the clock is faked). */
 async function settle() {
-	for (let i = 0; i < 4; i++) {
-		await tick();
-		await new Promise((r) => setTimeout(r, 0));
-		flushSync();
-	}
+	await vi.runAllTimersAsync();
+	flushSync();
 }
 
 async function render(props: Record<string, unknown> = {}) {

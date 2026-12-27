@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet, until } from '../helpers/wait.ts';
+import { until, settledAfter } from '../helpers/wait.ts';
 import Host from '../stubs/FormSurfaceHost.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 import { releaseLeaveGuards } from '#lib/hooks/use-leave-guard.svelte.ts';
@@ -204,8 +204,7 @@ describe.each(['sheet', 'dialog'] as const)('Discard changes: %s', (surface) => 
 		document.querySelector<HTMLFormElement>('#host-form')!.requestSubmit();
 		flushSync();
 		await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
-		escape();
-		await quiet();
+		await settledAfter(escape);
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(question()).toBeNull();
 		release();

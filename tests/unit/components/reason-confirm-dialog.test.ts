@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { ConflictError, ValidationError } from '#lib/api/errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet, shown } from '../helpers/wait.ts';
+import { shown, settledAfter } from '../helpers/wait.ts';
 import Host from '../stubs/ReasonHost.svelte';
 
 type HostProps = {
@@ -194,8 +194,7 @@ describe('ReasonConfirmDialog', () => {
 		props.open = true;
 		flushSync();
 		onOpenChange.mockClear();
-		resolve();
-		await quiet();
+		await settledAfter(resolve);
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 });

@@ -25,7 +25,7 @@ test.describe('receipts list', () => {
 		await page.goto(url);
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	};
-	const row = (n: number, over: Record<string, unknown> = {}) =>
+	const row = (n: number, over: Parameters<typeof fakeReceiptRow>[0] = {}) =>
 		fakeReceiptRow({
 			id: U(n),
 			number: `RCT-000${n}`,
@@ -33,7 +33,7 @@ test.describe('receipts list', () => {
 			amount_paise: n * 100_000,
 			cancelled_at: undefined,
 			...over
-		} as never);
+		});
 	const serve = (sort = 'date:desc', ...items: unknown[]) =>
 		registerMock({
 			method: 'GET',

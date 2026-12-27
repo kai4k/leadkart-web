@@ -50,6 +50,7 @@ import { ApiError } from '#lib/api/errors.ts';
 import CompanyEmailChange from '#lib/features/email-change-requests/components/CompanyEmailChange.svelte';
 import EmailChangePane from '#lib/features/email-change-requests/components/EmailChangePane.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
+import { drained } from '../helpers/wait.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -104,9 +105,8 @@ describe('a decision answered 404 email_change_request_not_found', () => {
 		approveButton().click();
 		// the mutation's answer reaches the pane (it has no error to show here: the mock keeps `error` null)
 		await until(() => expect(h.approveCalls).toBe(1));
-		// the rejection is handled in the microtasks that follow the call
-		await new Promise<void>((r) => queueMicrotask(r));
-		await new Promise<void>((r) => queueMicrotask(r));
+		// the pane handles the rejection in the microtasks that follow the call
+		await drained();
 		expect(onGone).not.toHaveBeenCalled();
 		expect(h.toast).not.toHaveBeenCalled();
 	});

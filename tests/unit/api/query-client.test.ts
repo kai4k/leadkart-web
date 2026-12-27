@@ -7,7 +7,7 @@ import {
 	QueryObserver
 } from '@tanstack/svelte-query';
 import { mutationInRoot } from '../helpers/real-binding.svelte.ts';
-import { quiet } from '../helpers/wait.ts';
+import { drained } from '../helpers/wait.ts';
 
 const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const apiDelete = vi.hoisted(() => vi.fn(() => Promise.resolve({ scope_context: 'fp-none' })));
@@ -165,7 +165,7 @@ describe("a write that answers 404 (ADR 0076 W1-W3: the record left this person'
 			.build(client, { mutationFn: () => Promise.reject(notFound) })
 			.execute(undefined)
 			.catch(() => {});
-		await quiet();
+		await drained();
 		expect(queryFn).toHaveBeenCalledTimes(1);
 		unsubscribe();
 	});
@@ -181,7 +181,7 @@ describe("a write that answers 404 (ADR 0076 W1-W3: the record left this person'
 			.build(client, { mutationFn: () => Promise.reject(new NetworkError(new TypeError('x'))) })
 			.execute(undefined)
 			.catch(() => {});
-		await quiet();
+		await drained();
 		expect(queryFn).toHaveBeenCalledTimes(1);
 		unsubscribe();
 	});

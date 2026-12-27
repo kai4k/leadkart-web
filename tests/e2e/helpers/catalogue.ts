@@ -1,26 +1,21 @@
-/**
- * The design-system catalogue's sections (`/styleguide`): the ONE list the visual and the a11y specs read.
- * Each is a `<section aria-labelledby="<name>-heading">` rendered by `CatalogueSection`; a unit test keeps this
- * list equal to the sections the styleguide declares, so a section added there fails here until it is listed.
- */
-export const CATALOGUE_SECTIONS = [
-	'buttons',
-	'icon',
-	'cards',
-	'alerts',
-	'badges',
-	'progress',
-	'navigation',
-	'controls',
-	'fields',
-	'overlays',
-	'patterns',
-	'legal',
-	'foundations'
-] as const;
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-export type CatalogueSectionName = (typeof CATALOGUE_SECTIONS)[number];
+/**
+ * The design-system catalogue's sections (`/styleguide`), read from the `CatalogueSection` uses of its files: each is
+ * a `<section aria-labelledby="<name>-heading">`, so a section added there is shot and scanned without listing it.
+ */
+const DIR = join(import.meta.dirname, '../../../src/routes/(dev)/styleguide');
+
+export const CATALOGUE_SECTIONS: readonly string[] = readdirSync(DIR)
+	.filter((file) => file.endsWith('.svelte'))
+	.flatMap((file) => [
+		...readFileSync(join(DIR, file), 'utf8').matchAll(/<CatalogueSection\s[^>]*?\bid="([^"]+)"/g)
+	])
+	.map((m) => m[1]!);
+
+if (CATALOGUE_SECTIONS.length === 0) throw new Error(`no CatalogueSection found under ${DIR}`);
 
 /** The selector of one section. */
-export const catalogueSection = (name: CatalogueSectionName): string =>
+export const catalogueSection = (name: string): string =>
 	`section[aria-labelledby="${name}-heading"]`;

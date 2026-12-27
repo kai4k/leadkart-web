@@ -1,5 +1,6 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
+import { liveCalls } from './consignment-flow.ts';
 import {
 	LIVE_USER_CHOSEN_PASSWORD,
 	LIVE_USER_PASSWORD,
@@ -19,7 +20,7 @@ import {
 	asOwnPersonInCompany,
 	changeMemberRole,
 	createRole,
-	deactivateRole,
+	retireRole,
 	firstSignIn,
 	hydrated,
 	scopeFingerprint,
@@ -99,7 +100,7 @@ async function closeTheCompany(browser: Browser, baseURL: string): Promise<void>
 			const sheet = await changeMemberRole(page, member.email, role, 'Revoke');
 			await expect(page.getByText('Role revoked')).toBeVisible();
 			await sheet.getByRole('button', { name: 'Done' }).click();
-			await deactivateRole(page, role);
+			await retireRole(page, role);
 		});
 		await cleanup(`member ${member.email}`, () => switchOffMember(page, member.email));
 	});
@@ -282,7 +283,7 @@ test('a verified contact is bought free and lands in Leads; a number already hel
 	} finally {
 		for (const leadId of unsold) {
 			await cleanup(`the unsold lead ${leadId}`, async () => {
-				await api?.('POST', `/api/v1/platform/catalogue/leads/${leadId}/unlist`, {
+				await liveCalls(api!).call('POST', `/api/v1/platform/catalogue/leads/${leadId}/unlist`, {
 					reason: 'live suite cleanup'
 				});
 			});

@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME } from './helpers/enter-scope';
+import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { appOrigin } from './helpers/worker-ports';
 
@@ -108,55 +109,90 @@ const SCOPE_PAGES = [
 ];
 
 test.describe('a server-rendered first screen is never stored', () => {
-	// the header is the subject, not the pages' reads: whatever they ask of Go may go unanswered
-	test.use({ allowUnregistered: true });
-
+	// the header is the subject, not what the pages draw: their first-screen reads are named and left unanswered
 	test.beforeEach(async () => {
 		await resetMock();
 	});
 
-	test("every company page answers 'private, no-store'", async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		for (const path of TENANT_PAGES) {
-			const response = await page.request.get(path, { maxRedirects: 0 });
-			expect(response.status(), path).toBe(200);
-			expect(response.headers()['cache-control'], path).toBe('private, no-store');
-		}
+	test.describe('in a company', () => {
+		test.use({
+			unanswered: [
+				...[
+					'/api/v1/auth/me/activity',
+					'/api/v1/company/bank-accounts',
+					'/api/v1/company/commerce-settings',
+					'/api/v1/company/document-settings',
+					'/api/v1/company/drug-schedule-classes',
+					'/api/v1/company/gst-rates',
+					'/api/v1/crm/leads',
+					'/api/v1/orders/approvals',
+					'/api/v1/permission-requests',
+					'/api/v1/roles',
+					'/api/v1/users',
+					`/api/v1/tenants/${TEST_TENANT_ID}/audit/events`
+				].map((path) => `GET ${path}`)
+			]
+		});
+
+		test("every company page answers 'private, no-store'", async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			for (const path of TENANT_PAGES) {
+				const response = await page.request.get(path, { maxRedirects: 0 });
+				expect(response.status(), path).toBe(200);
+				expect(response.headers()['cache-control'], path).toBe('private, no-store');
+			}
+		});
 	});
 
-	test("every operator page answers 'private, no-store'", async ({ page }) => {
-		await signInAsTier(page, {
-			tier: 'platform-super',
-			permissions: ['platform.tenants.view', 'platform.tenants.manage', 'platform.audit.view'],
-			is_super_user: true
+	test.describe('in the operator area', () => {
+		test.use({
+			unanswered: [
+				...[
+					'/api/v1/company/commerce-settings',
+					'/api/v1/roles',
+					'/api/v1/users',
+					'/api/v1/platform/audit/access',
+					'/api/v1/platform/email-change-requests',
+					'/api/v1/platform/tenants',
+					`/api/v1/tenants/${ACME.id}/audit/events`
+				].map((path) => `GET ${path}`)
+			]
 		});
-		for (const path of OPERATOR_PAGES) {
-			const response = await page.request.get(path, { maxRedirects: 0 });
-			expect(response.status(), path).toBe(200);
-			expect(response.headers()['cache-control'], path).toBe('private, no-store');
-		}
-		// and inside a company (the scope cookie planted with the page away, as another tab would)
-		await page.goto('about:blank');
-		await page.context().addCookies([
-			{
-				name: 'lk_op_tenant',
-				value: mintScopeCookie(
-					{ id: ACME.id, slug: ACME.slug, display_name: ACME.display_name },
-					600
-				),
-				url: appOrigin()
+
+		test("every operator page answers 'private, no-store'", async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				permissions: ['platform.tenants.view', 'platform.tenants.manage', 'platform.audit.view'],
+				is_super_user: true
+			});
+			for (const path of OPERATOR_PAGES) {
+				const response = await page.request.get(path, { maxRedirects: 0 });
+				expect(response.status(), path).toBe(200);
+				expect(response.headers()['cache-control'], path).toBe('private, no-store');
 			}
-		]);
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/tenants/${ACME.id}`,
-			status: 200,
-			body: ACME
+			// and inside a company (the scope cookie planted with the page away, as another tab would)
+			await page.goto('about:blank');
+			await page.context().addCookies([
+				{
+					name: 'lk_op_tenant',
+					value: mintScopeCookie(
+						{ id: ACME.id, slug: ACME.slug, display_name: ACME.display_name },
+						600
+					),
+					url: appOrigin()
+				}
+			]);
+			await registerMock({
+				method: 'GET',
+				path: `/api/v1/tenants/${ACME.id}`,
+				status: 200,
+				body: ACME
+			});
+			for (const path of SCOPE_PAGES) {
+				const response = await page.request.get(path, { maxRedirects: 0 });
+				expect(response.status(), path).toBe(200);
+				expect(response.headers()['cache-control'], path).toBe('private, no-store');
+			}
 		});
-		for (const path of SCOPE_PAGES) {
-			const response = await page.request.get(path, { maxRedirects: 0 });
-			expect(response.status(), path).toBe(200);
-			expect(response.headers()['cache-control'], path).toBe('private, no-store');
-		}
 	});
 });

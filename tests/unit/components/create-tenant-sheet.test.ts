@@ -24,7 +24,7 @@ vi.mock('#lib/features/operator/tenants/api.ts', async (importOriginal) => ({
 
 import { holdersIn, reachablePath } from '../helpers/reachable.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { quiet, shown } from '../helpers/wait.ts';
+import { shown, settledAfter } from '../helpers/wait.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import CreateTenantDrawer from '#lib/features/operator/tenants/components/CreateTenantDrawer.svelte';
 
@@ -189,9 +189,8 @@ describe('a result that arrives after the sheet was closed never reappears (one-
 		submit();
 		props.open = false;
 		flushSync();
-		resolveCall({ tenant_id: 't-late' });
-		// the late answer gets its chance to land on the closed sheet
-		await quiet();
+		// the late answer lands on the closed sheet
+		await settledAfter(() => resolveCall({ tenant_id: 't-late' }));
 		props.open = true;
 		const slug = await shown<HTMLInputElement>('#register-tenant-form input[name="slug"]');
 		expect(slug.value).toBe('');

@@ -40,12 +40,6 @@ afterEach(() => {
 	h.release.length = 0;
 });
 
-const settle = async () => {
-	for (let i = 0; i < 5; i++) await Promise.resolve();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	flushSync();
-};
-
 describe('the team import page (loadTeamImport in a LazyPage)', () => {
 	it('fetches the page and the wizard together, and says it is loading until both are here', async () => {
 		target = document.body.appendChild(document.createElement('div'));
@@ -61,7 +55,6 @@ describe('the team import page (loadTeamImport in a LazyPage)', () => {
 			}
 		});
 		flushSync();
-		await settle();
 
 		await vi.waitFor(() => expect([...h.asked].sort()).toEqual(['page', 'wizard']));
 		flushSync();
@@ -70,7 +63,6 @@ describe('the team import page (loadTeamImport in a LazyPage)', () => {
 		);
 
 		h.release.forEach((release) => release());
-		await settle();
 		await vi.waitFor(() =>
 			expect(target.querySelector('[data-testid="lazy-stub"]')).not.toBeNull()
 		);

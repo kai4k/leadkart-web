@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
+import type { Permission } from '../../src/lib/features/auth/permissions';
 import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
@@ -17,20 +18,19 @@ import { settingsFixture } from '../unit/features/company-settings/fixtures';
 const TENANT = fakeTenantDto({ id: TEST_TENANT_ID, slug: 'acme', display_name: 'Acme' });
 const POLICY = '/api/v1/company/commerce-settings';
 const WRITER = [
-	'tenant.admin',
 	'identity.tenants.view',
 	'company_settings.read',
 	'company_settings.manage',
 	'company_settings.tax.manage'
 ] as const;
 
-async function open(page: Page, permissions: readonly string[] = WRITER) {
-	// the writer holds `tenant.admin` (WRITER); a reader is a member, since `tenant.admin` carries every permission
+/** The writer is an Administrator; a `member` holds only the names given. */
+async function open(page: Page, member?: readonly Permission[]) {
 	await signInAsTier(page, {
-		tier: permissions.includes('tenant.admin') ? 'tenant-admin' : 'tenant-user',
+		tier: member ? 'tenant-user' : 'tenant-admin',
 		// Go counts the settings writes only at the Administrator tier
 		rank: 10,
-		permissions: [...permissions] as never
+		permissions: [...(member ?? WRITER)]
 	});
 	await registerMocks([
 		{ method: 'GET', path: `/api/v1/tenants/${TEST_TENANT_ID}`, status: 200, body: TENANT },

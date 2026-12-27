@@ -26,7 +26,7 @@
 {:else if which === 'popover'}
 	<Popover.Root open>
 		<Popover.Trigger>t</Popover.Trigger>
-		<Popover.Content><p>Body</p></Popover.Content>
+		<Popover.Content aria-label="Body"><p>Body</p></Popover.Content>
 	</Popover.Root>
 {:else}
 	<DropdownMenu.Root open>

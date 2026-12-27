@@ -47,7 +47,7 @@ jobs:
           path: build/
 
       - name: Run a11y suite — shard ${{ matrix.shard }}/${{ matrix.total }}
-        run: npx playwright test --project=a11y --shard=${{ matrix.shard }}/${{ matrix.total }}
+        run: npx playwright test --project=a11y --shard=${{ matrix.shard }}/${{ matrix.total }} --reporter=list,html,blob
         env:
           CI: 'true'
 
@@ -58,3 +58,32 @@ jobs:
           name: a11y-playwright-report-shard-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 14
+
+      - name: Upload the blob report for the route coverage gate
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-blob-shard-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
+
+  # Every page of the build was scanned by some shard (tests/a11y/route-coverage.ts).
+  route-coverage:
+    name: A11y route coverage
+    needs: a11y
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Download build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: build-${{ github.sha }}
+          path: build/
+      - name: Download every shard's blob report
+        uses: actions/download-artifact@v8
+        with:
+          pattern: a11y-blob-shard-*
+          path: blob-report/
+          merge-multiple: true
+      - run: npm run test:a11y:coverage

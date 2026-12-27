@@ -23,6 +23,7 @@ import {
 	type ChildServer
 } from './child-process.ts';
 import { FAKE_NOW } from '../../support/fake/clock.ts';
+import { trackRequests } from './settle.ts';
 import { E2E_SCOPE_COOKIE_SECRET } from './scope-fingerprint.ts';
 import { appOrigin, mockOrigin, workerPorts } from './worker-ports.ts';
 
@@ -85,7 +86,7 @@ function withoutLabelledByReflection(): void {
 }
 
 export const test = base.extend<
-	{ fixedClock: FixedClock; firstScreenStaysOn: void },
+	{ fixedClock: FixedClock; firstScreenStaysOn: void; requestTracking: void },
 	{ workerServers: WorkerServers }
 >({
 	fixedClock: ['running', { option: true }],
@@ -97,6 +98,14 @@ export const test = base.extend<
 		}
 		await use(context);
 	},
+	// what `settle.ts` waits on: every suite's scans, the ones without the e2e checks too
+	requestTracking: [
+		async ({ context }, use) => {
+			trackRequests(context);
+			await use();
+		},
+		{ auto: true }
+	],
 	workerServers: [
 		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
 		async ({}, use) => {

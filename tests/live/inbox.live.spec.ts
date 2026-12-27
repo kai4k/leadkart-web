@@ -457,7 +457,13 @@ test.afterAll(async ({ browser, baseURL }) => {
 			const api = apiOf(caller!);
 			for (const importId of imports) {
 				for (const row of (await heldRows(api, importId)).values()) {
-					await dismiss(api, row, 'live suite cleanup');
+					await answered(
+						api,
+						'POST',
+						`/api/v1/imports/inbox/${row.id}/dismiss`,
+						{ version: row.version, reason: 'live suite cleanup' },
+						retryOptions()
+					);
 				}
 			}
 		});

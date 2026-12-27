@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
 import { savedLookMocks } from './helpers/preferences-mock';
@@ -296,14 +296,7 @@ test.describe('Look and feel', () => {
 			await pick(page, 'Mode', mode);
 			// colours transition when the mode flips: measure the settled page
 			await animationsEnded(page);
-			const result = await new AxeBuilder({ page })
-				.include('[role="dialog"]')
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-				.analyze();
-			const bad = result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
-			expect(
-				bad.map((v) => `${mode}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
-			).toEqual([]);
+			await expectAccessible(page, '[role="dialog"]', mode);
 		}
 	});
 });

@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers/axe';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/servers';
 import { milk, opaque, paint, setPrefs } from './helpers/materials';
@@ -113,24 +113,14 @@ test.describe('a reason confirm over a form sheet', () => {
 		await expect(footer.locator('button').first()).toBeFocused();
 	});
 
-	for (const mode of ['light'] as const) {
-		test(`axe: no serious or critical violation with the confirm over the sheet (${mode})`, async ({
-			page
-		}) => {
-			await guide(page, { mode });
-			await page.emulateMedia({ reducedMotion: 'reduce' });
-			await openReasonOverSheet(page);
-			const results = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-				.analyze();
-			const bad = results.violations.filter((v) =>
-				['serious', 'critical'].includes(v.impact ?? '')
-			);
-			expect(
-				bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
-			).toEqual([]);
-		});
-	}
+	test('axe: no serious or critical violation with the confirm over the sheet', async ({
+		page
+	}) => {
+		await guide(page, { mode: 'light' });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await openReasonOverSheet(page);
+		await expectAccessible(page);
+	});
 });
 
 test.describe('a form with unsaved input asks before it closes', () => {

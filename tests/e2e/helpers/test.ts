@@ -6,8 +6,9 @@
  * silent 404 the app could shrug off, so a spec could pass while the app asked Go for something the
  * test never described.
  *
- * A spec that deliberately lets calls go unanswered opts out for the whole file or a describe block:
- *   test.use({ allowUnregistered: true });   // say why next to it
+ * A spec that deliberately leaves calls unanswered names each one, for the whole file or a describe block; any other
+ * unanswered call still fails, and so does a name a test under it never called (name it only where it is made):
+ *   test.use({ unanswered: ['GET /api/v1/orders/orders'] });   // say why next to it
  */
 import type { Page } from '@playwright/test';
 import { withFreshMock } from './isolation.ts';
@@ -15,11 +16,18 @@ import { endTraffic, expect, test as base } from './servers.ts';
 import { listUnregisteredCalls } from './mock.ts';
 import { currentFingerprint } from './scope-fingerprint.ts';
 
-export async function assertNoUnregisteredCalls(testTitle?: string): Promise<void> {
-	const calls = await listUnregisteredCalls();
+export async function assertNoUnregisteredCalls(
+	testTitle?: string,
+	unanswered: string[] = []
+): Promise<void> {
+	const calls = (await listUnregisteredCalls()).map((c) => `${c.method} ${c.path}`);
 	expect(
-		calls.map((c) => `${c.method} ${c.path}`),
-		`calls the mock Go API had no fixture for${testTitle ? ` while "${testTitle}" ran` : ''} (register one, or test.use({ allowUnregistered: true }) with a reason)`
+		calls.filter((call) => !unanswered.includes(call)),
+		`calls the mock Go API had no fixture for${testTitle ? ` while "${testTitle}" ran` : ''} (register one, or name it in test.use({ unanswered: [...] }) with a reason)`
+	).toEqual([]);
+	expect(
+		unanswered.filter((call) => !calls.includes(call)),
+		`names in test.use({ unanswered }) that were never called${testTitle ? ` while "${testTitle}" ran` : ''} (remove them, or narrow the block to the tests that call them)`
 	).toEqual([]);
 }
 
@@ -74,14 +82,14 @@ function waitsForHydration(page: Page): void {
 // Each worker has its own mock Go API and BFF (`base` from servers.ts), so the fixtures and call list a test
 // resets and fills are its worker's alone: the suite runs fully parallel.
 export const test = base.extend<{
-	allowUnregistered: boolean;
+	unanswered: string[];
 	waitForHydration: boolean;
 	hydrationAwareGoto: void;
 	specFetch: void;
 	noUnregisteredCalls: void;
 	freshMock: void;
 }>({
-	allowUnregistered: [false, { option: true }],
+	unanswered: [[], { option: true }],
 	waitForHydration: [true, { option: true }],
 	hydrationAwareGoto: [
 		async ({ context, waitForHydration }, use) => {
@@ -143,14 +151,13 @@ export const test = base.extend<{
 		{ auto: true }
 	],
 	// The test's traffic ends first (`endTraffic`: its browser contexts closed, the BFF quiet), then the mock's record of
-	// it is judged, and only then does `freshMock` reset the mock for the next test. A test that allows unregistered
-	// calls ends its traffic the same way (`firstScreenStaysOn` in servers.ts, set up before this and torn down after).
+	// it is judged, and only then does `freshMock` reset the mock for the next test. Suites without this check end
+	// their traffic the same way (`firstScreenStaysOn` in servers.ts, set up before this and torn down after).
 	noUnregisteredCalls: [
-		async ({ allowUnregistered, browser, workerServers, freshMock: _fresh }, use, testInfo) => {
+		async ({ unanswered, browser, workerServers, freshMock: _fresh }, use, testInfo) => {
 			await use();
 			await endTraffic(browser, workerServers);
-			if (allowUnregistered) return;
-			await assertNoUnregisteredCalls(testInfo.titlePath.join(' > '));
+			await assertNoUnregisteredCalls(testInfo.titlePath.join(' > '), unanswered);
 		},
 		{ auto: true }
 	]

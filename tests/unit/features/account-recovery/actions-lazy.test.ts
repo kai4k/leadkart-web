@@ -36,11 +36,6 @@ afterEach(() => {
 	h.toast.mockReset();
 });
 
-const settle = async () => {
-	for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-	flushSync();
-};
-
 function render(): HTMLElement {
 	const target = document.body.appendChild(document.createElement('div'));
 	app = mount(AccountRecoveryActions, {
@@ -67,15 +62,14 @@ describe('AccountRecoveryActions when a dialog fails to arrive', () => {
 		const target = render();
 		button(target, label)?.click();
 		flushSync();
-		await settle();
+		await vi.waitFor(() => expect(h.toast).toHaveBeenCalledTimes(1));
+		flushSync();
 		expect(h.asked[which]).toBe(1);
-		expect(h.toast).toHaveBeenCalledTimes(1);
 		expect(target.querySelector('[data-testid="opened"]')).toBeNull();
 
 		button(target, label)?.click();
 		flushSync();
-		await settle();
-		expect(h.asked[which]).toBe(2);
 		await vi.waitFor(() => expect(target.querySelector('[data-testid="opened"]')).not.toBeNull());
+		expect(h.asked[which]).toBe(2);
 	});
 });

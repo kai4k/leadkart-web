@@ -49,7 +49,9 @@ describe('the company settings', () => {
 
 	it('a complete profile shows no gaps', async () => {
 		open([]);
-		await new Promise((r) => setTimeout(r, 20));
+		// a tray rendered by mistake would arrive by `import()`
+		await vi.dynamicImportSettled();
+		flushSync();
 		expect(target.querySelector('[data-testid="missing-fields"]')).toBeNull();
 		expect(target.textContent).toContain('section');
 	});

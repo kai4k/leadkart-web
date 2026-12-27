@@ -29,6 +29,8 @@ const config: KnipConfig = {
 		// Tests
 		'tests/e2e/**/*.spec.ts',
 		'tests/unit/**/*.test.ts',
+		// The a11y coverage gate: a reporter `test:a11y:coverage` loads by path.
+		'tests/a11y/route-coverage.ts',
 		// Feature + component barrels — public API surface; their exports
 		// count as "used" even when no in-repo consumer references them
 		// (consumers may live in future feature work or external bundlers).
@@ -49,7 +51,9 @@ const config: KnipConfig = {
 	project: [
 		'src/**/*.{ts,svelte,svelte.ts}',
 		'scripts/**/*.{ts,js,mjs,cjs}',
-		'tests/support/fake/**/*.ts'
+		'tests/support/fake/**/*.ts',
+		// Helpers the specs share: a dependency imported only here still counts as used.
+		'tests/e2e/helpers/**/*.ts'
 	],
 	ignore: ['src/lib/api/generated/**'],
 	// Kit 3 virtual modules ($app/*) have no file on disk. ($service-worker is removed in Kit 3 and banned by eslint.)

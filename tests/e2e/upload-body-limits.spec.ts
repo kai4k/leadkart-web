@@ -13,7 +13,6 @@ import { appOrigin } from './helpers/worker-ports';
  * 1 MiB. Go has no upload route yet: the mock answers the forwarded upload `mock_not_registered`, and what is proven
  * is that the whole body reached it.
  */
-test.use({ allowUnregistered: true });
 
 const KiB = 1024;
 const MiB = 1024 * KiB;
@@ -32,21 +31,26 @@ test.describe('upload body caps', () => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 	});
 
-	test('an upload within its cap streams to Go whole, above the 1 MiB default', async ({
-		page
-	}) => {
-		const size = MiB + 32 * KiB;
-		const resp = await page.request.post('/api/v1/files', {
-			data: Buffer.alloc(size, 97),
-			headers: await apiHeaders(page.context())
+	test.describe('an upload Go receives', () => {
+		// Go has no upload route yet (above): the forwarded upload is the one call with no fixture.
+		test.use({ unanswered: ['POST /api/v1/files'] });
+
+		test('an upload within its cap streams to Go whole, above the 1 MiB default', async ({
+			page
+		}) => {
+			const size = MiB + 32 * KiB;
+			const resp = await page.request.post('/api/v1/files', {
+				data: Buffer.alloc(size, 97),
+				headers: await apiHeaders(page.context())
+			});
+			// the mock has no upload route: its 404 is passed through, after the body reached it
+			expect(resp.status()).toBe(404);
+			const upload = (await listMockCalls()).filter(
+				(c) => c.method === 'POST' && c.path === '/api/v1/files'
+			);
+			expect(upload).toHaveLength(1);
+			expect(upload[0]!.body.length).toBe(size);
 		});
-		// the mock has no upload route: its 404 is passed through, after the body reached it
-		expect(resp.status()).toBe(404);
-		const upload = (await listMockCalls()).filter(
-			(c) => c.method === 'POST' && c.path === '/api/v1/files'
-		);
-		expect(upload).toHaveLength(1);
-		expect(upload[0]!.body.length).toBe(size);
 	});
 
 	test('an upload above its cap is 413 file_too_large with max_bytes; Go never sees it', async ({

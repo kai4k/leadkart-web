@@ -231,7 +231,7 @@
 					</Button>
 				{/snippet}
 			</Popover.Trigger>
-			<Popover.Content align="end" class="w-auto p-0">
+			<Popover.Content align="end" aria-label={label} class="w-auto p-0">
 				<Calendar
 					type="single"
 					bind:value

@@ -20,11 +20,9 @@ describe('the code table', () => {
 		expect(GO_CODE_KEYS.size).toBeGreaterThan(25);
 		for (const [code, key] of GO_CODE_KEYS) {
 			// English only for now (L46): hi.json is frozen and not asserted
-			for (const [name, locale] of [['en', en]] as const) {
-				const text = dig(locale, key);
-				expect(typeof text, `${name} ${code}`).toBe('string');
-				expect((text as string).trim().length, `${name} ${code}`).toBeGreaterThan(0);
-			}
+			const text = dig(en, key);
+			expect(typeof text, code).toBe('string');
+			expect((text as string).trim().length, code).toBeGreaterThan(0);
 		}
 	});
 

@@ -28,6 +28,7 @@
  * image's health check (`Dockerfile`) and the compose file's.
  */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { realpathSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -172,7 +173,10 @@ async function main(): Promise<void> {
 	const port = Number(process.env.PORT ?? 3000);
 	const host = process.env.HOST ?? '0.0.0.0';
 	const { server, stop } = createAppServer(handler, process.env);
-	server.listen({ port, host }, () => console.log(`Listening on http://${host}:${port}`));
+	// the port the server holds, not the one asked for: `PORT=0` takes any free one
+	server.listen({ port, host }, () =>
+		console.log(`Listening on http://${host}:${(server.address() as AddressInfo).port}`)
+	);
 	process.on('SIGTERM', stop);
 	process.on('SIGINT', stop);
 }

@@ -52,7 +52,11 @@
 			</span>
 			<Icon icon={ChevronDown} size="sm" class="text-muted-foreground shrink-0" />
 		</Popover.Trigger>
-		<Popover.Content align="start" class="w-(--bits-popover-anchor-width) min-w-56 gap-0 p-0">
+		<Popover.Content
+			align="start"
+			aria-label={label}
+			class="w-(--bits-popover-anchor-width) min-w-56 gap-0 p-0"
+		>
 			<Command.Root class="p-1">
 				<Command.Input
 					aria-label={$_('form.combobox.filter')}

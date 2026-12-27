@@ -54,55 +54,52 @@ async function dashboard(page: Page, extra: Record<string, string>) {
 /**
  * The current app in the dock is marked by SHAPE (a trough: a sunken, bordered pill under the pebble) as well as by
  * name (`aria-current="page"`) and by text colour (the label is the foreground, the others are muted), in both dock
- * positions and both modes. Solid, so the dock and trough composites are exact; the gate proves the glass cases.
+ * positions, on the light mode. Solid, so the dock and trough composites are exact; the gate proves the glass cases.
  * (Successor of the sidebar's indicator-bar test: the bar and the chip are gone with the sidebar.)
  */
 test.describe('a. the current dock app', () => {
 	for (const dock of ['bottom', 'side'])
-		for (const mode of ['light'])
-			test(`${dock} dock, ${mode} page: a trough, the foreground label, aria-current`, async ({
-				page
-			}) => {
-				await dashboard(page, { dock, mode });
-				const link = page.locator('[data-shell="dock"] a[aria-current="page"]');
-				await expect(link).toHaveCount(1);
-				await expect(link).toHaveAttribute('aria-current', 'page');
-				const m = await link.evaluate((el) => {
-					const cs = getComputedStyle(el);
-					// the app's name: the item's own span (not the pebble, not a count badge)
-					const label = el.querySelector(':scope > span:not([data-app-pebble]):not([data-slot])')!;
-					const other = [...document.querySelectorAll('[data-shell="dock"] a[data-app]')].find(
-						(a) => a !== el
-					)!;
-					const otherLabel = other.querySelector(
-						':scope > span:not([data-app-pebble]):not([data-slot])'
-					)!;
-					return {
-						bar: getComputedStyle(el.closest('nav')!).backgroundColor,
-						trough: cs.backgroundColor,
-						edge: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
-						label: getComputedStyle(label).color,
-						otherLabel: getComputedStyle(otherLabel).color,
-						otherTrough: getComputedStyle(other).backgroundColor
-					};
-				});
-				// the shape: a filled, bordered trough that the other apps do not have
-				expect(m.trough).not.toBe('rgba(0, 0, 0, 0)');
-				expect(m.otherTrough).toBe('rgba(0, 0, 0, 0)');
-				expect(m.edge).toBe('1px solid');
-				// the text: the current label is a different (stronger) colour than a muted one, at 4.5:1 on the trough
-				expect(m.label).not.toBe(m.otherLabel);
-				// Solid: the bar is opaque, the trough is painted over it (it may carry its own alpha)
-				const ratioText = ratio(
-					await luminance(page, m.bar, m.trough),
-					await luminance(page, m.label)
-				);
-				test.info().annotations.push({
-					type: 'ratio',
-					description: `${dock}/${mode}: label on trough ${ratioText.toFixed(2)}`
-				});
-				expect(ratioText, 'label on the trough').toBeGreaterThanOrEqual(4.5);
+		test(`${dock} dock: a trough, the foreground label, aria-current`, async ({ page }) => {
+			await dashboard(page, { dock, mode: 'light' });
+			const link = page.locator('[data-shell="dock"] a[aria-current="page"]');
+			await expect(link).toHaveCount(1);
+			await expect(link).toHaveAttribute('aria-current', 'page');
+			const m = await link.evaluate((el) => {
+				const cs = getComputedStyle(el);
+				// the app's name: the item's own span (not the pebble, not a count badge)
+				const label = el.querySelector(':scope > span:not([data-app-pebble]):not([data-slot])')!;
+				const other = [...document.querySelectorAll('[data-shell="dock"] a[data-app]')].find(
+					(a) => a !== el
+				)!;
+				const otherLabel = other.querySelector(
+					':scope > span:not([data-app-pebble]):not([data-slot])'
+				)!;
+				return {
+					bar: getComputedStyle(el.closest('nav')!).backgroundColor,
+					trough: cs.backgroundColor,
+					edge: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
+					label: getComputedStyle(label).color,
+					otherLabel: getComputedStyle(otherLabel).color,
+					otherTrough: getComputedStyle(other).backgroundColor
+				};
 			});
+			// the shape: a filled, bordered trough that the other apps do not have
+			expect(m.trough).not.toBe('rgba(0, 0, 0, 0)');
+			expect(m.otherTrough).toBe('rgba(0, 0, 0, 0)');
+			expect(m.edge).toBe('1px solid');
+			// the text: the current label is a different (stronger) colour than a muted one, at 4.5:1 on the trough
+			expect(m.label).not.toBe(m.otherLabel);
+			// Solid: the bar is opaque, the trough is painted over it (it may carry its own alpha)
+			const ratioText = ratio(
+				await luminance(page, m.bar, m.trough),
+				await luminance(page, m.label)
+			);
+			test.info().annotations.push({
+				type: 'ratio',
+				description: `${dock}: label on trough ${ratioText.toFixed(2)}`
+			});
+			expect(ratioText, 'label on the trough').toBeGreaterThanOrEqual(4.5);
+		});
 });
 
 /**

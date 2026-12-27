@@ -41,7 +41,7 @@ export const TEST_PERSON_ID = '00000000-0000-4000-8000-000000000a01';
 export const TEST_MEMBERSHIP_ID = '00000000-0000-4000-8000-000000000b01';
 export const TEST_TENANT_SLUG = 'acme';
 /** Fake refresh-token family ID — used to populate fake session DTOs. */
-export const TEST_FAMILY_ID = '00000000-0000-4000-8000-000000000f01';
+const TEST_FAMILY_ID = '00000000-0000-4000-8000-000000000f01';
 
 // ── Tier / Permission types ────────────────────────────────────────
 
@@ -175,7 +175,7 @@ function base64url(s: string): string {
  * `tier` are Go's seniority, presentation only.
  */
 /** Go's default password rules (`GET /auth/me/capabilities` `password_policy`). */
-export const DEFAULT_PASSWORD_RULES = {
+const DEFAULT_PASSWORD_RULES = {
 	min_length: 8,
 	max_length: 1024,
 	requires_uppercase: true,

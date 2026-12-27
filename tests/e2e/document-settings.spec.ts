@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
+import type { Permission } from '../../src/lib/features/auth/permissions';
 import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { documentSettingsFixture } from '../unit/features/company-settings/fixtures';
@@ -15,16 +16,16 @@ import { documentSettingsFixture } from '../unit/features/company-settings/fixtu
 const TENANT = fakeTenantDto({ id: TEST_TENANT_ID, slug: 'acme', display_name: 'Acme' });
 const SETTINGS = '/api/v1/company/document-settings';
 const WRITER = [
-	'tenant.admin',
 	'identity.tenants.view',
 	'company_settings.read',
 	'company_settings.manage'
 ] as const;
 
-async function open(page: Page, permissions: readonly string[] = WRITER) {
+/** The writer is an Administrator; a `member` holds only the names given. */
+async function open(page: Page, member?: readonly Permission[]) {
 	await signInAsTier(page, {
-		tier: permissions.includes('tenant.admin') ? 'tenant-admin' : 'tenant-user',
-		permissions: [...permissions] as never
+		tier: member ? 'tenant-user' : 'tenant-admin',
+		permissions: [...(member ?? WRITER)]
 	});
 	await registerMocks([
 		{ method: 'GET', path: `/api/v1/tenants/${TEST_TENANT_ID}`, status: 200, body: TENANT },

@@ -61,7 +61,7 @@ const owing = fakePayable({
 	outstanding_paise: 300_000,
 	review: 'ok'
 });
-const fakeApplication = (over: Record<string, unknown> = {}) =>
+const fakeApplication = (over: Parameters<typeof fakePurchaseCreditApplication>[0] = {}) =>
 	fakePurchaseCreditApplication({
 		id: APPLICATION,
 		party_id: SUPPLIER,
@@ -79,7 +79,7 @@ const fakeApplication = (over: Record<string, unknown> = {}) =>
 		created_by_support: true,
 		created_by_membership_id: undefined,
 		...over
-	} as never);
+	});
 const listOf = (...items: unknown[]) => ({ items, has_more: false, sort: 'created:desc' });
 /** The Supplier payments list: Go says the sort it applied (paid last first by default). */
 const paymentsOf = (...items: unknown[]) => ({ ...listOf(...items), sort: 'date:desc' });
@@ -180,7 +180,7 @@ test.describe('apply credit (supplier)', () => {
 		const OPENING = U(0xf1);
 		const OWING_OPENING = U(0xf2);
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
-		const fakeOpening = (id: string, over: Record<string, unknown>) =>
+		const fakeOpening = (id: string, over: Parameters<typeof fakeOpeningPayable>[0]) =>
 			fakeOpeningPayable({
 				id,
 				supplier_id: SUPPLIER,
@@ -188,7 +188,7 @@ test.describe('apply credit (supplier)', () => {
 				number: '',
 				missing_fields: [],
 				...over
-			} as never);
+			});
 		await registerMocks([
 			{
 				method: 'GET',
@@ -383,7 +383,7 @@ const receiptRow = fakeReceiptRow({
 	customer_name: 'Sharma Medicos',
 	amount_paise: 80_000,
 	cancelled_at: undefined
-} as never);
+});
 const receiptDto = fakeReceipt({
 	...receiptRow,
 	customer_lead_id: LEAD,
@@ -394,7 +394,7 @@ const receiptDto = fakeReceipt({
 	order_effect: null,
 	refunds: [],
 	cancel: { order_choices: [] }
-} as never);
+});
 const customerReads = [
 	// the receipt's share sheet pre-fills the customer's phone
 	{

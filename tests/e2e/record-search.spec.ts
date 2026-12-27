@@ -7,7 +7,9 @@ import { signInAsTier } from './helpers/sign-in';
 const ID = '019f3000-0000-7000-8000-000000000001';
 
 // The test stops at the address the hit opens; the order screen's own reads have their specs.
-test.use({ allowUnregistered: true });
+test.use({
+	unanswered: ['GET /api/v1/orders/orders', `GET /api/v1/orders/orders/${ID}`]
+});
 
 test('Cmd+K finds a record by keyboard and opens it', async ({ page }) => {
 	await resetMock();

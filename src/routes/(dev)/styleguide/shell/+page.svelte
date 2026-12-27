@@ -119,7 +119,7 @@
 	{@render topbar()}
 	<!-- the screen scrolls inside the desk; a scroll region must be reachable by keyboard -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<main data-shell="screen" data-screen={current} tabindex="0" aria-label={label}>
+	<main id="main-content" data-shell="screen" data-screen={current} tabindex="0" aria-label={label}>
 		{#if frame}
 			<!-- the frame first, as a page's sheet under a short head is: its sticky pane's room is the binding one -->
 			<h1 class="sr-only">{label}</h1>

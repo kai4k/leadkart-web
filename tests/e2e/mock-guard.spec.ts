@@ -2,9 +2,6 @@ import { assertNoUnregisteredCalls, expect, test } from './helpers/test';
 import { registerMock, resetMock } from './helpers/mock';
 import { mockOrigin } from './helpers/worker-ports';
 
-// This spec provokes unanswered calls on purpose and checks them itself.
-test.use({ allowUnregistered: true });
-
 const MOCK_BASE = mockOrigin();
 
 test.describe('mock guard: an unregistered call fails the test that triggered it', () => {
@@ -12,10 +9,30 @@ test.describe('mock guard: an unregistered call fails the test that triggered it
 		await resetMock();
 	});
 
-	test('an unanswered call is reported', async () => {
-		const resp = await fetch(`${MOCK_BASE}/api/v1/never/registered`);
-		expect(resp.status).toBe(404);
-		await expect(assertNoUnregisteredCalls()).rejects.toThrow(/GET \/api\/v1\/never\/registered/);
+	test.describe('a call provoked on purpose', () => {
+		// these tests make the one unanswered call themselves and check it
+		test.use({ unanswered: ['GET /api/v1/never/registered'] });
+
+		test('an unanswered call is reported', async () => {
+			const resp = await fetch(`${MOCK_BASE}/api/v1/never/registered`);
+			expect(resp.status).toBe(404);
+			await expect(assertNoUnregisteredCalls()).rejects.toThrow(/GET \/api\/v1\/never\/registered/);
+		});
+
+		test('a call the spec names passes; any other still fails', async () => {
+			await fetch(`${MOCK_BASE}/api/v1/never/registered`);
+			await assertNoUnregisteredCalls(undefined, ['GET /api/v1/never/registered']);
+			await expect(
+				assertNoUnregisteredCalls(undefined, ['POST /api/v1/never/registered'])
+			).rejects.toThrow(/GET \/api\/v1\/never\/registered/);
+		});
+
+		test('a name that was never called fails too', async () => {
+			await expect(
+				assertNoUnregisteredCalls(undefined, ['GET /api/v1/never/registered'])
+			).rejects.toThrow(/never called/);
+			await fetch(`${MOCK_BASE}/api/v1/never/registered`);
+		});
 	});
 
 	test('a registered call is not', async () => {

@@ -36,10 +36,10 @@ export const TEAM_PERMISSIONS = [
 	'identity.users.update',
 	'identity.roles.view'
 ];
-export const TEAM_COUNTS = { active: 3, inactive: 0, left: 1 };
+const TEAM_COUNTS = { active: 3, inactive: 0, left: 1 };
 
 /** What Team reads beside its list on every load. */
-export const teamBase: MockFixture[] = [
+const teamBase: MockFixture[] = [
 	{ method: 'GET', path: '/api/v1/roles', status: 200, body: { has_more: false, roles: [] } },
 	NO_LEAVER_REPORTS
 ];

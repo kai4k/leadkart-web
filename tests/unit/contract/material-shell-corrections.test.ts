@@ -42,15 +42,14 @@ describe('a. the light bar is a bright frosted sheet', () => {
 			)!,
 			backdrops: ['background']
 		};
-		for (const palette of AXES.palette)
-			for (const mode of ['light'] as const) {
-				const props = propertiesFor(all, { palette, mode, transparency: 'glass' });
-				const page = lum(resolveColor('background', props, mode));
-				for (const { color } of layerCorners(props, mode, layer as never)) {
-					const bar = lum(resolveColor('material-bar-fill', props, mode, color));
-					expect(bar, `${palette}/${mode}`).toBeGreaterThanOrEqual(page - 1e-9);
-				}
+		for (const palette of AXES.palette) {
+			const props = propertiesFor(all, { palette, mode: 'light', transparency: 'glass' });
+			const page = lum(resolveColor('background', props, 'light'));
+			for (const { color } of layerCorners(props, 'light', layer as never)) {
+				const bar = lum(resolveColor('material-bar-fill', props, 'light', color));
+				expect(bar, palette).toBeGreaterThanOrEqual(page - 1e-9);
 			}
+		}
 	});
 	it('the bar fill is still glass (below the 0.90 limit)', () => {
 		const m = /--material-bar-fill: light-dark\(\s*color-mix\(in srgb, var\(--card\) (\d+)%/.exec(

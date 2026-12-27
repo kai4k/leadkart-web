@@ -90,6 +90,25 @@ describe('check-banned-packages', () => {
 		expect(findImportViolations(`import x from '${pkg}';`)).toHaveLength(1);
 	});
 
+	// the names are built, or this file would name the scanner itself
+	const CORE = ['axe', 'core'].join('-');
+	const SCRIPT = ['axe', 'min.js'].join('.');
+	it.each([
+		['an import', `import AxeBuilder from '@${CORE}/playwright';`],
+		['a require', `const AxeBuilder = require('@${CORE}/playwright');`],
+		['the engine itself', `import axe from '${CORE}';`],
+		['a resolve under another name', `const at = load.resolve('${CORE}');`],
+		['an injected script', `await page.addScriptTag({ path: 'node_modules/${CORE}/${SCRIPT}' });`],
+		['an injected URL', `await page.addScriptTag({ url: '//cdn.example/${SCRIPT}' });`]
+	])('lets only its owner name the axe scanner: %s', (_name, src) => {
+		expect(findImportViolations(src, 'tests/e2e/x.spec.ts')).toHaveLength(1);
+		expect(findImportViolations(src, 'tests/e2e/helpers/axe.ts')).toEqual([]);
+	});
+
+	it('sees a banned package that is required', () => {
+		expect(findImportViolations("require('mode-watcher');")).toHaveLength(1);
+	});
+
 	it('allows the replacements and look-alikes', () => {
 		expect(findImportViolations("import { Check } from '@lucide/svelte';")).toEqual([]);
 		expect(findImportViolations("import Check from '@lucide/svelte/icons/check';")).toEqual([]);

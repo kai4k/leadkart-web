@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers/axe';
 import { devices, type Page } from '@playwright/test';
 import { expect, test } from './helpers/servers';
 import { milk, paint, setPrefs } from './helpers/materials';
@@ -393,30 +393,19 @@ for (const timezoneId of ['Asia/Kolkata', 'America/Los_Angeles']) {
 	});
 }
 
-test.describe('axe (serious or critical = fail)', () => {
-	for (const mode of ['light'])
-		test(`the pickers closed and the calendar open (${mode})`, async ({ page }) => {
-			await guide(page, { mode });
-			await page.emulateMedia({ reducedMotion: 'reduce' });
-			const scan = async (label: string) => {
-				const r = await new AxeBuilder({ page })
-					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-					.analyze();
-				const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-				expect(
-					bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
-					label
-				).toEqual([]);
-			};
-			await scan('closed');
-			await page
-				.getByRole('button', { name: /Open calendar, Follow-up date/ })
-				.first()
-				.click();
-			await expect(page.locator('[data-slot="popover-content"]')).toBeVisible();
-			await animationsEnded(page);
-			await scan('calendar open');
-		});
+test.describe('axe', () => {
+	test('the pickers closed and the calendar open', async ({ page }) => {
+		await guide(page, { mode: 'light' });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await expectAccessible(page, undefined, 'closed');
+		await page
+			.getByRole('button', { name: /Open calendar, Follow-up date/ })
+			.first()
+			.click();
+		await expect(page.locator('[data-slot="popover-content"]')).toBeVisible();
+		await animationsEnded(page);
+		await expectAccessible(page, undefined, 'calendar open');
+	});
 });
 
 test.describe('Android: typed entry through the input method', () => {

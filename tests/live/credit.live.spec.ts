@@ -5,6 +5,7 @@ import {
 } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake, fakeApplicationLine } from '../support/fake/playwright.ts';
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
+import { liveCalls } from './consignment-flow.ts';
 import {
 	cleanup,
 	expect,
@@ -482,29 +483,41 @@ test('customer and supplier credit: figures before and after each step', async (
 
 		expectClean(diag);
 	} finally {
-		// what the run recorded is cancelled where Go allows it (a receipt whose bills are paid, or one already
-		// cancelled, is refused: it stays, named for the run); nothing is deleted
+		// what the run recorded is cancelled and nothing is deleted. `call` throws on a refusal, so `cleanup` reports it;
+		// what Go cannot cancel is read first and stays, named for the run
 		for (const id of receipts)
 			await cleanup(`the credit spec receipt ${id}`, async () => {
-				await api?.('POST', `/api/v1/orders/receipts/${id}/cancellations`, {
+				const { call, read } = liveCalls(api!);
+				const path = `/api/v1/orders/receipts/${id}`;
+				const receipt = await read(path);
+				// cancelled already, or its money is on bills or paid back
+				if (receipt.cancelled_at || Number(receipt.on_account_paise) < Number(receipt.amount_paise))
+					return;
+				// a token still held needs a word to its order: one that keeps the order where Go offers it, and
+				// cancel_order needs a word on the money too
+				const offered = asRecord(receipt.cancel);
+				const choices = (offered.order_choices ?? []) as string[];
+				const order = choices.find((c) => c !== 'cancel_order') ?? choices[0];
+				await call('POST', `${path}/cancellations`, {
 					reason: 'live spec cleanup',
-					order: 'keep',
-					money: 'keep_as_advance'
+					...(order && { order }),
+					...(order === 'cancel_order' && offered.money ? { money: 'keep_as_advance' } : {})
 				});
 			});
 		for (const id of payments)
 			await cleanup(`the credit spec payment ${id}`, async () => {
-				await api?.('POST', `/api/v1/purchase/payments/${id}/cancellations`, {
-					reason: 'live spec cleanup'
-				});
+				const { call, read } = liveCalls(api!);
+				const path = `/api/v1/purchase/payments/${id}`;
+				if ((await read(path)).cancelled_at) return;
+				await call('POST', `${path}/cancellations`, { reason: 'live spec cleanup' });
 			});
 		await cleanup('the credit spec product', async () => {
 			if (api && productId)
-				await api('POST', `/api/v1/inventory/products/${productId}/deactivate`, {});
+				await liveCalls(api).call('POST', `/api/v1/inventory/products/${productId}/deactivate`, {});
 		});
 		for (const id of suppliers)
 			await cleanup(`the credit spec supplier ${id}`, async () => {
-				await api?.('POST', `/api/v1/purchase/suppliers/${id}/deactivate`, {});
+				await liveCalls(api!).call('POST', `/api/v1/purchase/suppliers/${id}/deactivate`, {});
 			});
 		await endImpersonation(page);
 	}

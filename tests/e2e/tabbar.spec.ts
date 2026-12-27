@@ -1,9 +1,9 @@
+import { expectAccessible } from './helpers/axe';
 import type { Locator } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
-import { scrollSettled, settleForScan } from './helpers/settle';
+import { scrollSettled } from './helpers/settle';
 import { tabBarMore } from './helpers/shell';
 import { MORE_SHEET_APPS, TAB_BAR_KEYS } from './helpers/dock-apps';
 
@@ -192,27 +192,25 @@ test.describe('the phone tab bar', () => {
 		expect(sizes.filter((s) => s.font !== null)).toHaveLength(5); // four tabs and More name themselves; New is a glyph
 	});
 
-	for (const size of [SMALL]) {
-		test(`fits the screen at ${size.width} x ${size.height}: nothing overflows, no page scroll`, async ({
-			page
-		}) => {
-			await open(page, '?apps=all&bar=1', size);
-			const bar = await box(tabbar(page));
-			expect(bar.x).toBeGreaterThanOrEqual(0);
-			expect(bar.x + bar.width).toBeLessThanOrEqual(size.width);
-			// the bar floats above the bottom edge (the safe-area gutter), never flush with it
-			expect(bar.y + bar.height).toBeLessThan(size.height - 2);
-			for (const el of await tabNav(page).locator('a, button').all()) {
-				const b = await box(el);
-				expect(b.x).toBeGreaterThanOrEqual(bar.x - 0.5);
-				expect(b.x + b.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
-			}
-			const overflow = await page.evaluate(
-				() => document.documentElement.scrollWidth - window.innerWidth
-			);
-			expect(overflow).toBeLessThanOrEqual(0);
-		});
-	}
+	test(`fits the screen at ${SMALL.width} x ${SMALL.height}: nothing overflows, no page scroll`, async ({
+		page
+	}) => {
+		await open(page, '?apps=all&bar=1', SMALL);
+		const bar = await box(tabbar(page));
+		expect(bar.x).toBeGreaterThanOrEqual(0);
+		expect(bar.x + bar.width).toBeLessThanOrEqual(SMALL.width);
+		// the bar floats above the bottom edge (the safe-area gutter), never flush with it
+		expect(bar.y + bar.height).toBeLessThan(SMALL.height - 2);
+		for (const el of await tabNav(page).locator('a, button').all()) {
+			const b = await box(el);
+			expect(b.x).toBeGreaterThanOrEqual(bar.x - 0.5);
+			expect(b.x + b.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
+		}
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - window.innerWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(0);
+	});
 
 	test('the screen ends where the tab bar begins, and a focused last control is not covered', async ({
 		page
@@ -478,26 +476,14 @@ test.describe('a11y on the phone shell', () => {
 		page
 	}) => {
 		await open(page, '?bar=1&app=orders&apps=all');
-		const scan = async () => {
-			await settleForScan(page);
-			const results = await new AxeBuilder({ page })
-				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-				.analyze();
-			const bad = results.violations.filter(
-				(v) => v.impact === 'serious' || v.impact === 'critical'
-			);
-			expect(
-				bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
-			).toEqual([]);
-		};
-		await scan();
+		await expectAccessible(page);
 		await moreButton(page).click();
 		await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
-		await scan();
+		await expectAccessible(page);
 		await page.keyboard.press('Escape');
 		await expect(page.locator('[data-slot="sheet-content"]')).toBeHidden();
 		await page.getByRole('checkbox', { name: 'Select row A' }).click();
 		await expect(tabbar(page)).toHaveAttribute('data-occupant', 'bulk');
-		await scan();
+		await expectAccessible(page);
 	});
 });
