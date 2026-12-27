@@ -7,6 +7,7 @@ import { _ } from 'svelte-i18n';
 import { toast } from 'svelte-sonner';
 import { describeError, DownloadCutOffError } from '#lib/api/errors.ts';
 import { getExport, getExportFile } from '#lib/api/export.ts';
+import type { Operation } from '#lib/api/offers.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
 
 const POLL_MS = 2000;
@@ -75,8 +76,12 @@ export function createExport(): ExportRun {
 }
 
 /** A list's two files for `ExportAction`: the same rows as CSV or as Excel. */
-export const sheetFiles = (request: (format: 'csv' | 'xlsx') => Promise<{ id: string }>) =>
+export const sheetFiles = (
+	op: Operation,
+	request: (format: 'csv' | 'xlsx') => Promise<{ id: string }>
+) =>
 	(['csv', 'xlsx'] as const).map((format) => ({
+		op,
 		key: format,
 		label: format === 'csv' ? 'CSV' : 'Excel',
 		format,

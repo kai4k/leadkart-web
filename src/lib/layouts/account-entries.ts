@@ -8,6 +8,7 @@ import {
 	type LucideIcon
 } from '#lib/icons/index.ts';
 import { supportChannel } from '#lib/config/support.ts';
+import { offers } from '#lib/api/offers.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 import type { ShellContext } from './shell-context.svelte.ts';
 import { signOut } from './sign-out.ts';
@@ -51,7 +52,8 @@ export const ACCOUNT_ENTRIES: readonly AccountEntry[] = [
 		labelKey: 'shell.userMenu.switchCompany',
 		href: () => resolve('/(auth)/choose-company'),
 		// one company has nothing to switch to; an impersonation session acts as one company (Go refuses it the switch)
-		visible: (caps) => (caps?.companies.length ?? 0) > 1 && !caps?.impersonation
+		visible: (caps) =>
+			(caps?.companies.length ?? 0) > 1 && offers(caps, 'POST /v1/auth/company-switches')
 	},
 	{
 		key: 'lookAndFeel',

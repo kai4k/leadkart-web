@@ -6,6 +6,7 @@
 	 * Approve takes an optional note, Deny a required reason; Go's refusal of either is said on the field it names.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { offers } from '#lib/api/offers.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import { Badge, Button, ConfirmDialog, DescriptionList } from '#lib/components/ui/index.ts';
@@ -38,6 +39,12 @@
 	let { id }: { id: string } = $props();
 
 	const callerMembershipId = $derived(session.principal?.membershipId ?? '');
+	// an impersonation session decides nothing and withdraws nothing (Go refuses all three)
+	const may = $derived({
+		approve: offers(session.capabilities, 'POST /v1/permission-requests/{requestId}/approve'),
+		deny: offers(session.capabilities, 'POST /v1/permission-requests/{requestId}/deny'),
+		cancel: offers(session.capabilities, 'POST /v1/permission-requests/{requestId}/cancel')
+	});
 
 	const query = permissionRequestDetailQuery(() => id);
 	// Approving is what needs the queue: `can_approve` (whether approving it as asked would pass) is sent only there.
@@ -116,10 +123,11 @@
 	{#snippet children(req)}
 		{@const state = permissionRequestStateOf(req)}
 		{@const decision = decisionControls(req, callerMembershipId, queueItem.data)}
-		{@const mayCancel = canCancel(req, callerMembershipId)}
+		{@const mayCancel = may.cancel && canCancel(req, callerMembershipId)}
+		{@const mayDeny = may.deny && decision.canDeny}
 		<DetailPane
 			testId="permission-request-detail"
-			footer={decision.canDeny || mayCancel ? requestActions : undefined}
+			footer={mayDeny || mayCancel ? requestActions : undefined}
 		>
 			{#snippet title()}{permissionDescription(req.permission)}{/snippet}
 			{#snippet meta()}<p>Asked for {daysOrIndefinite(req.duration_days)}</p>{/snippet}
@@ -132,7 +140,7 @@
 				<Button variant="ghost" onclick={() => cancelDialog.show()}>Cancel request</Button>
 			{:else}
 				<Button variant="destructive" onclick={() => denyDialog.show()}>Deny</Button>
-				{#if decision.canApprove}
+				{#if may.approve && decision.canApprove}
 					<Button onclick={() => approveDialog.show()}>Approve</Button>
 				{/if}
 			{/if}

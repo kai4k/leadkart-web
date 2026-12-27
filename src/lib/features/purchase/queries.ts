@@ -6,6 +6,7 @@
  * Goods in and returns are sagas (X4E-5): the press answers Pending, the open detail is read again until Inventory
  * answers, and the settle re-reads the godown with what the outcome moved (the order or the bill, the lists).
  */
+import type { Operation } from '#lib/api/offers.ts';
 import { createQuery, skipToken, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
@@ -717,15 +718,51 @@ export function billPreviewQuery(
 
 /** The sections whose list can be taken out as a file, each with who may; Reorder is worked out, not a list. */
 export const SECTION_EXPORTS: Partial<
-	Record<PurchaseSection, { access: AccessRule; run: typeof api.exportPayables }>
+	Record<PurchaseSection, { access: AccessRule; run: typeof api.exportPayables; op: Operation }>
 > = {
-	orders: { access: EXPORT_ACCESS.purchaseOrders, run: api.exportPurchaseOrders },
-	receipts: { access: EXPORT_ACCESS.purchaseOrders, run: api.exportGoodsReceipts },
-	bills: { access: EXPORT_ACCESS.bills, run: api.exportBills },
-	payables: { access: EXPORT_ACCESS.purchasePayments, run: api.exportPayables },
-	payments: { access: EXPORT_ACCESS.purchasePayments, run: api.exportSupplierPayments },
-	returns: { access: EXPORT_ACCESS.bills, run: api.exportDebitNotes },
-	suppliers: { access: EXPORT_ACCESS.suppliers, run: api.exportSuppliers },
-	materials: { access: EXPORT_ACCESS.materials, run: api.exportMaterials },
-	'job-work': { access: EXPORT_ACCESS.jobwork, run: api.exportJobWorkChallans }
+	orders: {
+		access: EXPORT_ACCESS.purchaseOrders,
+		run: api.exportPurchaseOrders,
+		op: 'POST /v1/purchase/orders/export'
+	},
+	receipts: {
+		access: EXPORT_ACCESS.purchaseOrders,
+		run: api.exportGoodsReceipts,
+		op: 'POST /v1/purchase/goods-receipts/export'
+	},
+	bills: {
+		access: EXPORT_ACCESS.bills,
+		run: api.exportBills,
+		op: 'POST /v1/purchase/bills/export'
+	},
+	payables: {
+		access: EXPORT_ACCESS.purchasePayments,
+		run: api.exportPayables,
+		op: 'POST /v1/purchase/payables/export'
+	},
+	payments: {
+		access: EXPORT_ACCESS.purchasePayments,
+		run: api.exportSupplierPayments,
+		op: 'POST /v1/purchase/payments/export'
+	},
+	returns: {
+		access: EXPORT_ACCESS.bills,
+		run: api.exportDebitNotes,
+		op: 'POST /v1/purchase/debit-notes/export'
+	},
+	suppliers: {
+		access: EXPORT_ACCESS.suppliers,
+		run: api.exportSuppliers,
+		op: 'POST /v1/purchase/suppliers/export'
+	},
+	materials: {
+		access: EXPORT_ACCESS.materials,
+		run: api.exportMaterials,
+		op: 'POST /v1/purchase/materials/export'
+	},
+	'job-work': {
+		access: EXPORT_ACCESS.jobwork,
+		run: api.exportJobWorkChallans,
+		op: 'POST /v1/purchase/job-work-challans/export'
+	}
 };

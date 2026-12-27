@@ -6,6 +6,7 @@
 	 */
 	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
+	import { offers } from '#lib/api/offers.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -23,7 +24,10 @@
 	const submitRetry = createRowSubmit(retry, () => detail.data);
 	const names = memberNamesQuery(() => (detail.data ? [detail.data.buyer_membership_id] : []));
 	const me = $derived(session.principal?.membershipId ?? '');
-	const canBuy = $derived(session.canAny(P.marketplaceLeadsPurchase));
+	const canRetry = $derived(
+		session.canAny(P.marketplaceLeadsPurchase) &&
+			offers(session.capabilities, 'POST /v1/marketplace/purchases/{purchaseId}/retry')
+	);
 	const canOpenLeads = $derived(session.canAny(...ACTION.leadRead));
 	const leadsPath = (crmId: string) =>
 		resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view: 'all', id: crmId });
@@ -32,7 +36,8 @@
 <QueryState query={detail} noun="purchase" notFound="This purchase is no longer available to you.">
 	{#snippet children(raw)}
 		{@const p = toPurchaseView(raw)}
-		{@const needsRetry = canBuy && (p.stalled || (p.state === 'confirmed' && p.crmLeadId === null))}
+		{@const needsRetry =
+			canRetry && (p.stalled || (p.state === 'confirmed' && p.crmLeadId === null))}
 		<DetailPane testId="marketplace-purchase-detail" footer={needsRetry ? retryFooter : undefined}>
 			{#snippet title()}<span data-testid="purchase-title">
 					{p.lead?.title ?? 'Lead'}

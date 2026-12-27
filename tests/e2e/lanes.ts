@@ -46,6 +46,7 @@ export const JOURNEY_SPECS = [
 	'g4e-lifecycle',
 	'gst-rates',
 	'hierarchy',
+	'impersonation-offers',
 	'import-inbox',
 	'inventory',
 	'invoices',

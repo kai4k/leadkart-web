@@ -12,6 +12,7 @@
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
+	import { offers } from '#lib/api/offers.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
@@ -55,6 +56,11 @@
 
 	let view = $state<HomeView>('world');
 	let customizing = $state(false);
+	const mayCustomize = $derived(
+		Boolean(query.data?.layout) &&
+			offers(session.capabilities, 'PUT /v1/home/layouts') &&
+			offers(session.capabilities, 'POST /v1/home/layout-resets')
+	);
 	let now = $state<Date | null>(null);
 	onMount(() => {
 		now = new Date();
@@ -83,7 +89,7 @@
 		{#if line}<span class="text-muted-foreground text-sm">{line}</span>{/if}
 	{/snippet}
 	{#snippet actions()}
-		{#if query.data?.layout}
+		{#if mayCustomize}
 			<Button variant="secondary" size="sm" onclick={() => (customizing = true)}>
 				{$_('home.customize.open')}
 			</Button>
@@ -96,7 +102,7 @@
 <!-- the layout is the member's: Go sends none while impersonating, and then nothing is offered -->
 <LazyComponent
 	load={() => import('./CustomizeHomeSheet.svelte')}
-	when={customizing && Boolean(query.data?.layout)}
+	when={customizing && mayCustomize}
 	onerror={() => (customizing = false)}
 	props={{
 		summary: query.data as HomeSummary,

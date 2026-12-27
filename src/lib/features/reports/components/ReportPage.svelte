@@ -172,6 +172,7 @@
 		key: 'pdf',
 		label: 'PDF',
 		format: 'pdf' as const,
+		op: `POST ${entry.path}/export` as const,
 		request: () => requestReportExport(entry.path, 'pdf', query)
 	};
 
@@ -217,7 +218,9 @@
 				{caps}
 				{inTenantContext}
 				files={[
-					...sheetFiles((format) => requestReportExport(entry.path, format, query)),
+					...sheetFiles(`POST ${entry.path}/export`, (format) =>
+						requestReportExport(entry.path, format, query)
+					),
 					...(framework ? [pdfFile] : [])
 				]}
 			/>

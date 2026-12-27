@@ -12,6 +12,7 @@
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { offers } from '#lib/api/offers.ts';
 	import { isApiError } from '#lib/api/errors.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { approveQuotationMutation, quotationQuery, rejectQuotationMutation } from '../queries';
@@ -41,6 +42,10 @@
 
 	const detail = quotationQuery(() => id);
 	const canManage = $derived(session.canAny(...ACTION.quotationManage));
+	const mayAsk = $derived(
+		canManage &&
+			offers(session.capabilities, 'POST /v1/orders/quotations/{quotationId}/discount-approvals')
+	);
 	const approve = approveQuotationMutation();
 	const reject = rejectQuotationMutation();
 
@@ -107,9 +112,9 @@
 			{#if tray}
 				<Alert variant="tray" tone={tray.tone} title={tray.title} data-testid="discount-tray">
 					<p>{tray.body}</p>
-					{#if (tray.mayAsk && canManage) || tray.requestId}
+					{#if (tray.mayAsk && mayAsk) || tray.requestId}
 						<p class="mt-2 flex flex-wrap gap-2">
-							{#if tray.mayAsk && canManage}
+							{#if tray.mayAsk && mayAsk}
 								<Button size="sm" variant="secondary" onclick={() => (asking = true)}>
 									Ask for approval
 								</Button>

@@ -309,7 +309,9 @@
 		access={EXPORT_ACCESS.payments}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportReceivables(dueParams, format))}
+		files={sheetFiles('POST /v1/orders/receivables/export', (format) =>
+			exportReceivables(dueParams, format)
+		)}
 	/>
 {/snippet}
 
@@ -318,7 +320,9 @@
 		access={EXPORT_ACCESS.payments}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportCustomerAccounts(customerParams, format))}
+		files={sheetFiles('POST /v1/orders/customer-accounts/export', (format) =>
+			exportCustomerAccounts(customerParams, format)
+		)}
 	/>
 {/snippet}
 
@@ -327,7 +331,9 @@
 		access={EXPORT_ACCESS.payments}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportCheques(chequeParams, format))}
+		files={sheetFiles('POST /v1/orders/cheques/export', (format) =>
+			exportCheques(chequeParams, format)
+		)}
 	/>
 {/snippet}
 
@@ -336,7 +342,9 @@
 		access={EXPORT_ACCESS.payments}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportDepositSlips(slipParams, format))}
+		files={sheetFiles('POST /v1/orders/deposit-slips/export', (format) =>
+			exportDepositSlips(slipParams, format)
+		)}
 	/>
 {/snippet}
 
@@ -345,7 +353,9 @@
 		access={EXPORT_ACCESS.payments}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportReceipts(receiptParams, format))}
+		files={sheetFiles('POST /v1/orders/receipts/export', (format) =>
+			exportReceipts(receiptParams, format)
+		)}
 	/>
 {/snippet}
 

@@ -133,7 +133,9 @@
 		access={EXPORT_ACCESS.catalog}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportProducts(productParams, format))}
+		files={sheetFiles('POST /v1/inventory/products/export', (format) =>
+			exportProducts(productParams, format)
+		)}
 	/>
 {/snippet}
 

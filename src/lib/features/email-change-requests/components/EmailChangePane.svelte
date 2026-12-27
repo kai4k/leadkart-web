@@ -9,6 +9,7 @@
 	 * routes and hands the answer to `onDecided` (the queue lists pending requests only, so the decided one leaves it).
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { offers } from '#lib/api/offers.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { Alert, Badge, Button, DescriptionList, toast } from '#lib/components/ui/index.ts';
 	import { describeError, NotFoundError } from '#lib/api/errors.ts';
@@ -37,8 +38,20 @@
 
 	const mine = $derived(request.requester_membership_id === session.principal?.membershipId);
 	const pending = $derived(request.state === 'pending');
-	const mayWithdraw = $derived(pending && mine && !staff && withdraw !== undefined);
-	const mayDecide = $derived(pending && !mine);
+	// an impersonation session withdraws and decides nothing (Go refuses all three)
+	const mayWithdraw = $derived(
+		pending &&
+			mine &&
+			!staff &&
+			withdraw !== undefined &&
+			offers(session.capabilities, 'POST /v1/email-change-requests/{requestId}/cancel')
+	);
+	const mayDecide = $derived(
+		pending &&
+			!mine &&
+			offers(session.capabilities, 'POST /v1/email-change-requests/{requestId}/approve') &&
+			offers(session.capabilities, 'POST /v1/email-change-requests/{requestId}/deny')
+	);
 
 	// who asked: a request someone else submitted names them (the caller's own, and staff's, do not)
 	const names = memberNamesQuery(

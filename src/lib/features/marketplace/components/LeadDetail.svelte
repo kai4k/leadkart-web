@@ -7,6 +7,7 @@
 	 */
 	import { onDestroy } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { offers } from '#lib/api/offers.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
@@ -37,7 +38,10 @@
 	const flow = createBuyFlow(() => detail.data);
 	onDestroy(flow.stop);
 
-	const canBuy = $derived(session.canAny(P.marketplaceLeadsPurchase));
+	const canBuy = $derived(
+		session.canAny(P.marketplaceLeadsPurchase) &&
+			offers(session.capabilities, 'POST /v1/marketplace/purchases')
+	);
 	const canOpenLeads = $derived(session.canAny(...ACTION.leadRead));
 	const failureText = (code: string | null) =>
 		(code ? codeCopy(code) : undefined) ?? 'The purchase did not go through.';

@@ -150,6 +150,20 @@ for (const [path, ops] of Object.entries(spec.paths ?? {})) {
 }
 if (tagOf.size === 0) fail('the spec has no operations');
 
+// every operation by name, and those Go refuses an impersonation session
+const operations = [];
+const refused = [];
+for (const [path, ops] of Object.entries(spec.paths ?? {})) {
+	if (!path.startsWith('/api/v1/')) continue;
+	for (const [method, op] of Object.entries(ops ?? {})) {
+		if (!METHODS.has(method)) continue;
+		const name = `${method.toUpperCase()} ${path.slice('/api'.length)}`;
+		operations.push(name);
+		if (op?.['x-impersonation-refused'] === true) refused.push(name);
+	}
+}
+if (refused.length === 0) fail('the spec marks no operation x-impersonation-refused');
+
 /** The endpoints table's entries (`{ method, path, … }`), parsed. */
 function tableEntries() {
 	let list;
@@ -252,6 +266,20 @@ const allImports = decls
 	.join('\n');
 const allExports = `export { ${decls.map((d) => d.name).join(', ')} };`;
 writeFileSync(file, `${header}${IMPORT_Z}${allImports}\n\n${allExports}\n${bag}${table}`, 'utf8');
+const quoted = (list) => list.map((n) => JSON.stringify(n));
+writeFileSync(
+	join(dirname(file), 'impersonation-refused.ts'),
+	`/**
+ * AUTO-GENERATED — do not edit by hand. Regenerate with \`npm run openapi:codegen\`.
+ *
+ * The operations of leadkart-go/api/openapi.yaml by name, and those it marks \`x-impersonation-refused\`.
+ * Written by scripts/split-contract.mjs.
+ */
+export type Operation = ${quoted(operations).join(' | ')};
+export const IMPERSONATION_REFUSED: ReadonlySet<Operation> = new Set<Operation>([${quoted(refused).join(', ')}]);
+`,
+	'utf8'
+);
 const unreached = decls.filter((d) => reachedBy.get(d.name).size === 0).length;
 const counts = order.map((m) => `${m} ${tags.get(m).length}`).join(', ');
 console.log(

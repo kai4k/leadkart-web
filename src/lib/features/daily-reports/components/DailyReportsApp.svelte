@@ -105,7 +105,9 @@
 		access={EXPORT_ACCESS.dailyReports}
 		caps={session.capabilities}
 		inTenantContext={session.inTenantContext}
-		files={sheetFiles((format) => exportReports(box, format))}
+		files={sheetFiles('POST /v1/people/daily-reports/export', (format) =>
+			exportReports(box, format)
+		)}
 	/>
 {/snippet}
 

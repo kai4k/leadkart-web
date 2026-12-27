@@ -111,6 +111,7 @@
 		key: format,
 		label,
 		format,
+		op: 'POST /v1/purchase/job-work-returns/export' as const,
 		request: () => new Promise<{ id: string }>(() => {})
 	});
 	// a row of views too long for its box: the scroll cue

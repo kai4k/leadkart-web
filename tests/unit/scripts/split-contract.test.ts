@@ -27,12 +27,12 @@ export interface GeneratedEndpoint {
 export const endpoints: readonly GeneratedEndpoint[] = [
 	{
 		method: "get",
-		path: "/v1/a",
+		path: "/api/v1/a",
 		response: A,
 	},
 	{
 		method: "get",
-		path: "/v1/c",
+		path: "/api/v1/c",
 		response: C,
 	},
 ];
@@ -40,15 +40,16 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 
 const spec = (aTag: string) => `openapi: 3.0.0
 paths:
-  /v1/a:
+  /api/v1/a:
     get:
       tags: [${aTag}]
+      x-impersonation-refused: true
       responses:
         '200':
           content:
             application/json:
               schema: { $ref: '#/components/schemas/A' }
-  /v1/c:
+  /api/v1/c:
     get:
       tags: [Other]
       responses:
@@ -92,6 +93,9 @@ describe('split-contract', () => {
 		expect(read('permission-requests.ts')).toContain('export { A } from "./schema/A";');
 		expect(read('permission-requests.ts')).toContain('export { B } from "./schema/B";');
 		expect(read('other.ts')).toContain('export { C } from "./schema/C";');
+		expect(read('../impersonation-refused.ts')).toContain(
+			'IMPERSONATION_REFUSED: ReadonlySet<Operation> = new Set<Operation>(["GET /v1/a"])'
+		);
 	});
 
 	it('reads references from the code: a regex or string literal naming a schema is not one', () => {

@@ -29,6 +29,7 @@
 		gstr1Files(query).map(({ format, params }) => ({
 			key: format,
 			format,
+			op: 'POST /v1/orders/reports/gstr-1-returns/export' as const,
 			label: $_(LABELS[format], { values: { section: sectionLabel ?? '' } }),
 			request: () => requestReportExport('/v1/orders/reports/gstr-1-returns', format, params)
 		}))

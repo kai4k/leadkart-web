@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { APPS, routeForPath, visibleCreates } from '#lib/config/nav.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
+import { ImpersonationContextDto } from '#lib/api/generated/index.ts';
 import { SECTION_VIEWS } from '#lib/features/purchase/components/sections.ts';
+import { fake } from '../../support/fake/vitest.ts';
 import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
 
 /**
@@ -62,6 +64,14 @@ const entries = APPS.flatMap((a) => (a.create ?? []).map((c) => ({ ...c, app: a.
 describe('the New menu', () => {
 	it('visibleCreates: a sales rep sees New lead', () => {
 		expect(visibleCreates(SALES_EXECUTIVE).map((c) => c.label)).toContain('New lead');
+	});
+
+	it('offers an impersonation session no Buy leads: Go refuses it the purchase', () => {
+		const labels = (held: typeof OWNER) => visibleCreates(held).map((c) => c.label);
+		const impersonating = { ...OWNER, impersonation: fake(ImpersonationContextDto) };
+		expect(labels(OWNER)).toContain('Buy leads');
+		expect(labels(impersonating)).not.toContain('Buy leads');
+		expect(labels(impersonating)).toContain('New lead');
 	});
 
 	it('an owner sees every company create', () => {
