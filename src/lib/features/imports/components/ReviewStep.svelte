@@ -10,7 +10,7 @@
 	 * The table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and on
 	 * a phone the page scrolls and the table keeps its own height).
 	 */
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { StatusChips, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import EditableCell from '#lib/components/data/EditableCell.svelte';

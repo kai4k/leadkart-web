@@ -2,7 +2,7 @@
  * Gateway for the leaver handover (ADR 0076 L3-L7, section 5.2). Components never call these: they go
  * through `queries.ts`.
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	bulkAssignResponseSchema,

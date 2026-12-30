@@ -7,7 +7,7 @@
 	 * The rows not imported download as a CSV to fix and import again; the page's own links follow.
 	 */
 	import type { Snippet } from 'svelte';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Alert, Button, Progress, StatCard } from '#lib/components/ui/index.ts';
 	import {
@@ -24,7 +24,7 @@
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { Runner } from '../runner.svelte.ts';
-	import { heldLinks } from '../workbook/pages.ts';
+	import { heldLinks } from '../workbook/workbook-pages.ts';
 	import {
 		doneCards,
 		doneSummary,

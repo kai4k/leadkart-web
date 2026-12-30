@@ -5,14 +5,14 @@ vi.mock('$app/paths', async () => ({
 }));
 
 import { rowHref } from '#lib/features/reports/row-href.ts';
-import { REPORTS } from '#lib/features/reports/catalogue.ts';
+import { REPORTS } from '#lib/features/reports/report-catalogue.ts';
 import {
 	drillOf,
 	reportParams,
 	sortValueOf,
 	toReportView
 } from '#lib/features/reports/view-models.ts';
-import { groupedReport, salesReport } from './fixture';
+import { groupedReport, salesReport } from './report-fixtures';
 
 describe('report view model', () => {
 	it('toReportView formats money from paise, rates from bps and dates once', () => {

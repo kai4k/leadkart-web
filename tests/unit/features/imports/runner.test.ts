@@ -12,7 +12,7 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
-import { ConflictError, NetworkError, SchemaError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError, SchemaError } from '#lib/api/api-errors.ts';
 import { sharedKeys } from '#lib/api/query-keys.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';

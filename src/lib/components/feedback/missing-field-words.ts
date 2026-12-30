@@ -8,7 +8,7 @@
  * the lazy notes, live here.
  */
 
-import type { MissingKind } from '#lib/api/errors.ts';
+import type { MissingKind } from '#lib/api/api-errors.ts';
 
 /**
  * Every kind of record a gap is counted on: the kinds a refusal names (`MissingKind`) and the opening bills, whose gap

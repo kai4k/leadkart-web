@@ -1,5 +1,5 @@
 /** Gateway for the company's workday rules and holiday calendar (`/v1/people`). HTTP shape and parse only. */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	holidayListSchema,

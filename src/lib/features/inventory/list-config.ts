@@ -4,7 +4,7 @@
  */
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
 import { P, session } from '#lib/features/auth/index.ts';
-import type { RegisterColumn } from '#lib/components/data/register.ts';
+import type { RegisterColumn } from '#lib/components/data/list-register-columns.ts';
 import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { formatDate } from '#lib/utils/format.ts';
 import { productFilterAccept, productFilterFields } from './filter-fields';

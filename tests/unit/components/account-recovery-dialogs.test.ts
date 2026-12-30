@@ -11,7 +11,7 @@ import {
 	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '../../../src/lib/api/generated/openapi-zod.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { releaseLeaveGuards } from '#lib/hooks/use-leave-guard.svelte.ts';
 import ResetPasswordDialog from '#lib/features/account-recovery/components/ResetPasswordDialog.svelte';
 import ChangeEmailDialog from '#lib/features/account-recovery/components/ChangeEmailDialog.svelte';

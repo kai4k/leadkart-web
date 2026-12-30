@@ -3,7 +3,7 @@
  * barrel: a Svelte component in a barrel loads wherever the barrel is read (`feature-barrels-no-app.test.ts`), and
  * these are fetched only when a record that has credit is opened.
  */
-import type { CreditSide } from './sides';
+import type { CreditSide } from './credit-sides';
 import type {
 	AdvanceRefund,
 	ApplicationFilter,

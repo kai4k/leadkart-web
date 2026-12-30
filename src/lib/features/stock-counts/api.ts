@@ -3,7 +3,7 @@
  * is when the stock changes to match.
  */
 import { commandHeader } from '#lib/api/command-header.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

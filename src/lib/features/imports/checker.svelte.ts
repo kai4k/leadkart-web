@@ -12,8 +12,14 @@
  * the rest starting the next chunk: its second answer stands.
  */
 import type { ImportDraft } from './draft.svelte.ts';
-import { assumedKeys, dryRunAgain, planRequests, requestBody, verdictsOf } from './requests.ts';
-import { isLanded, landedIndices, laterStale, recheckIndices } from './rows.ts';
+import {
+	assumedKeys,
+	dryRunAgain,
+	planRequests,
+	requestBody,
+	verdictsOf
+} from './import-request-bodies.ts';
+import { isLanded, landedIndices, laterStale, recheckIndices } from './import-rows.ts';
 import type { DraftRow } from './types.ts';
 
 export interface Checker {

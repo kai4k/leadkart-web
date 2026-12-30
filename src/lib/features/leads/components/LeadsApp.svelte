@@ -36,7 +36,7 @@
 	} from '#lib/hooks/index.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-	import { leadSearchParams, searchHint } from '../search';
+	import { leadSearchParams, searchHint } from '../lead-search-params';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,

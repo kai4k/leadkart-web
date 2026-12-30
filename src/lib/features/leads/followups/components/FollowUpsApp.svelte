@@ -40,7 +40,7 @@
 	import { sheetFiles } from '#lib/hooks/use-export.svelte.ts';
 	import { EXPORT_ACCESS } from '#lib/config/nav.ts';
 	import { takeHomeMembers } from '../../home-members.svelte';
-	import { leadSearchParams, searchHint } from '../../search';
+	import { leadSearchParams, searchHint } from '../../lead-search-params';
 	import { LEADS_NAV_LABEL, leadSectionViews } from '../../views';
 	import { FOLLOW_UP_FILTER_FIELDS } from '../list-config';
 	import {

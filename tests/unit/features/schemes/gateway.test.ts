@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
 	queries: [] as Array<() => Record<string, unknown>>,
 	lists: [] as Array<() => Record<string, unknown>>
 }));
-vi.mock('#lib/api/client.ts', async (importOriginal) => ({
+vi.mock('#lib/api/bff-client.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	api: h.api
 }));

@@ -9,7 +9,7 @@ import {
 	ScopeInvalidError,
 	ServerError,
 	SESSION_EXPIRED_CODE
-} from '#lib/api/errors.ts';
+} from '#lib/api/api-errors.ts';
 
 function setup(location = { pathname: '/leads', search: '?page=2' }) {
 	const deps = {

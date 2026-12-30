@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake } from '../../../support/fake/vitest.ts';
-import { NotFoundError } from '#lib/api/errors.ts';
+import { NotFoundError } from '#lib/api/api-errors.ts';
 import { formatDate, formatMoneyShort } from '#lib/utils/format.ts';
 import {
 	ActivityMetrics,

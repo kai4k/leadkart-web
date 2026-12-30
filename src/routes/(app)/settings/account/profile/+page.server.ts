@@ -22,7 +22,7 @@ import {
 	failOutage,
 	zodFieldMessages
 } from '#lib/server/form-action.ts';
-import { discardGoBody, goErrorStatus, goFetch, readGoJson } from '#lib/server/go.ts';
+import { discardGoBody, goErrorStatus, goFetch, readGoJson } from '#lib/server/go-fetch.ts';
 import { throwGoRateLimited } from '#lib/server/go-rate-limit.ts';
 import { updateProfileRequestSchema } from '#lib/features/auth/schemas.ts';
 import { ownPrincipal } from '#lib/server/principal.ts';

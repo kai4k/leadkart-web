@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { CustomerFilterField } from '#lib/features/leads/customer-filter.ts';
 	import { SupplierFilterField } from '#lib/features/purchase/supplier-filter.ts';
-	import { REPORTS } from '#lib/features/reports/catalogue.ts';
-	import { ReportPage } from '#lib/features/reports/app.ts';
+	import { REPORTS } from '#lib/features/reports/report-catalogue.ts';
+	import { ReportPage } from '#lib/features/reports/reports-screens.ts';
 	import { reportParams } from '#lib/features/reports/index.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import { createPageFilters } from '#lib/hooks/use-page-filters.svelte.ts';

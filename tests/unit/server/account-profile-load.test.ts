@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const goFetch = vi.hoisted(() => vi.fn());
 const setHeaders = vi.hoisted(() => vi.fn());
-vi.mock('#lib/server/go.ts', async (importOriginal) => ({
+vi.mock('#lib/server/go-fetch.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	goFetch
 }));

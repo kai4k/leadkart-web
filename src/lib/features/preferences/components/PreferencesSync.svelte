@@ -7,10 +7,10 @@
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { toast } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
-	import { createPreferencesSync } from '../sync';
+	import { describeError } from '#lib/api/api-errors.ts';
+	import { createPreferencesSync } from '../preferences-sync';
 	import { getPreferences } from '../context';
-	import { readKnownLook, rememberLook } from '../session-look';
+	import { readKnownLook, rememberLook } from '../session-look-preference';
 
 	interface Props {
 		/**

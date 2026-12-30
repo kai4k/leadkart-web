@@ -34,7 +34,7 @@ vi.mock('#lib/features/leads/handover/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';

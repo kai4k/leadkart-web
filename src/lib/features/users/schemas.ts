@@ -36,7 +36,7 @@ import {
 	optionalReasonField,
 	personNameField,
 	reasonField
-} from '#lib/api/request-schema.ts';
+} from '#lib/api/form-field-rules.ts';
 import { userDtoSchema } from '#lib/features/auth/schemas.ts';
 
 export { userDtoSchema };

@@ -11,7 +11,7 @@ import {
 	signIn,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import {
 	activateInactive,
 	addMember,

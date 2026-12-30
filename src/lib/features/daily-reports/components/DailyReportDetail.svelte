@@ -4,7 +4,7 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import {

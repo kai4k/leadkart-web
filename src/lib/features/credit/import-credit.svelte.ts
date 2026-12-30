@@ -10,7 +10,7 @@
  * is the run finished. Any other failure (the network, a server error) stops the run as `failed` with the counts kept,
  * and never sends again by itself: what was applied is no longer proposed, so a new preview applies only the rest.
  */
-import { ApiError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ValidationError } from '#lib/api/api-errors.ts';
 import type { ApplyImportCreditsResponse } from './schemas';
 
 type ImportCreditRunState = 'idle' | 'running' | 'stopped' | 'failed' | 'refused' | 'done';

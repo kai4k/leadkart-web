@@ -77,7 +77,7 @@ const SUPPLY = 'src/lib/features/operator/supply';
 // PUT /platform/lead-entitlements/{id} needs the company's scope too: the form that sends it lives in the scope tree.
 describe('a company’s free allowance is set inside its scope only', () => {
 	it('the form is used by the supply barrels and the scope tree only', () => {
-		const barrels = [`${SUPPLY}/app.ts`, `${SUPPLY}/index.ts`];
+		const barrels = [`${SUPPLY}/operator-supply-screens.ts`, `${SUPPLY}/index.ts`];
 		const users = importers(['ScopeMarketplace', 'setEntitlementMutation']).filter(
 			(file) => !barrels.includes(file) && file !== `${SUPPLY}/components/ScopeMarketplace.svelte`
 		);

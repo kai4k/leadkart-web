@@ -2,7 +2,7 @@
  * Gateway of the company's drug licences. The profile and statutory sections keep their server actions.
  * `tenantId` names the company whose licences these are; it is never in the browser's address.
  */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	createdDrugLicenceSchema,

@@ -92,7 +92,7 @@ export default defineConfig({
 			PUBLIC_SITE_URL: BASE_URL,
 			PORT: String(PORT),
 			// The server runs as it does behind a proxy: the client address is the one `X-Forwarded-For` the test's
-			// browser sends (one hop, tests/live/helpers.ts `ownClient`). Go rate-limits per address, and without this
+			// browser sends (one hop, tests/live/live-spec-actions.ts `ownClient`). Go rate-limits per address, and without this
 			// every test shares the BFF's own address, one bucket (10/s, burst 60) the suite empties by itself.
 			ADDRESS_HEADER: 'x-forwarded-for',
 			XFF_DEPTH: '1'

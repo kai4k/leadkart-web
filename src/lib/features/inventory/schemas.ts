@@ -8,7 +8,7 @@
  */
 import type { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import { z } from 'zod';
-import { reasonField, requiredText } from '#lib/api/request-schema.ts';
+import { reasonField, requiredText } from '#lib/api/form-field-rules.ts';
 import type { CursorParams } from '#lib/api/pagination.ts';
 import {
 	BatchDto,

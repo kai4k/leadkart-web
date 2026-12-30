@@ -50,7 +50,7 @@ vi.mock('#lib/components/form/index.ts', async (importOriginal) => ({
 	DatePicker: (await import('../../stubs/DatePickerStub.svelte')).default
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import ChequeStepDialog from '#lib/features/payments/components/ChequeStepDialog.svelte';
 import DueDateDialog from '#lib/features/payments/components/DueDateDialog.svelte';
 import ReminderDialog from '#lib/features/payments/components/ReminderDialog.svelte';

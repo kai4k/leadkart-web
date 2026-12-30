@@ -10,10 +10,14 @@ const h = vi.hoisted(() => ({
 	goto: undefined as unknown as Mock
 }));
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../../helpers/reactive-page.svelte.ts');
@@ -57,7 +61,15 @@ import {
 	fake
 } from '../../../support/fake/vitest.ts';
 import { PurchaseAgeing } from '#lib/api/generated/index.ts';
-import { button, choose, cleanup, fill, mountIn, resetWorld, world } from './support.ts';
+import {
+	button,
+	choose,
+	cleanup,
+	fill,
+	mountIn,
+	resetWorld,
+	world
+} from './purchase-queries-stand-in.ts';
 import { shown, until } from '../../helpers/wait.ts';
 
 // the mocked page of `reactive-page.svelte.ts`: its url is writable

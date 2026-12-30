@@ -3,7 +3,7 @@ import { signInAsTier } from './helpers/sign-in';
 import type { Permission } from '../../src/lib/features/auth/permissions';
 import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { settingsFixture } from '../unit/features/company-settings/company-settings-fixtures';
 
 /**
  * Company settings, Business rules: /settings/tenant/rules (Go: /company/commerce-settings, ADR 0070).

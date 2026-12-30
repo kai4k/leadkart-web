@@ -1,7 +1,7 @@
 import {
 	encodePreferences,
 	PREFERENCES_COOKIE_VERSION
-} from '../../src/lib/features/preferences/codec';
+} from '../../src/lib/features/preferences/preferences-codec';
 import { DEFAULT_PREFERENCES } from '../../src/lib/features/preferences/schema';
 import { expect, test } from './helpers/test';
 import { resetMock } from './helpers/mock';

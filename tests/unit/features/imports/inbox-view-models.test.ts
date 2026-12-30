@@ -21,7 +21,10 @@ import {
 	rowFields,
 	rowFormSchema
 } from '#lib/features/imports/inbox/row-fields.ts';
-import { kindColumns, type WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
+import {
+	kindColumns,
+	type WorkbookKindKey
+} from '#lib/features/imports/workbook/workbook-sheets.ts';
 import {
 	INBOX_KINDS,
 	KIND_APP,
@@ -60,7 +63,7 @@ describe('kindKey', () => {
 });
 
 describe('reasonText', () => {
-	it("says each reason in the importer's one wording (reasons.ts), as the wizard does", () => {
+	it("says each reason in the importer's one wording (import-refusal-reasons.ts), as the wizard does", () => {
 		expect(
 			reasonText({ code: 'waiting_for', ref: { kind: 'products', source_key: 'P9' } }, 'batches')
 		).toBe('Waiting for medicine P9.');

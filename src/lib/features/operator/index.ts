@@ -10,5 +10,5 @@
  */
 export { platformStatsQuery } from './dashboard/queries.ts';
 export { createEnterScope } from './scope';
-export { EnterScopeDialog } from './scope/app.ts';
+export { EnterScopeDialog } from './scope/operator-scope-screens.ts';
 export { PERSON_PANE } from './people/view-models.ts';

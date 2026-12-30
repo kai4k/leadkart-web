@@ -2,7 +2,7 @@
  * The plain parts of `createInfiniteList` (`use-infinite-list.svelte.ts`): the prefetch margin, the scroll back to the
  * top, and the budget of cursor restarts. No runes and no query client: the list closes over them.
  */
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 /**
  * The `--infinite-list-prefetch` token (a rem length) in px, from the root font size: an IntersectionObserver reads

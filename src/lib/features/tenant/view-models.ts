@@ -16,7 +16,7 @@
  */
 
 import type { TenantSectionId } from '#lib/config/tenant-sections.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type {
 	AdminAddress,
 	Tenant,

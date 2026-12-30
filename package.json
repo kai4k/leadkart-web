@@ -10,7 +10,7 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
-		"test:mock-server": "MOCK_PORT=19000 node tests/e2e/mock-server/server.mjs",
+		"test:mock-server": "MOCK_PORT=19000 node tests/e2e/mock-server/mock-go-api-server.mjs",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && svelte-check --tsconfig ./src/service-worker/tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",

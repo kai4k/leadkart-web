@@ -1,5 +1,5 @@
 import { createQuery } from '@tanstack/svelte-query';
-import type { LoadTransport, QueryParams } from '#lib/api/client.ts';
+import type { LoadTransport, QueryParams } from '#lib/api/bff-client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { getReport } from './api';
 import type { ReportPath } from './view-models';

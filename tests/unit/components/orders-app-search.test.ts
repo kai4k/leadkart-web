@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 
 const h = vi.hoisted(() => ({
 	params: {} as Record<string, (() => unknown) | undefined>,

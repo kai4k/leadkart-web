@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { DrugLicencesPanel } from '#lib/features/tenant/app.ts';
+	import { DrugLicencesPanel } from '#lib/features/tenant/tenant-screens.ts';
 	import { getShellContext } from '#lib/layouts/shell-context.svelte.ts';
 	import type { PageProps } from './$types';
 

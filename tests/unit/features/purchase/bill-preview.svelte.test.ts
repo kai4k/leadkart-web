@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
-import { NetworkError, ValidationError } from '#lib/api/errors.ts';
+import { NetworkError, ValidationError } from '#lib/api/api-errors.ts';
 
 const gw = vi.hoisted(() => ({ previewBill: vi.fn() }));
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({

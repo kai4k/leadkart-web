@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { shown, settledAfter } from '../helpers/wait.ts';
 import Host from '../stubs/ReasonHost.svelte';

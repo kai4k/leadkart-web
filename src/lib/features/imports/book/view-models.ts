@@ -4,17 +4,17 @@
  * Pure: a failure is put in words by the caller's `describe` (the API's error copy is not a view-model's import).
  */
 import { formatCount } from '#lib/utils/format.ts';
-import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../chunks.ts';
+import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../import-chunking.ts';
 import { GST_FIELD } from '../gst-rates.ts';
-import { sheetNames } from '../reasons.ts';
-import type { CreditImport } from '../workbook/land.ts';
-import { heldLinks } from '../workbook/pages.ts';
-import { WORKBOOK_SHEETS, type WorkbookSheetKey } from '../workbook/sheets.ts';
+import { sheetNames } from '../import-refusal-reasons.ts';
+import type { CreditImport } from '../workbook/workbook-land.ts';
+import { heldLinks } from '../workbook/workbook-pages.ts';
+import { WORKBOOK_SHEETS, type WorkbookSheetKey } from '../workbook/workbook-sheets.ts';
 import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
 import type { SheetRun, SheetRunState } from './book-run.svelte.ts';
-import type { BookReadFailure, ResultSheet } from './raw.ts';
+import type { BookReadFailure, ResultSheet } from './book-raw-cells.ts';
 import { sendable } from './links.ts';
-import { resultSheets } from './result.ts';
+import { resultSheets } from './book-result-sheets.ts';
 
 /** Why a file gave no workbook, as Upload says it. */
 export const BOOK_READ_COPY: Record<BookReadFailure, string> = {

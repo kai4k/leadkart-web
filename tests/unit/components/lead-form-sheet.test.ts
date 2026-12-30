@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 
 vi.mock('$app/paths', () => ({
 	resolve: (route: string, p: { id?: string } = {}) => route.replace('[id=uuid]', p.id ?? '')

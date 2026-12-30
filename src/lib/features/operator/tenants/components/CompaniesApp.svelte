@@ -18,12 +18,12 @@
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
-	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
-	import { ImpersonateModal } from '../../impersonation/app.ts';
+	import { EnterScopeDialog } from '#lib/features/operator/scope/operator-scope-screens.ts';
+	import { ImpersonateModal } from '../../impersonation/operator-impersonation-screens.ts';
 	import { COMPANY_URL_FILTERS } from '../filter-fields';
 	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';

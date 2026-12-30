@@ -10,7 +10,7 @@ import { session } from '#lib/features/auth/index.ts';
 import { MEDICINES_LIST } from '#lib/features/inventory/list-config.ts';
 import { productListParams } from '#lib/features/inventory/view-models.ts';
 import { EXPIRING_SOON_DAYS, type StockView } from '#lib/features/inventory/views.ts';
-import { U } from './factories';
+import { U } from './inventory-record-factories';
 
 type Operation = { parameters: { name?: string; schema?: unknown }[]; 'x-view-sorts'?: unknown };
 const doc = parse(readFileSync('src/lib/api/generated/openapi.yaml', 'utf8')) as {

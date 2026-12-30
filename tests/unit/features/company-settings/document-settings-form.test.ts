@@ -1,10 +1,10 @@
 /** The document-settings form state: what is sent, what is refused before Go, and how a conflict lands. */
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { createDocumentSettingsForm } from '#lib/features/company-settings/document-settings-form.svelte.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import { inRoot } from '../../hooks/root.svelte.ts';
-import { documentSettingsFixture } from './fixtures.ts';
+import { documentSettingsFixture } from './company-settings-fixtures.ts';
 
 function setup(save = vi.fn().mockResolvedValue(undefined)) {
 	const props = reactiveProps({ settings: documentSettingsFixture() });

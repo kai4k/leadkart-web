@@ -1,5 +1,5 @@
 /**
- * Barrel - public surface of this feature module. Its components are `app.ts`, for the People app's pages only.
+ * Barrel - public surface of this feature module. Its components are `operator-people-screens.ts`, for the People app's pages only.
  */
 export {
 	personDtoSchema,

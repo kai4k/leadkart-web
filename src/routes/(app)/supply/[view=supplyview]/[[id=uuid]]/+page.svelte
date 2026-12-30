@@ -3,7 +3,7 @@
 		SupplyApp,
 		SUPPLY_CATALOGUE_LIST,
 		SUPPLY_CONTACTS_LIST
-	} from '#lib/features/operator/supply/app.ts';
+	} from '#lib/features/operator/supply/operator-supply-screens.ts';
 	import { createListState } from '#lib/hooks/index.ts';
 	import type { PageProps } from './$types';
 

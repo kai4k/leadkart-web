@@ -15,7 +15,7 @@
  *
  * Returns `null` when there is no error so the template can `{#if listErrorCopy}`.
  */
-import { describeError } from './errors';
+import { describeError } from './api-errors';
 
 /**
  * Map an `ApiError` subclass to a user-facing copy line. Returns `null`

@@ -3,7 +3,7 @@
  * line Go answered for good leaves the cart; a line refused for today (the allowance, the day's cap) stays. No
  * component fetches.
  */
-import { ApiError, describeError } from '#lib/api/errors.ts';
+import { ApiError, describeError } from '#lib/api/api-errors.ts';
 import type { CheckoutLine } from './schemas';
 
 export type LineOutcome =

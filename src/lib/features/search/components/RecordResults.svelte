@@ -2,7 +2,7 @@
 	/** The palette's records: one group per kind the company's record search answers, asked once typing pauses. */
 	import { Button, Command } from '#lib/components/ui/index.ts';
 	import { Icon } from '#lib/icons/index.ts';
-	import { isApiError } from '#lib/api/errors.ts';
+	import { isApiError } from '#lib/api/api-errors.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { leadSearchParams } from '#lib/features/leads/index.ts';
 	import { recordSearchQuery } from '#lib/features/search/queries.ts';

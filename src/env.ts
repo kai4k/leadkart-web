@@ -34,7 +34,7 @@ export const variables = defineEnvVars({
 	// root-relative), and anything else THROWS, so the server refuses to start in every environment. Production also
 	// requires a value, and https (src/lib/server/config.ts).
 	PUBLIC_SITE_URL: { public: true, schema: (input) => checkedPublicOrigin(input) },
-	// the support channel (#lib/config/support.ts): unset or empty is '' (hidden outside production)
+	// the support channel (#lib/config/support-channel.ts): unset or empty is '' (hidden outside production)
 	PUBLIC_SUPPORT_WHATSAPP: { public: true, schema: (input) => checkedSupportWhatsapp(input) },
 	PUBLIC_SUPPORT_PHONE: { public: true, schema: (input) => checkedSupportPhone(input) },
 	PUBLIC_SUPPORT_HOURS: { public: true, schema: (input) => checkedSupportHours(input) }

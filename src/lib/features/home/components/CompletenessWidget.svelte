@@ -12,7 +12,7 @@
 	import { loadCompletenessCard } from '#lib/features/completeness/index.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import ViewAllFooter from './ViewAllFooter.svelte';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	let { slot }: { slot: WidgetSlot } = $props();
 

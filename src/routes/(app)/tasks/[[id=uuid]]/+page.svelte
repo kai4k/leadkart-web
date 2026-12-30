@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TasksApp } from '#lib/features/tasks/app.ts';
+	import { TasksApp } from '#lib/features/tasks/tasks-screens.ts';
 	import { TaskMemberFilterField } from '#lib/features/users/member-filter.ts';
 	import type { PageProps } from './$types';
 

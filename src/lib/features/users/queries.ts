@@ -10,7 +10,7 @@
  * DTO is written into the cache, the global MutationCache toasts errors).
  */
 import type { OneShot } from '#lib/utils/one-shot.ts';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import {
 	createQuery,
 	keepPreviousData,
@@ -18,7 +18,7 @@ import {
 	type QueryClient
 } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import * as api from './api';

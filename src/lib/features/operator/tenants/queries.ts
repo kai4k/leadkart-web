@@ -20,7 +20,7 @@
 import type { OneShot } from '#lib/utils/one-shot.ts';
 import { createQuery } from '@tanstack/svelte-query';
 import { refreshAll } from '$app/navigation';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';

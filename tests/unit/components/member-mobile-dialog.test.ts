@@ -27,7 +27,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import en from '#lib/i18n/locales/en.json';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import MemberMobileDialog from '#lib/features/users/components/MemberMobileDialog.svelte';
 import { fakeMember } from '../../support/fake/vitest.ts';

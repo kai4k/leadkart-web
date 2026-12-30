@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkApplications, MAX_APPLICATIONS } from '#lib/utils/settle.ts';
+import { checkApplications, MAX_APPLICATIONS } from '#lib/utils/oldest-bill-first.ts';
 
 const issues = (amount: number, parts: number[]) => {
 	const addIssue = vi.fn();

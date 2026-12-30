@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
-import { ApiError, NetworkError } from '#lib/api/errors.ts';
+import { ApiError, NetworkError } from '#lib/api/api-errors.ts';
 import type * as Queries from '#lib/features/purchase/queries.ts';
 
 const h = vi.hoisted(() => ({ previewBill: vi.fn(), client: undefined as unknown }));
@@ -25,7 +25,7 @@ vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) => {
 
 import BillAmounts from '#lib/features/purchase/components/BillAmounts.svelte';
 import { fakePurchaseBillLine, fakePurchaseBillPreview } from '../../../support/fake/vitest.ts';
-import { button, fieldByLabel, lineRows } from './support.ts';
+import { button, fieldByLabel, lineRows } from './purchase-queries-stand-in.ts';
 
 const GRN = '00000000-0000-4000-8000-0000000000a1';
 const LINE_TEXT = 'Taxable value ₹1,234.00 · IGST ₹222.12';

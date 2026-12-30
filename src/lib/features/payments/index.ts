@@ -1,5 +1,5 @@
 /**
- * Payments feature barrel: what another app's page uses from Payments. The app itself is `app.ts` (its own pages);
+ * Payments feature barrel: what another app's page uses from Payments. The app itself is `payments-screens.ts` (its own pages);
  * everything else is imported by its path.
  */
 /**

@@ -4,7 +4,7 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
-import { animationsEnded, pointerOffDock, scrollSettled } from './helpers/settle';
+import { animationsEnded, pointerOffDock, scrollSettled } from './helpers/page-settled-waits';
 import { useWidestFace, WIDEST_NAME_EM } from './helpers/fonts';
 
 /**

@@ -4,17 +4,21 @@
  * is sent; the sheets, their fields and the shared pieces they use (line editor, typeahead, payment fields) are real.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	openBillsQuery: (await import('./support.ts')).openBillsStub()
+	openBillsQuery: (await import('./purchase-queries-stand-in.ts')).openBillsStub()
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -134,7 +138,7 @@ import {
 	resetWorld,
 	sentTo,
 	world
-} from './support.ts';
+} from './purchase-queries-stand-in.ts';
 import { shown, until, drained } from '../../helpers/wait.ts';
 import { flushSync } from 'svelte';
 

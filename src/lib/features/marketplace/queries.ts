@@ -3,7 +3,7 @@
  * lead, the purchases and the account together (`marketplaceKeys.all` roots them all).
  */
 import { createQuery } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';

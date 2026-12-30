@@ -6,7 +6,7 @@
 <script lang="ts">
 	/**
 	 * One section of the design-system catalogue: a landmark named by its own `<h2>` (`<id>-heading`, which the visual
-	 * and a11y specs address through `tests/e2e/helpers/catalogue.ts`). A `panel` section holds its demos on a card;
+	 * and a11y specs address through `tests/e2e/helpers/styleguide-sections.ts`). A `panel` section holds its demos on a card;
 	 * a section whose demos are cards themselves does not nest another.
 	 */
 	import type { Snippet } from 'svelte';

@@ -8,7 +8,7 @@ import {
 	type ListConfig,
 	type ListSortSpec
 } from '#lib/components/data/index.ts';
-import type { RegisterColumn } from '#lib/components/data/register.ts';
+import type { RegisterColumn } from '#lib/components/data/list-register-columns.ts';
 import type { UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { formatDate, formatDateTime } from '#lib/utils/format.ts';

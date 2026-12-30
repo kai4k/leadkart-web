@@ -3,7 +3,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { FormDialog, OwnerField, TextareaField } from '#lib/components/form/index.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
-	import { reasonField } from '#lib/api/request-schema.ts';
+	import { reasonField } from '#lib/api/form-field-rules.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import { directReportsQuery, transferReportsMutation } from '../queries';

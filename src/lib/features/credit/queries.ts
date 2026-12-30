@@ -5,7 +5,7 @@
  * answer is the source in one of three shapes, which the side's own detail caches read again.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
@@ -27,7 +27,7 @@ import type {
 	RefundAdvanceBody,
 	RefundOrderBody
 } from './schemas';
-import { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
+import { CREDIT_SIDES, creditKey, type CreditSide } from './credit-sides';
 
 /** A receipt and the id of its submit: a resend of the same submit carries the same one (`api/command-submit.ts`). */
 export interface ReceiptSubmit {

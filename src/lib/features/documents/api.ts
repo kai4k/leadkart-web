@@ -1,5 +1,5 @@
 /** Gateway of a document's share links. The document itself is its print page, never a call from here. */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import {
 	CreatedShareLinkDto,
 	ShareLinkDto,

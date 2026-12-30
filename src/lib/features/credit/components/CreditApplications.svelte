@@ -11,7 +11,7 @@
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import { toast } from '#lib/components/ui/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { isApiError } from '#lib/api/errors.ts';
+	import { isApiError } from '#lib/api/api-errors.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatMoney } from '#lib/utils/format.ts';

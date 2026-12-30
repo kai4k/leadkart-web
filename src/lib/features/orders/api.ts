@@ -7,7 +7,7 @@
  * lead scope is 404 on reads AND writes (ADR 0075/0076), before any 409 or 422.
  */
 import type { z } from 'zod';
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import {
 	cursorQuery,
 	fetchAllPages,
@@ -16,7 +16,7 @@ import {
 	type CursorParams,
 	type Page
 } from '#lib/api/pagination.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { orAlreadyDone } from '#lib/api/not-pending.ts';
 import { commandHeader } from '#lib/api/command-header.ts';

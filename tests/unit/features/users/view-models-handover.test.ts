@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 import {
 	autoHint,
 	handoverMoving,

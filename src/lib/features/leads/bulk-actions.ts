@@ -5,7 +5,7 @@
  */
 import type { BulkAction } from '#lib/components/data/BulkActionBar.svelte';
 import type { BulkChangeResult } from './schemas';
-import { keepSkipped as keepSkippedBy } from '#lib/utils/bulk.ts';
+import { keepSkipped as keepSkippedBy } from '#lib/utils/bulk-change-toast.ts';
 import type { BulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 import { AlarmClock, Flame, Layers, UserCog, Users } from '#lib/icons/index.ts';
 

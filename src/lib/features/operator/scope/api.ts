@@ -19,7 +19,7 @@
  * mapping): the entering POST is exempt from the fingerprint check on the server,
  * the exiting DELETE is not.
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { exitOperatorScope, scopeChangeSchema } from '#lib/api/operator-scope.ts';
 
 export interface EnterScopeRequest {

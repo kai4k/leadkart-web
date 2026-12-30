@@ -10,7 +10,7 @@
  * reactive state accessed directly (no `$` prefix needed).
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { useOptimisticMutation } from '#lib/hooks/index.ts';

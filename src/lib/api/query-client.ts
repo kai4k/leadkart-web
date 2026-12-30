@@ -64,7 +64,7 @@ import {
 	AuthError,
 	TimeoutError,
 	StepUpRequiredError
-} from './errors';
+} from './api-errors';
 import { createStepUpSignal, type StepUpSignal } from './step-up-signal.svelte';
 import { exitOperatorScope, scopeChangedElsewhere } from './operator-scope';
 import { navigateHard } from './hard-reset';

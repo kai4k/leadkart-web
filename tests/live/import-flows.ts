@@ -28,9 +28,14 @@ import {
 	sheetHeaders,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
-} from '../../src/lib/features/imports/workbook/sheets.ts';
+} from '../../src/lib/features/imports/workbook/workbook-sheets.ts';
 import { answered, retryOptions, type Api, type ApiAnswer, type Method } from './api.ts';
-import { LIVE_USER_CHOSEN_PASSWORD, LIVE_USER_PASSWORD, liveApi, liveEmail } from './helpers.ts';
+import {
+	LIVE_USER_CHOSEN_PASSWORD,
+	LIVE_USER_PASSWORD,
+	liveApi,
+	liveEmail
+} from './live-spec-actions.ts';
 import { addMember, changeMemberRole, firstSignIn, scopeFingerprint, signedOut } from './flows.ts';
 
 export type LandingAnswer = ReturnType<typeof BulkLandingAnswer.parse>;

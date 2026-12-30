@@ -10,7 +10,7 @@ import {
 	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '#lib/api/generated/contract/users.ts';
-import { formEmailField } from '#lib/api/request-schema.ts';
+import { formEmailField } from '#lib/api/form-field-rules.ts';
 
 /** The answer of a reset: the temporary password, once; the person must change it at the next sign-in. */
 export const temporaryPasswordSchema = TemporaryPasswordResponse;

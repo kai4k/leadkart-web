@@ -14,14 +14,14 @@ const apiPost = vi.hoisted(() =>
 const logoutRequest = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
-vi.mock('#lib/api/client.ts', () => ({ api: { deleteJson: apiDelete, postJson: apiPost } }));
+vi.mock('#lib/api/bff-client.ts', () => ({ api: { deleteJson: apiDelete, postJson: apiPost } }));
 vi.mock('#lib/api/csrf.ts', () => ({ getCsrfToken: () => 'csrf' }));
 vi.mock('$app/navigation', () => ({ goto, invalidate: vi.fn(() => Promise.resolve()) }));
 vi.mock('$app/state', () => ({ page: { data: {} } }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 vi.mock('#lib/features/auth/api.ts', () => ({ logout: logoutRequest }));
 
-import { AuthError, ScopeInvalidError, SESSION_EXPIRED_CODE } from '#lib/api/errors.ts';
+import { AuthError, ScopeInvalidError, SESSION_EXPIRED_CODE } from '#lib/api/api-errors.ts';
 import { exitOperatorScope } from '#lib/api/operator-scope.ts';
 import {
 	clearUserBrowserState,

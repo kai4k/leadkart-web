@@ -35,9 +35,9 @@ vi.mock('#lib/features/company-settings/index.ts', async (importOriginal) => ({
 }));
 
 import { BookImport } from '#lib/features/imports/book-app.ts';
-import type { RawBook } from '#lib/features/imports/book/raw.ts';
+import type { RawBook } from '#lib/features/imports/book/book-raw-cells.ts';
 import { readBookFile, writeResultFile } from '#lib/features/imports/read-file.ts';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { landRows } from '#lib/features/imports/workbook/api.ts';
 import { saveFile } from '#lib/utils/save-file.ts';

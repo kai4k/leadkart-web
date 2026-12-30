@@ -5,8 +5,8 @@
  * person's edits.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
-import { ConflictError } from '#lib/api/errors.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';

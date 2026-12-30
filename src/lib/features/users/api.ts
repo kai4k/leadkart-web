@@ -4,8 +4,8 @@
  * it, or 204 when the caller cannot read it (ADR 0074): the gateway returns the member or `null`.
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
-import { codeOnField } from '#lib/api/errors.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
+import { codeOnField } from '#lib/api/api-errors.ts';
 import {
 	reactivateUserResponseSchema,
 	temporaryPasswordSchema,

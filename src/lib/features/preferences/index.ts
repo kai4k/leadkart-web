@@ -14,10 +14,10 @@ export {
 	decodePreferences,
 	encodePreferences,
 	htmlAttributes
-} from './codec';
-export { cookieStorage, noopStorage, type PreferencesStorage } from './storage';
-export { createPreferences, type PreferencesStore } from './store.svelte';
-export { hasServerCopy } from './sync';
+} from './preferences-codec';
+export { cookieStorage, noopStorage, type PreferencesStorage } from './preferences-storage';
+export { createPreferences, type PreferencesStore } from './preferences-store.svelte';
+export { hasServerCopy } from './preferences-sync';
 export { default as PreferencesSync } from './components/PreferencesSync.svelte';
 export { getPreferences, setPreferences } from './context';
-export { removeLegacyThemeKeys } from './legacy';
+export { removeLegacyThemeKeys } from './preferences-legacy';

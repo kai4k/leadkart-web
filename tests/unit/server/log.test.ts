@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { errorFields, log } from '#lib/server/log.ts';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 
 let write: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {

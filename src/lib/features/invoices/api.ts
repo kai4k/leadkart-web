@@ -6,8 +6,8 @@
  * beside the page. An invoice outside the caller's lead scope is 404, and a write of the ORDERS module's own
  * (invoicing an order, a credit note) is not this feature's.
  */
-import { api, type LoadTransport } from '#lib/api/client.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

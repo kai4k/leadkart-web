@@ -19,7 +19,7 @@
 
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { endHeldImpersonation, goAuthFetch } from '#lib/server/go.ts';
+import { endHeldImpersonation, goAuthFetch } from '#lib/server/go-fetch.ts';
 import { clearAuthCookies, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 import { clearOperatorScope } from '#lib/server/scope.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';

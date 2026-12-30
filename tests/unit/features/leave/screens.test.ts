@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
 	patch: undefined as unknown as ReturnType<typeof vi.fn>
 }));
 
-vi.mock('#lib/api/client.ts', async (importOriginal) => {
+vi.mock('#lib/api/bff-client.ts', async (importOriginal) => {
 	h.post = vi.fn(() => Promise.resolve(null));
 	h.patch = vi.fn(() => Promise.resolve(null));
 	return {

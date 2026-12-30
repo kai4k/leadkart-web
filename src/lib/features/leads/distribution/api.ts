@@ -1,5 +1,5 @@
 /** Gateway for the company's distribution rules. */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { distributionRulesSchema, type SetDistributionRulesBody } from './schemas';
 
 const PATH = '/v1/crm/distribution-rules';

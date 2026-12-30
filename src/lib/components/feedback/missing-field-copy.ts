@@ -4,7 +4,7 @@
  * missing field says (422 `missing_field`), over the field names of `missing-field-words.ts`. Go sends codes, never
  * sentences; these two files are where they become English.
  */
-import type { MissingAction, MissingField } from '#lib/api/errors.ts';
+import type { MissingAction, MissingField } from '#lib/api/api-errors.ts';
 import { CUSTOMER_WORDS } from './customer-words.ts';
 import { COMPANY_WORDS, type FieldWords, type GapKind } from './missing-field-words.ts';
 import { OPENING_WORDS } from './opening-words.ts';

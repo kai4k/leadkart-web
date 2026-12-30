@@ -155,7 +155,7 @@ describe('the picked member', () => {
 	});
 
 	it('is not claimed for a buy Go says is already going through', async () => {
-		const { ApiError } = await import('#lib/api/errors.ts');
+		const { ApiError } = await import('#lib/api/api-errors.ts');
 		gw.requestPurchase.mockRejectedValue(new ApiError(409, undefined, 'purchase_pending'));
 		await buyWithAsha();
 		await vi.waitFor(() => expect(document.body.textContent).toContain('requested earlier'));

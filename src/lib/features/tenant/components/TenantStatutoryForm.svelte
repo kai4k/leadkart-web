@@ -3,7 +3,7 @@
 	import { TextField, type ActionFormResult } from '#lib/components/form/index.ts';
 	import TenantSectionForm from './TenantSectionForm.svelte';
 	import type { Tenant } from '../types';
-	import { STATUTORY_TIDY, validateStatutory } from '../validate.ts';
+	import { STATUTORY_TIDY, validateStatutory } from '../tenant-form-validation.ts';
 	import { tenantSectionValues } from '../view-models.ts';
 
 	/**

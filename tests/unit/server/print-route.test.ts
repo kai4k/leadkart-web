@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const server = vi.hoisted(() => ({ goFetch: vi.fn(), shows: vi.fn(), forced: vi.fn() }));
-vi.mock('#lib/server/go.ts', () => ({ goFetch: server.goFetch }));
+vi.mock('#lib/server/go-fetch.ts', () => ({ goFetch: server.goFetch }));
 vi.mock('#lib/server/scope-context.ts', () => ({ pageShowsContext: server.shows }));
 vi.mock('#lib/server/scope.ts', () => ({ readOperatorScope: () => null }));
 vi.mock('#lib/server/auth-refresh.ts', () => ({ assertRefreshReachable: () => {} }));

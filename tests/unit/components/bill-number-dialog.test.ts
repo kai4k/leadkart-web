@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import en from '#lib/i18n/locales/en.json';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import BillNumberDialog from '#lib/components/form/BillNumberDialog.svelte';
 
 let component: ReturnType<typeof mount> | undefined;

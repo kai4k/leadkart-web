@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { HolidaysPanel } from '#lib/features/workday/app.ts';
+	import { HolidaysPanel } from '#lib/features/workday/workday-screens.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 </script>
 

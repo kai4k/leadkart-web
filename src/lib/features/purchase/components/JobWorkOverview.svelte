@@ -4,7 +4,7 @@
 	 * returned less consumed, with the oldest challan date so a worker nearing the one-year limit is seen), and the ITC-04
 	 * return for a period, to read here or (with the export permission) ask for as a CSV file. Filing the return stays on the GST portal.
 	 */
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { DateRangePicker } from '#lib/components/form/index.ts';

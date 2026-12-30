@@ -4,7 +4,7 @@ import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { tabBarMore } from './helpers/shell';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 import { effectivePermissions } from '../support/go-personas';
 import { LEAD, LEAD_OWNER_NAMES } from './helpers/materials';
 import {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MarketplaceApp } from '#lib/features/marketplace/app.ts';
+	import { MarketplaceApp } from '#lib/features/marketplace/marketplace-screens.ts';
 	import { MARKETPLACE_LIST } from '#lib/features/marketplace/list-config.ts';
 	import { createListState } from '#lib/hooks/index.ts';
 	import type { PageProps } from './$types';

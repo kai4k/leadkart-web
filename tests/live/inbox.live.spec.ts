@@ -8,7 +8,7 @@ import {
 	InboxRow,
 	ListInboxResponse
 } from '../../src/lib/api/generated/openapi-zod.ts';
-import type { WorkbookKindKey } from '../../src/lib/features/imports/workbook/sheets.ts';
+import type { WorkbookKindKey } from '../../src/lib/features/imports/workbook/workbook-sheets.ts';
 import { fake } from '../support/fake/playwright.ts';
 import { answered, asRecord, retryOptions, type Api, type ApiAnswer } from './api.ts';
 import {
@@ -19,7 +19,7 @@ import {
 	signedInAsOwnPerson,
 	test,
 	watchPage
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import { asOwnPersonInCompany, hydrated, switchOffIfActive } from './flows.ts';
 import {
 	addCompanyAdmin,

@@ -6,7 +6,7 @@
 	import { formatClock } from '#lib/utils/format.ts';
 	import { useAppLinks } from '../app-links.ts';
 	import type { WidgetProps } from '../widget-props.ts';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	let { slot, data }: WidgetProps<'workday'> = $props();
 

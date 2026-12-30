@@ -19,7 +19,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import type { KeyboardListNav } from '#lib/hooks/index.ts';
-	import { hideBelowClass } from './columns.ts';
+	import { hideBelowClass } from './data-table-column-defs.ts';
 	import type { DataTableColumn, DataTableProps } from './types.ts';
 	import type { RowWindow } from './row-window.svelte.ts';
 

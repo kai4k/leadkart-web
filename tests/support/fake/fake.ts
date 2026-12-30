@@ -48,7 +48,7 @@ export interface FakeOptions<T = unknown> {
 	include?: readonly string[];
 	/** This record's own field generators, by field name; they win over the shared table. */
 	hints?: Hints;
-	/** Restores the invariants of the DTO after the overrides are in (see `./factories.ts`). */
+	/** Restores the invariants of the DTO after the overrides are in (see `./fake-record-factories.ts`). */
 	refine?: Refine<T>;
 	/**
 	 * Unit tests only: the overrides are not held to the schema (an id like `'m1'`, a status the web must survive),

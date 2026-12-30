@@ -1,11 +1,11 @@
 <script lang="ts">
 	/** The order's stock while Inventory has not held it: reserving, or short with what is missing. */
 	import { createRowSubmit } from '#lib/api/command-submit.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { retryStockReservationMutation } from '../queries.ts';
-	import type { StockTrayVm } from '../stock.ts';
+	import type { StockTrayVm } from '../order-stock-tray.ts';
 
 	type Props = { vm: StockTrayVm; orderId: string; canRetry: boolean };
 	let { vm, orderId, canRetry }: Props = $props();

@@ -1,5 +1,5 @@
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
-import { expect, liveName, livePhone } from './helpers.ts';
+import { expect, liveName, livePhone } from './live-spec-actions.ts';
 
 /**
  * A packed and invoiced order of the company, made through Go's own routes, and the consignment note its invoice
@@ -36,7 +36,7 @@ export async function openConsignmentNote(
 	const company = await read(`/api/v1/tenants/${String(caps.tenant_id)}`);
 	expect(
 		company.gst_number && asRecord(company.admin_address).state_code,
-		'the live company has no GSTIN or state: the global setup (ensureSellingDetails, tests/live/company.ts) provisions them'
+		'the live company has no GSTIN or state: the global setup (ensureSellingDetails, tests/live/live-company.ts) provisions them'
 	).toBeTruthy();
 
 	// stock: one product on an active GST rate, one batch holding ten units

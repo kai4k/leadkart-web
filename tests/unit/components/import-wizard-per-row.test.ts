@@ -35,11 +35,11 @@ vi.mock('#lib/features/imports/queries.ts', () => ({
 	})
 }));
 
-import { ImportWizard } from '#lib/features/imports/app.ts';
+import { ImportWizard } from '#lib/features/imports/imports-screens.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { keyedTable, perRowKind } from '../features/imports/fake-kind.ts';
 import { INBOX_PATHS } from '#lib/features/imports/inbox/paths.ts';
-import { COMPLETE_YOUR_DATA } from '#lib/features/imports/workbook/pages.ts';
+import { COMPLETE_YOUR_DATA } from '#lib/features/imports/workbook/workbook-pages.ts';
 import { until } from '../helpers/wait.ts';
 
 let target: HTMLElement;

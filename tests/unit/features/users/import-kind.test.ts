@@ -18,9 +18,9 @@ const h = vi.hoisted(() => ({
 vi.mock('#lib/features/roles/index.ts', () => ({ rolesListQuery: () => h.roles }));
 
 import { resolve } from '$app/paths';
-import { TEMPLATES } from '#lib/features/imports/templates.ts';
+import { TEMPLATES } from '#lib/features/imports/import-template-files.ts';
 import type { DraftRow } from '#lib/features/imports/types.ts';
-import { matchOf } from '#lib/features/imports/values.ts';
+import { matchOf } from '#lib/features/imports/import-distinct-values.ts';
 import { orderTeamRows, teamImportKind, teamImportLink } from '#lib/features/users/import-kind.ts';
 import { fileManagerOptions } from '#lib/features/users/import-manager-picker.svelte.ts';
 import type { BulkImportUserRow } from '#lib/features/users/types.ts';

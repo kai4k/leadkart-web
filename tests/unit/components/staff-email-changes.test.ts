@@ -69,12 +69,12 @@ vi.mock('$app/state', async () => {
 	};
 });
 
-import { NotFoundError, ValidationError } from '#lib/api/errors.ts';
-import { emailChangeRow } from '#lib/features/email-change-requests/staff.ts';
+import { NotFoundError, ValidationError } from '#lib/api/api-errors.ts';
+import { emailChangeRow } from '#lib/features/email-change-requests/staff-email-change-exports.ts';
 import StaffEmailChanges from '#lib/features/operator/people/components/StaffEmailChanges.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
 
-// the page hands in the row and the pane (`email-change-requests/staff.ts`); the pane here only names its request
+// the page hands in the row and the pane (`email-change-requests/staff-email-change-exports.ts`); the pane here only names its request
 const pane = createRawSnippet((args: () => { request: { id: string } }) => ({
 	render: () => `<p data-testid="staff-pane">${args().request.id}</p>`
 }));

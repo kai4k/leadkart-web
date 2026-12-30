@@ -6,7 +6,7 @@ import { z } from 'zod';
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { markAppStarted } from '#lib/api/app-started.ts';
 import { loadFirstScreen, seedQuery } from '#lib/api/first-screen.ts';
 

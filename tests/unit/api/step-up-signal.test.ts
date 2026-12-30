@@ -6,7 +6,7 @@ vi.mock('svelte-sonner', () => ({ toast }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn() }));
 
 import { MutationObserver } from '@tanstack/svelte-query';
-import { ApiError, StepUpRequiredError } from '#lib/api/errors.ts';
+import { ApiError, StepUpRequiredError } from '#lib/api/api-errors.ts';
 import { resourceMutationOptions } from '#lib/api/mutations.ts';
 import { createQueryClient, stepUpSignalOf } from '#lib/api/query-client.ts';
 

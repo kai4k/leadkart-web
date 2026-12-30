@@ -32,7 +32,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import MarkAsLeftDialog from '#lib/features/users/components/MarkAsLeftDialog.svelte';
 import { shown, until, drained } from '../helpers/wait.ts';

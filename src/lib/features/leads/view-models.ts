@@ -2,7 +2,7 @@
  * Pure view-model helpers for the leads screens: DTO in, render-ready shape out. No fetch, no DOM, no stores.
  * Names arrive as a lookup (`nameOf`), never fetched here.
  */
-import { bulkSummary, bulkToast } from '#lib/utils/bulk.ts';
+import { bulkSummary, bulkToast } from '#lib/utils/bulk-change-toast.ts';
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';

@@ -2,7 +2,7 @@
 	/**
 	 * Which of a party's open bills a payment settles, the one editor of both sides (a supplier payment, a customer's
 	 * receipt). Every open bill is listed with the amount to put against it; "Settle oldest first" fills them from the
-	 * amount, by Go's rule (`settle.ts`), at most 100 at a time. What is not put against a bill stays on account. Until
+	 * amount, by Go's rule (`oldest-bill-first.ts`), at most 100 at a time. What is not put against a bill stays on account. Until
 	 * the bills are read it shows them loading (a failed read says so), never that none is owing, and it reconciles the
 	 * lines against the bills only once they are read: against none, a bill being paid would lose its amount. When a
 	 * refetch finds a bill gone (settled meanwhile) the amounts typed against the others stay and the person is told.
@@ -16,8 +16,12 @@
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { lineKey } from '#lib/utils/line-errors.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
-	import { MAX_APPLICATIONS, settleOldestFirst, type OpenBill } from '#lib/utils/settle.ts';
-	import type { SettlementLine } from '#lib/utils/applications.ts';
+	import {
+		MAX_APPLICATIONS,
+		settleOldestFirst,
+		type OpenBill
+	} from '#lib/utils/oldest-bill-first.ts';
+	import type { SettlementLine } from '#lib/utils/bill-application-lines.ts';
 
 	type Props = {
 		/** the party's open bills, as read */

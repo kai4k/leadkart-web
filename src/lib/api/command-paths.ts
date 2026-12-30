@@ -1,5 +1,5 @@
 /**
- * Which writes must carry `X-Command-Id`, read from the pinned contract's own `paths`: a call of `client.ts` whose
+ * Which writes must carry `X-Command-Id`, read from the pinned contract's own `paths`: a call of `bff-client.ts` whose
  * path can be such a route does not compile without the header. A segment that is not a literal (`${string}`, also
  * with text glued to it) may stand for any number of segments, so a path the compiler knows too little about (at
  * worst `string`) asks for the header.
@@ -20,7 +20,7 @@ type Segments<S extends string> = S extends `${infer Head}/${infer Tail}`
 	: [S];
 
 /**
- * A route's segments as a call writes them: the second one is dropped (`client.ts` adds it to every path), and a
+ * A route's segments as a call writes them: the second one is dropped (`bff-client.ts` adds it to every path), and a
  * `{parameter}` is any string.
  */
 type Pattern<R extends string> =
@@ -29,7 +29,7 @@ type Pattern<R extends string> =
 		: never;
 type AnyParams<T extends string[]> = { [I in keyof T]: T[I] extends `{${string}}` ? string : T[I] };
 
-/** The route a call's path reaches: no query or fragment, no trailing slash, and `client.ts`'s leading slash. */
+/** The route a call's path reaches: no query or fragment, no trailing slash, and `bff-client.ts`'s leading slash. */
 type RoutePath<P extends string> = P extends `${infer Head}?${string}`
 	? RoutePath<Head>
 	: P extends `${infer Head}#${string}`

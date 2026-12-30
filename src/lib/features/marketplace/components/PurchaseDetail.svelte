@@ -6,7 +6,7 @@
 	 */
 	import { createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';

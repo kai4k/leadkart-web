@@ -20,7 +20,7 @@
  *   //              error={form.errors.field1}
  *   // On submit:   form.submit(e, async (values) => mutation.mutate(values))
  */
-import { describeError, refusesFields, type DescribeErrorOptions } from '#lib/api/errors.ts';
+import { describeError, refusesFields, type DescribeErrorOptions } from '#lib/api/api-errors.ts';
 import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 import { clientProblems, recheck, serverProblems } from '#lib/hooks/unshown-banner.ts';
 import type { z } from 'zod';

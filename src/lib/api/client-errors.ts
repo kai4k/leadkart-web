@@ -3,7 +3,7 @@ import {
 	type BrowserErrorInput,
 	type ClientErrorReport
 } from '#lib/utils/error-reporter.ts';
-import { api } from './client.ts';
+import { api } from './bff-client.ts';
 
 /**
  * Sends one browser error report to the BFF (`POST /api/client-errors`) through the one transport (CSRF header,

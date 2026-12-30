@@ -11,7 +11,7 @@
  */
 import { createRowSubmit } from '#lib/api/command-submit.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
-import { ApiError, describeError } from '#lib/api/errors.ts';
+import { ApiError, describeError } from '#lib/api/api-errors.ts';
 import type { PurchaseRequested } from './api';
 import * as api from './api';
 import { requestPurchaseMutation } from './mutations';

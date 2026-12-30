@@ -119,7 +119,7 @@ const DYNAMIC_OK: Record<string, string[]> = {
 	'lib/features/operator/tenants/schemas.ts': ['code'],
 	// currentPasswordField(requiredMessage = 'auth.errors.passwordRequired'): its two callers pass a key or the default key
 	// humanTextField({ requiredMessage, tooShortMessage, tooLongMessage }): each defaults to a key and is passed a key by its callers
-	'lib/api/request-schema.ts': ['requiredMessage', 'tooShortMessage', 'tooLongMessage']
+	'lib/api/form-field-rules.ts': ['requiredMessage', 'tooShortMessage', 'tooLongMessage']
 };
 
 const files = sourceFiles(SRC, { match: /\.(ts|svelte)$/, skipDir: ['generated'] }).filter((f) => {

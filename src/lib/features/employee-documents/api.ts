@@ -1,5 +1,5 @@
 /** Gateway for a member's employee documents. HTTP shape and parse only. */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { FileCreated } from '#lib/api/generated/contract/documents.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { documentListSchema, type EmployeeDocument, type UploadForm } from './schemas';

@@ -7,8 +7,8 @@
 	 */
 	import { Avatar, Progress } from '#lib/components/ui/index.ts';
 	import { initials } from '#lib/utils/person-name.ts';
-	import { handOver, useDrill } from '../drill.ts';
-	import type { Meter } from '../meter.ts';
+	import { handOver, useDrill } from '../home-drill-links.ts';
+	import type { Meter } from '../home-meter-bar.ts';
 	import type { Tone } from '../row-views.ts';
 
 	let { items }: { items: readonly Meter[] } = $props();

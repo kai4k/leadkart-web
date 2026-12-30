@@ -4,7 +4,7 @@
  * found). A decision answers the request as `GET` returns it (200), or `204` once it committed (ADR 0074).
  */
 import { commandHeader } from '#lib/api/command-header.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import type { RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { seg } from '#lib/utils/path-segment.ts';

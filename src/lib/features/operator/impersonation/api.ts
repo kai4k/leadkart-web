@@ -11,7 +11,7 @@
  * follows with `changeScopeContext`. Every answer is Zod-parsed at the boundary.
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { scopeChangeSchema } from '#lib/api/operator-scope.ts';
 import {
 	createImpersonationSessionResponseSchema,

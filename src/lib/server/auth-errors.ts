@@ -8,7 +8,7 @@ import type { Cookies } from '@sveltejs/kit';
 import type { z } from 'zod';
 import { changePasswordSchema } from '#lib/features/auth/schemas.ts';
 import { endSession } from './auth-refresh.ts';
-import { goFetch, readGoFailure } from './go.ts';
+import { goFetch, readGoFailure } from './go-fetch.ts';
 import { callGoForAction, goFailureKey } from './form-action.ts';
 
 /** 422: the password does not satisfy the tenant's policy; `errors.new_password` lists the unmet rule codes. */

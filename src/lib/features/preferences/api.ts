@@ -10,7 +10,7 @@
  * with it is Go's defaults, not a choice the person made).
  */
 import type { z } from 'zod';
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import {
 	PreferencesDto,
 	type PreferencesRequest

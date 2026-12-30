@@ -7,8 +7,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { createExport } from '#lib/hooks/use-export.svelte.ts';
-	import type { ExportFormat } from '#lib/api/export.ts';
-	import { offers, type Operation } from '#lib/api/offers.ts';
+	import type { ExportFormat } from '#lib/api/export-jobs.ts';
+	import { offers, type Operation } from '#lib/api/impersonation-offered-actions.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Dropdown, Spinner } from '#lib/components/ui/index.ts';
 	import { meetsAccess, type AccessRule, type Caps } from '#lib/config/nav.ts';

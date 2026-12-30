@@ -2,7 +2,7 @@ import { expectAccessible } from './helpers/axe';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/servers';
 import { milk, opaque, paint, setPrefs } from './helpers/materials';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 
 /**
  * The REAL FormSheet and the REAL ReasonConfirmDialog (the styleguide's "Form sheet and reason confirm" demo, not a

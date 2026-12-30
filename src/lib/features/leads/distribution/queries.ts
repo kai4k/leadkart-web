@@ -1,6 +1,6 @@
 /** TanStack Query reads for the distribution rules. */
 import { createQuery } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 

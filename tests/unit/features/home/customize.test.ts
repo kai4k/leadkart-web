@@ -1,10 +1,10 @@
 /** Home's period, the member's own layout and the drill behind a number. */
 import { describe, it, expect, vi } from 'vitest';
-import { drillLink } from '#lib/features/home/drill.ts';
+import { drillLink } from '#lib/features/home/home-drill-links.ts';
 import { arrangement, visibleBoard, MAX_LANES } from '#lib/features/home/home-layout.ts';
 import { addCard, moveCard, moveToLane, setHidden } from '#lib/features/home/layout-edit.ts';
 import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
-import { periodHref, readHomePeriod } from '#lib/features/home/period.ts';
+import { periodHref, readHomePeriod } from '#lib/features/home/home-date-period.ts';
 import { rowWidgetOf } from '#lib/features/home/row-widgets.ts';
 import type { HomeLayoutDto } from '#lib/features/home/schemas.ts';
 import { caps } from '../../../support/go-personas.ts';

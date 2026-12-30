@@ -9,7 +9,7 @@ import {
 	liveName,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import { endImpersonation, impersonate, scopeFingerprint } from './flows.ts';
 
 /**

@@ -5,7 +5,7 @@
  * that from loading it whole into memory). A whole workbook (`readBookFile`) is read the same way, and its result
  * workbook written there too (`writeResultFile`), with the same library.
  */
-import type { BookReadFailure, RawBook, ResultSheet } from './book/raw.ts';
+import type { BookReadFailure, RawBook, ResultSheet } from './book/book-raw-cells.ts';
 import { MAX_FILE_BYTES, type CellReading, type ReadFailure, type SourceTable } from './types.ts';
 
 /** A file gave nothing; `reason` says why (the upload step shows its copy). */

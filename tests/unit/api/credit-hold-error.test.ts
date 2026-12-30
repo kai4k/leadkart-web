@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, ConflictError } from '../../../src/lib/api/errors';
+import { ApiError, ConflictError } from '../../../src/lib/api/api-errors';
 import { ChequeInHandDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { fake } from '../../support/fake/vitest.ts';
 import { creditReasonLine } from '../../../src/lib/features/orders/credit-copy';

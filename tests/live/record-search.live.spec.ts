@@ -1,5 +1,5 @@
 import { answered, asRecord, retryOptions } from './api.ts';
-import { expect, liveApi, liveName, signedInAsOwnPerson, test } from './helpers.ts';
+import { expect, liveApi, liveName, signedInAsOwnPerson, test } from './live-spec-actions.ts';
 import { endImpersonation, impersonate, scopeFingerprint } from './flows.ts';
 
 /**

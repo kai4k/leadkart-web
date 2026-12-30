@@ -6,7 +6,7 @@ vi.mock('$app/env', () => ({ browser: false, building: false, dev: false }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import {
 	FIRST_SCREEN_BUDGET_MS,
 	loadFirstScreen,

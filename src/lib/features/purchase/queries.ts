@@ -6,12 +6,12 @@
  * Goods in and returns are sagas (X4E-5): the press answers Pending, the open detail is read again until Inventory
  * answers, and the settle re-reads the godown with what the outcome moved (the order or the bill, the lists).
  */
-import type { Operation } from '#lib/api/offers.ts';
+import type { Operation } from '#lib/api/impersonation-offered-actions.ts';
 import { createQuery, skipToken, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
-import { getExport, type ExportJob } from '#lib/api/export.ts';
+import { getExport, type ExportJob } from '#lib/api/export-jobs.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';

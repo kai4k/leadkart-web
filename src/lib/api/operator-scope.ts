@@ -30,7 +30,7 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 import { z } from 'zod';
 import { invalidate } from '$app/navigation';
-import { api } from './client';
+import { api } from './bff-client';
 import { hardReset, type ResetReason } from './hard-reset.ts';
 import { SCOPE_CHANGE_CHANNEL, SCOPE_DEPENDENCY } from './scope-header.ts';
 

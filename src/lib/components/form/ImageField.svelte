@@ -5,7 +5,7 @@
 	 * record holding the id is saved by its own form.
 	 */
 	import { _ } from 'svelte-i18n';
-	import { describeError, FileTooLargeError, ValidationError } from '#lib/api/errors.ts';
+	import { describeError, FileTooLargeError, ValidationError } from '#lib/api/api-errors.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import FileDropZone from './FileDropZone.svelte';
 

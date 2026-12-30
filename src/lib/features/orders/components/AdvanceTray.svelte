@@ -2,7 +2,7 @@
 	/** The order's advance: received of due, who waived it, and how to replace a short one. */
 	import { resolve } from '$app/paths';
 	import { Alert } from '#lib/components/ui/index.ts';
-	import type { AdvanceTrayVm } from '../advance';
+	import type { AdvanceTrayVm } from '../order-advance';
 
 	type Props = {
 		vm: AdvanceTrayVm;

@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { z } from 'zod';
-	import { requiredText } from '#lib/api/request-schema.ts';
+	import { requiredText } from '#lib/api/form-field-rules.ts';
 
 	const billNumberSchema = z.object({ bill_number: requiredText(100) });
 </script>

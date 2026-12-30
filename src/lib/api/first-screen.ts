@@ -11,7 +11,7 @@
  *
  * The reads go where every read goes, through the BFF route (`/api/...`): Kit's load `fetch` calls it in-process with
  * the request's cookies, and the read carries the fingerprint of the context the (app) layout loaded for, as the
- * committed page's reads do (`client.ts` `LoadTransport`). Go is never called from here.
+ * committed page's reads do (`bff-client.ts` `LoadTransport`). Go is never called from here.
  *
  *   server             reads within `FIRST_SCREEN_BUDGET_MS`; Kit inlines each answer into the HTML
  *   browser, hydrating the same load replays those answers (an already-aborted signal: never a second request)
@@ -32,7 +32,7 @@ import { browser } from '$app/env';
 import { dehydrate, type DehydratedState, type QueryClient } from '@tanstack/svelte-query';
 import { deadlineSignal } from './abort.ts';
 import { appStarted } from './app-started.ts';
-import type { LoadTransport } from './client.ts';
+import type { LoadTransport } from './bff-client.ts';
 import { nextPageParam, type Page } from './pagination.ts';
 import { createPrefetchClient } from './query-client.ts';
 import { seedBreaker } from './seed-breaker.ts';

@@ -20,7 +20,7 @@ import {
 	requestDiscountApproval,
 	retryStockReservation
 } from '#lib/features/orders/api.ts';
-import type { ApiError } from '#lib/api/errors.ts';
+import type { ApiError } from '#lib/api/api-errors.ts';
 import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
 import {
 	CreatedIdResponse,

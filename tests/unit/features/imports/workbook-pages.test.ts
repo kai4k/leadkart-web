@@ -10,7 +10,10 @@ vi.mock('$app/paths', async () => {
 			`/base${fillRoute(route, params)}`
 	};
 });
-import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '#lib/features/imports/workbook/pages.ts';
+import {
+	COMPLETE_YOUR_DATA,
+	WORKBOOK_PAGES
+} from '#lib/features/imports/workbook/workbook-pages.ts';
 
 describe('the workbook pages link through resolve()', () => {
 	it.each([

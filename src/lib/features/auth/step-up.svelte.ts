@@ -13,7 +13,7 @@
 import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { refreshCapabilities } from '#lib/api/capabilities-refresh.ts';
-import { ApiError, StepUpRequiredError } from '#lib/api/errors.ts';
+import { ApiError, StepUpRequiredError } from '#lib/api/api-errors.ts';
 import { createContextChangeMutation } from '#lib/api/mutations.ts';
 import { stepUp as sendCode } from './api';
 import { normaliseCode } from './mfa';

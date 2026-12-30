@@ -4,10 +4,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
-import { SchemaError } from '#lib/api/errors.ts';
+import { SchemaError } from '#lib/api/api-errors.ts';
 import { landRows } from '#lib/features/imports/workbook/api.ts';
-import { sendSheetChunk } from '#lib/features/imports/workbook/land.ts';
-import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
+import { sendSheetChunk } from '#lib/features/imports/workbook/workbook-land.ts';
+import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/workbook-sheets.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());

@@ -5,7 +5,7 @@
  * target cards. A month before or after the saved ones is never re-read: a save of November cannot change October.
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api.ts';

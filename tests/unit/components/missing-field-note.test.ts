@@ -7,7 +7,7 @@ import { flushSync, mount, unmount } from 'svelte';
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 
 let target: HTMLElement;

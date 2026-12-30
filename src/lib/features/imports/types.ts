@@ -8,7 +8,7 @@ import type {
 	ImportKind,
 	ImportLogEntry as ImportLogEntrySchema
 } from '#lib/api/generated/contract/imports.ts';
-import type { RowTakes } from './taken.ts';
+import type { RowTakes } from './import-taken-values.ts';
 import type { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import type { QueryLike } from '#lib/components/feedback/index.ts';
 
@@ -80,7 +80,7 @@ export interface RowAnswer {
 	warnings?: string[];
 	notes?: RowNote[];
 	missing?: string[];
-	/** The unique values the row takes, each named with its kind (`taken.ts`), and its source key (a per-row kind). */
+	/** The unique values the row takes, each named with its kind (`import-taken-values.ts`), and its source key (a per-row kind). */
 	takes?: RowTakes;
 }
 
@@ -149,7 +149,7 @@ export type BulkImportBody<Row> = {
 	leg?: ImportKindKey;
 	/**
 	 * The values these rows take that an earlier chunk of the import took, each named with its kind, with the row that
-	 * took it first (`taken.ts`): the gateway sends each kind its own as `assume_taken` (lane DR, BFF 5y).
+	 * took it first (`import-taken-values.ts`): the gateway sends each kind its own as `assume_taken` (lane DR, BFF 5y).
 	 */
 	taken?: Record<string, string>;
 	/** One kind's request, as Go takes it: the values of `taken` that are the kind's own (`assumeTakenOf`). */
@@ -262,7 +262,7 @@ export interface ImportKind<Row> {
 	 * name (`gst_rate`: the GST % column's `gst_percent`), so its notes and errors mark that column's cell. `keysOf` is
 	 * the keys a row holds, per kind it lands as (a dry run assumes the keys earlier chunks landed); `labels` name the
 	 * fields Go's notes and gaps call by a name no field has (`gst_rate` for the GST % column). None: a strict kind, all
-	 * or nothing per chunk. Where the rows held to fix are read is `heldLinks` (`workbook/pages.ts`), by the kinds that held.
+	 * or nothing per chunk. Where the rows held to fix are read is `heldLinks` (`workbook/workbook-pages.ts`), by the kinds that held.
 	 */
 	perRow?: {
 		keysOf(row: Row): Array<{ kind: ImportKindKey; key: string }>;

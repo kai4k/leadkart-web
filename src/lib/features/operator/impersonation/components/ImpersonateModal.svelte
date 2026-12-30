@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { Alert } from '#lib/components/ui/index.ts';
-	import { auditReasonField } from '#lib/api/request-schema.ts';
+	import { auditReasonField } from '#lib/api/form-field-rules.ts';
 	import { FormDialog, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { createStepUp } from '#lib/features/auth/index.ts';
 	import StepUpField from '#lib/components/form/StepUpField.svelte';

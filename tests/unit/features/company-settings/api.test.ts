@@ -5,8 +5,8 @@ import {
 	patchCompanySettings,
 	updateBankAccount
 } from '#lib/features/company-settings/api.ts';
-import { ConflictError } from '#lib/api/errors.ts';
-import { settingsFixture } from './fixtures.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
+import { settingsFixture } from './company-settings-fixtures.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 

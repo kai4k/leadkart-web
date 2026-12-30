@@ -4,9 +4,9 @@
  */
 import { formatMoneyShort, percentOf } from '#lib/utils/format.ts';
 import { leadStageLabel } from '#lib/utils/wire-labels.ts';
-import type { HomeDrill } from './drill.ts';
-import { periodName, type HomePeriod } from './period.ts';
-import type { Meter } from './meter.ts';
+import type { HomeDrill } from './home-drill-links.ts';
+import { periodName, type HomePeriod } from './home-date-period.ts';
+import type { Meter } from './home-meter-bar.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
 import type { Tone, Translate } from './row-views.ts';

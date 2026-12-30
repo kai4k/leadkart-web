@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endpoints } from '#lib/api/generated/openapi-zod.ts';
-import { ApiError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, describeError, ValidationError } from '#lib/api/api-errors.ts';
 import { onField } from '#lib/api/on-field.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { reorderSuggestions } from '#lib/features/purchase/api.ts';

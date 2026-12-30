@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { passwordPolicyHint } from '#lib/utils/password-policy.ts';
 	import { oneShot } from '#lib/utils/one-shot.ts';
-	import { SLUG_MAX } from '#lib/api/request-schema.ts';
+	import { SLUG_MAX } from '#lib/api/form-field-rules.ts';
 	import { _ } from 'svelte-i18n';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';

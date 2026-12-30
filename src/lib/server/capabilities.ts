@@ -7,7 +7,7 @@ import { error, isHttpError, isRedirect, type Cookies } from '@sveltejs/kit';
 // Schema module imported directly: the auth barrel re-exports .svelte components.
 import type { z } from 'zod';
 import { capabilitiesSchema } from '#lib/features/auth/schemas.ts';
-import { discardGoBody, goFetch, readGoJson } from './go.ts';
+import { discardGoBody, goFetch, readGoJson } from './go-fetch.ts';
 import { throwGoRateLimited } from './go-rate-limit.ts';
 import { upstreamStatus } from './proxy.ts';
 import { currentCorrelationId, currentRouteId } from './correlation.ts';

@@ -8,10 +8,10 @@
  * closed row 409 `inbox_row_closed`, an edit that repeats another open row 409 `inbox_row_duplicate`
  * (`ConflictError.twinRowId`). The version guards an edit and a dismissal, so they send no `X-Command-Id`.
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
-import { kindRoute } from '../workbook/sheets.ts';
+import { kindRoute } from '../workbook/workbook-sheets.ts';
 import {
 	inboxRowSchema,
 	listInboxSchema,

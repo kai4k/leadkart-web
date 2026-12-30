@@ -23,11 +23,13 @@ import {
 	type ChildServer
 } from './child-process.ts';
 import { FAKE_NOW } from '../../support/fake/clock.ts';
-import { trackRequests } from './settle.ts';
+import { trackRequests } from './page-settled-waits.ts';
 import { E2E_SCOPE_COOKIE_SECRET } from './scope-fingerprint.ts';
 import { appOrigin, mockOrigin, workerPorts } from './worker-ports.ts';
 
-const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.meta.url));
+const MOCK_SERVER = fileURLToPath(
+	new URL('../mock-server/mock-go-api-server.mjs', import.meta.url)
+);
 
 export type WorkerServers = {
 	mockOrigin: string;
@@ -98,7 +100,7 @@ export const test = base.extend<
 		}
 		await use(context);
 	},
-	// what `settle.ts` waits on: every suite's scans, the ones without the e2e checks too
+	// what `page-settled-waits.ts` waits on: every suite's scans, the ones without the e2e checks too
 	requestTracking: [
 		async ({ context }, use) => {
 			trackRequests(context);

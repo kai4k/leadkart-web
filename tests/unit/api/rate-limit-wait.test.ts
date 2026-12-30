@@ -1,6 +1,6 @@
 /** How long a refused read waits before its one retry: Go's `Retry-After`, 1 s when it sent none, never over the cap. */
 import { describe, expect, it } from 'vitest';
-import { RateLimitError } from '#lib/api/errors.ts';
+import { RateLimitError } from '#lib/api/api-errors.ts';
 import { RATE_LIMIT_RETRY_CAP_SECONDS, rateLimitWaitMs } from '#lib/api/rate-limit.ts';
 
 describe('rateLimitWaitMs', () => {

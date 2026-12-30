@@ -65,7 +65,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import MarkAsLeftDialog from '#lib/features/users/components/MarkAsLeftDialog.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';

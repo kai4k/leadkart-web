@@ -56,7 +56,7 @@ npm run test:e2e     # playwright (requires `npm run build` first)
 
 ## API integration
 
-The browser talks only to the SvelteKit server (BFF), never to Go. Browser calls go to `/api/*`, which `src/routes/api/[...path]/+server.ts` forwards to `GO_API_URL` with the Bearer token read from the httpOnly access cookie, the operator scope as `X-Tenant-Id`, the CSRF check and one silent refresh on an expired token. Server loads and form actions call Go the same way through `#lib/server/go.ts`. There is no Vite `/api` proxy, in dev either.
+The browser talks only to the SvelteKit server (BFF), never to Go. Browser calls go to `/api/*`, which `src/routes/api/[...path]/+server.ts` forwards to `GO_API_URL` with the Bearer token read from the httpOnly access cookie, the operator scope as `X-Tenant-Id`, the CSRF check and one silent refresh on an expired token. Server loads and form actions call Go the same way through `#lib/server/go-fetch.ts`. There is no Vite `/api` proxy, in dev either.
 
 Auth state lives only in httpOnly cookies set by the BFF; the browser never sees a token. Full contract: `docs/superpowers/specs/2026-05-20-bff-cookie-auth-adr.md`.
 

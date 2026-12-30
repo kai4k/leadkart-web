@@ -46,7 +46,7 @@ vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => ({
 import { P } from '#lib/features/auth/index.ts';
 import ImportCreditAction from '#lib/features/credit/components/ImportCreditAction.svelte';
 import ImportCreditSheet from '#lib/features/credit/components/ImportCreditSheet.svelte';
-import { cleanup, mountIn } from '../purchase/support.ts';
+import { cleanup, mountIn } from '../purchase/purchase-queries-stand-in.ts';
 import { until } from '../../helpers/wait.ts';
 import {
 	ApplyImportCreditsResponse,

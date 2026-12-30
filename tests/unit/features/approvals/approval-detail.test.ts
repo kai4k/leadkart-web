@@ -72,7 +72,7 @@ vi.mock('#lib/features/approvals/queries.ts', () => queries);
 vi.mock('#lib/features/approvals/queries', () => queries);
 
 import ApprovalDetail from '#lib/features/approvals/components/ApprovalDetail.svelte';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import { fakeApproval } from '../../../support/fake/vitest.ts';
 

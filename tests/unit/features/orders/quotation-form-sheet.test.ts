@@ -88,7 +88,7 @@ vi.mock('#lib/features/orders/components/QuoteLinesEditor.svelte', async () => (
 import QuotationFormSheet from '#lib/features/orders/components/QuotationFormSheet.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
 import { QuotationPricingRulesDto } from '#lib/api/generated/openapi-zod.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { fake, fakeOrderLine, fakeQuotation } from '../../../support/fake/vitest.ts';
 import { itemToLineForm } from '#lib/features/orders/view-models.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';

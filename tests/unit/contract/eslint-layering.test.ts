@@ -27,9 +27,9 @@ describe('no-restricted-imports layering patterns', () => {
 	it('a component importing the API client directly is flagged', async () => {
 		const found = await messages(
 			'src/lib/components/ui/__probe-client.ts',
-			"import { apiClient } from '#lib/api/client.ts';\nexport const x = apiClient;\n"
+			"import { apiClient } from '#lib/api/bff-client.ts';\nexport const x = apiClient;\n"
 		);
-		expect(found.map((m) => m.message).join('\n')).toContain('#lib/api/client');
+		expect(found.map((m) => m.message).join('\n')).toContain('#lib/api/bff-client');
 	});
 
 	it('a deep import into feature internals is flagged', async () => {
@@ -48,10 +48,10 @@ describe('no-restricted-imports layering patterns', () => {
 		expect(found).toEqual([]);
 	});
 
-	it('an operator sub-feature app entry (#lib/features/operator/<area>/app.ts) is legal', async () => {
+	it('an operator sub-feature app entry (#lib/features/operator/<area>/operator-<area>-screens.ts) is legal', async () => {
 		const found = await messages(
 			'src/lib/components/ui/__probe-operator-app.ts',
-			"import { ImpersonateModal } from '#lib/features/operator/impersonation/app.ts';\nexport const x = ImpersonateModal;\n"
+			"import { ImpersonateModal } from '#lib/features/operator/impersonation/operator-impersonation-screens.ts';\nexport const x = ImpersonateModal;\n"
 		);
 		expect(found).toEqual([]);
 	});

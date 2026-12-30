@@ -5,7 +5,7 @@
 
 	/**
 	 * shadcn-svelte `badge` (nova) with LeadKart edits: `cva`, no alpha, and the soft status
-	 * variants (`StatusVariant` in utils/status.ts): `neutral | info | success | warning | danger |
+	 * variants (`StatusVariant` in utils/status-badge-map.ts): `neutral | info | success | warning | danger |
 	 * brand`, plus the counts `count` (neutral) and `count-urgent` (danger). Each pair is checked by
 	 * the token contrast gate.
 	 */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createBuyCore } from '#lib/features/marketplace/buy-flow.svelte.ts';
 
 const watch = () => ({ start: vi.fn(), stop: vi.fn(), purchase: null, state: 'idle' as const });

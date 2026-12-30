@@ -5,14 +5,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	...(await import('../purchase/support.ts')).creditQueriesStub()
+	...(await import('../purchase/purchase-queries-stand-in.ts')).creditQueriesStub()
 }));
 vi.mock('#lib/features/users/index.ts', async () =>
-	(await import('../purchase/support.ts')).membersStub()
+	(await import('../purchase/purchase-queries-stand-in.ts')).membersStub()
 );
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
@@ -32,7 +32,7 @@ import {
 	sentTo,
 	typeInto,
 	world
-} from '../purchase/support.ts';
+} from '../purchase/purchase-queries-stand-in.ts';
 import { openDialog, until } from '../../helpers/wait.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

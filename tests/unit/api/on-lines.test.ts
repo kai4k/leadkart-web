@@ -1,6 +1,6 @@
 /** `onLines`: Go's refusal of a line of a list, said on the line the person typed it on. */
 import { describe, expect, it } from 'vitest';
-import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { onLines } from '#lib/api/on-field.ts';
 
 const refused = (status: number, body: Record<string, unknown>) =>

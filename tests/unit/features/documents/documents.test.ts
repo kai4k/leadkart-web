@@ -15,7 +15,7 @@ const client = vi.hoisted(() => ({
 	postResource: vi.fn(),
 	get: vi.fn()
 }));
-vi.mock('#lib/api/client.ts', () => ({ api: client }));
+vi.mock('#lib/api/bff-client.ts', () => ({ api: client }));
 
 const id = '11111111-2222-4333-8444-555555555555';
 const source = { kind: 'purchase-order', id } as const;

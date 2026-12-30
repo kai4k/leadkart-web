@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { api, buildQueryString, DEFAULT_TIMEOUT_MS } from '#lib/api/client.ts';
-import { SchemaError, TimeoutError } from '#lib/api/errors.ts';
+import { api, buildQueryString, DEFAULT_TIMEOUT_MS } from '#lib/api/bff-client.ts';
+import { SchemaError, TimeoutError } from '#lib/api/api-errors.ts';
 import { anySignal, requestSignal } from '#lib/api/abort.ts';
 import { BFF_MAX_UPSTREAM_HOPS, DEFAULT_UPSTREAM_TIMEOUT_MS } from '#lib/api/timeouts.ts';
 import { configSchema } from '#lib/server/config.ts';

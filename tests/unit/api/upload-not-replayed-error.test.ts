@@ -4,7 +4,7 @@
  * is not reachable" (review prodweb-A-bff M3).
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError, ServerError, UploadNotReplayedError } from '#lib/api/errors.ts';
+import { ApiError, ServerError, UploadNotReplayedError } from '#lib/api/api-errors.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 const res = (status: number) => new Response(null, { status });

@@ -1,7 +1,7 @@
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { businessDay } from '#lib/utils/business-time.ts';
 import { formatDate } from '#lib/utils/format.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type {
 	ApplyBody,
 	ApplyForm,

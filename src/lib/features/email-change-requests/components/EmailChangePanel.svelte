@@ -5,7 +5,7 @@
 	 * company admin (LeadKart staff for an owner). The page hides this under an impersonation session, which Go refuses.
 	 */
 	import { resolve } from '$app/paths';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { myPendingEmailChangeQuery, withdrawEmailChangeMutation } from '../queries';

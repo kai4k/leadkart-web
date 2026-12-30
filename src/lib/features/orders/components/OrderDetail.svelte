@@ -7,7 +7,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -38,7 +38,7 @@
 		describeError,
 		MissingFieldError,
 		type CreditHold
-	} from '#lib/api/errors.ts';
+	} from '#lib/api/api-errors.ts';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
@@ -85,9 +85,9 @@
 		orderStones,
 		type OrderAction,
 		type OrderActionKey
-	} from '../advance';
+	} from '../order-advance';
 	import { creditOverrideText, MAX_CREDIT_OVERRIDE_REASON, creditReasonLine } from '../credit-copy';
-	import { stockTray } from '../stock.ts';
+	import { stockTray } from '../order-stock-tray.ts';
 	import AdvanceTray from './AdvanceTray.svelte';
 	import StockTray from './StockTray.svelte';
 	import CreditHoldTray from './CreditHoldTray.svelte';

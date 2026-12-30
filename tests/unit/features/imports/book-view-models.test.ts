@@ -22,7 +22,7 @@ import {
 	reviewSummary,
 	runSheets
 } from '#lib/features/imports/book/view-models.ts';
-import { ChunkTooLargeError } from '#lib/features/imports/chunks.ts';
+import { ChunkTooLargeError } from '#lib/features/imports/import-chunking.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 

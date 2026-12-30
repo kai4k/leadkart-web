@@ -6,7 +6,7 @@
 	 * Home are told apart in a screen reader's link list; it starts with the words shown (label in name).
 	 */
 	import { Button } from '#lib/components/ui/index.ts';
-	import { handOver } from '../drill.ts';
+	import { handOver } from '../home-drill-links.ts';
 	import type { ShownFooter } from '../row-widgets.ts';
 
 	let { footer }: { footer: ShownFooter } = $props();

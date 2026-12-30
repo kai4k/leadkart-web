@@ -36,8 +36,8 @@ vi.mock('#lib/layouts/ReloadNotice.svelte', async () => ({
 
 import { page } from '$app/state';
 import Layout from '../../../src/routes/(app)/+layout.svelte';
-import { api } from '#lib/api/client.ts';
-import { ScopeChangedError } from '#lib/api/errors.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { ScopeChangedError } from '#lib/api/api-errors.ts';
 import { resetBlock } from '#lib/api/reset-block.svelte.ts';
 
 const fetchSpy = vi.fn();

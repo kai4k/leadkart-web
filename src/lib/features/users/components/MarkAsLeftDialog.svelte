@@ -10,7 +10,7 @@
 		TextareaField
 	} from '#lib/components/form/index.ts';
 	import { Alert } from '#lib/components/ui/alert/index.ts';
-	import { reasonField } from '#lib/api/request-schema.ts';
+	import { reasonField } from '#lib/api/form-field-rules.ts';
 	import {
 		markMemberLeftMutation,
 		handoverPreviewQuery,

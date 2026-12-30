@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>

@@ -10,7 +10,7 @@ import type { TenantDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const goFetch = vi.hoisted(() => vi.fn());
 const loadCapabilities = vi.hoisted(() => vi.fn());
-vi.mock('#lib/server/go.ts', async (importOriginal) => ({
+vi.mock('#lib/server/go-fetch.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	goFetch
 }));
@@ -25,7 +25,7 @@ vi.mock('#lib/server/cookies.ts', () => ({
 	sessionRenewalPending: () => false
 }));
 
-import { saveTenantSection } from '../../../src/routes/(app)/settings/tenant/_actions.ts';
+import { saveTenantSection } from '../../../src/routes/(app)/settings/tenant/_tenant-settings-actions.ts';
 import { TENANT_SECTION_PERMISSION } from '#lib/config/tenant-sections.ts';
 import { actions as profile } from '../../../src/routes/(app)/settings/tenant/profile/+page.server.ts';
 import { actions as statutory } from '../../../src/routes/(app)/settings/tenant/statutory/+page.server.ts';
@@ -418,7 +418,7 @@ describe('what a form loads is the shape its action sends (the 409 rebase compar
 	it.each(Object.keys(TENANT_SECTION_PERMISSION) as Array<keyof typeof TENANT_SECTION_PERMISSION>)(
 		'%s',
 		async (section) => {
-			const { TENANT_SECTIONS } = await import('#lib/features/tenant/server.ts');
+			const { TENANT_SECTIONS } = await import('#lib/features/tenant/tenant-server-gateway.ts');
 			const { tenantSectionValues } = await import('#lib/features/tenant/view-models.ts');
 			const tenant = fakeTenant({ admin_address: { city: 'Pune' } }) as never;
 			const loaded = tenantSectionValues(section, tenant);
@@ -430,7 +430,7 @@ describe('what a form loads is the shape its action sends (the 409 rebase compar
 
 describe('the section permission table covers exactly the gateway sections', () => {
 	it('has the keys of TENANT_SECTIONS', async () => {
-		const { TENANT_SECTIONS } = await import('#lib/features/tenant/server.ts');
+		const { TENANT_SECTIONS } = await import('#lib/features/tenant/tenant-server-gateway.ts');
 		expect(Object.keys(TENANT_SECTION_PERMISSION).sort()).toEqual(
 			Object.keys(TENANT_SECTIONS).sort()
 		);

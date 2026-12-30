@@ -11,7 +11,7 @@
 import { createRowSubmit } from '#lib/api/command-submit.ts';
 import { onDestroy } from 'svelte';
 import { useQueryClient } from '@tanstack/svelte-query';
-import { ConflictError, describeError } from '#lib/api/errors.ts';
+import { ConflictError, describeError } from '#lib/api/api-errors.ts';
 import { dismissRow, editRow, pollRow, retryRow } from './queries';
 import type { InboxPayload, InboxReason, InboxRowDto, RetryAnswer } from './schemas';
 import { retryPayload } from './view-models';

@@ -34,7 +34,7 @@ vi.mock('#lib/features/tasks/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';

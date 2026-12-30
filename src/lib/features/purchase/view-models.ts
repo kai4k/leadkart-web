@@ -4,7 +4,7 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
-import { toApplications } from '#lib/utils/applications.ts';
+import { toApplications } from '#lib/utils/bill-application-lines.ts';
 import type { FieldWords } from '#lib/components/feedback/missing-field-words.ts';
 import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { Card } from '#lib/components/ui/index.ts';
-	import { ChangePasswordForm, TwoStepCard } from '#lib/features/auth/account.ts';
+	import { ChangePasswordForm, TwoStepCard } from '#lib/features/auth/account-settings-screens.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import { EmailChangePanel } from '#lib/features/email-change-requests/panel.ts';
+	import { EmailChangePanel } from '#lib/features/email-change-requests/own-email-change-panel.ts';
 	import type { ActionData } from './$types';
 
 	/**

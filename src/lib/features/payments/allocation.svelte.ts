@@ -6,7 +6,7 @@
  * what each owes.
  */
 import { untrack } from 'svelte';
-import { fillInOrder } from '#lib/utils/settle.ts';
+import { fillInOrder } from '#lib/utils/oldest-bill-first.ts';
 import type { AllocationLine, AllocationTarget } from './view-models';
 
 export interface Allocation {

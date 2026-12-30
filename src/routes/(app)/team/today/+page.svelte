@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TeamTodayApp } from '#lib/features/team-today/app.ts';
+	import { TeamTodayApp } from '#lib/features/team-today/team-today-screens.ts';
 </script>
 
 <svelte:head>

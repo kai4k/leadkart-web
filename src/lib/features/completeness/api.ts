@@ -1,7 +1,7 @@
 /**
  * Gateway of "Complete your data": one read. Components never call it: they go through `queries.ts`.
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { dataCompletenessSchema, type DataCompleteness } from './schemas.ts';
 
 /**

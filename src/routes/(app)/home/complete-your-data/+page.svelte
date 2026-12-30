@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CompletenessPage } from '#lib/features/completeness/app.ts';
+	import { CompletenessPage } from '#lib/features/completeness/completeness-screens.ts';
 
 	/**
 	 * /home/complete-your-data: what the company's records miss after an import, and what that blocks. Guarded by its

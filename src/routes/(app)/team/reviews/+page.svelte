@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ReviewsApp } from '#lib/features/reviews/app.ts';
+	import { ReviewsApp } from '#lib/features/reviews/reviews-screens.ts';
 </script>
 
 <svelte:head>

@@ -54,7 +54,7 @@ import {
 	tidyDrugLicence,
 	tidyIdentifier
 } from '#lib/utils/indian-formats.ts';
-import { formEmailField, mobileField, optionalMobileField } from '#lib/api/request-schema.ts';
+import { formEmailField, mobileField, optionalMobileField } from '#lib/api/form-field-rules.ts';
 
 // ── The lead ────────────────────────────────────────────────────────
 

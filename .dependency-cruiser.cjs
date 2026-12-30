@@ -75,11 +75,11 @@ module.exports = {
 			name: 'components-no-direct-api-client',
 			severity: 'error',
 			comment:
-				'Components (src/lib/components, src/lib/layouts, src/routes) must not import #lib/api/client directly — route through a feature gateway.',
+				'Components (src/lib/components, src/lib/layouts, src/routes) must not import #lib/api/bff-client directly — route through a feature gateway.',
 			from: {
 				path: '^src/(lib/(components|layouts)|routes)/'
 			},
-			to: { path: '^src/lib/api/client\\.ts$' }
+			to: { path: '^src/lib/api/bff-client\\.ts$' }
 		},
 		{
 			name: 'view-models-pure',

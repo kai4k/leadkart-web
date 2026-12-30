@@ -29,7 +29,7 @@ import {
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
-import { orderStones } from '#lib/features/orders/advance.ts';
+import { orderStones } from '#lib/features/orders/order-advance.ts';
 import {
 	OrderAdvanceDto,
 	OrderReceivableDto,

@@ -2,7 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { partialTransferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import TransferDialog from './TransferDialog.svelte';
 	import { handoverVars, type HandoverConfig, type HandoverSelection } from './handover-config.ts';

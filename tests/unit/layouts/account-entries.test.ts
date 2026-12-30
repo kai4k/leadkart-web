@@ -28,7 +28,7 @@ describe('visibleAccountEntries', () => {
 
 	it('switch company sits right after account, and nothing else is dropped', () => {
 		expect(keys(2)).toEqual(['account', 'switchCompany', 'lookAndFeel', 'signOut']);
-		// Contact support is hidden here: the unit env configures no support channel (support.test.ts covers it)
+		// Contact support is hidden here: the unit env configures no support channel (support-channel.test.ts covers it)
 		expect(keys(1)).toEqual(
 			ACCOUNT_ENTRIES.map((e) => e.key).filter(
 				(k) => k !== 'switchCompany' && k !== 'contactSupport'

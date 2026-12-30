@@ -19,7 +19,7 @@ vi.mock('#lib/api/hard-reset.ts', () => ({ resetPending: () => h.pending }));
 
 import { inRoot } from './root.svelte.ts';
 import { releaseLeaveGuards, useLeaveGuard } from '#lib/hooks/use-leave-guard.svelte.ts';
-import { AuthError, SESSION_EXPIRED_CODE } from '#lib/api/errors.ts';
+import { AuthError, SESSION_EXPIRED_CODE } from '#lib/api/api-errors.ts';
 import { createSessionGuard } from '#lib/api/session-guard.ts';
 
 const nav = (

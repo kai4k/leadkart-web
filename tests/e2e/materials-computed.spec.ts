@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 import {
 	glass,
 	leads,

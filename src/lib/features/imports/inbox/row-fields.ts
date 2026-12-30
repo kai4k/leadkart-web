@@ -15,7 +15,12 @@
 import { z } from 'zod';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import type { TextFormat } from '#lib/utils/indian-formats.ts';
-import { kindColumns, perKind, type CellType, type SheetColumn } from '../workbook/sheets.ts';
+import {
+	kindColumns,
+	perKind,
+	type CellType,
+	type SheetColumn
+} from '../workbook/workbook-sheets.ts';
 import type { InboxKind, InboxRowDto } from './schemas';
 
 /** How a cell is typed in the workbook: its column's type (`CellType`). */

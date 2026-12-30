@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 // the surface's effect, run by hand
 const surface = vi.hoisted(() => ({ rerun: () => {} }));

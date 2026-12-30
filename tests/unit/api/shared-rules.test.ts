@@ -8,7 +8,7 @@ import {
 	requiredText,
 	slugField,
 	utf8Bytes
-} from '#lib/api/request-schema.ts';
+} from '#lib/api/form-field-rules.ts';
 import { createRoleRequestSchema } from '#lib/features/roles/schemas.ts';
 import { createPermissionRequestSchema } from '#lib/features/permission-requests/schemas.ts';
 import { createImpersonationSessionRequestSchema } from '#lib/features/operator/impersonation/schemas.ts';

@@ -5,7 +5,7 @@
  * `npm run openapi:codegen`); nothing here restates a generated shape.
  */
 import { z } from 'zod';
-import { auditReasonField } from '#lib/api/request-schema.ts';
+import { auditReasonField } from '#lib/api/form-field-rules.ts';
 import {
 	CreatePermissionRequestRequest,
 	CreatePermissionRequestResponse as CreatePermissionRequestResponseContract,

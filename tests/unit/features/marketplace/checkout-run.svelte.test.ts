@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createCheckoutRun } from '#lib/features/marketplace/checkout-run.svelte.ts';
 import type { LineOutcome } from '#lib/features/marketplace/checkout.ts';
 

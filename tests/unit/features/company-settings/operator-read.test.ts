@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { settingsFixture } from './fixtures.ts';
+import { settingsFixture } from './company-settings-fixtures.ts';
 
 const h = vi.hoisted(() => ({ inTenantContext: true, held: ['*'] }));
 

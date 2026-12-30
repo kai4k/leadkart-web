@@ -11,7 +11,7 @@ import {
 	type InfiniteData,
 	type QueryClient
 } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';

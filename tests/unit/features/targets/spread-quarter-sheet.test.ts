@@ -25,7 +25,7 @@ vi.mock('#lib/features/targets/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import SpreadQuarterSheet from '#lib/features/targets/components/SpreadQuarterSheet.svelte';
 import { targetsBoardSchema } from '#lib/features/targets/schemas.ts';

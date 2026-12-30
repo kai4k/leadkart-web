@@ -5,7 +5,7 @@
 	import OwnerField from '#lib/components/form/OwnerField.svelte';
 	import TextareaField from '#lib/components/form/TextareaField.svelte';
 	import type { ComboboxOption } from '#lib/components/form/Combobox.svelte';
-	import { reasonField } from '#lib/api/request-schema.ts';
+	import { reasonField } from '#lib/api/form-field-rules.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import TransferResult from './TransferResult.svelte';
 

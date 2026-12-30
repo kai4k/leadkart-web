@@ -5,12 +5,12 @@
  * `widgets: {}`) is final: it is not asked again every minute, nor on every return to the tab.
  */
 import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
-import { isTransientError } from '#lib/api/errors.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
+import { isTransientError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import * as api from './api.ts';
-import type { HomePeriod } from './period.ts';
+import type { HomePeriod } from './home-date-period.ts';
 import type { HomeKind, HomeLayoutDto } from './schemas.ts';
 
 const homeKeys = {

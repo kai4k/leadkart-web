@@ -13,7 +13,7 @@ const stepUp = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/auth-refresh.ts', () => ({ stepUp }));
 
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
-vi.mock('#lib/server/go.ts', () => ({ goFetch, endHeldImpersonation }));
+vi.mock('#lib/server/go-fetch.ts', () => ({ goFetch, endHeldImpersonation }));
 vi.mock('#lib/server/csrf.ts', () => ({ assertCsrf }));
 vi.mock('#lib/server/cookies.ts', () => ({
 	ACCESS_COOKIE: () => 'lk_access',

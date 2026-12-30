@@ -38,8 +38,8 @@ vi.mock('#lib/features/imports/queries.ts', () => ({
 }));
 vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 
-import { AuthError, ConflictError, NetworkError } from '#lib/api/errors.ts';
-import { ImportWizard } from '#lib/features/imports/app.ts';
+import { AuthError, ConflictError, NetworkError } from '#lib/api/api-errors.ts';
+import { ImportWizard } from '#lib/features/imports/imports-screens.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import type {
 	BulkImportBody,

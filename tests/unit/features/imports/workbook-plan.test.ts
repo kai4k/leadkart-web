@@ -1,18 +1,21 @@
 /**
  * How the single-sheet wizard commits a sheet (`workbookImportKind(...).plan`), from the one plan the whole-workbook run
- * uses (`workbook/plan.ts`): each kind of the sheet is its own import with its own requests, and its last request alone
+ * uses (`workbook/workbook-plan.ts`): each kind of the sheet is its own import with its own requests, and its last request alone
  * ends it. The keys a dry run assumes are worked out per kind, and a row of a kind the person may not import is to fix
  * here, never sent.
  */
 import { describe, expect, it } from 'vitest';
-import { assumedKeys } from '#lib/features/imports/requests.ts';
-import { takenValue } from '#lib/features/imports/taken.ts';
+import { assumedKeys } from '#lib/features/imports/import-request-bodies.ts';
+import { takenValue } from '#lib/features/imports/import-taken-values.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
-import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
-import { creditImportsOf, derivedId } from '#lib/features/imports/workbook/land.ts';
-import { planKinds } from '#lib/features/imports/workbook/plan.ts';
-import { routeSheetRows } from '#lib/features/imports/workbook/route.ts';
-import { routeCarries, WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
+import {
+	workbookImportKind,
+	type WorkbookRow
+} from '#lib/features/imports/workbook/workbook-kind.ts';
+import { creditImportsOf, derivedId } from '#lib/features/imports/workbook/workbook-land.ts';
+import { planKinds } from '#lib/features/imports/workbook/workbook-plan.ts';
+import { routeSheetRows } from '#lib/features/imports/workbook/workbook-route.ts';
+import { routeCarries, WORKBOOK_SHEETS } from '#lib/features/imports/workbook/workbook-sheets.ts';
 
 const ready: RowVerdict = { state: 'ready', warnings: [] };
 

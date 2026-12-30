@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from '#lib/api/client.ts';
-import { NotFoundError } from '#lib/api/errors.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { NotFoundError } from '#lib/api/api-errors.ts';
 import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';
 import { P } from '#lib/features/auth/index.ts';
 import { pilotsFirstScreen } from '#lib/features/operator/supply/first-screen.ts';

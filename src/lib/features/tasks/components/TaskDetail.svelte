@@ -17,7 +17,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
-	import { ConflictError } from '#lib/api/errors.ts';
+	import { ConflictError } from '#lib/api/api-errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';

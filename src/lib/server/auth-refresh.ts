@@ -16,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { error, type Cookies } from '@sveltejs/kit';
 import { z } from 'zod';
-import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '../api/errors.ts';
+import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '../api/api-errors.ts';
 import type { SigninNotice } from '../api/signin-notice.ts';
 import {
 	ACCESS_COOKIE,
@@ -39,7 +39,7 @@ import {
 	setDeviceRef,
 	setDeviceToken
 } from './device.ts';
-import { jsonError } from './http.ts';
+import { jsonError } from './json-error-response.ts';
 import { clearOperatorScope } from './scope.ts';
 
 export const tokenPairSchema = z.object({

@@ -4,8 +4,8 @@
  * inputs of the other sheets' tests.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
-import type { OpenBill } from '#lib/utils/settle.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
+import type { OpenBill } from '#lib/utils/oldest-bill-first.ts';
 
 const handoff = vi.hoisted(() => ({ openChequeHandoff: vi.fn() }));
 vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
@@ -13,7 +13,7 @@ vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
 	...handoff
 }));
 vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => {
-	const { world, creditQueriesStub } = await import('../purchase/support.ts');
+	const { world, creditQueriesStub } = await import('../purchase/purchase-queries-stand-in.ts');
 	const bills = () => world.data.bills as OpenBill[] | undefined;
 	return {
 		...(await importOriginal<Record<string, unknown>>()),
@@ -61,7 +61,7 @@ import {
 	typeInto,
 	world,
 	button
-} from '../purchase/support.ts';
+} from '../purchase/purchase-queries-stand-in.ts';
 import { until } from '../../helpers/wait.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

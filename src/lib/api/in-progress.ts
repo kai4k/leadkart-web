@@ -7,7 +7,7 @@
  * a request that waited that long surfaces as the BFF's own 504, not as this 409. That is the same command id asked
  * again on the person's next press (the id is kept until the write answers), so the money is still recorded once.
  */
-import { ConflictError } from './errors.ts';
+import { ConflictError } from './api-errors.ts';
 
 const IN_PROGRESS = 'idempotency.in_progress';
 /** How many more times the same command is asked for. */

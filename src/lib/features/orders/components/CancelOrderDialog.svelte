@@ -7,7 +7,7 @@
 	 * order again so it appears, with the reason still typed. A repeated press sends the same command id.
 	 */
 	import { resolve } from '$app/paths';
-	import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+	import { ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import MoneyChoiceFields from '#lib/components/form/MoneyChoiceFields.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';

@@ -2,7 +2,7 @@
  * Plain HTTP for the live suite's set-up and clean-up, kept apart from Playwright so a unit test drives it
  * (tests/unit/live/api.test.ts): one call shape (`Api`), one retry rule (`answered`: a 429 is waited out for Go's
  * `Retry-After`, a version conflict is re-read), and the client for Go's own API that the global setup and teardown
- * use (`goApi`). The browser's twin, through the BFF as the signed-in page, is `liveApi` in helpers.ts.
+ * use (`goApi`). The browser's twin, through the BFF as the signed-in page, is `liveApi` in live-spec-actions.ts.
  */
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
@@ -40,7 +40,7 @@ const IMF_FIXDATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2}
 /**
  * The live suite's one `Retry-After` reader (RFC 9110 section 10.2.3), for `goApi` and the browser's twin `liveApi`:
  * delta-seconds or an HTTP-date (IMF-fixdate), capped at a day; anything else is `undefined`. The app's own
- * `parseRetryAfter` (src/lib/api/errors.ts) is the same rule; it is not imported because its module pulls the i18n
+ * `parseRetryAfter` (src/lib/api/api-errors.ts) is the same rule; it is not imported because its module pulls the i18n
  * runtime into the Playwright process.
  */
 export function retryAfterOf(

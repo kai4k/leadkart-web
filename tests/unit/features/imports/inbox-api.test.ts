@@ -4,7 +4,7 @@
  * outcome. A twin row's id rides the 409 `inbox_row_duplicate`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import {
 	dismissInboxRow,
 	editInboxRow,

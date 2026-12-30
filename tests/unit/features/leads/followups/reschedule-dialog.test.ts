@@ -27,7 +27,7 @@ vi.mock('#lib/components/form/index.ts', async (importOriginal) => ({
 	DatePicker: (await import('../../../stubs/DatePickerStub.svelte')).default
 }));
 
-import { ApiError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ValidationError } from '#lib/api/api-errors.ts';
 import RescheduleDialog from '#lib/features/leads/followups/components/RescheduleDialog.svelte';
 import { followUpRow } from '#lib/features/leads/followups/view-models.ts';
 import { fakeReminder } from '../../../../support/fake/vitest.ts';

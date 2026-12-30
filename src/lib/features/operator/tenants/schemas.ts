@@ -22,7 +22,7 @@ import {
 	personNameField,
 	reasonField,
 	slugField
-} from '#lib/api/request-schema.ts';
+} from '#lib/api/form-field-rules.ts';
 import { DEFAULT_PASSWORD_RULES, unmetPasswordRules } from '#lib/utils/password-policy.ts';
 
 export { tenantSchema as tenantDtoSchema } from '#lib/features/tenant/schemas.ts';

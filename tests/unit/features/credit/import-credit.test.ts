@@ -3,7 +3,7 @@
  * the end under a new command id each, sums the answers, can be stopped, and never sends again by itself.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, NetworkError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, NetworkError, ValidationError } from '#lib/api/api-errors.ts';
 import { createImportCreditRun } from '#lib/features/credit/import-credit.svelte.ts';
 import type { ApplyImportCreditsResponse as Applied } from '#lib/features/credit/schemas.ts';
 import { ApplyImportCreditsResponse } from '#lib/api/generated/contract/orders.ts';

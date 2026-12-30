@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { product } from './factories';
+import { product } from './inventory-record-factories';
 
 const held = vi.hoisted(() => ({ set: new Set<string>() }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({

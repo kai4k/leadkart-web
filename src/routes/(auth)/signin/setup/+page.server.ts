@@ -19,7 +19,7 @@ import {
 } from '#lib/server/cookies.ts';
 import { deviceHeaders, readMfaRef, setChoiceRef } from '#lib/server/device.ts';
 import { callGoForAction, failForm, failOutage, goFailureKey } from '#lib/server/form-action.ts';
-import { goAuthFetch, readGoError } from '#lib/server/go.ts';
+import { goAuthFetch, readGoError } from '#lib/server/go-fetch.ts';
 import { refuseSignIn, restartSignIn } from '#lib/server/signin-continuation.ts';
 import type { Actions, PageServerLoad } from './$types';
 

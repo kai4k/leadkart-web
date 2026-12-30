@@ -1,7 +1,7 @@
 import { answered, asRecord, goApi, retryOptions } from './api.ts';
 import { cleanup } from './diagnostics.ts';
 import { hasSecondFactor, signInToGo, signOutOfGo, type Connect } from './enrolment.ts';
-import { expect, expectClean, liveApi, signedInAsOwnPerson, test } from './helpers.ts';
+import { expect, expectClean, liveApi, signedInAsOwnPerson, test } from './live-spec-actions.ts';
 import {
 	COMPANY,
 	confirmItsYou,

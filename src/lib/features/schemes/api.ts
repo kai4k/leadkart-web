@@ -1,5 +1,5 @@
 /** Gateway for schemes (`/v1/orders/schemes`). Components never call it: they go through `queries.ts`. */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

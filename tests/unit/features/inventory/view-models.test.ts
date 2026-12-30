@@ -39,7 +39,7 @@ import {
 	updateProductFormSchema,
 	withScheduleMode
 } from '#lib/features/inventory/schemas.ts';
-import { batch, movement, product, U } from './factories';
+import { batch, movement, product, U } from './inventory-record-factories';
 
 const NOW = new Date('2026-11-26T09:00:00+05:30');
 const p = (over = {}) => productSchema.parse(product(over));

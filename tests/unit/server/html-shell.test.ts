@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
-import { encodePreferences } from '#lib/features/preferences/codec.ts';
+import { encodePreferences } from '#lib/features/preferences/preferences-codec.ts';
 import { DEFAULT_PREFERENCES } from '#lib/features/preferences/schema.ts';
 import { htmlShellHandle } from '#lib/server/html-shell.ts';
 

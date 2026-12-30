@@ -6,6 +6,6 @@
  */
 export { FAKE_NOW } from './clock.ts';
 export { exact, fake, type Overrides } from './fake.ts';
-export * from './factories.ts';
+export * from './fake-record-factories.ts';
 export { sampleRegex } from './regex.ts';
 export { titleSeed } from './seed.ts';

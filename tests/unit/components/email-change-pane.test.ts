@@ -46,7 +46,7 @@ vi.mock('#lib/features/email-change-requests/queries.ts', () => ({
 	withdrawEmailChangeMutation: idle(() => Promise.resolve(null))
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import CompanyEmailChange from '#lib/features/email-change-requests/components/CompanyEmailChange.svelte';
 import EmailChangePane from '#lib/features/email-change-requests/components/EmailChangePane.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';

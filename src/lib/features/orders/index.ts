@@ -1,6 +1,6 @@
 /**
  * Orders feature barrel: what other features use from Orders. The app itself (orders and quotations, list + record) is
- * `app.ts` (its own pages); everything else is imported by its path.
+ * `orders-screens.ts` (its own pages); everything else is imported by its path.
  */
 /** The customer's credit account is Go's orders module: the Payments app and the quotation form both read it. */
 export {

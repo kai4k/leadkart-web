@@ -11,7 +11,7 @@
  *
  * Allowed exceptions:
  *   - `class X extends Error` (typed API error subclasses).
- *   - The two error helpers in `src/lib/api/errors.ts` (not a
+ *   - The two error helpers in `src/lib/api/api-errors.ts` (not a
  *     reactive store; lives outside `*.svelte.ts`).
  *
  * Scope: `src/**\/*.svelte.ts` files.

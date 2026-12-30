@@ -4,7 +4,7 @@
  * translator the caller passes (so this stays a pure module the tests drive with a stub).
  */
 import type { AppKey } from '#lib/config/nav.ts';
-import type { HomeDrill } from './drill.ts';
+import type { HomeDrill } from './home-drill-links.ts';
 import type { HomeLinkKey } from './app-links.ts';
 import { leadStageLabel, orderStateLabel } from '#lib/utils/wire-labels.ts';
 import {

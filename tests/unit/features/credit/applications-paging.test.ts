@@ -10,7 +10,7 @@ const paging = vi.hoisted(() => ({
 }));
 vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	...(await import('../purchase/support.ts')).creditQueriesStub(),
+	...(await import('../purchase/purchase-queries-stand-in.ts')).creditQueriesStub(),
 	applicationsList: () => ({
 		items: [],
 		state: 'ready',
@@ -31,14 +31,14 @@ vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => ({
 	})
 }));
 vi.mock('#lib/features/users/index.ts', async () =>
-	(await import('../purchase/support.ts')).membersStub()
+	(await import('../purchase/purchase-queries-stand-in.ts')).membersStub()
 );
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 
 import CreditApplications from '#lib/features/credit/components/CreditApplications.svelte';
-import { button, cleanup, mountIn, resetWorld } from '../purchase/support.ts';
+import { button, cleanup, mountIn, resetWorld } from '../purchase/purchase-queries-stand-in.ts';
 
 afterEach(cleanup);
 

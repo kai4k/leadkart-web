@@ -4,7 +4,7 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
-import type { MissingField } from '#lib/api/errors.ts';
+import type { MissingField } from '#lib/api/api-errors.ts';
 import type { GapKind } from './missing-field-words.ts';
 import { canSee, NAV_ROUTES, visibleApps, type AppKey, type Caps } from '#lib/config/nav.ts';
 

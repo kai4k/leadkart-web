@@ -172,7 +172,7 @@ describe('the module graph the contract tests share', () => {
 			expect(
 				graph.pathTo('src/lib/utils/cn.ts', (f) => f.startsWith('node_modules/'))
 			).toBeUndefined();
-			expect(graph.edges('src/lib/features/auth/app.ts').map((e) => e.target)).toContain(
+			expect(graph.edges('src/lib/features/auth/auth-screens.ts').map((e) => e.target)).toContain(
 				'src/lib/features/auth/components/SigninForm.svelte'
 			);
 		});

@@ -7,8 +7,8 @@
  * (ADR 0075/0076), before any 409 or 422.
  */
 import { commandHeader } from '#lib/api/command-header.ts';
-import { api, type CreatedId } from '#lib/api/client.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { api, type CreatedId } from '#lib/api/bff-client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

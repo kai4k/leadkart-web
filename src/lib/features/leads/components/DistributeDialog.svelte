@@ -6,7 +6,7 @@
 	 * to M people". After a run it stays open and reads who got what (the shared `TransferResult`).
 	 */
 	import { z } from 'zod';
-	import { optionalReasonField } from '#lib/api/request-schema.ts';
+	import { optionalReasonField } from '#lib/api/form-field-rules.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';

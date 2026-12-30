@@ -1,6 +1,6 @@
 /**
  * Roles feature barrel — RBAC role + capability assignment surface: what other features and pages use. The app itself
- * is `app.ts` (its own pages).
+ * is `roles-screens.ts` (its own pages).
  */
 export * from './api';
 export * from './schemas';

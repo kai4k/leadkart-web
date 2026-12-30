@@ -11,7 +11,7 @@ import {
 	sessionState,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import { COMPANY, confirmItsYou, hydrated, scopeFingerprint } from './flows.ts';
 import { importWorkbook, logLine, rowOf, workbookFile } from './import-flows.ts';
 import { inOwnContext } from './session.ts';

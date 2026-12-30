@@ -12,7 +12,14 @@
 import { read, utils, write, type CellObject, type WorkBook, type WorkSheet } from 'xlsx';
 import { ERROR_VALUES, isDateFormat, startsWith, usedRange, valueOf, ZIP } from '../read-sheet.ts';
 import { MAX_FILE_ROWS } from '../types.ts';
-import type { BookReadFailure, CellMark, RawBook, RawRow, RawSheet, ResultSheet } from './raw.ts';
+import type {
+	BookReadFailure,
+	CellMark,
+	RawBook,
+	RawRow,
+	RawSheet,
+	ResultSheet
+} from './book-raw-cells.ts';
 
 /** Every LeadKart workbook's Read me is a sheet of this name (`BookSpec.readme`, which the reader skips). */
 const README = 'Read me';

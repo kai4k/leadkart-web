@@ -162,7 +162,7 @@ const PERMISSION_TABLES: ReadonlySet<string> = new Set([
 ]);
 /** The one helper that builds an action: `saveTenantSection('<literal section>')`. */
 export const PINNED_ACTION_HELPER =
-	'src/routes/(app)/settings/tenant/_actions.ts#saveTenantSection';
+	'src/routes/(app)/settings/tenant/_tenant-settings-actions.ts#saveTenantSection';
 
 /**
  * The local functions a `values` function of the guard may call, EXACTLY: each only reads form fields
@@ -175,7 +175,7 @@ export const PINNED_FIELD_READERS: Record<string, string> = {
 		'Reads the new-email field from the form.',
 	'src/routes/(app)/settings/roles/new/+page.server.ts#rolePayload':
 		'Reads the role fields from the form.',
-	'src/routes/(app)/settings/tenant/_actions.ts#SECTION_FORMS':
+	'src/routes/(app)/settings/tenant/_tenant-settings-actions.ts#SECTION_FORMS':
 		'The per-section form readers of the tenant settings (called as SECTION_FORMS[section](form)).'
 };
 

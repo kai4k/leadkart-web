@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { batchSchema } from '#lib/features/inventory/schemas.ts';
-import { batch } from './factories';
+import { batch } from './inventory-record-factories';
 
 const h = vi.hoisted(() => ({ error: null as unknown }));
 vi.mock('$app/paths', async () => ({
@@ -69,7 +69,7 @@ describe('the stock change dialog', () => {
 
 describe('a stock change Go refuses for a missing field', () => {
 	it('names the batch and what to fill (422 missing_field)', async () => {
-		const { ApiError } = await import('#lib/api/errors.ts');
+		const { ApiError } = await import('#lib/api/api-errors.ts');
 		h.error = ApiError.fromResponse(new Response(null, { status: 422 }), {
 			error: 'missing_field',
 			missing: {

@@ -56,7 +56,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
 	'tests/unit/contract/fixture-contract.test.ts':
 		'checks the persona pins and the compat builders against the contract',
 	'tests/unit/contract/stock-fixtures.test.ts': 'a table of wire bodies fed to validateFixture',
-	'tests/unit/features/company-settings/fixtures.ts':
+	'tests/unit/features/company-settings/company-settings-fixtures.ts':
 		'the curated company-settings policy the settings screens read',
 	'tests/unit/features/inventory/view-models.test.ts': 'the product form values under test',
 	'tests/unit/utils/password-policy.test.ts': 'password rules whose every field the sentence reads'

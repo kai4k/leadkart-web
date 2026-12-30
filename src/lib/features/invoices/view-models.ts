@@ -14,7 +14,7 @@ import {
 	type InvoiceSort,
 	type InvoiceStatus,
 	type InvoiceUrlFilters
-} from './filters';
+} from './invoice-filters';
 import type { InvoiceRow, ListInvoicesParams } from './schemas';
 
 /** The pill of each status: how Go's word reads beside the money. */

@@ -2,7 +2,7 @@
 	/** Who else holds a number, with the way to them. A catalogue lead is linked only for who may read it. */
 	import { resolve } from '$app/paths';
 	import { Alert } from '#lib/components/ui/index.ts';
-	import type { NumberHolder } from '#lib/api/errors.ts';
+	import type { NumberHolder } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 
 	let { holder }: { holder: NumberHolder } = $props();

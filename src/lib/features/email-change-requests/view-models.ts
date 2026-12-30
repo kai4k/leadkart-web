@@ -4,7 +4,7 @@
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { SUPPORT_NAME } from '#lib/utils/attribution.ts';
 import { formatDateTime } from '#lib/utils/format.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type { EmailChangeApprover, EmailChangeRequest, EmailChangeState } from './schemas';
 
 const emailChangeState = defineStatusMap<EmailChangeState>({

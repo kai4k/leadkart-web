@@ -37,7 +37,7 @@ import {
 	retryStockReservationMutation,
 	packOrderMutation
 } from '#lib/features/orders/queries.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 import {
 	InvoiceOrderResponse,

@@ -12,7 +12,7 @@ const endHeldImpersonation = vi.hoisted(() =>
 		return Promise.resolve();
 	})
 );
-vi.mock('#lib/server/go.ts', () => ({ goAuthFetch, endHeldImpersonation }));
+vi.mock('#lib/server/go-fetch.ts', () => ({ goAuthFetch, endHeldImpersonation }));
 
 import { POST } from '../../../src/routes/auth/logout/+server.ts';
 

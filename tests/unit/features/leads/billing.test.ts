@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { onField } from '#lib/api/on-field.ts';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 import { createLeadSchema } from '#lib/features/leads/schemas.ts';
 import { billingFacts, leadPatch } from '#lib/features/leads/view-models.ts';
 import { fieldMessageText } from '#lib/utils/field-error-copy.ts';

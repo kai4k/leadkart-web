@@ -5,7 +5,7 @@
 	 * reason that is kept on the order; anyone else is told who to ask. The component only collects the reason: the
 	 * parent sends it.
 	 */
-	import type { CreditHold } from '#lib/api/errors.ts';
+	import type { CreditHold } from '#lib/api/api-errors.ts';
 	import { TextareaField } from '#lib/components/form/index.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';

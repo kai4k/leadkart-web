@@ -15,7 +15,7 @@
 
 	type Props = {
 		scope?: 'own' | 'operator';
-		/** Fetches the import wizard (`imports/app.ts`). */
+		/** Fetches the import wizard (`imports/imports-screens.ts`). */
 		wizard: () => Promise<{ default: Component<ImportWizardProps<BulkImportUserRow>> }>;
 	};
 	let { scope = 'own', wizard }: Props = $props();

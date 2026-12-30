@@ -12,7 +12,7 @@
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
@@ -22,8 +22,8 @@
 	import { formatLongDate } from '#lib/utils/format.ts';
 	import { emailFirstName } from '#lib/utils/person-name.ts';
 	import { appLinksOf, provideAppLinks } from '../app-links.ts';
-	import { drillLink, provideDrill } from '../drill.ts';
-	import { readHomePeriod } from '../period.ts';
+	import { drillLink, provideDrill } from '../home-drill-links.ts';
+	import { readHomePeriod } from '../home-date-period.ts';
 	import { homeSummaryQuery } from '../queries.ts';
 	import type { HomeKind, HomeSummary } from '../schemas.ts';
 	import {

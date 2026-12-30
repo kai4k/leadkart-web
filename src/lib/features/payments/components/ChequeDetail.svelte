@@ -14,7 +14,7 @@
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, DescriptionList, Stepper } from '#lib/components/ui/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { ApiError } from '#lib/api/errors.ts';
+	import { ApiError } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { journeyStones } from '#lib/utils/journey-stones.ts';

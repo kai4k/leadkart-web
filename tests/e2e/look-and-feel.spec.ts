@@ -6,7 +6,7 @@ import { DEFAULT_PREFERENCES } from '../../src/lib/features/preferences/schema';
 import { signInAsTier } from './helpers/sign-in';
 import { openLookAndFeel } from './helpers/materials';
 import { tabBarMore } from './helpers/shell';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 
 /**
  * Look and feel (successor of customizer.spec.ts): the milk dialog the user menu opens. It writes the `lk_ui`

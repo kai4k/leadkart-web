@@ -10,7 +10,7 @@
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { pastImportsList } from '../queries.ts';
 	import ImportCredits from './ImportCredits.svelte';
-	import type { CreditImport } from '../workbook/land.ts';
+	import type { CreditImport } from '../workbook/workbook-land.ts';
 	import type { ImportKindKey, ImportLogEntry } from '../types.ts';
 	import {
 		actorIds,

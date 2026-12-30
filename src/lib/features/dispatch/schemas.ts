@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { CursorParams } from '#lib/api/pagination.ts';
-import { optionalText, requiredText } from '#lib/api/request-schema.ts';
+import { optionalText, requiredText } from '#lib/api/form-field-rules.ts';
 import {
 	BulkDispatchResponse,
 	ConsignmentNoteDto,

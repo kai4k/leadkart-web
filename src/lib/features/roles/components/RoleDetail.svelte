@@ -13,7 +13,7 @@
 	import { Select } from '#lib/components/form/index.ts';
 	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
 	import { Alert, Badge, Button, Card, Tabs } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { isBelowAdminTier, session } from '#lib/features/auth/index.ts';
 	import { createDraft, useUrlTab } from '#lib/hooks/index.ts';
 	import {

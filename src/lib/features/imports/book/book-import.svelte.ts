@@ -8,10 +8,15 @@
  * Where it differs from the CLI (`cmd/import-workbook`): the CLI stops the whole run at the first sheet Go refuses;
  * here a sheet that fails stops only the sheets whose rows link to it, the others land, and Done says so (`doneNote`).
  */
-import { describeError } from '#lib/api/errors.ts';
+import { describeError } from '#lib/api/api-errors.ts';
 import { readBookFile, ReadFileError, writeResultFile } from '../read-file.ts';
 import { landRows } from '../workbook/api.ts';
-import { kindRoute, V1_BOOK, type BookSpec, type WorkbookKindKey } from '../workbook/sheets.ts';
+import {
+	kindRoute,
+	V1_BOOK,
+	type BookSpec,
+	type WorkbookKindKey
+} from '../workbook/workbook-sheets.ts';
 import { bookSheetNames, readBook, type Book } from './book.ts';
 import {
 	createBookLanding,
@@ -19,7 +24,7 @@ import {
 	type BookRun,
 	type LandChunk
 } from './book-run.svelte.ts';
-import type { BookReadFailure } from './raw.ts';
+import type { BookReadFailure } from './book-raw-cells.ts';
 import { BOOK_READ_COPY, bookResult, refusalText } from './view-models.ts';
 
 type BookStep = 'upload' | 'review' | 'import' | 'done';

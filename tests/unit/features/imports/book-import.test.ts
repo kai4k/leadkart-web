@@ -16,7 +16,7 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 import { createBookImport } from '#lib/features/imports/book/book-import.svelte.ts';
-import type { RawBook } from '#lib/features/imports/book/raw.ts';
+import type { RawBook } from '#lib/features/imports/book/book-raw-cells.ts';
 import { ReadFileError } from '#lib/features/imports/read-file.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { fake } from '../../../support/fake/vitest.ts';

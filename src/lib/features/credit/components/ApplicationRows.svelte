@@ -6,7 +6,7 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { documentHref } from '../links';
-	import type { CreditSide } from '../sides';
+	import type { CreditSide } from '../credit-sides';
 	import type { ApplicationRow, DocumentRef, Shows } from '../view-models';
 
 	type Props = {

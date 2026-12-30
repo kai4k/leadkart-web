@@ -1,4 +1,11 @@
-import { cleanup, expect, expectClean, liveApi, signedInAsOwnPerson, test } from './helpers.ts';
+import {
+	cleanup,
+	expect,
+	expectClean,
+	liveApi,
+	signedInAsOwnPerson,
+	test
+} from './live-spec-actions.ts';
 import { answered, asRecord, retryOptions } from './api.ts';
 import { hydrated } from './flows.ts';
 

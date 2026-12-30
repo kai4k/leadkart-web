@@ -8,7 +8,7 @@
  * without the CSRF token and the current context fingerprint (403 / 409 `scope_changed`), and
  * sessions, scope and permissions are enforced there and in Go, never in the browser.
  *
- * Every browser call to the BFF goes through the ONE client (`src/lib/api/client.ts`): it adds the
+ * Every browser call to the BFF goes through the ONE client (`src/lib/api/bff-client.ts`): it adds the
  * CSRF token and the tenant-context fingerprint the BFF requires on every call, maps errors and
  * follows session renewal. A hand-rolled call elsewhere silently loses the fingerprint and is
  * answered 409 `scope_changed` for every user. The rule is read from the SYNTAX TREE (TypeScript's
@@ -43,12 +43,12 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Exact files that may use the network transports directly, each with the reason. */
 export const ALLOWED_FILES = {
-	'src/lib/api/client.ts':
+	'src/lib/api/bff-client.ts':
 		'THE client: the only browser caller of /api (CSRF token, context fingerprint, errors).',
 	'src/service-worker/index.ts':
 		'The platform fetch layer: names /api only to NOT intercept it (its test pins that); forwards requests the browser made.',
 	'src/routes/api/[...path]/+server.ts': 'The BFF proxy: its fetch goes to the Go API.',
-	'src/lib/server/go.ts':
+	'src/lib/server/go-fetch.ts':
 		'goFetch: the server-to-server call to Go (the one transport of every action and load).',
 	'src/lib/server/auth-refresh.ts': 'The silent refresh: a server-to-server call to Go.',
 	'src/lib/server/proxy.ts':
@@ -338,7 +338,7 @@ function main() {
 	console.error(`✗ check-no-raw-api-fetch: ${violations.length} violation(s):\n`);
 	for (const v of violations) console.error(`  ${v}`);
 	console.error(
-		'\nFix: go through `api.get / post / postJson / postForm / getBlob` in src/lib/api/client.ts (it adds the CSRF token and the context fingerprint the BFF requires), via a feature gateway (src/lib/features/<name>/api.ts).'
+		'\nFix: go through `api.get / post / postJson / postForm / getBlob` in src/lib/api/bff-client.ts (it adds the CSRF token and the context fingerprint the BFF requires), via a feature gateway (src/lib/features/<name>/api.ts).'
 	);
 	process.exit(1);
 }

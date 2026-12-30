@@ -1,6 +1,6 @@
 /** A field Go names by its own word is said again under the form's name, with the code it had. */
 import { describe, expect, it } from 'vitest';
-import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { onFieldNames } from '#lib/api/on-field.ts';
 
 const refused = (status: number, body: Record<string, unknown>) =>

@@ -7,9 +7,9 @@
  * edits on top (Back to Values and Next again keeps them). Rows the kind's local checks flag (a repeated email) need a
  * fix and are never sent; a row whose local flag clears waits for a recheck.
  */
-import { suggestColumns } from './columns.ts';
+import { suggestColumns } from './import-column-matching.ts';
 import { readSpreadsheet } from './read-file.ts';
-import { applyLocalChecks, buildRows, isLanded, valuesOf, type RowEdits } from './rows.ts';
+import { applyLocalChecks, buildRows, isLanded, valuesOf, type RowEdits } from './import-rows.ts';
 import type {
 	DraftRow,
 	ImportKind,
@@ -18,7 +18,13 @@ import type {
 	SourceTable,
 	ValueMaps
 } from './types.ts';
-import { matchByLabel, matchOf, sourceValues, valueKey, type SourceValue } from './values.ts';
+import {
+	matchByLabel,
+	matchOf,
+	sourceValues,
+	valueKey,
+	type SourceValue
+} from './import-distinct-values.ts';
 
 type ImportStep = 'upload' | 'columns' | 'values' | 'review' | 'done';
 

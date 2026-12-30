@@ -5,7 +5,7 @@
  * when Go then answers that it required one (`explain`).
  */
 import { goCodeKey } from '#lib/api/code-copy.ts';
-import { ApiError, RateLimitError } from '#lib/api/errors.ts';
+import { ApiError, RateLimitError } from '#lib/api/api-errors.ts';
 import { fetchLoginChallenge } from './api';
 import { encodeCaptcha, solveInWorkers } from './captcha-solver';
 

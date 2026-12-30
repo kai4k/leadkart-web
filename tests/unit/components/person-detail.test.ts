@@ -97,7 +97,7 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
 	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } })
 }));
-vi.mock('#lib/features/operator/scope/app.ts', async () => ({
+vi.mock('#lib/features/operator/scope/operator-scope-screens.ts', async () => ({
 	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
 }));
 vi.mock('#lib/features/operator/people/components/GlobalSuspendDialog.svelte', async () => ({
@@ -120,7 +120,7 @@ vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/operator/persons'), state: {}, data: {} }
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import PersonDetail from '#lib/features/operator/people/components/PersonDetail.svelte';
 

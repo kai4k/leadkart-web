@@ -21,7 +21,7 @@
 	import { Check, Icon, Inbox, X } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { formatDate } from '#lib/utils/format.ts';
-	import { NOTICE_GROUPS, type NoticeGroup } from '../categories.ts';
+	import { NOTICE_GROUPS, type NoticeGroup } from '../notification-categories.ts';
 	import type { InboxGroup, InboxRow } from '../view-models.ts';
 
 	let {

@@ -24,7 +24,7 @@
 	import type { HomeKind, StationKey } from '../schemas.ts';
 	import type { WidgetProps } from '../widget-props.ts';
 	import CampusArt from './CampusArt.svelte';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	let { slot, data, kind, asOf }: WidgetProps<'campus'> & { kind: HomeKind; asOf: string } =
 		$props();

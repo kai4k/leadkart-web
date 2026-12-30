@@ -7,7 +7,7 @@
 	 * link and Back work. The pane is fed from the queue; a request it has not loaded (a new one sits on the last page)
 	 * is read by id, and once decided the pane shows the answer.
 	 *
-	 * The email-change pieces it shows (the row and the pane, `email-change-requests/staff.ts`) are handed in by its
+	 * The email-change pieces it shows (the row and the pane, `email-change-requests/staff-email-change-exports.ts`) are handed in by its
 	 * page, as the Team pages hand in the leaver panels: the email-change barrel carries the company side (the members'
 	 * and their admins' reads and decisions, the Approvals app's), which staff's queue never loads.
 	 */
@@ -18,7 +18,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
-	import { NotFoundError, ValidationError } from '#lib/api/errors.ts';
+	import { NotFoundError, ValidationError } from '#lib/api/api-errors.ts';
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { Inbox } from '#lib/icons/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';

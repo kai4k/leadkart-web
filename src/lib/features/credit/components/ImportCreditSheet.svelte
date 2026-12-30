@@ -10,12 +10,12 @@
 	import { z } from 'zod';
 	import FormSheet from '#lib/components/form/FormSheet.svelte';
 	import { Alert, Button, Progress } from '#lib/components/ui/index.ts';
-	import { describeError, ValidationError } from '#lib/api/errors.ts';
+	import { describeError, ValidationError } from '#lib/api/api-errors.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatCount, formatMoney, plural } from '#lib/utils/format.ts';
 	import { createImportCreditRun } from '../import-credit.svelte.ts';
 	import { applyImportCreditsMutation } from '../queries';
-	import { CREDIT_SIDES } from '../sides';
+	import { CREDIT_SIDES } from '../credit-sides';
 	import type { ImportCreditSheetProps } from '../lazy';
 
 	let {

@@ -2,7 +2,7 @@
  * Zod schemas for the tenant role-management feature.
  */
 import { z } from 'zod';
-import { humanTextField } from '#lib/api/request-schema.ts';
+import { humanTextField } from '#lib/api/form-field-rules.ts';
 import {
 	CreateRoleRequest,
 	ListRolesResponse,

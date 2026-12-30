@@ -25,7 +25,7 @@
 	import { FormDialog } from '#lib/components/form/index.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import { Button, toast } from '#lib/components/ui/index.ts';
-	import { ConflictError } from '#lib/api/errors.ts';
+	import { ConflictError } from '#lib/api/api-errors.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import type { ReactivateUserAnswer, TemporaryPassword } from '../schemas';
 	import type { ResetCompany } from '../types';

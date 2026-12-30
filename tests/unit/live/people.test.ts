@@ -7,7 +7,7 @@ import {
 	newPassword,
 	type StaffRoster
 } from '../../live/people.ts';
-import { liveSpecFiles, specKey } from '../../live/state.ts';
+import { liveSpecFiles, specKey } from '../../live/live-session-paths.ts';
 
 /**
  * The live suite's people: each spec file signs in as its own LeadKart staff person (its own allowance under Go's

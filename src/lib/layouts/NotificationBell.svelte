@@ -9,7 +9,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createExport } from '#lib/hooks/index.ts';
 	import { loadInbox, unreadCountQuery } from '#lib/features/notifications/index.ts';

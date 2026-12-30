@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, heldNumberOf } from '#lib/api/errors.ts';
+import { ApiError, heldNumberOf } from '#lib/api/api-errors.ts';
 import { verifyContactSchema, contactDetailSchema } from '#lib/features/operator/supply/schemas.ts';
 import { SUPPLY_QUEUE_SORT } from '#lib/features/operator/supply/list-config.ts';
 import {

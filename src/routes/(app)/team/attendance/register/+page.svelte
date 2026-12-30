@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { DayRegisterPanel } from '#lib/features/attendance/app.ts';
+	import { DayRegisterPanel } from '#lib/features/attendance/attendance-screens.ts';
 </script>
 
 <svelte:head>

@@ -296,7 +296,7 @@ export function idleBoundedBody(
  * Throws on transport failure or timeout: callers catch, use
  * `isUpstreamTimeout` and answer 504 / 502. Never logs the body (it can hold
  * a password or token). `fetchFn` is for tests (refresh).
- * Re-exported from go.ts; defined here because go.ts imports auth-refresh.ts, which needs it.
+ * Re-exported from go-fetch.ts; defined here because go-fetch.ts imports auth-refresh.ts, which needs it.
  */
 export async function goAuthFetch(
 	path: `/v1/${string}`,

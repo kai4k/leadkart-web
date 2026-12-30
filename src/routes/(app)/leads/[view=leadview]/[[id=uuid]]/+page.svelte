@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { LeadsApp } from '#lib/features/leads/app.ts';
+	import { LeadsApp } from '#lib/features/leads/leads-screens.ts';
 	import { LEADS_LIST } from '#lib/features/leads/list-config.ts';
 	import { loadCustomerAccountTray } from '#lib/features/payments/index.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';

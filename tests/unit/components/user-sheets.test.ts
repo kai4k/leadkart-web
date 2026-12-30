@@ -123,7 +123,7 @@ import {
 	ConflictError,
 	NotFoundError,
 	ValidationError
-} from '#lib/api/errors.ts';
+} from '#lib/api/api-errors.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import { usersKeys } from '#lib/features/users/queries.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';

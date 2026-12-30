@@ -5,7 +5,7 @@
  * is a kind that lands row by row (the workbook kinds): a source key and a name.
  */
 import { vi } from 'vitest';
-import { takenValue } from '#lib/features/imports/taken.ts';
+import { takenValue } from '#lib/features/imports/import-taken-values.ts';
 import type {
 	BulkImportBody,
 	ChunkAnswer,

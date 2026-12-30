@@ -1,6 +1,6 @@
 <script lang="ts" generics="T extends RowData">
 	/**
-	 * DataTable — the list table every feature composes. TanStack Table v9 (see `columns.ts`, the only
+	 * DataTable — the list table every feature composes. TanStack Table v9 (see `data-table-column-defs.ts`, the only
 	 * file that names it) owns sorting, client paging and column visibility; selection is the shared
 	 * `BulkSelection`, keyed by row id, and the loading / error / empty states are `QueryState`'s.
 	 *
@@ -30,7 +30,7 @@
 		hideableColumns,
 		initialVisibility,
 		toTableColumns
-	} from './columns.ts';
+	} from './data-table-column-defs.ts';
 	import type { DataTableProps, SortState } from './types.ts';
 
 	let {

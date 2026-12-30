@@ -1,7 +1,7 @@
 /**
  * The stock record the Stock specs and unit tests were written against (Paracip 500, its batch PCM-2211, the
  * opening-stock line), pinned in ONE place for the e2e builders (`tests/e2e/helpers/stock-fixtures.ts`) and the unit
- * builders (`tests/unit/features/inventory/factories.ts`), which add their own ids. The generator
+ * builders (`tests/unit/features/inventory/inventory-record-factories.ts`), which add their own ids. The generator
  * (`tests/support/fake`) fills whatever else Go requires, so a field Go adds needs no edit here. A new test does not
  * extend this: it calls `fakeProduct` / `fakeBatch` and overrides what it asserts on.
  */

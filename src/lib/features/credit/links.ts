@@ -3,7 +3,7 @@
  * rest has none, and the line shows its label without a link.
  */
 import { resolve } from '$app/paths';
-import type { CreditSide } from './sides';
+import type { CreditSide } from './credit-sides';
 
 const LINKS: Readonly<Record<CreditSide, Readonly<Record<string, (id: string) => string>>>> = {
 	supplier: {

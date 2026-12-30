@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ScopeMarketplace } from '#lib/features/operator/supply/app.ts';
+	import { ScopeMarketplace } from '#lib/features/operator/supply/operator-supply-screens.ts';
 	import { plainTitle } from '#lib/utils/page-title.ts';
 	import ScopeSection from '../ScopeSection.svelte';
 	import type { PageData } from './$types';

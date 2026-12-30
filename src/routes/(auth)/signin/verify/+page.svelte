@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { MfaCodeForm } from '#lib/features/auth/app.ts';
+	import { MfaCodeForm } from '#lib/features/auth/auth-screens.ts';
 	import type { ActionData } from './$types';
 
 	let { form }: { form: ActionData } = $props();

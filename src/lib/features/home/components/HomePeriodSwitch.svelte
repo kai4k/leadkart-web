@@ -5,7 +5,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import { page } from '$app/state';
 	import { Select } from '#lib/components/form/index.ts';
-	import { HOME_PERIODS, periodHref, readHomePeriod } from '../period.ts';
+	import { HOME_PERIODS, periodHref, readHomePeriod } from '../home-date-period.ts';
 
 	const options = $derived(
 		HOME_PERIODS.map((value) => ({ value, label: $_(`home.period.${value}`) }))

@@ -12,7 +12,7 @@
  * (`mergeLanded`: the worst state, every reason).
  *
  * A dry-run chunk whose row takes a unique value an earlier chunk of its kind took goes again carrying it, cut as the
- * CLI cuts it so that what its rows could carry back fits (`taken.ts` `sendAgain`, lane DR): its second answer stands,
+ * CLI cuts it so that what its rows could carry back fits (`import-taken-values.ts` `sendAgain`, lane DR): its second answer stands,
  * and the rest of the chunk starts the next one. Each commit carries what its rows would take (their first dry-run
  * answer) that the kind's earlier commits took.
  *
@@ -32,17 +32,17 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { useSessionGuard } from '#lib/api/query-client.ts';
 import { pollHeldRows } from '../inbox/queries.ts';
 import { answeredBy, listsOf } from '../runner.svelte.ts';
-import { claimedBy, longestKey, sendAgain, type RowTakes } from '../taken.ts';
+import { claimedBy, longestKey, sendAgain, type RowTakes } from '../import-taken-values.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
-import type { WorkbookRow } from '../workbook/kind.ts';
+import type { WorkbookRow } from '../workbook/workbook-kind.ts';
 import { addKey, assumeKeys, LINKS, noKeys, SOURCE_KEY } from '../workbook/links.ts';
-import { mergeLanded, routeSheetRows } from '../workbook/route.ts';
+import { mergeLanded, routeSheetRows } from '../workbook/workbook-route.ts';
 import {
 	WORKBOOK_SHEETS,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
-} from '../workbook/sheets.ts';
+} from '../workbook/workbook-sheets.ts';
 import type { BookSheet } from './book.ts';
 import { linkedKinds, planSheet, sendable, type PlanChunk } from './links.ts';
 

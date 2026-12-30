@@ -2,7 +2,7 @@
 import type { PeopleDayCounts } from '#lib/api/generated/contract/people.ts';
 import type * as z from 'zod';
 import { formatCount, formatMoney } from './format.ts';
-import { defineStatusMap } from './status.ts';
+import { defineStatusMap } from './status-badge-map.ts';
 
 type DayStatus =
 	| 'present'

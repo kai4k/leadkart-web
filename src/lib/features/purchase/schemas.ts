@@ -46,8 +46,8 @@ import {
 	PurchaseSupplierPage,
 	type PurchaseSupplierRequest
 } from '#lib/api/generated/contract/purchase.ts';
-import { requiredText } from '#lib/api/request-schema.ts';
-import { checkApplications } from '#lib/utils/settle.ts';
+import { requiredText } from '#lib/api/form-field-rules.ts';
+import { checkApplications } from '#lib/utils/oldest-bill-first.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 
 // ── Records and pages (Go's schemas) ────────────────────────────────

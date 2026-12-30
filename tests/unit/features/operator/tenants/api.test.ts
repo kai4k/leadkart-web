@@ -1,4 +1,4 @@
-import { SchemaError, ValidationError } from '#lib/api/errors.ts';
+import { SchemaError, ValidationError } from '#lib/api/api-errors.ts';
 import { getListErrorMessage } from '#lib/api/error-messages.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {

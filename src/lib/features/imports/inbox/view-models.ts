@@ -1,6 +1,6 @@
 /**
  * The Import inbox, drawn: which kinds each app's inbox holds and how a kind is named (both from the workbook's own
- * tables, `WORKBOOK_PAGES` and `WORKBOOK_SHEETS`), why a row is held (the importer's one wording, `reasons.ts`), the
+ * tables, `WORKBOOK_PAGES` and `WORKBOOK_SHEETS`), why a row is held (the importer's one wording, `import-refusal-reasons.ts`), the
  * list row, the facts of an open row, and the form values and payload of an edit. Pure: no DOM, no fetch, no stores. A
  * field is named by its workbook column; Go's own text is never shown.
  */
@@ -10,8 +10,8 @@ import { formatDate, relativeTime } from '#lib/utils/format.ts';
 import { attributedTo } from '#lib/utils/attribution.ts';
 import { fromDateOnly } from '#lib/utils/date-only.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
-import { keyText, kindNoun, landingReasonText, sheetNames } from '../reasons';
-import { perKind, kindNames } from '../workbook/sheets';
+import { keyText, kindNoun, landingReasonText, sheetNames } from '../import-refusal-reasons';
+import { perKind, kindNames } from '../workbook/workbook-sheets';
 import { ROW_FIELDS, fieldChoices, rowFields, type RowField, type RowInput } from './row-fields';
 import type {
 	InboxKind,

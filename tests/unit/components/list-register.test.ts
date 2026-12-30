@@ -5,7 +5,7 @@ import {
 	nextRegisterSort,
 	registerTotals,
 	type RegisterColumn
-} from '#lib/components/data/register.ts';
+} from '#lib/components/data/list-register-columns.ts';
 import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 import type { InfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { shown } from '../helpers/wait.ts';

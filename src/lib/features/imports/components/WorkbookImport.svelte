@@ -8,10 +8,10 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { KIND_PERMISSION } from '../inbox/permissions.ts';
-	import { workbookImportKind } from '../workbook/kind.ts';
-	import { WORKBOOK_PAGES, appImportPages } from '../workbook/pages.ts';
-	import type { V1SheetKey } from '../workbook/sheets.ts';
-	import { creditImportsOf } from '../workbook/land.ts';
+	import { workbookImportKind } from '../workbook/workbook-kind.ts';
+	import { WORKBOOK_PAGES, appImportPages } from '../workbook/workbook-pages.ts';
+	import type { V1SheetKey } from '../workbook/workbook-sheets.ts';
+	import { creditImportsOf } from '../workbook/workbook-land.ts';
 	import ImportCredits from './ImportCredits.svelte';
 	import ImportWizard from './ImportWizard.svelte';
 

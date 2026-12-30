@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { encodePreferences, PREFERENCES_COOKIE } from '../../../src/lib/features/preferences/codec';
+import {
+	encodePreferences,
+	PREFERENCES_COOKIE
+} from '../../../src/lib/features/preferences/preferences-codec';
 import {
 	DEFAULT_PREFERENCES,
 	type Preferences

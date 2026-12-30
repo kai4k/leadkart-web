@@ -6,7 +6,7 @@
 	 * Approve takes an optional note, Deny a required reason; Go's refusal of either is said on the field it names.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import { Badge, Button, ConfirmDialog, DescriptionList } from '#lib/components/ui/index.ts';

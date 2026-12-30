@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { formInRoot } from '../helpers/form-root.svelte.ts';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 
 /** A real <form> with the controls it "renders", as the submit event's currentTarget. */
 function formWith(names: string[]) {

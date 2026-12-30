@@ -2,7 +2,7 @@
  * Gateway for the platform-access trail: `GET /v1/platform/audit/access` (`platform.audit.view`).
  * Operator-only, so it lives under `features/operator` where `/v1/platform/*` is allowed.
  */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { listPlatformAccessResponseSchema, type PlatformAccessDto } from './schemas';
 

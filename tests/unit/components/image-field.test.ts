@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ImageField from '#lib/components/form/ImageField.svelte';
-import { FileTooLargeError, ValidationError } from '#lib/api/errors.ts';
+import { FileTooLargeError, ValidationError } from '#lib/api/api-errors.ts';
 
 const RULE = 'Choose a PNG or JPEG of at most 1 MB.';
 

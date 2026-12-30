@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { FollowUpImportRow } from '#lib/api/generated/contract/schema/FollowUpImportRow.ts';
 import { LeadImportRow } from '#lib/api/generated/contract/schema/LeadImportRow.ts';
 import { readBook } from '#lib/features/imports/book/book.ts';
-import type { RawBook, RawSheet } from '#lib/features/imports/book/raw.ts';
+import type { RawBook, RawSheet } from '#lib/features/imports/book/book-raw-cells.ts';
 import { followUpSourceKeys } from '#lib/features/imports/leads-book/follow-up-keys.ts';
-import { LEADS_BOOK } from '#lib/features/imports/leads-book/spec.ts';
+import { LEADS_BOOK } from '#lib/features/imports/leads-book/leads-book-layout.ts';
 import { teamLookup } from '#lib/features/imports/leads-book/team.ts';
 import { valueOf } from '#lib/features/imports/read-sheet.ts';
 import {
@@ -18,7 +18,7 @@ import {
 	kindColumns,
 	kindRoute,
 	sheetHeaders
-} from '#lib/features/imports/workbook/sheets.ts';
+} from '#lib/features/imports/workbook/workbook-sheets.ts';
 
 const TEAM = [
 	{ Name: 'Meera Sharma', Mobile: '9876500001', Email: 'meera.sharma@example.com' },

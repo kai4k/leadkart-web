@@ -40,7 +40,7 @@ const tenant = fakeTenant(
 	{ include: [] }
 ) as Tenant;
 
-// what the action answers on a 409 (`conflictAnswer` in settings/tenant/_actions.ts)
+// what the action answers on a 409 (`conflictAnswer` in settings/tenant/_tenant-settings-actions.ts)
 const conflict = {
 	values: { legal_name: 'Acme Pharma Pvt Ltd', display_name: 'Acme Labs' },
 	fieldKeys: { legal_name: 'pages.tenant.conflict.changedElsewhere' },

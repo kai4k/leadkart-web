@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { BulkAssignLeadsResponse } from '#lib/api/generated/openapi-zod.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 import { leadBulkActions } from '#lib/features/leads/bulk-actions.ts';

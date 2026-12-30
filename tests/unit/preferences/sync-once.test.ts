@@ -5,8 +5,8 @@
  * difference (a PUT that failed, a look changed while there was no server copy).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPreferences } from '#lib/features/preferences/store.svelte.ts';
-import { createPreferencesSync } from '#lib/features/preferences/sync.ts';
+import { createPreferences } from '#lib/features/preferences/preferences-store.svelte.ts';
+import { createPreferencesSync } from '#lib/features/preferences/preferences-sync.ts';
 import {
 	DEFAULT_PREFERENCES,
 	serverPart,

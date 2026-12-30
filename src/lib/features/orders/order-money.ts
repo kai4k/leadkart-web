@@ -38,7 +38,7 @@ export function orderWait(o: WaitFacts, readsInvoices: boolean): OrderWait | nul
 
 /**
  * The order is read again while it waits (`orderWait`), and while Inventory has not yet answered its stock request:
- * that wait is said by the stock tray (`stock.ts`), not by the order's own.
+ * that wait is said by the stock tray (`order-stock-tray.ts`), not by the order's own.
  */
 export const orderMoving = (o: WaitFacts, readsInvoices: boolean): boolean =>
 	orderWait(o, readsInvoices) !== null || o.stock?.state === 'awaiting';

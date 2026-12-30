@@ -15,7 +15,7 @@ import {
 	openCompany,
 	pickCompany
 } from './helpers/enter-scope';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { settingsFixture } from '../unit/features/company-settings/company-settings-fixtures';
 import { mockOrigin } from './helpers/worker-ports';
 import { fake, fakePage } from '../support/fake/playwright.ts';
 import { EntitlementDto } from '#lib/api/generated/contract/platform.ts';

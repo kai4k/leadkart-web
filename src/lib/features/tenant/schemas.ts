@@ -8,7 +8,7 @@ import {
 	DrugLicenceDto,
 	DrugLicenceListResponse
 } from '#lib/api/generated/contract/tenants.ts';
-import { requiredText } from '#lib/api/request-schema.ts';
+import { requiredText } from '#lib/api/form-field-rules.ts';
 import { checkDrugLicence, tidyDrugLicence } from '#lib/utils/indian-formats.ts';
 
 /**

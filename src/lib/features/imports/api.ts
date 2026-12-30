@@ -5,8 +5,8 @@
  * keyset pages) and one line of it (`GET /v1/imports/{importId}`). Typed calls through `api`, parsed with the generated
  * contract; the client maps the status (a 404 is a `NotFoundError`).
  */
-import { api } from '#lib/api/client.ts';
-import { ImportRefusedError } from '#lib/api/errors.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { ImportRefusedError } from '#lib/api/api-errors.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import type { z } from 'zod';

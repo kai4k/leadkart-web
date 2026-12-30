@@ -4,7 +4,7 @@ import { cleanup } from './diagnostics.ts';
 import { retireRoster } from './enrolment.ts';
 import { liveCredentials, readRoster } from './people.ts';
 import { endSavedSession } from './session.ts';
-import { sessionStates } from './state.ts';
+import { sessionStates } from './live-session-paths.ts';
 
 /**
  * After the last live spec: every session a spec file saved is signed out (its refresh token revoked at Go), and only
