@@ -221,7 +221,6 @@ function receipt(d: z.output<typeof PrintReceipt>): PrintView {
 	const applied = (d.applications ?? []).map((a) => [a.number, money(a.amount_paise)]);
 	if (d.on_account_paise) applied.push(['Kept on account', money(d.on_account_paise)]);
 	return view({
-		banner: d.cancelled ? 'Cancelled' : undefined,
 		facts: pairs(
 			['Receipt number', d.meta.number],
 			['Date', day(d.meta.date)],
@@ -268,7 +267,6 @@ function packingSlip(d: z.output<typeof PrintPackingSlip>): PrintView {
 
 function purchaseOrder(d: z.output<typeof PrintPurchaseOrder>): PrintView {
 	return view({
-		banner: d.cancelled ? 'Cancelled' : undefined,
 		facts: pairs(
 			['Number', d.meta.number],
 			['Date', day(d.meta.date)],
@@ -512,5 +510,6 @@ const VIEWS: Record<string, (d: never) => PrintView> = {
 };
 
 export function printView(data: PrintData): PrintView {
-	return (VIEWS[data.meta.kind] as (d: PrintData) => PrintView)(data);
+	const view = (VIEWS[data.meta.kind] as (d: PrintData) => PrintView)(data);
+	return data.cancelled ? { ...view, banner: 'Cancelled' } : view;
 }

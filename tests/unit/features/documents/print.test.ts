@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PrintDocument } from '#lib/api/generated/contract/documents.ts';
+import { printInvoice } from '../../../support/print-invoice';
 import { printView } from '#lib/features/documents/print.ts';
 import { printOrder } from '../../../support/print-order.ts';
 
@@ -19,5 +20,9 @@ describe('the printed sheet', () => {
 
 	it('strikes a cancelled document', () => {
 		expect(view({ cancelled: true }).banner).toBe('Cancelled');
+		expect(view({ cancelled: false }).banner).toBeUndefined();
+		// Go sends the flag on every kind, so no kind may drop it
+		const invoice = PrintDocument.parse({ ...printInvoice, cancelled: true });
+		expect(printView(invoice).banner).toBe('Cancelled');
 	});
 });
