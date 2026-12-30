@@ -21,6 +21,19 @@ export function liveCalls(api: Api) {
 	return { call, read };
 }
 
+/** Inventory holds a confirmed order's stock by event: Go refuses to pack it (409 order_stock_not_held) until then. */
+export async function stockHeld(
+	read: ReturnType<typeof liveCalls>['read'],
+	orderPath: string
+): Promise<void> {
+	await expect
+		.poll(async () => (await read(orderPath)).stock_state, {
+			message: 'the stock is held for the confirmed order',
+			timeout: 20_000
+		})
+		.toBe('held');
+}
+
 /**
  * `tag` names the run's records (`<run>-<tag>-sku`, ...): one per spec file, so two files of one run never clash.
  * `made.productId` is set as soon as the product exists, so the caller's cleanup reaches it after
@@ -110,6 +123,7 @@ export async function openConsignmentNote(
 		})
 		.toBe('token_paid');
 	await call('POST', `${orderPath}/confirm`, {});
+	await stockHeld(read, orderPath);
 	await call('POST', `${orderPath}/pack`, {
 		carrier_name: 'Live Logistics',
 		box_count: 1,

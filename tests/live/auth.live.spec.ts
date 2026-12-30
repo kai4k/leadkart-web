@@ -171,7 +171,8 @@ test('a wrong password shows the inline error and no server error', async ({ pag
 	await expect(page.getByText('Email or password is incorrect.')).toBeVisible();
 	await expect(page).toHaveURL(/\/signin/);
 	// the 401 is Go's answer to the sign-in form action (a page request, not an /api one), not a failure
-	expectClean(diag);
+	// a stack without a captcha key issues no challenge (Go ADR 0093)
+	expectClean(diag, { allow4xx: ['GET /api/auth/login-challenge -> 404'] });
 });
 
 test('too many wrong passwords lock the member, and say so', async ({ page, diag }) => {

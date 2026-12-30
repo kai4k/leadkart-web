@@ -132,6 +132,13 @@ test('advance rule and stock gate', async ({ page, diag }) => {
 		// ── 3. a fixed advance: confirm says what is owed and paid ──────
 		await advance('fixed', 10_000);
 		const owing = await newOrder();
+		// Orders takes the company's rule by event: confirm only once the order itself asks for the advance
+		await expect
+			.poll(async () => asRecord((await read(owing)).advance).required_paise, {
+				message: 'the order asks the fixed advance',
+				timeout: SETTLE_MS
+			})
+			.toBe(10_000);
 		const refused = await api('POST', `${owing}/confirm`, {});
 		expect(refused.status).toBe(409);
 		expect(asRecord(refused.body)).toMatchObject({

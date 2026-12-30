@@ -5,7 +5,7 @@ import {
 } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake, fakeApplicationLine } from '../support/fake/playwright.ts';
 import { answered, asRecord, retryOptions, type Api, commandPerCall } from './api.ts';
-import { liveCalls } from './consignment-flow.ts';
+import { liveCalls, stockHeld } from './consignment-flow.ts';
 import {
 	cleanup,
 	expect,
@@ -196,6 +196,7 @@ test('customer and supplier credit: figures before and after each step', async (
 			const tokenId = await payToken(leadId, orderId);
 			const orderPath = `${O}/orders/${orderId}`;
 			await call('POST', `${orderPath}/confirm`, {});
+			await stockHeld(read, orderPath);
 			await call('POST', `${orderPath}/pack`, {
 				carrier_name: 'Live Logistics',
 				box_count: 1,

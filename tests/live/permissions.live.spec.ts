@@ -82,7 +82,8 @@ test('the first sign-in sets a new password; the dock then shows only what the r
 	// what the role allows opens
 	await dockNav(page).getByRole('link', { name: 'Leads' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
-	expectClean(diag);
+	// a stack without a captcha key issues no challenge (Go ADR 0093)
+	expectClean(diag, { allow4xx: ['GET /api/auth/login-challenge -> 404'] });
 });
 
 test('a route the role does not allow sends the member home, with no crash', async ({
