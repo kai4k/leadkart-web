@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asRecord, type Api } from './api.ts';
+import { asRecord, type Api, commandPerCall } from './api.ts';
 import { liveCalls, openConsignmentNote } from './consignment-flow.ts';
 import {
 	cleanup,
@@ -47,7 +47,7 @@ test('the Stock and Dispatch lists sort, filter and bulk-change on Go', async ({
 	const made: { productId?: string } = {};
 	try {
 		const fingerprint = await scopeFingerprint(page, '/settings/users');
-		api = liveApi(page, fingerprint);
+		api = commandPerCall((h) => liveApi(page, fingerprint, h));
 		const calls = liveCalls(api);
 		const { read } = calls;
 		const { noteId } = await openConsignmentNote(calls, made, 'lists');

@@ -1,4 +1,4 @@
-import { asRecord, type Api } from './api.ts';
+import { asRecord, type Api, commandPerCall } from './api.ts';
 import { created, liveCalls } from './consignment-flow.ts';
 import {
 	cleanup,
@@ -35,7 +35,8 @@ test('advance rule and stock gate', async ({ page, diag }) => {
 	let productId: string | undefined;
 	let restore: (() => Promise<unknown>) | undefined;
 	try {
-		api = liveApi(page, await scopeFingerprint(page, '/settings/users'));
+		const scope = await scopeFingerprint(page, '/settings/users');
+		api = commandPerCall((h) => liveApi(page, scope, h));
 		const { call, read } = liveCalls(api);
 
 		const settings = async () => {

@@ -4,7 +4,7 @@ import {
 	BulkImportSupplierRow
 } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake, fakeApplicationLine } from '../support/fake/playwright.ts';
-import { answered, asRecord, retryOptions, type Api } from './api.ts';
+import { answered, asRecord, retryOptions, type Api, commandPerCall } from './api.ts';
 import { liveCalls } from './consignment-flow.ts';
 import {
 	cleanup,
@@ -73,7 +73,7 @@ test('customer and supplier credit: figures before and after each step', async (
 	const payments: string[] = [];
 	try {
 		const fingerprint = await scopeFingerprint(page, '/settings/users');
-		api = liveApi(page, fingerprint);
+		api = commandPerCall((h) => liveApi(page, fingerprint, h));
 		const opts = retryOptions();
 		const call = (method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown) =>
 			answered(api!, method, path, body, opts);

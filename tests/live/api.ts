@@ -81,6 +81,15 @@ export function scopeContextIn(html: string): string {
 }
 
 /**
+ * A client that sends a fresh `X-Command-Id` with every call: Go requires one on a repeatable write (a batch, a goods
+ * receipt). Not for a test that reads the refusal of a missing id, or replays one.
+ */
+export function commandPerCall(clientWith: (headers: { 'x-command-id': string }) => Api): Api {
+	return (method, path, body) =>
+		clientWith({ 'x-command-id': crypto.randomUUID() })(method, path, body);
+}
+
+/**
  * The call's 2xx answer. A 429 is waited out (Go's `Retry-After`, 1 s without one, never more than 10 s) and tried
  * again; a 409 is tried again with the body `again` builds from it, when given. Anything else throws, naming the call
  * and the status (never a body: it may hold a person's details).

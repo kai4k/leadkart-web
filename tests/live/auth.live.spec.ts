@@ -114,7 +114,8 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	await page.goto('/home');
 	await page.waitForURL(/\/signin/);
 	await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
-	expectClean(diag);
+	// a stack without a captcha key issues no challenge (Go ADR 0093)
+	expectClean(diag, { allow4xx: ['GET /api/auth/login-challenge -> 404'] });
 });
 
 // Go ADR 0093. A stack without a captcha key issues no challenge (404) and the test skips. With a key and the
