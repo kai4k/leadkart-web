@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PrintDocument } from '#lib/api/generated/contract/documents.ts';
-import { printInvoice } from '../../../support/print-invoice';
+import { PrintDocument, PrintInvoice } from '#lib/api/generated/contract/documents.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import { printView } from '#lib/features/documents/print.ts';
 import { printOrder } from '../../../support/print-order.ts';
 
@@ -22,7 +22,9 @@ describe('the printed sheet', () => {
 		expect(view({ cancelled: true }).banner).toBe('Cancelled');
 		expect(view({ cancelled: false }).banner).toBeUndefined();
 		// Go sends the flag on every kind, so no kind may drop it
-		const invoice = PrintDocument.parse({ ...printInvoice, cancelled: true });
+		const invoice = PrintDocument.parse(
+			fake(PrintInvoice, { meta: { kind: 'invoice' }, cancelled: true })
+		);
 		expect(printView(invoice).banner).toBe('Cancelled');
 	});
 });

@@ -33,7 +33,7 @@
 	}
 	/* twelve columns of an invoice with crore amounts fit A4 at this size */
 	[data-print-sheet] table {
-		font-size: 0.625rem;
+		font-size: 0.75rem;
 	}
 	[data-print-sheet] :is(th, td) {
 		padding-inline: 0.125rem;
