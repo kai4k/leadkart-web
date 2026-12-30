@@ -15608,7 +15608,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					product_id?: string;
@@ -15793,7 +15793,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					product_id?: string;
@@ -15980,7 +15980,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					product_id?: string;
@@ -21742,7 +21742,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description Membership ids, comma separated; narrows within the caller's lead scope */
@@ -21911,7 +21911,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description Membership ids, comma separated; narrows within the caller's lead scope */
@@ -22083,7 +22083,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					basis?: 'created' | 'last_contact';
@@ -22253,7 +22253,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description Membership ids, comma separated; narrows within the caller's lead scope */
@@ -27710,7 +27710,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					carrier?: string;
@@ -33908,7 +33908,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -34137,7 +34137,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -34338,7 +34338,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -34546,7 +34546,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -34748,7 +34748,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -34952,7 +34952,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -35156,7 +35156,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -35364,7 +35364,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description The customer's lead id */
@@ -64701,7 +64701,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					supplier_id?: string;
@@ -64898,7 +64898,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					supplier_id?: string;
@@ -65080,7 +65080,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					supplier_id?: string;
@@ -68764,7 +68764,7 @@ export interface paths {
 							/** @enum {string} */
 							status: 'pending' | 'ready' | 'failed';
 							/** @enum {string} */
-							format: 'csv' | 'xlsx' | 'json' | 'pdf';
+							format: 'csv' | 'xlsx' | 'json';
 							/** @description Present once ready */
 							file_name?: string;
 							rows: number;
@@ -68923,19 +68923,15 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Print one business document as a PDF
-		 * @description The archived A4 PDF of one business document. The first print renders it and keeps it; every later
-		 *     print of the same source version serves that file, even while the renderer is down. `variant=print`
-		 *     is every copy the company prints of this kind, joined; `variant=share` is the first copy alone. A
-		 *     kind with one copy serves the same file for both. `from` and `to` narrow a kind printed for a period
-		 *     and are ignored otherwise. Requires the kind's own read permission; a kind that follows leads also
-		 *     answers `document_not_found` for a document outside the caller's lead scope.
+		 * Read one business document for printing
+		 * @description The data of one printed document, read from the record as it stands; the web lays it out and prints it
+		 *     (ADR 0097). `from` and `to` narrow a kind printed for a period and are ignored otherwise. Requires the
+		 *     kind's own read permission; a kind that follows leads also answers `document_not_found` for a document
+		 *     outside the caller's lead scope.
 		 */
 		get: {
 			parameters: {
 				query?: {
-					variant?: 'print' | 'share';
-					disposition?: 'inline' | 'attachment';
 					from?: string;
 					to?: string;
 				};
@@ -69020,14 +69016,13 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The PDF, `Cache-Control private, no-store`, named after the document's number */
+				/** @description The document, `Cache-Control private, no-store` */
 				200: {
 					headers: {
-						'Content-Disposition'?: string;
 						[name: string]: unknown;
 					};
 					content: {
-						'application/pdf': string;
+						'application/json': components['schemas']['PrintDocument'];
 					};
 				};
 				400: components['responses']['BadRequest'];
@@ -69051,7 +69046,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `validation_failed`: `errors.variant`, `errors.disposition`, `errors.from` or `errors.to` is `invalid` */
+				/** @description `validation_failed`: `errors.from` or `errors.to` is `invalid` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -69062,17 +69057,6 @@ export interface paths {
 				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
-				/** @description `renderer_unavailable`: nothing is archived yet and the renderer cannot be reached */
-				503: {
-					headers: {
-						/** @description Seconds to wait */
-						'Retry-After'?: number;
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
 			};
 		};
 		put?: never;
@@ -69092,8 +69076,8 @@ export interface paths {
 		};
 		/**
 		 * Open a shared document
-		 * @description Public: the share token is the credential. Answers the PDF the link was made for. An unknown,
-		 *     expired or revoked link and a file that is gone all answer the same 404. Limited per client
+		 * @description Public: the share token is the credential. Answers the data of the record the link points at, as it
+		 *     stands now. An unknown, expired or revoked link and a record no longer printable all answer the same 404. Limited per client
 		 *     address (30 a minute, bursts of 10). Never cached; the token is kept out of logs and traces.
 		 */
 		get: {
@@ -69114,7 +69098,7 @@ export interface paths {
 						[name: string]: unknown;
 					};
 					content: {
-						'application/pdf': string;
+						'application/json': components['schemas']['PrintDocument'];
 					};
 				};
 				/** @description shared_document_not_found */
@@ -69259,8 +69243,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Create an expiring share link for one document
-		 * @description Prints the document (or reuses its archived copy) and makes a link that opens that file for
-		 *     `expires_in_days`. The token is answered once, here; only its SHA-256 is kept. Requires the kind's
+		 * @description Makes a link that opens the document for `expires_in_days`. The token is answered once, here; only its SHA-256 is kept. Requires the kind's
 		 *     own read permission and, for a kind that follows leads, the document in the caller's lead scope.
 		 */
 		post: {
@@ -69362,11 +69345,6 @@ export interface paths {
 			requestBody: {
 				content: {
 					'application/json': {
-						/**
-						 * @default share
-						 * @enum {string}
-						 */
-						variant?: 'print' | 'share';
 						/** @default 7 */
 						expires_in_days?: number;
 						/** Format: date */
@@ -69411,7 +69389,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `validation_failed`: `errors.expires_in_days` (`out_of_range`), `errors.variant`, `errors.from` or `errors.to` */
+				/** @description `validation_failed`: `errors.expires_in_days` (`out_of_range`), `errors.from` or `errors.to` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -69422,15 +69400,6 @@ export interface paths {
 				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
-				/** @description `renderer_unavailable` */
-				503: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
 			};
 		};
 		delete?: never;
@@ -70604,7 +70573,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description A membership id: only that member and their tree. */
@@ -70939,7 +70908,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description A membership id: only that member and their tree. */
@@ -71249,7 +71218,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					/** @description A membership id: only that member and their tree. */
@@ -71560,7 +71529,7 @@ export interface paths {
 		post: {
 			parameters: {
 				query: {
-					format: 'csv' | 'xlsx' | 'pdf';
+					format: 'csv' | 'xlsx';
 					from: string;
 					to: string;
 					tier?: string;
@@ -71711,6 +71680,366 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
+		PrintImage: {
+			/** Format: byte */
+			png: string;
+		};
+		PrintLicence: {
+			forms?: string[];
+			number: string;
+			valid_to: string;
+		};
+		PrintLetterhead: {
+			legal_name: string;
+			display_name: string;
+			address_lines?: string[];
+			state_code: string;
+			state_name: string;
+			gstin: string;
+			pan: string;
+			phone: string;
+			email: string;
+			website: string;
+			licences?: components['schemas']['PrintLicence'][];
+			logo?: components['schemas']['PrintImage'];
+			signature?: components['schemas']['PrintImage'];
+			signatory_name: string;
+			signatory_title: string;
+		};
+		PrintParty: {
+			title: string;
+			name: string;
+			contact_person: string;
+			address_lines?: string[];
+			state_code: string;
+			state_name: string;
+			gstin: string;
+			pan: string;
+			drug_licences: string;
+			phone: string;
+			email: string;
+		};
+		PrintBatch: {
+			number: string;
+			expiry_month: string;
+			manufactured_on: string;
+			/** Format: int64 */
+			mrp_paise: number;
+			/** Format: int64 */
+			quantity: number;
+		};
+		PrintLine: {
+			no: number;
+			description: string;
+			hsn: string;
+			unit: string;
+			batches?: components['schemas']['PrintBatch'][];
+			/** Format: int64 */
+			quantity: number;
+			/** Format: int64 */
+			unit_mrp_paise: number;
+			/** Format: int64 */
+			rate_paise: number;
+			discount_bps: number;
+			gst_rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			amount_paise: number;
+			/** Format: int64 */
+			free_quantity?: number;
+			/** Format: int64 */
+			scheme_discount_paise?: number;
+		};
+		PrintSlipLine: {
+			no: number;
+			description: string;
+			unit: string;
+			batches?: {
+				number: string;
+				expiry_month: string;
+				/** Format: int64 */
+				quantity: number;
+			}[];
+			/** Format: int64 */
+			quantity: number;
+			/** Format: int64 */
+			free_quantity?: number;
+		};
+		PrintTaxRow: {
+			hsn: string;
+			rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			tax_paise: number;
+		};
+		PrintTotals: {
+			/** Format: int64 */
+			subtotal_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			round_off_paise: number;
+			/** Format: int64 */
+			grand_total_paise: number;
+		};
+		PrintPayment: {
+			bank_lines?: string[];
+			upi_id: string;
+			/** Format: byte */
+			upi_qr?: string;
+		};
+		PrintTerms: {
+			lines?: string[];
+			declaration: string;
+			jurisdiction: string;
+		};
+		PrintMeta: {
+			kind: string;
+			number: string;
+			title: string;
+			date: string;
+			copy_labels?: string[];
+		};
+		/** @description What every printed document has. Money is in paise, dates are `2006-01-02`, months `2006-01`. */
+		PrintSheet: {
+			layout_version: number;
+			meta: components['schemas']['PrintMeta'];
+			letterhead: components['schemas']['PrintLetterhead'];
+			payment?: components['schemas']['PrintPayment'];
+			amount_in_words?: string;
+			cancelled: boolean;
+		};
+		PrintInvoice: components['schemas']['PrintSheet'] & {
+			bill_to: components['schemas']['PrintParty'];
+			ship_to: components['schemas']['PrintParty'];
+			due_on: string;
+			terms_days: number;
+			place_of_supply: string;
+			place_name: string;
+			lines?: components['schemas']['PrintLine'][];
+			tax_rows?: components['schemas']['PrintTaxRow'][];
+			totals: components['schemas']['PrintTotals'];
+			terms: components['schemas']['PrintTerms'];
+		};
+		PrintCreditLine: {
+			no: number;
+			description: string;
+			hsn: string;
+			gst_rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+		};
+		PrintCreditNote: components['schemas']['PrintSheet'] & {
+			bill_to: components['schemas']['PrintParty'];
+			invoice_number: string;
+			invoice_date: string;
+			reason: string;
+			lines?: components['schemas']['PrintCreditLine'][];
+			totals: components['schemas']['PrintTotals'];
+		};
+		PrintApplication: {
+			number: string;
+			/** Format: int64 */
+			amount_paise: number;
+		};
+		PrintReceipt: components['schemas']['PrintSheet'] & {
+			customer: components['schemas']['PrintParty'];
+			/** Format: int64 */
+			amount_paise: number;
+			method: string;
+			reference: string;
+			applications?: components['schemas']['PrintApplication'][];
+			/** Format: int64 */
+			on_account_paise: number;
+			order_number: string;
+		};
+		PrintPackingSlip: components['schemas']['PrintSheet'] & {
+			ship_to: components['schemas']['PrintParty'];
+			order_number: string;
+			invoice_number: string;
+			lines?: components['schemas']['PrintSlipLine'][];
+			boxes: number;
+			/** Format: int64 */
+			weight_grams: number;
+			carrier: string;
+			docket: string;
+			dispatched_on: string;
+		};
+		PrintPurchaseOrderLine: {
+			description: string;
+			hsn: string;
+			/** Format: int64 */
+			quantity: number;
+			/** Format: int64 */
+			free_quantity: number;
+			/** Format: int64 */
+			rate_paise: number;
+			gst_rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			tax_paise: number;
+			/** Format: int64 */
+			amount_paise: number;
+		};
+		PrintPurchaseOrder: components['schemas']['PrintSheet'] & {
+			supplier: components['schemas']['PrintParty'];
+			deliver_to: components['schemas']['PrintParty'];
+			expected_on: string;
+			notes: string;
+			lines?: components['schemas']['PrintPurchaseOrderLine'][];
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			tax_paise: number;
+			/** Format: int64 */
+			total_paise: number;
+		};
+		PrintDebitNoteLine: {
+			description: string;
+			hsn: string;
+			batch_number: string;
+			/** Format: int64 */
+			quantity: number;
+			/** Format: int64 */
+			rate_paise: number;
+			gst_rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			amount_paise: number;
+		};
+		PrintDebitNote: components['schemas']['PrintSheet'] & {
+			supplier: components['schemas']['PrintParty'];
+			bill_number: string;
+			bill_date: string;
+			reason: string;
+			lines?: components['schemas']['PrintDebitNoteLine'][];
+			totals: components['schemas']['PrintTotals'];
+		};
+		PrintBankAccount: {
+			name: string;
+			bank: string;
+			branch: string;
+			ifsc: string;
+			account_number: string;
+		};
+		PrintSlipCheque: {
+			number: string;
+			drawee_bank: string;
+			drawer_name: string;
+			/** Format: int64 */
+			amount_paise: number;
+			on: string;
+		};
+		PrintDepositSlip: components['schemas']['PrintSheet'] & {
+			account: components['schemas']['PrintBankAccount'];
+			cheques?: components['schemas']['PrintSlipCheque'][];
+			/** Format: int64 */
+			total_paise: number;
+		};
+		PrintJobWorkLine: {
+			description: string;
+			hsn: string;
+			uqc: string;
+			/** Format: int64 */
+			quantity: number;
+			/** Format: int64 */
+			value_paise: number;
+			gst_rate_bps: number;
+		};
+		PrintJobWorkChallan: components['schemas']['PrintSheet'] & {
+			job_worker: components['schemas']['PrintParty'];
+			place_of_supply: string;
+			purpose: string;
+			return_due_on: string;
+			lines?: components['schemas']['PrintJobWorkLine'][];
+			/** Format: int64 */
+			total_paise: number;
+		};
+		PrintBalance: {
+			/** Format: int64 */
+			paise: number;
+			side: string;
+		};
+		PrintStatementRow: {
+			number: string;
+			narration: string;
+			/** Format: int64 */
+			debit_paise: number;
+			/** Format: int64 */
+			credit_paise: number;
+			/** Format: int64 */
+			applied_paise: number;
+			/** Format: int64 */
+			balance_paise: number;
+			on: string;
+			running: components['schemas']['PrintBalance'];
+		};
+		PrintStatementBill: {
+			number: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/** Format: int64 */
+			outstanding_paise: number;
+			days_overdue: number;
+			on: string;
+			due: string;
+		};
+		PrintCustomerStatement: components['schemas']['PrintSheet'] & {
+			customer: components['schemas']['PrintParty'];
+			from: string;
+			to: string;
+			opening: components['schemas']['PrintBalance'];
+			closing: components['schemas']['PrintBalance'];
+			/** Format: int64 */
+			total_debit_paise: number;
+			/** Format: int64 */
+			total_credit_paise: number;
+			rows?: components['schemas']['PrintStatementRow'][];
+			bills?: components['schemas']['PrintStatementBill'][];
+		};
+		/** @description The data of one printed document; `meta.kind` says which shape it is. The page lays it out and does no arithmetic on it. */
+		PrintDocument:
+			| components['schemas']['PrintInvoice']
+			| components['schemas']['PrintCreditNote']
+			| components['schemas']['PrintReceipt']
+			| components['schemas']['PrintPackingSlip']
+			| components['schemas']['PrintPurchaseOrder']
+			| components['schemas']['PrintDebitNote']
+			| components['schemas']['PrintDepositSlip']
+			| components['schemas']['PrintJobWorkChallan']
+			| components['schemas']['PrintCustomerStatement'];
 		/**
 		 * @description The company's sales basis: `booked` counts orders booked, `billed` counts invoices less credit notes. It applies to every `sales_paise`, `net_paise`, target and ranking.
 		 * @enum {string}
@@ -72707,7 +73036,7 @@ export interface components {
 		 * @description The `format` of an export route. Each route says which it offers; a list offers `csv` and `xlsx`.
 		 * @enum {string}
 		 */
-		ExportFormat: 'csv' | 'xlsx' | 'json' | 'pdf';
+		ExportFormat: 'csv' | 'xlsx' | 'json';
 		/**
 		 * @description A section of GSTR-1.
 		 * @enum {string}
@@ -72823,8 +73152,6 @@ export interface components {
 		ShareLinkDto: {
 			/** Format: uuid */
 			id: string;
-			/** @enum {string} */
-			variant: 'print' | 'share';
 			/** Format: date-time */
 			expires_at: string;
 			/** Format: date-time */

@@ -2,11 +2,12 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { exact, fake, fakePurchaseOrder } from '../support/fake/playwright';
+import { printOrder } from '../support/print-order';
 import { CreatedShareLinkDto, ShareLinkDto } from '../../src/lib/api/generated/openapi-zod';
 
 /**
- * Print, Download and Share of an archived PDF, on a purchase order: the two links are opened by the browser from the
- * click itself and are answered by the BFF's `/open` route with Go's bytes; a share link is made only on the press.
+ * Print and Share on a purchase order: Print opens the print page in a new tab, drawn from Go's print data; a share
+ * link is made only on the press.
  */
 
 const ORDER_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -24,11 +25,7 @@ test.beforeEach(async ({ page }) => {
 			method: 'GET',
 			path: DOCUMENT,
 			status: 200,
-			bodyBase64: Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64'),
-			headers: {
-				'content-type': 'application/pdf',
-				'content-disposition': 'attachment; filename="PO-0001.pdf"'
-			}
+			body: printOrder
 		},
 		{
 			method: 'GET',
@@ -54,21 +51,13 @@ test.beforeEach(async ({ page }) => {
 	await page.goto(`/purchase/orders/${ORDER_ID}`);
 });
 
-test('Print opens the PDF in a new tab from the click itself', async ({ page, context }) => {
-	const answered = context.waitForEvent('response', (r) => r.url().includes('/open/documents/'));
-	const tab = context.waitForEvent('page');
+test('Print opens the document in a new tab, one sheet per copy', async ({ page, context }) => {
+	const opened = context.waitForEvent('page');
 	await page.getByTestId('document-actions').getByRole('link', { name: 'Print' }).click();
-	await tab;
-	const response = await answered;
-	expect(response.status()).toBe(200);
-	expect(response.headers()['content-type']).toBe('application/pdf');
-	expect(response.headers()['cache-control']).toBe('private, no-store');
-});
-
-test('Download saves the PDF under the name Go gave it', async ({ page }) => {
-	const download = page.waitForEvent('download');
-	await page.getByTestId('document-actions').getByRole('link', { name: 'Download' }).click();
-	expect((await download).suggestedFilename()).toBe('PO-0001.pdf');
+	const tab = await opened;
+	await expect(tab).toHaveURL(new RegExp(`/print/purchase-order/${ORDER_ID}\\?ctx=`));
+	await expect(tab.getByRole('article')).toHaveCount(2);
+	await expect(tab.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();
 });
 
 test('opening Share makes nothing; a link is made on the press and can be copied', async ({

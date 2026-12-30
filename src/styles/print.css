@@ -15,7 +15,8 @@
 }
 
 @media print {
-	body > :not([data-print-document]) {
+	/* a page that IS the document (`data-print-sheet`, the print and share-link pages) prints as it stands */
+	body:not(:has([data-print-sheet])) > :not([data-print-document]) {
 		display: none !important;
 	}
 	[data-print-document] {
@@ -24,7 +25,8 @@
 		color: var(--foreground);
 	}
 	/* a row of the document is never cut across two pages */
-	[data-print-document] tr {
+	[data-print-document] tr,
+	[data-print-sheet] tr {
 		break-inside: avoid;
 	}
 }

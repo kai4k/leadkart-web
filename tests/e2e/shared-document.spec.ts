@@ -1,9 +1,10 @@
 import { expect, test } from './helpers/test';
 import { registerMocks } from './helpers/mock';
+import { printOrder } from '../support/print-order';
 
 /**
- * The public share link `/d/<token>`, signed out: the BFF streams Go's PDF with no session, and a link Go no longer
- * knows is one plain page.
+ * The public share link `/d/<token>`, signed out: the document is drawn from Go's print data with no session, and a
+ * link Go no longer knows is one plain page.
  */
 
 const LIVE = 'a'.repeat(43);
@@ -16,11 +17,7 @@ test.beforeEach(async () => {
 			method: 'GET',
 			path: `${GO}/${LIVE}`,
 			status: 200,
-			bodyBase64: Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64'),
-			headers: {
-				'content-type': 'application/pdf',
-				'content-disposition': 'inline; filename="PO-0001.pdf"'
-			}
+			body: printOrder
 		},
 		{
 			method: 'GET',
@@ -31,14 +28,17 @@ test.beforeEach(async () => {
 	]);
 });
 
-test('a signed-out person opens the PDF from the link', async ({ page }) => {
-	const res = await page.request.get(`/d/${LIVE}`, { maxRedirects: 0 });
-	expect(res.status()).toBe(200);
-	expect(res.headers()['content-type']).toBe('application/pdf');
-	expect(res.headers()['cache-control']).toBe('private, no-store');
-	expect(res.headers()['referrer-policy']).toBe('no-referrer');
-	expect(res.headers()['x-robots-tag']).toBe('noindex');
-	expect(res.headers()['set-cookie']).toBeUndefined();
+test('a signed-out person reads and prints the document from the link', async ({ page }) => {
+	const res = await page.goto(`/d/${LIVE}`);
+	expect(res?.status()).toBe(200);
+	expect(res?.headers()['cache-control']).toBe('private, no-store');
+	expect(res?.headers()['referrer-policy']).toBe('no-referrer');
+	expect(res?.headers()['x-robots-tag']).toBe('noindex');
+	expect(res?.headers()['set-cookie']).toBeUndefined();
+	await expect(page.getByText('Syrup 100 ml')).toBeVisible();
+	// a share link gives the first copy only
+	await expect(page.getByRole('article')).toHaveCount(1);
+	await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();
 });
 
 test('a withdrawn link shows a plain page', async ({ page }) => {

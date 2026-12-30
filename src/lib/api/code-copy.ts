@@ -375,7 +375,6 @@ const CODES = [
 	'opening_number_missing',
 	// documents from Go: the PDF, its renderer, its share links
 	'document_not_ready',
-	'renderer_unavailable',
 	'already_revoked',
 	'share_link_not_found',
 	'batch_committed',

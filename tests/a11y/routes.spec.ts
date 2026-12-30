@@ -1,4 +1,5 @@
 import { expectAccessible } from '../e2e/helpers/axe';
+import { printOrder } from '../support/print-order';
 import { DEFAULT_PREFERENCES, type Preferences } from '../../src/lib/features/preferences/schema';
 import { encodePreferences } from '../../src/lib/features/preferences/codec';
 import type { Page } from '@playwright/test';
@@ -948,6 +949,34 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/operator/email-change-requests');
+			await expectClean(page, 'main');
+		});
+
+		test('a document’s print page', async ({ page }) => {
+			const id = '00000000-0000-4000-8000-000000000161';
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/documents/purchase-order/${id}`,
+					status: 200,
+					body: printOrder
+				}
+			]);
+			// the context fingerprint the page's own links carry
+			const home = await (await page.request.get('/home')).text();
+			const ctx = /scopeContext:"([^"]+)"/.exec(home)?.[1] ?? '';
+			await page.goto(`/print/purchase-order/${id}?ctx=${ctx}`);
+			await expect(page.getByText('Syrup 100 ml').first()).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('a public share link', async ({ page }) => {
+			const token = 'a'.repeat(43);
+			await registerMocks([
+				{ method: 'GET', path: `/api/v1/shared-documents/${token}`, status: 200, body: printOrder }
+			]);
+			await page.goto(`/d/${token}`);
 			await expectClean(page, 'main');
 		});
 

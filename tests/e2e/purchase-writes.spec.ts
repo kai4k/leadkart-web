@@ -649,11 +649,7 @@ test.describe('Purchase writes', () => {
 		const actions = footer(page, 'purchase-order-detail');
 		await expect(actions.getByRole('link', { name: 'Print' })).toHaveAttribute(
 			'href',
-			new RegExp(`/open/documents/purchase-order/${ORDER_ID}\\?variant=print`)
-		);
-		await expect(actions.getByRole('link', { name: 'Download' })).toHaveAttribute(
-			'href',
-			/variant=share&disposition=attachment/
+			new RegExp(`/print/purchase-order/${ORDER_ID}\\?ctx=`)
 		);
 	});
 });

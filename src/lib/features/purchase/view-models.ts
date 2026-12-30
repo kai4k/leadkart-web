@@ -13,13 +13,9 @@ import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
-import type {
-	TableCell,
-	TableColumn,
-	TableFooterRow
-} from '#lib/components/data/LinesTable.svelte';
+import type {} from '#lib/components/data/LinesTable.svelte';
 import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
-import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
+import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
@@ -910,38 +906,6 @@ export function orderSteps(state: OrderState): {
 /** The order's value before GST: what is ordered (free units cost nothing) at each line's rate. Go's `total_paise` adds the GST. */
 export const orderTaxable = (o: Pick<PurchaseOrderDto, 'lines'>): number =>
 	o.lines.reduce((s, l) => s + l.ordered_qty * l.rate_paise, 0);
-
-/** The printed order's columns: what is wanted, at what rate and GST, and the value before GST. */
-export const ORDER_PRINT_COLUMNS: readonly TableColumn[] = [
-	{ label: 'Item' },
-	{ label: 'Qty', figure: true },
-	{ label: 'Free', figure: true },
-	{ label: 'Rate', figure: true },
-	{ label: 'GST', figure: true },
-	{ label: 'Amount', figure: true }
-];
-
-export const orderPrintRows = (o: Pick<PurchaseOrderDto, 'lines'>): TableCell[][] =>
-	o.lines.map((l) => [
-		l.description,
-		l.ordered_qty,
-		l.free_qty,
-		formatMoney(l.rate_paise),
-		formatBps(l.gst_rate_bps),
-		formatMoney(l.ordered_qty * l.rate_paise)
-	]);
-
-/** Go's total includes the GST, so the GST is what the total has over the taxable value. */
-export const orderPrintFooter = (
-	o: Pick<PurchaseOrderDto, 'lines' | 'total_paise'>
-): TableFooterRow[] => {
-	const taxable = orderTaxable(o);
-	return [
-		{ label: 'Value before GST', value: formatMoney(taxable) },
-		{ label: 'GST', value: formatMoney(o.total_paise - taxable) },
-		{ label: 'Order value', value: formatMoney(o.total_paise), strong: true }
-	];
-};
 
 /** Days a bill is overdue by its due date, for the detail (negative = days left). */
 export function dueNote(dueOn: string, outstanding: number, today: Date = new Date()): string {

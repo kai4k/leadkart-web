@@ -704,6 +704,39 @@ import { InboxRowEditRequest } from './contract/schema/InboxRowEditRequest';
 import { DismissInboxRowRequest } from './contract/schema/DismissInboxRowRequest';
 import { postApiv1files_Body } from './contract/schema/postApiv1files_Body';
 import { FileDto } from './contract/schema/FileDto';
+import { PrintMeta } from './contract/schema/PrintMeta';
+import { PrintLicence } from './contract/schema/PrintLicence';
+import { PrintImage } from './contract/schema/PrintImage';
+import { PrintLetterhead } from './contract/schema/PrintLetterhead';
+import { PrintPayment } from './contract/schema/PrintPayment';
+import { PrintSheet } from './contract/schema/PrintSheet';
+import { PrintParty } from './contract/schema/PrintParty';
+import { PrintBatch } from './contract/schema/PrintBatch';
+import { PrintLine } from './contract/schema/PrintLine';
+import { PrintTaxRow } from './contract/schema/PrintTaxRow';
+import { PrintTotals } from './contract/schema/PrintTotals';
+import { PrintTerms } from './contract/schema/PrintTerms';
+import { PrintInvoice } from './contract/schema/PrintInvoice';
+import { PrintCreditLine } from './contract/schema/PrintCreditLine';
+import { PrintCreditNote } from './contract/schema/PrintCreditNote';
+import { PrintApplication } from './contract/schema/PrintApplication';
+import { PrintReceipt } from './contract/schema/PrintReceipt';
+import { PrintSlipLine } from './contract/schema/PrintSlipLine';
+import { PrintPackingSlip } from './contract/schema/PrintPackingSlip';
+import { PrintPurchaseOrderLine } from './contract/schema/PrintPurchaseOrderLine';
+import { PrintPurchaseOrder } from './contract/schema/PrintPurchaseOrder';
+import { PrintDebitNoteLine } from './contract/schema/PrintDebitNoteLine';
+import { PrintDebitNote } from './contract/schema/PrintDebitNote';
+import { PrintBankAccount } from './contract/schema/PrintBankAccount';
+import { PrintSlipCheque } from './contract/schema/PrintSlipCheque';
+import { PrintDepositSlip } from './contract/schema/PrintDepositSlip';
+import { PrintJobWorkLine } from './contract/schema/PrintJobWorkLine';
+import { PrintJobWorkChallan } from './contract/schema/PrintJobWorkChallan';
+import { PrintBalance } from './contract/schema/PrintBalance';
+import { PrintStatementRow } from './contract/schema/PrintStatementRow';
+import { PrintStatementBill } from './contract/schema/PrintStatementBill';
+import { PrintCustomerStatement } from './contract/schema/PrintCustomerStatement';
+import { PrintDocument } from './contract/schema/PrintDocument';
 import { postApiv1documentsKindIdSourceIdshareLinks_Body } from './contract/schema/postApiv1documentsKindIdSourceIdshareLinks_Body';
 import { CreatedShareLinkDto } from './contract/schema/CreatedShareLinkDto';
 import { ReplayedShareLinkDto } from './contract/schema/ReplayedShareLinkDto';
@@ -1439,6 +1472,39 @@ export {
 	DismissInboxRowRequest,
 	postApiv1files_Body,
 	FileDto,
+	PrintMeta,
+	PrintLicence,
+	PrintImage,
+	PrintLetterhead,
+	PrintPayment,
+	PrintSheet,
+	PrintParty,
+	PrintBatch,
+	PrintLine,
+	PrintTaxRow,
+	PrintTotals,
+	PrintTerms,
+	PrintInvoice,
+	PrintCreditLine,
+	PrintCreditNote,
+	PrintApplication,
+	PrintReceipt,
+	PrintSlipLine,
+	PrintPackingSlip,
+	PrintPurchaseOrderLine,
+	PrintPurchaseOrder,
+	PrintDebitNoteLine,
+	PrintDebitNote,
+	PrintBankAccount,
+	PrintSlipCheque,
+	PrintDepositSlip,
+	PrintJobWorkLine,
+	PrintJobWorkChallan,
+	PrintBalance,
+	PrintStatementRow,
+	PrintStatementBill,
+	PrintCustomerStatement,
+	PrintDocument,
 	postApiv1documentsKindIdSourceIdshareLinks_Body,
 	CreatedShareLinkDto,
 	ReplayedShareLinkDto,
@@ -2175,6 +2241,39 @@ export const schemas = {
 	DismissInboxRowRequest,
 	postApiv1files_Body,
 	FileDto,
+	PrintMeta,
+	PrintLicence,
+	PrintImage,
+	PrintLetterhead,
+	PrintPayment,
+	PrintSheet,
+	PrintParty,
+	PrintBatch,
+	PrintLine,
+	PrintTaxRow,
+	PrintTotals,
+	PrintTerms,
+	PrintInvoice,
+	PrintCreditLine,
+	PrintCreditNote,
+	PrintApplication,
+	PrintReceipt,
+	PrintSlipLine,
+	PrintPackingSlip,
+	PrintPurchaseOrderLine,
+	PrintPurchaseOrder,
+	PrintDebitNoteLine,
+	PrintDebitNote,
+	PrintBankAccount,
+	PrintSlipCheque,
+	PrintDepositSlip,
+	PrintJobWorkLine,
+	PrintJobWorkChallan,
+	PrintBalance,
+	PrintStatementRow,
+	PrintStatementBill,
+	PrintCustomerStatement,
+	PrintDocument,
 	postApiv1documentsKindIdSourceIdshareLinks_Body,
 	CreatedShareLinkDto,
 	ReplayedShareLinkDto,
@@ -2718,7 +2817,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -2914,7 +3013,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -3110,7 +3209,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -3316,7 +3415,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -11549,7 +11648,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -11732,7 +11831,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -11930,7 +12029,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -12138,7 +12237,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -13481,7 +13580,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -13574,12 +13673,10 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 		method: 'get',
 		path: '/api/v1/documents/:kindId/:sourceId',
 		alias: 'getApiv1documentsKindIdSourceId',
-		description: `The archived A4 PDF of one business document. The first print renders it and keeps it; every later
-print of the same source version serves that file, even while the renderer is down. &#x60;variant&#x3D;print&#x60;
-is every copy the company prints of this kind, joined; &#x60;variant&#x3D;share&#x60; is the first copy alone. A
-kind with one copy serves the same file for both. &#x60;from&#x60; and &#x60;to&#x60; narrow a kind printed for a period
-and are ignored otherwise. Requires the kind&#x27;s own read permission; a kind that follows leads also
-answers &#x60;document_not_found&#x60; for a document outside the caller&#x27;s lead scope.
+		description: `The data of one printed document, read from the record as it stands; the web lays it out and prints it
+(ADR 0097). &#x60;from&#x60; and &#x60;to&#x60; narrow a kind printed for a period and are ignored otherwise. Requires the
+kind&#x27;s own read permission; a kind that follows leads also answers &#x60;document_not_found&#x60; for a document
+outside the caller&#x27;s lead scope.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -13604,16 +13701,6 @@ answers &#x60;document_not_found&#x60; for a document outside the caller&#x27;s 
 				schema: z.string().uuid()
 			},
 			{
-				name: 'variant',
-				type: 'Query',
-				schema: z.enum(['print', 'share']).optional().default('print')
-			},
-			{
-				name: 'disposition',
-				type: 'Query',
-				schema: z.enum(['inline', 'attachment']).optional().default('inline')
-			},
-			{
 				name: 'from',
 				type: 'Query',
 				schema: z.string().optional()
@@ -13629,7 +13716,7 @@ answers &#x60;document_not_found&#x60; for a document outside the caller&#x27;s 
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: PrintDocument,
 		errors: [
 			{
 				status: 400,
@@ -13668,7 +13755,7 @@ be used to probe which tenants exist.
 			},
 			{
 				status: 422,
-				description: `&#x60;validation_failed&#x60;: &#x60;errors.variant&#x60;, &#x60;errors.disposition&#x60;, &#x60;errors.from&#x60; or &#x60;errors.to&#x60; is &#x60;invalid&#x60;`,
+				description: `&#x60;validation_failed&#x60;: &#x60;errors.from&#x60; or &#x60;errors.to&#x60; is &#x60;invalid&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -13695,11 +13782,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 				status: 500,
 				description: `Server error`,
 				schema: ErrorResponse
-			},
-			{
-				status: 503,
-				description: `&#x60;renderer_unavailable&#x60;: nothing is archived yet and the renderer cannot be reached`,
-				schema: ErrorResponse
 			}
 		]
 	},
@@ -13707,8 +13789,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/documents/:kindId/:sourceId/share-links',
 		alias: 'postApiv1documentsKindIdSourceIdshareLinks',
-		description: `Prints the document (or reuses its archived copy) and makes a link that opens that file for
-&#x60;expires_in_days&#x60;. The token is answered once, here; only its SHA-256 is kept. Requires the kind&#x27;s
+		description: `Makes a link that opens the document for &#x60;expires_in_days&#x60;. The token is answered once, here; only its SHA-256 is kept. Requires the kind&#x27;s
 own read permission and, for a kind that follows leads, the document in the caller&#x27;s lead scope.
 `,
 		requestFormat: 'json',
@@ -13788,7 +13869,7 @@ be used to probe which tenants exist.
 			},
 			{
 				status: 422,
-				description: `&#x60;validation_failed&#x60;: &#x60;errors.expires_in_days&#x60; (&#x60;out_of_range&#x60;), &#x60;errors.variant&#x60;, &#x60;errors.from&#x60; or &#x60;errors.to&#x60;`,
+				description: `&#x60;validation_failed&#x60;: &#x60;errors.expires_in_days&#x60; (&#x60;out_of_range&#x60;), &#x60;errors.from&#x60; or &#x60;errors.to&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -13814,11 +13895,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				status: 500,
 				description: `Server error`,
-				schema: ErrorResponse
-			},
-			{
-				status: 503,
-				description: `&#x60;renderer_unavailable&#x60;`,
 				schema: ErrorResponse
 			}
 		]
@@ -14507,7 +14583,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		response: z
 			.object({
 				status: z.enum(['pending', 'ready', 'failed']),
-				format: z.enum(['csv', 'xlsx', 'json', 'pdf']),
+				format: z.enum(['csv', 'xlsx', 'json']),
 				file_name: z.string().optional(),
 				rows: z.number().int(),
 				ready_at: z.string().datetime({ offset: true }).optional(),
@@ -18970,7 +19046,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -19190,7 +19266,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -19415,7 +19491,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -30980,7 +31056,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -31189,7 +31265,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -31398,7 +31474,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -31969,7 +32045,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -32178,7 +32254,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -32389,7 +32465,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -32618,7 +32694,7 @@ query (&#x60;group&#x60;, &#x60;compare&#x60; and the screen&#x27;s &#x60;sort&#
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -32842,7 +32918,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -48107,7 +48183,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -48315,7 +48391,7 @@ query (&#x60;group&#x60;, &#x60;compare&#x60; and the screen&#x27;s &#x60;sort&#
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -48527,7 +48603,7 @@ query (&#x60;group&#x60;, &#x60;compare&#x60; and the screen&#x27;s &#x60;sort&#
 			{
 				name: 'format',
 				type: 'Query',
-				schema: z.enum(['csv', 'xlsx', 'pdf'])
+				schema: z.enum(['csv', 'xlsx'])
 			},
 			{
 				name: 'from',
@@ -51583,8 +51659,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/shared-documents/:shareTokenId',
 		alias: 'getApiv1sharedDocumentsShareTokenId',
-		description: `Public: the share token is the credential. Answers the PDF the link was made for. An unknown,
-expired or revoked link and a file that is gone all answer the same 404. Limited per client
+		description: `Public: the share token is the credential. Answers the data of the record the link points at, as it
+stands now. An unknown, expired or revoked link and a record no longer printable all answer the same 404. Limited per client
 address (30 a minute, bursts of 10). Never cached; the token is kept out of logs and traces.
 `,
 		requestFormat: 'json',
@@ -51595,7 +51671,7 @@ address (30 a minute, bursts of 10). Never cached; the token is kept out of logs
 				schema: z.string()
 			}
 		],
-		response: z.void(),
+		response: PrintDocument,
 		errors: [
 			{
 				status: 404,

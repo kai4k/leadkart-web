@@ -43,7 +43,6 @@ import MaterialDetail from '#lib/features/purchase/components/MaterialDetail.sve
 import OrderDetail from '#lib/features/purchase/components/OrderDetail.svelte';
 import OpeningPayableDetail from '#lib/features/purchase/components/OpeningPayableDetail.svelte';
 import PayablesOverview from '#lib/features/purchase/components/PayablesOverview.svelte';
-import OrderPrint from '#lib/features/purchase/components/OrderPrint.svelte';
 import PaymentDetail from '#lib/features/purchase/components/PaymentDetail.svelte';
 import ReceiptDetail from '#lib/features/purchase/components/ReceiptDetail.svelte';
 import ReorderDetail from '#lib/features/purchase/components/ReorderDetail.svelte';
@@ -174,7 +173,7 @@ describe('purchase order', () => {
 		expect(button(root, 'Cancel order')).toBeUndefined();
 	});
 
-	it('a placed order prints the archived PDF, never the browser page', async () => {
+	it('a placed order links to its print page', async () => {
 		world.data.order = order('placed');
 		hold();
 		const root = mountIn(OrderDetail, { id: ID });
@@ -185,10 +184,10 @@ describe('purchase order', () => {
 			return a!;
 		});
 		expect(print.textContent).toContain('Print');
-		expect(print.getAttribute('href')).toContain(`documents/purchase-order/${ID}`);
+		expect(print.getAttribute('href')).toContain(`/print/purchase-order/${ID}`);
 	});
 
-	it('a draft has no PDF yet', () => {
+	it('a draft has no print link yet', () => {
 		world.data.order = order('draft');
 		hold();
 		const root = mountIn(OrderDetail, { id: ID });
@@ -1101,29 +1100,6 @@ describe('reorder suggestion', () => {
 		world.data.reorder = null;
 		const root = mountIn(ReorderDetail, { id: ID });
 		expect(root.textContent).toContain('not under its reorder level any more');
-	});
-});
-
-describe('the printed order', () => {
-	it('names the wanted-by date and the notes only when the order has them', () => {
-		const lines = [orderLine({ description: 'Syrup', ordered_qty: 1, rate_paise: 100 })];
-		mountIn(OrderPrint, {
-			order: fakePurchaseOrder({
-				number: 'PO-1',
-				expected_on: '2026-12-20',
-				notes: 'Deliver to gate 2',
-				lines
-			})
-		});
-		const doc = () => document.querySelector('[data-testid="purchase-order-print"]')!;
-		expect(doc().textContent).toContain('Wanted by');
-		expect(doc().textContent).toContain('Deliver to gate 2');
-		cleanup();
-		mountIn(OrderPrint, {
-			order: fakePurchaseOrder({ expected_on: undefined, notes: undefined, lines })
-		});
-		expect(doc().textContent).not.toContain('Wanted by');
-		expect(doc().textContent).not.toContain('Notes');
 	});
 });
 
