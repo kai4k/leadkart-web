@@ -12,10 +12,14 @@
 
 @page {
 	margin: 16mm;
+	@bottom-right {
+		content: 'Page ' counter(page) ' of ' counter(pages);
+	}
 }
 
 @media print {
-	body > :not([data-print-document]) {
+	/* a page that IS the document (`data-print-sheet`, the print and share-link pages) prints as it stands */
+	body:not(:has([data-print-sheet])) > :not([data-print-document]) {
 		display: none !important;
 	}
 	[data-print-document] {
@@ -23,8 +27,20 @@
 		background: var(--background);
 		color: var(--foreground);
 	}
+	/* paper cannot scroll: a wide table wraps instead of losing its last columns */
+	[data-print-sheet] [data-slot='table-container'] {
+		overflow: visible;
+	}
+	/* twelve columns of an invoice with crore amounts fit A4 at this size */
+	[data-print-sheet] table {
+		font-size: 0.75rem;
+	}
+	[data-print-sheet] :is(th, td) {
+		padding-inline: 0.125rem;
+	}
 	/* a row of the document is never cut across two pages */
-	[data-print-document] tr {
+	[data-print-document] tr,
+	[data-print-sheet] tr {
 		break-inside: avoid;
 	}
 }

@@ -9,7 +9,6 @@ import { z } from 'zod';
 export const ShareLinkDto = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
-		variant: /*#__PURE__*/ z.enum(['print', 'share']),
 		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		created_by_name: /*#__PURE__*/ z.string(),

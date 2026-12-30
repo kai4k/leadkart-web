@@ -25,8 +25,6 @@ import {
 	materialRow,
 	orderLineOpen,
 	orderLinesToForm,
-	orderPrintFooter,
-	orderPrintRows,
 	orderRow,
 	orderTone,
 	owingTone,
@@ -394,22 +392,6 @@ describe('order and receipt lines', () => {
 			rejected_qty: 0,
 			batch_number: ''
 		});
-	});
-	it('the printed order: value before GST, GST as the difference, the order value', () => {
-		const order = makeOrder();
-		expect(orderPrintRows(order)[0]).toEqual([
-			'Syrup',
-			100,
-			10,
-			expect.stringContaining('12.50'),
-			expect.any(String),
-			expect.stringContaining('1,250.00')
-		]);
-		const [before, gst, value] = orderPrintFooter(order);
-		expect(before?.value).toContain('1,350.00');
-		expect(gst?.value).toContain('50.00');
-		expect(value).toMatchObject({ strong: true });
-		expect(value?.value).toContain('1,400.00');
 	});
 });
 

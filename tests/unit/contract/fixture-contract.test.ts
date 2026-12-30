@@ -486,9 +486,9 @@ describe('a file answer', () => {
 	const id = '00000000-0000-4000-8000-000000000001';
 	const file = (over: Partial<MockFixture>): MockFixture => ({
 		method: 'GET',
-		path: `/api/v1/documents/purchase-order/${id}`,
+		path: `/api/v1/files/${id}/contents`,
 		status: 200,
-		bodyBase64: 'JVBERi0=',
+		bodyBase64: 'iVBORw0=',
 		...over
 	});
 
