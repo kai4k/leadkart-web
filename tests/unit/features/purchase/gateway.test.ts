@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import * as gw from '#lib/features/purchase/api.ts';
 import {
 	OpeningPayableDto,

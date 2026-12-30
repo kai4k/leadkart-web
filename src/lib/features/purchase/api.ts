@@ -6,8 +6,8 @@
  * `204` (`null`) when the caller may write but not read it (ADR 0074). Lists are keyset pages, newest first.
  */
 import type { z } from 'zod';
-import { api } from '#lib/api/client.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/api/command-header.ts';

@@ -5,9 +5,9 @@
  * at this boundary against Go's generated contract. A write answers the lead as `GET` would (200) or `204` when
  * the caller may write but not read it (ADR 0074), so the lead writes return `CrmLeadDto | null`.
  */
-import { api, type LoadTransport } from '#lib/api/client.ts';
-import { codeOnField } from '#lib/api/errors.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
+import { codeOnField } from '#lib/api/api-errors.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { toActivity } from '#lib/features/audit/schemas.ts';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { OrdersApp } from '#lib/features/orders/app.ts';
+	import { OrdersApp } from '#lib/features/orders/orders-screens.ts';
 	import { SchemesApp } from '#lib/features/schemes/index.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import type { PageProps } from './$types';

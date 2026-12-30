@@ -5,7 +5,7 @@
 	 * last (its run, its result) leaks into the next. The company's own page (Settings → Import a workbook; an operator
 	 * impersonates the company's admin); `may` is the kinds the person may import.
 	 */
-	import type { BookSpec, WorkbookKindKey } from '../workbook/sheets.ts';
+	import type { BookSpec, WorkbookKindKey } from '../workbook/workbook-sheets.ts';
 	import BookFlow from './BookFlow.svelte';
 
 	type Props = {

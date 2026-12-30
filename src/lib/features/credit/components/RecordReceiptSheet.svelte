@@ -10,7 +10,7 @@
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { _ } from 'svelte-i18n';
-	import { ValidationError } from '#lib/api/errors.ts';
+	import { ValidationError } from '#lib/api/api-errors.ts';
 	import { onField, onFieldNames } from '#lib/api/on-field.ts';
 	import {
 		Combobox,
@@ -26,12 +26,12 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
-	import { toApplications, type SettlementLine } from '#lib/utils/applications.ts';
+	import { toApplications, type SettlementLine } from '#lib/utils/bill-application-lines.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { openBillsQuery, recordReceiptMutation } from '../queries';
 	import { receiptFormSchema, type RecordReceiptBody } from '../schemas';
-	import { settlementRefusal } from '../refusal';
+	import { settlementRefusal } from '../settlement-refusal';
 	import type { RecordReceiptSheetProps } from '../lazy';
 
 	let {

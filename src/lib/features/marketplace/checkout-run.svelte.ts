@@ -3,7 +3,7 @@
  * most one is in flight, and an answer that lands after the company changed touches nothing: it belongs to a cart that
  * is no longer on screen. No component lifecycle here; the sheet hands in `send`, `remove` and `company`.
  */
-import { ApiError, describeError } from '#lib/api/errors.ts';
+import { ApiError, describeError } from '#lib/api/api-errors.ts';
 import { settledLine, type LineOutcome } from './checkout';
 import type { CheckoutBody } from './schemas';
 

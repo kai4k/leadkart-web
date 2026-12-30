@@ -27,7 +27,7 @@ import {
 import { workerPorts } from '../../e2e/helpers/worker-ports.ts';
 
 const ROOT = process.cwd();
-const MOCK = join(ROOT, 'tests/e2e/mock-server/server.mjs');
+const MOCK = join(ROOT, 'tests/e2e/mock-server/mock-go-api-server.mjs');
 
 function freePort(): Promise<number> {
 	return new Promise((resolve, reject) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formEmailField, lookupEmailField } from '#lib/api/request-schema.ts';
+import { formEmailField, lookupEmailField } from '#lib/api/form-field-rules.ts';
 import { loginRequestSchema } from '#lib/features/auth/schemas.ts';
 import { registerTenantRequestSchema } from '#lib/features/operator/tenants/schemas.ts';
 import { createUserRequestSchema } from '#lib/features/users/schemas.ts';

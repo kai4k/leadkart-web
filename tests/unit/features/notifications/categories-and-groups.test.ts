@@ -10,7 +10,11 @@ vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 
-import { CATEGORIES, categoryEntry, targetExport } from '#lib/features/notifications/categories.ts';
+import {
+	CATEGORIES,
+	categoryEntry,
+	targetExport
+} from '#lib/features/notifications/notification-categories.ts';
 import { notificationSchema, type NotificationDto } from '#lib/features/notifications/schemas.ts';
 import {
 	groupByDay,

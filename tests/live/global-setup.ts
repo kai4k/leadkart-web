@@ -1,5 +1,5 @@
 import { goApi, LIVE_SCOPE_REASON } from './api.ts';
-import { COMPANY, SECOND_COMPANY, ensureCompany, ensureSellingDetails } from './company.ts';
+import { COMPANY, SECOND_COMPANY, ensureCompany, ensureSellingDetails } from './live-company.ts';
 import { runId } from './diagnostics.ts';
 import { enrolRoster, signInToGo, signOutOfGo, type Connect } from './enrolment.ts';
 import { liveCredentials, STAFF_ENV } from './people.ts';
@@ -8,7 +8,7 @@ import { liveCredentials, STAFF_ENV } from './people.ts';
  * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials are
  * there, then enrol the run's people (people.ts, enrolment.ts): the Super Admin signs in at Go once, switches off what
  * an earlier run left active, and adds one LeadKart staff person per spec file with its least-privilege platform role.
- * Each spec file then mints ITS OWN session, at its start, as its own person (`ownSessionFor`, helpers.ts; a plain
+ * Each spec file then mints ITS OWN session, at its start, as its own person (`ownSessionFor`, live-spec-actions.ts; a plain
  * HTTP sign-in, mint.ts): a session minted here would be minutes old by the time the last file ran, and one person for
  * the whole suite brushes Go's per-member limit.
  */

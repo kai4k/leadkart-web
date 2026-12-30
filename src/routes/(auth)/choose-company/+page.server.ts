@@ -16,7 +16,7 @@
  * Works without JavaScript: each company is a submit button of the one form, posting `membership_id`.
  */
 import { error, redirect, type Cookies } from '@sveltejs/kit';
-import { parseRetryAfter } from '#lib/api/errors.ts';
+import { parseRetryAfter } from '#lib/api/api-errors.ts';
 import { signInRefusalKey } from '#lib/server/auth-errors.ts';
 import {
 	assertRefreshReachable,
@@ -40,7 +40,7 @@ import {
 } from '#lib/server/form-action.ts';
 import { throwGoRateLimited } from '#lib/server/go-rate-limit.ts';
 import { deviceHeaders, readChoiceRef } from '#lib/server/device.ts';
-import { goAuthFetch, goFetch, readGoError } from '#lib/server/go.ts';
+import { goAuthFetch, goFetch, readGoError } from '#lib/server/go-fetch.ts';
 import { landingAfterSignIn, safeRedirectPath, withNext } from '#lib/server/redirect.ts';
 import {
 	companyChoiceFormSchema,

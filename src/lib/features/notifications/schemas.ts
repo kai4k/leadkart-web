@@ -5,7 +5,7 @@
  * One deliberate widening: `category` is read as a plain string. Go adds categories as modules ship, and a
  * web build that predates one must still show the notice (generically, without a link), never fail the whole
  * inbox on an enum it does not know. `KnownCategory` is the generated list, which keeps the category map
- * (`categories.ts`) exhaustive at compile time.
+ * (`notification-categories.ts`) exhaustive at compile time.
  */
 import { z } from 'zod';
 import {

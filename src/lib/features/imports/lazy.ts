@@ -7,9 +7,12 @@ export const loadBookImport = () =>
 	import('./book-app.ts').then((m) => ({ default: m.BookImport }));
 /** The leads workbook's import page: the same book import over the leads workbook's sheets. */
 export const loadLeadsBookImport = () =>
-	import('./leads-book/app.ts').then((m) => ({ default: m.LeadsBookImport }));
+	import('./leads-book/imports-leads-book-screens.ts').then((m) => ({
+		default: m.LeadsBookImport
+	}));
 export const loadWorkbookImport = () =>
 	import('./workbook-app.ts').then((m) => ({ default: m.WorkbookImport }));
 export const loadImportInbox = () =>
 	import('./inbox-app.ts').then((m) => ({ default: m.ImportInbox }));
-export const loadImportWizard = () => import('./app.ts').then((m) => ({ default: m.ImportWizard }));
+export const loadImportWizard = () =>
+	import('./imports-screens.ts').then((m) => ({ default: m.ImportWizard }));

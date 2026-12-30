@@ -13,7 +13,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 	}
 }));
 
-import { AuthError } from '#lib/api/errors.ts';
+import { AuthError } from '#lib/api/api-errors.ts';
 import { getHomeSummary } from '#lib/features/home/api.ts';
 import { homeSummaryQuery, purchaseSummaryQuery } from '#lib/features/home/queries.ts';
 import { fakeHomeSummary } from '../../../support/fake/vitest.ts';

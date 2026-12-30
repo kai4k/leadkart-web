@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { batchSchema, type Batch } from '#lib/features/inventory/schemas.ts';
-import { batch, product } from './factories';
+import { batch, product } from './inventory-record-factories';
 
 const h = vi.hoisted(() => ({ batches: [] as unknown[] }));
 const list = vi.hoisted(() => () => ({

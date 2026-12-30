@@ -20,8 +20,8 @@ import {
 	reactivateProduct,
 	updateProduct
 } from '#lib/features/inventory/api.ts';
-import { ConflictError } from '#lib/api/errors.ts';
-import { batch, GST_12, movement, product, U } from './factories';
+import { ConflictError } from '#lib/api/api-errors.ts';
+import { batch, GST_12, movement, product, U } from './inventory-record-factories';
 
 import { fake } from '../../../support/fake/vitest.ts';
 import {

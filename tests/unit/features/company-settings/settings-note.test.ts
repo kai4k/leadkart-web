@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import CompanySettingsForm from '#lib/features/company-settings/components/CompanySettingsForm.svelte';
-import { settingsFixture } from './fixtures.ts';
+import { settingsFixture } from './company-settings-fixtures.ts';
 
 let component: ReturnType<typeof mount> | undefined;
 afterEach(() => {

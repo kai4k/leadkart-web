@@ -23,8 +23,8 @@ const ALLOWLIST = [
 	// Audit feature reads cross-tenant person activity from /v1/platform/persons —
 	// this is a "genuinely platform-wide operation" per CLAUDE.md rule 9.
 	'src/lib/features/audit/',
-	'src/lib/api/client.ts',
-	'src/lib/api/errors.ts',
+	'src/lib/api/bff-client.ts',
+	'src/lib/api/api-errors.ts',
 	'src/routes/api/operator/'
 ];
 

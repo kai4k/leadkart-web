@@ -36,7 +36,7 @@ import type {
 	UrlFiltersSchema
 } from '#lib/hooks/use-url-filters.svelte.ts';
 import type { FilterBarField, MemberFieldProps } from './FilterBar.svelte';
-import type { RegisterColumn } from './register.ts';
+import type { RegisterColumn } from './list-register-columns.ts';
 
 export type {
 	ListSort,

@@ -3,7 +3,7 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { deactivateRoleMutation } from '#lib/features/roles/queries.ts';
 	import type { RoleDto } from '#lib/features/roles/types.ts';
-	import { ConflictError } from '#lib/api/errors.ts';
+	import { ConflictError } from '#lib/api/api-errors.ts';
 	import { roleHoldersMessage, type RoleHoldersMessage } from '#lib/features/roles/view-models.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 

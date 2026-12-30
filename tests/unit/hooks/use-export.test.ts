@@ -2,7 +2,7 @@
 import { waitLocale } from 'svelte-i18n';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { ApiError, DownloadCutOffError } from '#lib/api/errors.ts';
+import { ApiError, DownloadCutOffError } from '#lib/api/api-errors.ts';
 import { createExport } from '#lib/hooks/use-export.svelte.ts';
 import '#lib/i18n/index.ts';
 import { inRoot } from './root.svelte.ts';
@@ -12,7 +12,7 @@ vi.mock('svelte-sonner', () => ({ toast }));
 const save = vi.hoisted(() => vi.fn());
 vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: save }));
 const api = vi.hoisted(() => ({ getExport: vi.fn(), getExportFile: vi.fn() }));
-vi.mock('#lib/api/export.ts', () => api);
+vi.mock('#lib/api/export-jobs.ts', () => api);
 
 const blob = new Blob(['a,b\n']);
 const job = (status: string) => ({ status, format: 'csv', rows: 1, file_name: 'go.csv' });

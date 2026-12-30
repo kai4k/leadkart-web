@@ -12,7 +12,7 @@
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { ChevronRight, Icon } from '#lib/icons/index.ts';
-	import { routeContext } from '#lib/utils/routeTitle.ts';
+	import { routeContext } from '#lib/utils/route-title.ts';
 	import { inNestedPageHeaders } from './nested-page-header.ts';
 
 	/** `isolate`: the label is a name somebody else typed (a tenant, a person): wrap it in <bdi> */

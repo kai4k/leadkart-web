@@ -16,7 +16,7 @@
 	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 	import PaneHeader from '#lib/components/data/PaneHeader.svelte';
 	import { Alert, Button, ConfirmDialog, EmptyState } from '#lib/components/ui/index.ts';
-	import { ApiError, ConflictError, describeError } from '#lib/api/errors.ts';
+	import { ApiError, ConflictError, describeError } from '#lib/api/api-errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
 	import { formatMoneyShort, formatPeriodLong } from '#lib/utils/format.ts';

@@ -1,10 +1,10 @@
 /** The company-settings form state: draft, checks, what is sent, and how Go's answers land. */
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { createSettingsForm } from '#lib/features/company-settings/settings-form.svelte.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import { inRoot } from '../../hooks/root.svelte.ts';
-import { settingsFixture } from './fixtures.ts';
+import { settingsFixture } from './company-settings-fixtures.ts';
 
 function setup(save = vi.fn().mockResolvedValue(undefined)) {
 	const props = reactiveProps({ settings: settingsFixture() });

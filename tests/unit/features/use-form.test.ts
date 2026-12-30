@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { formInRoot } from '../helpers/form-root.svelte.ts';
 import { settledAfter } from '../helpers/wait.ts';
-import { ConflictError, NetworkError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError, ValidationError } from '#lib/api/api-errors.ts';
 
 const testSchema = z.object({
 	email: z.string().email('form.errors.emailInvalid'),

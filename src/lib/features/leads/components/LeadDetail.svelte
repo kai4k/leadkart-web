@@ -63,7 +63,7 @@
 	const loadReminderDialog = () => import('./ReminderDialog.svelte');
 	const loadLoseDialog = () => import('./LoseDialog.svelte');
 	// below the fold, and Leads is a key route: fetched after the lead shows
-	const loadLeadDepth = () => import('./LeadDepth.svelte');
+	const loadLeadDepth = () => import('./LeadRelatedRecords.svelte');
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 	const uid = $props.id();

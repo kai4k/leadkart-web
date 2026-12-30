@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** Adds one contact, unverified. A number someone else holds is named, with the way to it. */
 	import { FormSheet } from '#lib/components/form/index.ts';
-	import { heldNumberOf, type NumberHolder } from '#lib/api/errors.ts';
+	import { heldNumberOf, type NumberHolder } from '#lib/api/api-errors.ts';
 	import { toast } from '#lib/components/ui/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createContactMutation } from '../mutations';

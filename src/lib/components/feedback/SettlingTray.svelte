@@ -7,7 +7,7 @@
 	 * The caller words the reason and the wait (the code table, the document's own noun) and owns the Try again button; a
 	 * send that was refused is said here too (`error`, by its typed class, never Go's text).
 	 */
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
 
 	type Props = {

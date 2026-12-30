@@ -40,7 +40,7 @@ const IMF_FIXDATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2}
 /**
  * The live suite's one `Retry-After` reader (RFC 9110 section 10.2.3), for `goApi` and the browser's twin `liveApi`:
  * delta-seconds or an HTTP-date (IMF-fixdate), capped at a day; anything else is `undefined`. The app's own
- * `parseRetryAfter` (src/lib/api/errors.ts) is the same rule; it is not imported because its module pulls the i18n
+ * `parseRetryAfter` (src/lib/api/api-errors.ts) is the same rule; it is not imported because its module pulls the i18n
  * runtime into the Playwright process.
  */
 export function retryAfterOf(

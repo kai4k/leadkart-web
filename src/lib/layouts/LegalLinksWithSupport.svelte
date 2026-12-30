@@ -4,7 +4,7 @@
 	 * production): where a person has no account menu to find it (the sign-in shell, the legal pages).
 	 */
 	import ContactSupportLink from '#lib/components/feedback/ContactSupportLink.svelte';
-	import { supportChannel, type SupportChannel } from '#lib/config/support.ts';
+	import { supportChannel, type SupportChannel } from '#lib/config/support-channel.ts';
 	import LegalLinks from './LegalLinks.svelte';
 
 	let {

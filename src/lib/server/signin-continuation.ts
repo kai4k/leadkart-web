@@ -4,7 +4,7 @@
  * to enter, a factor to set up) parks Go's opaque token and redirects; anything else is the form's own failure.
  */
 import { redirect, type RequestEvent } from '@sveltejs/kit';
-import { parseRetryAfter } from '#lib/api/errors.ts';
+import { parseRetryAfter } from '#lib/api/api-errors.ts';
 import { companyChoiceRequiredSchema, mfaChallengeSchema } from '#lib/features/auth/schemas.ts';
 import { signInRefusalKey } from './auth-errors.ts';
 import { establishSession, tokenPairSchema } from './auth-refresh.ts';
@@ -17,7 +17,7 @@ import {
 } from './cookies.ts';
 import { setChoiceRef, setMfaRef } from './device.ts';
 import { failForm, failFromStatus, goFailureKey } from './form-action.ts';
-import { readGoError } from './go.ts';
+import { readGoError } from './go-fetch.ts';
 import { landingAfterSignIn, withNext } from './redirect.ts';
 
 export type SignInContext = {

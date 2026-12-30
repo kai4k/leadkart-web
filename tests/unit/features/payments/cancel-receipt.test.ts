@@ -32,7 +32,7 @@ vi.mock('#lib/features/credit/api.ts', async (importOriginal) => ({
 }));
 
 import { codeCopy } from '#lib/api/code-copy.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { P } from '#lib/features/auth/permissions.ts';

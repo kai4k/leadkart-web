@@ -9,7 +9,7 @@
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Select } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { repeatedColumns } from '../columns.ts';
+	import { repeatedColumns } from '../import-column-matching.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 
 	type Props = { draft: ImportDraft<Row>; onNext: () => void };

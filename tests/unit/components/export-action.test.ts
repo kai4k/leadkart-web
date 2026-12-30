@@ -1,7 +1,7 @@
 /** ExportAction (W1 exports, Task 3): a permitted own-company caller's way to take a file out of a list. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import ExportAction from '#lib/components/data/ExportAction.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
 import { caps } from '../../support/go-personas.ts';

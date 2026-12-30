@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { CompanyPicker } from '#lib/features/auth/app.ts';
+	import { CompanyPicker } from '#lib/features/auth/auth-screens.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { form, data }: { form: ActionData; data: PageData } = $props();

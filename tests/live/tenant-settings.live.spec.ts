@@ -6,7 +6,7 @@ import {
 	liveName,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import { restoreTenantProfile } from './restore.ts';
 import { hydrated } from './flows.ts';
 

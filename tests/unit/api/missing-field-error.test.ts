@@ -5,7 +5,12 @@
  * A caller matches the class, never the message.
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError, describeError, MissingFieldError, ValidationError } from '#lib/api/errors.ts';
+import {
+	ApiError,
+	describeError,
+	MissingFieldError,
+	ValidationError
+} from '#lib/api/api-errors.ts';
 
 const problem = (body: Record<string, unknown>) =>
 	ApiError.fromResponse(new Response(null, { status: 422 }), body);

@@ -12,8 +12,8 @@
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
-	import { offers } from '#lib/api/offers.ts';
-	import { isApiError } from '#lib/api/errors.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
+	import { isApiError } from '#lib/api/api-errors.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { approveQuotationMutation, quotationQuery, rejectQuotationMutation } from '../queries';
 	import {

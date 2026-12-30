@@ -12,7 +12,7 @@ import {
 } from '#lib/features/inventory/register-view-models.ts';
 import { stockViews } from '#lib/features/inventory/views.ts';
 import { P } from '#lib/features/auth/index.ts';
-import { U } from './factories';
+import { U } from './inventory-record-factories';
 
 type Operation = { parameters: { name?: string; schema?: unknown }[]; 'x-view-sorts'?: unknown };
 const doc = parse(readFileSync('src/lib/api/generated/openapi.yaml', 'utf8')) as {

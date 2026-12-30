@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { product } from './factories';
+import { product } from './inventory-record-factories';
 
 vi.mock('#lib/features/inventory/queries.ts', () => {
 	const none = () => ({ data: undefined, isError: false, isPending: false });

@@ -12,7 +12,7 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
-	import { CALLS_LIST, companyCallParams } from '../calls';
+	import { CALLS_LIST, companyCallParams } from '../company-call-list';
 	import { takeHomeMembers } from '../home-members.svelte';
 	import { companyCallsList } from '../queries';
 	import type { CompanyCall } from '../schemas';

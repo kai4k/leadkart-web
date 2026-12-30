@@ -3,7 +3,7 @@
 	import { Pause, Play, Icon } from '#lib/icons/index.ts';
 	import { canSuspend, canActivate } from '../view-models';
 	import { activateTenantMutation } from '../queries';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant } from '#lib/features/tenant/index.ts';
 	import type { TenantDto } from '../types';

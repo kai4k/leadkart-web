@@ -125,7 +125,7 @@ import {
 } from '../../../support/fake/vitest.ts';
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // 10 packs at ₹125 and 18% GST: ₹1,475 in all (the bill's money is generated from its lines)

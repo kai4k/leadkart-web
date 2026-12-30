@@ -1,5 +1,5 @@
 /** Gateway for attendance corrections, registers and sign-ins (`/v1/people`). HTTP shape and parse only. */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

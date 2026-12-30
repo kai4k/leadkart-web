@@ -8,7 +8,7 @@ import { PrintDocument } from '#lib/api/generated/contract/documents.ts';
 import { DOCUMENT_KINDS } from '#lib/features/documents/types.ts';
 import { assertRefreshReachable } from '#lib/server/auth-refresh.ts';
 import { ACCESS_COOKIE, mustChangePassword } from '#lib/server/cookies.ts';
-import { goFetch } from '#lib/server/go.ts';
+import { goFetch } from '#lib/server/go-fetch.ts';
 import { pageShowsContext } from '#lib/server/scope-context.ts';
 import { readOperatorScope } from '#lib/server/scope.ts';
 import { isDateOnly } from '#lib/utils/date-only.ts';

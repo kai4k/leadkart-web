@@ -8,7 +8,7 @@
  *   listImpersonationSessionsResponseSchema — GET /sessions wrapper
  */
 import { z } from 'zod';
-import { auditReasonField } from '#lib/api/request-schema.ts';
+import { auditReasonField } from '#lib/api/form-field-rules.ts';
 import {
 	CreateImpersonationSessionResponse,
 	ImpersonationSessionDto,

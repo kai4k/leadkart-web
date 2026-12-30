@@ -1,6 +1,6 @@
 /** Attendance corrections, registers and sign-ins, from the generated Go contract; the form rules are what Go refuses. */
 import { z } from 'zod';
-import { requiredText } from '#lib/api/request-schema.ts';
+import { requiredText } from '#lib/api/form-field-rules.ts';
 import {
 	CorrectionDto,
 	DayRegisterResponse,

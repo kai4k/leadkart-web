@@ -3,12 +3,12 @@
 	 * SavedViewsMenu: a list's saved views, in `ListToolbar`'s `views` slot. Pick one to apply it; the one applied
 	 * can be renamed, made the default or removed (archived). A team view someone else made is read-only here.
 	 */
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { ConfirmDialog, Dropdown } from '#lib/components/ui/index.ts';
 	import { Bookmark, Icon } from '#lib/icons/index.ts';
 	import { createSavedViews } from '../service.svelte';
-	import type { ViewSource } from '../source.ts';
+	import type { ViewSource } from '../saved-view-source.ts';
 	import { groupViews, keptText } from '../view-models';
 	import SaveViewDialog from './SaveViewDialog.svelte';
 

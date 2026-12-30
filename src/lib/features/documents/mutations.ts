@@ -1,4 +1,4 @@
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import * as api from './api';
 import { shareLinksKey } from './queries';

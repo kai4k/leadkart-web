@@ -3,7 +3,7 @@
  * was made from one; `assigned_by_membership_id` is whoever last reassigned it (ADR 0076 G4e).
  */
 import { z } from 'zod';
-import { optionalText, requiredText } from '#lib/api/request-schema.ts';
+import { optionalText, requiredText } from '#lib/api/form-field-rules.ts';
 import {
 	type BulkReassignWorkItemsRequest,
 	BulkReassignWorkItemsResponse,

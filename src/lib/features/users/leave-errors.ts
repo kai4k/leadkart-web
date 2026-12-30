@@ -3,7 +3,7 @@
  * (`errors["handover.work.membership_id"]`) is the `work_member` field's error, the reports' manager refused
  * (`manager_not_eligible`, field-less) is the `reports_to` field's. Any other failure is returned as it came.
  */
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 
 export function leaveFieldError(err: unknown): unknown {
 	if (!(err instanceof ValidationError)) return err;

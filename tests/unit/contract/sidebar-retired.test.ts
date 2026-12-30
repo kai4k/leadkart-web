@@ -40,9 +40,9 @@ describe('the retired sidebar surfaces are gone', () => {
 	});
 
 	// what stays on purpose: the stored preference key a returning browser may still hold (cleaned up by
-	// `legacy.ts`) and the record of the retirement itself (and of the normaliser's z table)
+	// `preferences-legacy.ts`) and the record of the retirement itself (and of the normaliser's z table)
 	const KEPT = new Set([
-		'src/lib/features/preferences/legacy.ts',
+		'src/lib/features/preferences/preferences-legacy.ts',
 		'src/lib/components/ui/CUSTOMIZATIONS.md'
 	]);
 

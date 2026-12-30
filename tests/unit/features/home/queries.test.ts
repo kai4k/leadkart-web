@@ -3,7 +3,7 @@
  * (403) or another answer about the access is final, so it is not re-polled every 60 s.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthError, NetworkError, ServerError } from '#lib/api/errors.ts';
+import { AuthError, NetworkError, ServerError } from '#lib/api/api-errors.ts';
 import { sharedKeys } from '#lib/api/query-keys.ts';
 import { leadsKeys } from '#lib/features/leads/queries.ts';
 import { getMyReminders, getPurchaseSummary } from '#lib/features/home/api.ts';

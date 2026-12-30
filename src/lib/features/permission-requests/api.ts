@@ -5,7 +5,7 @@
  */
 import type { RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import {
 	cursorQuery,
 	nextPage,

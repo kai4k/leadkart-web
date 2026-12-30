@@ -1,4 +1,4 @@
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { platformStatsResponseSchema, type PlatformStatsResponse } from './schemas';
 
 /** Fetch platform-wide aggregate stats — operator-scoped.

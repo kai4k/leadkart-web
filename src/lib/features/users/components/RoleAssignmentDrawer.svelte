@@ -10,7 +10,7 @@
 	import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
 	import { canRevokeRole } from '#lib/features/users/view-models.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 

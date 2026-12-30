@@ -60,7 +60,7 @@ import MemberFieldStub from '../../stubs/MemberFieldStub.svelte';
 import { page } from '$app/state';
 import TargetsApp from '#lib/features/targets/components/TargetsApp.svelte';
 import { SalesTargetNode, SalesTargetsResponse } from '#lib/api/generated/index.ts';
-import { ApiError, AuthError } from '#lib/api/errors.ts';
+import { ApiError, AuthError } from '#lib/api/api-errors.ts';
 import { calendarAt, quarterOf } from '#lib/features/targets/view-models.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import { fake } from '../../../support/fake/vitest.ts';

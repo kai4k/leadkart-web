@@ -10,7 +10,7 @@
 	import { Button, Card } from '#lib/components/ui/index.ts';
 	import type { Draft } from '#lib/hooks/index.ts';
 	import { NumberInput, TextField } from '#lib/components/form/index.ts';
-	import { ValidationError } from '#lib/api/errors.ts';
+	import { ValidationError } from '#lib/api/api-errors.ts';
 	import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 	import { clientProblems, serverProblems } from '#lib/hooks/unshown-banner.ts';
 	import type { updateRoleMutation } from '../queries.ts';

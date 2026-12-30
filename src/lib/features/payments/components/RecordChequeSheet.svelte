@@ -17,7 +17,7 @@
 	} from '#lib/components/form/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
-	import { ValidationError } from '#lib/api/errors.ts';
+	import { ValidationError } from '#lib/api/api-errors.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import type { ChequeHandoff } from '#lib/utils/cheque-handoff.ts';

@@ -81,11 +81,11 @@ const RESTRICTED_PATHS = [
 const RESTRICTED_PATTERNS = [
 	{
 		// `#` opens a gitignore comment, so it is escaped; the operator sub-features' doors are legal: the barrel
-		// (operator/<area>/index.ts) and the app entry its own pages read (operator/<area>/app.ts, as `<feature>/app.ts`)
+		// (operator/<area>/index.ts) and the app entry its own pages read (operator/<area>/operator-<area>-screens.ts, as `<feature>/<feature>-screens.ts`)
 		group: [
 			'\\#lib/features/*/*/*',
 			'!\\#lib/features/operator/*/index.ts',
-			'!\\#lib/features/operator/*/app.ts'
+			'!\\#lib/features/operator/*/*-screens.ts'
 		],
 		message:
 			'Deep imports into feature internals are forbidden — import from the feature barrel (#lib/features/<name>/index.ts) only.'
@@ -547,9 +547,9 @@ export default ts.config(
 						...RESTRICTED_PATTERNS,
 						...CONTRACT_PATTERNS,
 						{
-							group: ['\\#lib/api/client*'],
+							group: ['\\#lib/api/bff-client*'],
 							message:
-								'Components must not import #lib/api/client directly. Use a feature gateway in #lib/features/<name>/api.ts (CLAUDE.md layering rule 1).'
+								'Components must not import #lib/api/bff-client directly. Use a feature gateway in #lib/features/<name>/api.ts (CLAUDE.md layering rule 1).'
 						}
 					]
 				}
@@ -589,7 +589,7 @@ export default ts.config(
 				{
 					name: 'fetch',
 					message:
-						'Direct fetch() is forbidden outside #lib/api/client + feature gateways + BFF route handlers. Go through a feature gateway (src/lib/features/<name>/api.ts) — CLAUDE.md rule 6.'
+						'Direct fetch() is forbidden outside #lib/api/bff-client + feature gateways + BFF route handlers. Go through a feature gateway (src/lib/features/<name>/api.ts) — CLAUDE.md rule 6.'
 				}
 			]
 		}

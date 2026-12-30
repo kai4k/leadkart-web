@@ -41,7 +41,7 @@ import {
 	REP_REMINDERS
 } from '../../support/home-fixtures';
 import { fake, fakeCustomerAccount, fakePlatformStats } from '../../support/fake/playwright';
-import { documentSettingsFixture } from '../../unit/features/company-settings/fixtures';
+import { documentSettingsFixture } from '../../unit/features/company-settings/company-settings-fixtures';
 import { MeMfaResponse } from '../../../src/lib/api/generated/contract/auth.ts';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */

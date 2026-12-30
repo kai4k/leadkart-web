@@ -5,7 +5,7 @@
 	 */
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { loadImportCreditAction } from '#lib/features/credit/index.ts';
-	import type { CreditImport } from '../workbook/land.ts';
+	import type { CreditImport } from '../workbook/workbook-land.ts';
 
 	let { imports }: { imports: readonly CreditImport[] } = $props();
 </script>

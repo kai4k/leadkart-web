@@ -19,7 +19,7 @@ import { z } from 'zod';
 import { REPORT_LIMITS, reportRoute } from '#lib/utils/error-reporter.ts';
 import { readBodyCapped } from './body-limits.ts';
 import { validClientAddress } from './client-address.ts';
-import { jsonError } from './http.ts';
+import { jsonError } from './json-error-response.ts';
 import { log } from './log.ts';
 import { sameOriginSite } from './same-origin.ts';
 

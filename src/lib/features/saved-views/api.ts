@@ -1,6 +1,6 @@
 /** The saved-views gateway (`/v1/saved-views`, BFF §5bv). */
 import { z } from 'zod';
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { SavedViewCreatedDto, SavedViewListDto } from '#lib/api/generated/contract/saved-views.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

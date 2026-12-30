@@ -43,11 +43,9 @@ const NO_API_REQUIRED = new Set(['account-recovery', 'legal']);
 const errors = [];
 for (const f of features) {
 	const dir = join(FEATURES_DIR, f);
-	// server.ts is the gateway of a feature reached only from SvelteKit loads and form actions (tenant).
-	const hasApi =
-		existsSync(join(dir, 'api.ts')) || existsSync(join(dir, 'server.ts')) || hasNestedApi(dir);
+	const hasApi = existsSync(join(dir, 'api.ts')) || hasNestedApi(dir);
 	if (!hasApi && !NO_API_REQUIRED.has(f)) {
-		errors.push(`features/${f}/api.ts (or server.ts, or any nested api.ts) missing`);
+		errors.push(`features/${f}/api.ts (or any nested api.ts) missing`);
 	}
 	if (!existsSync(join(dir, 'index.ts'))) errors.push(`features/${f}/index.ts missing`);
 }

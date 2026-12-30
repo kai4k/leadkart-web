@@ -5,7 +5,7 @@
  * started it ends it (`read-file.ts`).
  */
 import { parseBook, writeResult } from './book/book-file.ts';
-import type { ResultSheet } from './book/raw.ts';
+import type { ResultSheet } from './book/book-raw-cells.ts';
 import { parseWorkbook } from './read-sheet.ts';
 import type { CellReading } from './types.ts';
 

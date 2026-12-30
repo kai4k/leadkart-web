@@ -4,7 +4,12 @@
  * under the quote's lines.
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError, describeError, MissingFieldError, ValidationError } from '#lib/api/errors.ts';
+import {
+	ApiError,
+	describeError,
+	MissingFieldError,
+	ValidationError
+} from '#lib/api/api-errors.ts';
 import { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 import { onField, onLines } from '#lib/api/on-field.ts';
 import {

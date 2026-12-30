@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { expectOpenRecordStays, FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { LAYOUT_UNIT } from './helpers/shell';
-import { scrollSettled } from './helpers/settle';
+import { scrollSettled } from './helpers/page-settled-waits';
 
 /**
  * The layout patterns on the catalogue fixture `/styleguide/layout` (Pebble World, spec 7.2 and 9 "Reflow"):

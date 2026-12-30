@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { settleForScan } from './settle';
+import { settleForScan } from './page-settled-waits';
 
 /**
  * The one axe scan of the browser suites: WCAG 2.2 AA plus best-practice, blocking from `moderate` up. No other file

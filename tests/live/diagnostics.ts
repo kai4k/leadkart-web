@@ -1,7 +1,7 @@
 /**
  * The pure parts of the live suite's helpers: what a response counts as, which 4xx a test may allow, which console
  * lines are noise, and the names of the records a run creates. No Playwright import, so they are unit-tested
- * (tests/unit/live/diagnostics.test.ts) and `helpers.ts` only wires them to the browser.
+ * (tests/unit/live/diagnostics.test.ts) and `live-spec-actions.ts` only wires them to the browser.
  */
 
 /** What a page saw while a test ran. */

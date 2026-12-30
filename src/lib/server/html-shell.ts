@@ -3,7 +3,7 @@ import {
 	decodePreferences,
 	htmlAttributes,
 	PREFERENCES_COOKIE
-} from '#lib/features/preferences/codec.ts';
+} from '#lib/features/preferences/preferences-codec.ts';
 import { negotiateLocale } from '#lib/i18n/index.ts';
 
 const ATTRS_PLACEHOLDER = '%lk.html.attrs%';
@@ -16,7 +16,7 @@ const LANG_PLACEHOLDER = '%lk.html.lang%';
  * - `%lk.html.attrs%`: the `data-*` preference attributes from the `lk_ui` cookie.
  * - `%lk.html.lang%`: the request's language, negotiated from `Accept-Language`.
  *
- * Both are request text. The cookie is decoded against the enum (see codec.ts) and the language is
+ * Both are request text. The cookie is decoded against the enum (see preferences-codec.ts) and the language is
  * reduced to one of the supported tags (see `negotiateLocale`); what is written into the page is
  * built from those enum members, never from the request.
  */

@@ -3,7 +3,7 @@
  * Response schemas strip what the contract does not name; the form schemas are what the dialogs validate.
  */
 import { z } from 'zod';
-import { mobileField } from '#lib/api/request-schema.ts';
+import { mobileField } from '#lib/api/form-field-rules.ts';
 import { checkGstin, checkPan, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 import {
 	ContactDetailDto,

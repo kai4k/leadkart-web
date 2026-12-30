@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { listRolesResponseSchema, roleDtoSchema, createRoleResponseSchema } from './schemas';
 import type {
 	ListRolesResponse,

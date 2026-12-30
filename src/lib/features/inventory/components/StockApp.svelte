@@ -29,7 +29,7 @@
 	import ListRegister from '#lib/components/data/ListRegister.svelte';
 	import { activeGstRatesQuery } from '#lib/features/company-settings/index.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
-	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
+	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk-change-toast.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { EXPORT_ACCESS, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';

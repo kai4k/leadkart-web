@@ -21,7 +21,7 @@ vi.mock('#lib/features/users/import-app.ts', async () => {
 	const { default: Page } = await import('./stubs/Arrived.svelte');
 	return h.arrives('page', { TeamImport: Page });
 });
-vi.mock('#lib/features/imports/app.ts', async () => {
+vi.mock('#lib/features/imports/imports-screens.ts', async () => {
 	const { default: Wizard } = await import('./stubs/Arrived.svelte');
 	return h.arrives('wizard', { ImportWizard: Wizard });
 });

@@ -8,7 +8,7 @@
 	import { DateRangePicker } from '#lib/components/form/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Sheet } from '#lib/components/ui/index.ts';
-	import { ApiError } from '#lib/api/errors.ts';
+	import { ApiError } from '#lib/api/api-errors.ts';
 	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { statementQuery } from '../queries';

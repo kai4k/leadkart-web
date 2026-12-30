@@ -24,7 +24,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { z } from 'zod';
 import { decodeJwtActor, decodeJwtPrincipal } from '../api/jwt.ts';
-import { bearerFor as routeBearer, type Bearer } from '../api/offers.ts';
+import { bearerFor as routeBearer, type Bearer } from '../api/impersonation-offered-actions.ts';
 import { isProd } from './config.ts';
 import { ACCESS_COOKIE, IMPERSONATION_COOKIE } from './cookies.ts';
 

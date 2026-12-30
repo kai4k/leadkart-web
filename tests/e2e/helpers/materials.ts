@@ -2,13 +2,13 @@ import {
 	DEFAULT_PREFERENCES,
 	type Preferences
 } from '../../../src/lib/features/preferences/schema';
-import { encodePreferences } from '../../../src/lib/features/preferences/codec';
+import { encodePreferences } from '../../../src/lib/features/preferences/preferences-codec';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
 import { fakeLead } from '../../support/fake/playwright';
 import { appOrigin } from './worker-ports';
-import { animationsEnded } from './settle';
+import { animationsEnded } from './page-settled-waits';
 
 /**
  * Filtered layers of the page (plan section 5): every element whose computed `backdrop-filter` is not `none`, whatever

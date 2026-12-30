@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImportLogEntry } from '#lib/api/generated/contract/imports.ts';
 import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
-import { NotFoundError } from '#lib/api/errors.ts';
+import { NotFoundError } from '#lib/api/api-errors.ts';
 import { getImport, listImportsPage, sendChunk } from '#lib/features/imports/api.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 

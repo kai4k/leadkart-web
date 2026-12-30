@@ -5,9 +5,9 @@
 import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { toast } from 'svelte-sonner';
-import { describeError, DownloadCutOffError } from '#lib/api/errors.ts';
-import { getExport, getExportFile } from '#lib/api/export.ts';
-import type { Operation } from '#lib/api/offers.ts';
+import { describeError, DownloadCutOffError } from '#lib/api/api-errors.ts';
+import { getExport, getExportFile } from '#lib/api/export-jobs.ts';
+import type { Operation } from '#lib/api/impersonation-offered-actions.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
 
 const POLL_MS = 2000;

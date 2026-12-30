@@ -6,10 +6,10 @@
  * read it (ADR 0074); a create answers the new id (201). A batch is made with its opening stock in one request, and
  * stock moves ONLY through `POST /batches/{id}/movements` (write-off and quarantine are movement types).
  */
-import { api } from '#lib/api/client.ts';
-import { conflictCodeOnField } from '#lib/api/errors.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { conflictCodeOnField } from '#lib/api/api-errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/api/command-header.ts';
 import { seg } from '#lib/utils/path-segment.ts';

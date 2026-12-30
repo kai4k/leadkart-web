@@ -36,7 +36,7 @@ vi.mock('$app/paths', async () => ({
 	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import EmailChangePanel from '#lib/features/email-change-requests/components/EmailChangePanel.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
 

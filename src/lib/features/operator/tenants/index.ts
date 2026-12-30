@@ -1,6 +1,6 @@
 /**
  * Barrel - public surface of this feature module: schemas, view-models, the company picker and types. The Companies
- * app's components are reached by its own pages through `app.ts`: other operator pieces read this barrel for the
+ * app's components are reached by its own pages through `operator-tenants-screens.ts`: other operator pieces read this barrel for the
  * picker, and a Svelte component module is never tree-shaken, so a component here would load wherever it is read.
  */
 export {

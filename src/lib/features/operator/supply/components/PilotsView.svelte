@@ -7,7 +7,7 @@
 	import { Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
-	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
+	import { EnterScopeDialog } from '#lib/features/operator/scope/operator-scope-screens.ts';
 	import { createListState } from '#lib/hooks/index.ts';
 	import { Truck } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';

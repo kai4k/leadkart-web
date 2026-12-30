@@ -10,7 +10,7 @@
 	import { createBookImport } from '../book/book-import.svelte.ts';
 	import { resultFileName } from '../book/view-models.ts';
 	import { MAX_FILE_BYTES } from '../types.ts';
-	import { V1_BOOK, type BookSpec, type WorkbookKindKey } from '../workbook/sheets.ts';
+	import { V1_BOOK, type BookSpec, type WorkbookKindKey } from '../workbook/workbook-sheets.ts';
 	import TemplateLink from './TemplateLink.svelte';
 	import BookReviewStep from './BookReviewStep.svelte';
 	import BookRunStep from './BookRunStep.svelte';

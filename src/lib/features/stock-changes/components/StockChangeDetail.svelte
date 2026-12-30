@@ -9,7 +9,7 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import {

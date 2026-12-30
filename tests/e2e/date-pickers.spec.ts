@@ -2,7 +2,7 @@ import { expectAccessible } from './helpers/axe';
 import { devices, type Page } from '@playwright/test';
 import { expect, test } from './helpers/servers';
 import { milk, paint, setPrefs } from './helpers/materials';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 
 /**
  * DatePicker and DateRangePicker on the REAL components (the styleguide's Fields and Overlays demos): typed entry and the

@@ -6,7 +6,7 @@
  * handler reads and writes no cookie, and the form's call sends none.
  */
 import type { RequestHandler } from './$types';
-import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { jsonError, upstreamJsonError } from '#lib/server/json-error-response.ts';
 import { goAuthFetch } from '#lib/server/proxy.ts';
 import { sameOriginSite } from '#lib/server/same-origin.ts';
 

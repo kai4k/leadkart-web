@@ -5,7 +5,7 @@
 	 * already there, to fix). A lost connection offers the same chunk again. Done links each app's Import inbox that
 	 * holds rows to fix and Complete your data, and offers the result workbook: every row with what LeadKart made of it.
 	 */
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error } from '@sveltejs/kit';
 
 const goFetch = vi.hoisted(() => vi.fn());
-vi.mock('#lib/server/go.ts', async (importOriginal) => ({
+vi.mock('#lib/server/go-fetch.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	goFetch
 }));
@@ -18,7 +18,7 @@ import {
 	tenantConflictVersion,
 	TENANT_SECTIONS,
 	type TenantSection
-} from '#lib/features/tenant/server.ts';
+} from '#lib/features/tenant/tenant-server-gateway.ts';
 import { fakeTenant } from '../../support/fake/vitest.ts';
 
 const TENANT = fakeTenant({

@@ -5,7 +5,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { settingsFixture } from '../unit/features/company-settings/company-settings-fixtures';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { appOrigin } from './helpers/worker-ports';
 import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';

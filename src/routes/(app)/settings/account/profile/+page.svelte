@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Card } from '#lib/components/ui/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import { ProfileForm } from '#lib/features/auth/account.ts';
+	import { ProfileForm } from '#lib/features/auth/account-settings-screens.ts';
 	import { EmployeeDocumentsPanel } from '#lib/features/employee-documents/index.ts';
 	import type { PageData, ActionData } from './$types';
 

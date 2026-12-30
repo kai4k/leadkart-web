@@ -1,6 +1,6 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
-import { codeOnField } from '#lib/api/errors.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
+import { codeOnField } from '#lib/api/api-errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	registerTenantResponseSchema,

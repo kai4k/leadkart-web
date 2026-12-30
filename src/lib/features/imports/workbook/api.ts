@@ -1,12 +1,12 @@
 /**
  * Gateway for the workbook kinds (ADR 0081): one chunk of rows to a per-row bulk endpoint (`POST /v1/<app>/<kind>/bulk`,
  * a dry run or a commit), every row's answer read as the row shape every kind shares (`RowAnswer`). A sheet that lands
- * as several kinds is sent kind by kind by `land.ts`. Only the lazy
+ * as several kinds is sent kind by kind by `workbook-land.ts`. Only the lazy
  * workbook import pages read it: nothing of it rides a first load (the users gateway reads `../api.ts`).
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { BulkLandingAnswer } from '#lib/api/generated/contract/purchase.ts';
-import { SchemaError } from '#lib/api/errors.ts';
+import { SchemaError } from '#lib/api/api-errors.ts';
 import type { BulkImportBody, RowAnswer } from '../types.ts';
 
 /** The per-row bulk endpoints (the workbook kinds, ADR 0081). */
@@ -38,7 +38,7 @@ export function landedAnswer(row: LandedRow): RowAnswer {
 			original === undefined ? { field, code } : { field, code, original }
 		);
 	if (row.missing_fields?.length) answer.missing = row.missing_fields.map((gap) => gap.field);
-	// the values it takes, as the sheet names them (`land.ts`: each with the kind that took it)
+	// the values it takes, as the sheet names them (`workbook-land.ts`: each with the kind that took it)
 	if (row.takes?.length) answer.takes = { key: row.source_key, values: row.takes };
 	return answer;
 }

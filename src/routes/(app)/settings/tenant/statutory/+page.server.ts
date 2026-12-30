@@ -1,4 +1,4 @@
-import { saveTenantSection } from '../_actions';
+import { saveTenantSection } from '../_tenant-settings-actions';
 import type { Actions } from './$types';
 
 export const actions: Actions = { default: saveTenantSection('statutory') };

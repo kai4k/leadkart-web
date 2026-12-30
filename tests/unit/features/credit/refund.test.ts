@@ -3,13 +3,13 @@
  * and the undo of a refund. The queries are a stand-in that records what is sent; the sheet and the list are real.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { AdvanceRefundDto } from '#lib/api/generated/contract/orders.ts';
 import { fake } from '../../../support/fake/index.ts';
 
 vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	...(await import('../purchase/support.ts')).creditQueriesStub()
+	...(await import('../purchase/purchase-queries-stand-in.ts')).creditQueriesStub()
 }));
 vi.mock('#lib/components/form/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -27,7 +27,7 @@ import {
 	sentTo,
 	typeInto,
 	world
-} from '../purchase/support.ts';
+} from '../purchase/purchase-queries-stand-in.ts';
 import { openDialog, until } from '../../helpers/wait.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

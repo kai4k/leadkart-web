@@ -4,7 +4,7 @@
  * Go's state machines allow.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ValidationError } from '#lib/api/api-errors.ts';
 import { onField } from '#lib/api/on-field.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { FAKE_NOW } from '../../../support/fake/index.ts';

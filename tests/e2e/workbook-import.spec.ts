@@ -15,7 +15,7 @@ import {
 	sheetHeaders,
 	WORKBOOK_SHEETS,
 	type WorkbookSheetKey
-} from '../../src/lib/features/imports/workbook/sheets';
+} from '../../src/lib/features/imports/workbook/workbook-sheets';
 
 /**
  * The workbook sheets' import pages (importer Task 18): suppliers in Purchase, medicines and batches in Stock,

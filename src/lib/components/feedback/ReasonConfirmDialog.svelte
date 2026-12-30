@@ -7,8 +7,8 @@
 	import { Alert } from '#lib/components/ui/alert/index.ts';
 	import TextareaField from '#lib/components/form/TextareaField.svelte';
 	import TextField from '#lib/components/form/TextField.svelte';
-	import { describeReasonError, ValidationError } from '#lib/api/errors.ts';
-	import { utf8Bytes } from '#lib/api/request-schema.ts';
+	import { describeReasonError, ValidationError } from '#lib/api/api-errors.ts';
+	import { utf8Bytes } from '#lib/api/form-field-rules.ts';
 	import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 	import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 

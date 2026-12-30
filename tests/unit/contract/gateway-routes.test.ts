@@ -4,7 +4,7 @@ import { gatewayCalls, type Call } from '../helpers/gateway-calls.ts';
 import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/contract.ts';
 
 /**
- * Every Go call the web makes (`client.ts`'s `api` in the browser, goFetch /
+ * Every Go call the web makes (`bff-client.ts`'s `api` in the browser, goFetch /
  * goAuthFetch on the server) must hit a
  * route in leadkart-go api/openapi.yaml. Paths that do not are the remaining
  * contract debt: each is pinned here with the task that re-contracts it, so a
@@ -65,7 +65,7 @@ describe('every web call targets a route in leadkart-go api/openapi.yaml', () =>
 		const files = new Set(calls.map((c) => c.file));
 		expect(files.has('src/lib/features/users/api.ts')).toBe(true);
 		expect(files.has('src/lib/server/capabilities.ts')).toBe(true);
-		expect(files.has('src/lib/features/tenant/server.ts')).toBe(true);
+		expect(files.has('src/lib/features/tenant/tenant-server-gateway.ts')).toBe(true);
 	});
 
 	it.each(bffCalls.map((c) => [`${c.method} ${c.path} (${c.file}:${c.line})`, c] as const))(

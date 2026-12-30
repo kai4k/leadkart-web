@@ -14,7 +14,7 @@ const apiDelete = vi.hoisted(() => vi.fn(() => Promise.resolve({ scope_context: 
 
 vi.mock('$app/navigation', () => ({ goto, invalidate: vi.fn(() => Promise.resolve()) }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
-vi.mock('#lib/api/client.ts', () => ({ api: { deleteJson: apiDelete } }));
+vi.mock('#lib/api/bff-client.ts', () => ({ api: { deleteJson: apiDelete } }));
 
 import {
 	AuthError,
@@ -25,7 +25,7 @@ import {
 	ScopeInvalidError,
 	SESSION_EXPIRED_CODE,
 	TimeoutError
-} from '#lib/api/errors.ts';
+} from '#lib/api/api-errors.ts';
 import { createQueryClient, renderQueryClient, sessionGuardOf } from '#lib/api/query-client.ts';
 import { RATE_LIMIT_RETRY_CAP_SECONDS, RATE_LIMIT_RETRY_SPACING_MS } from '#lib/api/rate-limit.ts';
 

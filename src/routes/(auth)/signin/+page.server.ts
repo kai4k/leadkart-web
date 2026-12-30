@@ -31,7 +31,7 @@ import { validationFieldKeys } from '#lib/server/auth-errors.ts';
 import { clearCompanyChoice, clearMfaChallenge, takeSigninNotice } from '#lib/server/cookies.ts';
 import { callGoForAction, failForm, failOutage } from '#lib/server/form-action.ts';
 import { deviceHashOf, deviceHeaders } from '#lib/server/device.ts';
-import { goAuthFetch } from '#lib/server/go.ts';
+import { goAuthFetch } from '#lib/server/go-fetch.ts';
 import { safeRedirectPath } from '#lib/server/redirect.ts';
 import { continueSignIn } from '#lib/server/signin-continuation.ts';
 import { loginRequestSchema } from '#lib/features/auth/schemas.ts';

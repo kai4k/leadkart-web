@@ -11,7 +11,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { ArrowDown, ArrowUp, ChevronsUpDown, Icon } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import { canSortColumn, hideBelowClass } from './columns.ts';
+	import { canSortColumn, hideBelowClass } from './data-table-column-defs.ts';
 	import type { DataTableColumn, SortState } from './types.ts';
 
 	type Props = {

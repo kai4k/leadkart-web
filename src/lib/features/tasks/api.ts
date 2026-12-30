@@ -2,7 +2,7 @@
  * Gateway for the Tasks module (`/v1/tasks/work-items`): the list, one task and its moves, a leaver's open tasks and
  * their handover, and a task's assignment trail. Components never call these: they go through `queries.ts`.
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

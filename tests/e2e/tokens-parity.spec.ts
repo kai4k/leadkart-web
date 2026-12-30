@@ -1,5 +1,5 @@
 import { DEFAULT_PREFERENCES, type Preferences } from '../../src/lib/features/preferences/schema';
-import { encodePreferences } from '../../src/lib/features/preferences/codec';
+import { encodePreferences } from '../../src/lib/features/preferences/preferences-codec';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { appOrigin } from './helpers/worker-ports';

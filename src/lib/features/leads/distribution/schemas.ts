@@ -1,6 +1,6 @@
 /** Distribution rules (`/v1/crm/distribution-rules`): who a new lead goes to. */
 import { z } from 'zod';
-import { reasonField } from '#lib/api/request-schema.ts';
+import { reasonField } from '#lib/api/form-field-rules.ts';
 
 const ruleKind = z.enum(['territory', 'round_robin']);
 

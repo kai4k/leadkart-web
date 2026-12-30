@@ -41,7 +41,7 @@ vi.mock('#lib/api/capabilities-refresh.ts', () => ({
 }));
 
 import { createQueryClient } from '#lib/api/query-client.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { formatDate } from '#lib/utils/format.ts';
 import TwoStepCard from '#lib/features/auth/components/TwoStepCard.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';

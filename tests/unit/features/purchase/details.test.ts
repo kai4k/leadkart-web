@@ -3,13 +3,17 @@
  * the caller's permissions allow, and sends the step it was asked for. The queries module is a stand-in; the panes are real.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotFoundError } from '#lib/api/errors.ts';
+import { NotFoundError } from '#lib/api/api-errors.ts';
 
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -86,7 +90,7 @@ import {
 	resetWorld,
 	sentTo,
 	world
-} from './support.ts';
+} from './purchase-queries-stand-in.ts';
 import { openDialog, until } from '../../helpers/wait.ts';
 
 const g = globalThis as never as { __held: Set<string>; __me: string };

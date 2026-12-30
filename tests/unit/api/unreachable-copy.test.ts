@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNREACHABLE_COPY } from '#lib/api/errors.ts';
+import { UNREACHABLE_COPY } from '#lib/api/api-errors.ts';
 import en from '#lib/i18n/locales/en.json';
 
 describe('one wording for "the BFF cannot reach Go"', () => {

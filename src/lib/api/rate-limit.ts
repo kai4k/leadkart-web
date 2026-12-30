@@ -1,4 +1,4 @@
-import type { RateLimitError } from './errors.ts';
+import type { RateLimitError } from './api-errors.ts';
 
 /** A refused read waits the server's `Retry-After`, never longer than this (the person is looking at a spinner). */
 export const RATE_LIMIT_RETRY_CAP_SECONDS = 10;

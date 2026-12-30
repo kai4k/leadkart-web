@@ -2,8 +2,12 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { REPORTS } from '#lib/features/reports/catalogue.ts';
-	import { Gstr1Downloads, ReportPage, ReturnPeriodField } from '#lib/features/reports/app.ts';
+	import { REPORTS } from '#lib/features/reports/report-catalogue.ts';
+	import {
+		Gstr1Downloads,
+		ReportPage,
+		ReturnPeriodField
+	} from '#lib/features/reports/reports-screens.ts';
 	import { GSTR1_SECTION_KEYS, reportParams } from '#lib/features/reports/index.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { businessDay } from '#lib/utils/business-time.ts';

@@ -21,7 +21,7 @@
 		registerSortOf,
 		registerTotals,
 		type RegisterColumn
-	} from './register.ts';
+	} from './list-register-columns.ts';
 
 	type Props = {
 		list: InfiniteList<T>;

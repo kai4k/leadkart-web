@@ -12,13 +12,13 @@ export const SYNTH_DIR = join(process.cwd(), 'src/routes/(app)/__synthetic__');
 export const NON_SERVER_MODULE = join(process.cwd(), 'src/lib/utils/__synthetic_reach.ts');
 
 export const PRELUDE = `
-import { goFetch } from '#lib/server/go.ts';
-import * as goModule from '#lib/server/go.ts';
+import { goFetch } from '#lib/server/go-fetch.ts';
+import * as goModule from '#lib/server/go-fetch.ts';
 import { authoriseAction, authoriseSelfService, failForm } from '#lib/server/form-action.ts';
 import { guardAppRoute } from '#lib/server/guards.ts';
 import { changePasswordViaGo } from '#lib/server/auth-errors.ts';
 import { P, ACTION } from '#lib/features/auth/permissions.ts';
-import { saveTenantSection } from '../settings/tenant/_actions.ts';
+import { saveTenantSection } from '../settings/tenant/_tenant-settings-actions.ts';
 import { reach } from '#lib/utils/__synthetic_reach.ts';
 `;
 
@@ -765,7 +765,7 @@ export const ACTION_REFUSED: Offender[] = toList({
 		'actions'
 	],
 	'a local helper with the pinned name': [
-		`${PRELUDE.replace("import { saveTenantSection } from '../settings/tenant/_actions.ts';", '')}\nconst saveTenantSection = (s) => async (event) => null;\nexport const actions = { default: saveTenantSection('profile') };`,
+		`${PRELUDE.replace("import { saveTenantSection } from '../settings/tenant/_tenant-settings-actions.ts';", '')}\nconst saveTenantSection = (s) => async (event) => null;\nexport const actions = { default: saveTenantSection('profile') };`,
 		'actions'
 	],
 	'a re-export of actions': [
@@ -781,7 +781,7 @@ export const SUPPORT_MODULES: Record<string, string> = {
 		`${PRELUDE}\nexport const actions = { a: async (event) => { ${FD} ${AUTH} } };`,
 	[join(SYNTH_DIR, 'load-ok-source.ts')]:
 		`${PRELUDE}\nexport const load = async ({ parent }) => { await parent(); };`,
-	[NON_SERVER_MODULE]: `import { goFetch } from '#lib/server/go.ts';\nexport async function reach(c) { return goFetch(c, '/v1/x'); }`
+	[NON_SERVER_MODULE]: `import { goFetch } from '#lib/server/go-fetch.ts';\nexport async function reach(c) { return goFetch(c, '/v1/x'); }`
 };
 
 /**
@@ -881,32 +881,35 @@ export const CALLEE_CASES: Array<{ name: string; src: string; callees: string[] 
 		name: 'a direct call',
 		src: `${PRELUDE}
 export async function POST({ cookies }) { return goFetch(cookies, '/v1/x'); }`,
-		callees: ['src/lib/server/go.ts#goFetch']
+		callees: ['src/lib/server/go-fetch.ts#goFetch']
 	},
 	{
 		name: 'through a namespace import',
 		src: `${PRELUDE}
 export async function POST({ cookies }) { return goModule.goFetch(cookies, '/v1/x'); }`,
-		callees: ['src/lib/server/go.ts#goFetch']
+		callees: ['src/lib/server/go-fetch.ts#goFetch']
 	},
 	{
 		name: 'through an alias',
 		src: `${PRELUDE}
 const g = goFetch;
 export async function POST({ cookies }) { return g(cookies, '/v1/x'); }`,
-		callees: ['src/lib/server/go.ts#goFetch']
+		callees: ['src/lib/server/go-fetch.ts#goFetch']
 	},
 	{
 		name: 'passed as a value, never called here',
 		src: `${PRELUDE}
 export const handlers = [goFetch];`,
-		callees: ['src/lib/server/go.ts#goFetch']
+		callees: ['src/lib/server/go-fetch.ts#goFetch']
 	},
 	{
 		name: 'a second server function',
 		src: `${PRELUDE}
 export async function POST({ cookies }) { await goFetch(cookies, '/v1/x'); return changePasswordViaGo(cookies, {} as never); }`,
-		callees: ['src/lib/server/auth-errors.ts#changePasswordViaGo', 'src/lib/server/go.ts#goFetch']
+		callees: [
+			'src/lib/server/auth-errors.ts#changePasswordViaGo',
+			'src/lib/server/go-fetch.ts#goFetch'
+		]
 	},
 	{
 		name: 'imports that are never used',
@@ -917,7 +920,7 @@ export const x = 1;`,
 	{
 		name: 'a type-only use of a server module',
 		src: `import type { Cookies } from '@sveltejs/kit';
-import type { goFetch as G } from '#lib/server/go.ts';
+import type { goFetch as G } from '#lib/server/go-fetch.ts';
 export type T = typeof G;
 export const x = (c: Cookies) => c;`,
 		callees: []
@@ -1012,7 +1015,7 @@ const REACH = 'src/lib/utils/__synthetic_reach.ts';
 export const PINNED_OK: PinnedCase[] = [
 	{
 		name: 'a named value import of a server module, and type imports of anything',
-		src: `import { goFetch } from '#lib/server/go.ts';\nimport type { Cookies } from '@sveltejs/kit';\nimport type { reach } from '#lib/utils/__synthetic_reach.ts';\nimport { type reach as r2 } from '#lib/utils/__synthetic_reach.ts';\nexport const x = (c: Cookies) => goFetch(c, '/v1/x');`,
+		src: `import { goFetch } from '#lib/server/go-fetch.ts';\nimport type { Cookies } from '@sveltejs/kit';\nimport type { reach } from '#lib/utils/__synthetic_reach.ts';\nimport { type reach as r2 } from '#lib/utils/__synthetic_reach.ts';\nexport const x = (c: Cookies) => goFetch(c, '/v1/x');`,
 		allowed: [],
 		reason: ''
 	},
@@ -1032,13 +1035,13 @@ export const PINNED_OK: PinnedCase[] = [
 export const PINNED_REFUSED: PinnedCase[] = [
 	{
 		name: 'a namespace import of a server module (go["goFetch"] is no direct reference)',
-		src: `import * as go from '#lib/server/go.ts';\nexport const x = (c) => go['goFetch'](c, '/v1/x');`,
+		src: `import * as go from '#lib/server/go-fetch.ts';\nexport const x = (c) => go['goFetch'](c, '/v1/x');`,
 		allowed: [],
 		reason: 'namespace import'
 	},
 	{
 		name: 'a dynamic import of a server module (a computed destructuring key hides the callee)',
-		src: `export const x = async (c) => { const { ['goFetch']: f } = await import('#lib/server/go.ts'); return f(c, '/v1/x'); };`,
+		src: `export const x = async (c) => { const { ['goFetch']: f } = await import('#lib/server/go-fetch.ts'); return f(c, '/v1/x'); };`,
 		allowed: [],
 		reason: 'dynamic import'
 	},
@@ -1062,7 +1065,7 @@ export const PINNED_REFUSED: PinnedCase[] = [
 	},
 	{
 		name: 'an export * from a server module',
-		src: `export * from '#lib/server/go.ts';`,
+		src: `export * from '#lib/server/go-fetch.ts';`,
 		allowed: [],
 		reason: 'export *'
 	},

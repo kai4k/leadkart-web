@@ -1,4 +1,4 @@
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type { RoleDto, RoleStatus } from './types';
 
 export function isProtectedRole(role: RoleDto): boolean {

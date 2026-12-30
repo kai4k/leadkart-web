@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
-import { AuthError, NetworkError, SESSION_EXPIRED_CODE } from '#lib/api/errors.ts';
+import { AuthError, NetworkError, SESSION_EXPIRED_CODE } from '#lib/api/api-errors.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';

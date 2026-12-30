@@ -7,7 +7,7 @@
 	import type { RowView } from '../row-views.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import RowList from './RowList.svelte';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	type Props = {
 		slot: WidgetSlot;

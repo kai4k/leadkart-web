@@ -1,6 +1,6 @@
 /** Cursor pagination as Go implements it: ?cursor=&page_size= (users_http.go:73-79, crm/ports/http.go:119-129),
  * envelope { <items|users|events|requests>, has_more, next_cursor? } — next_cursor is omitted on the last page. */
-import type { QueryParams } from './client.ts';
+import type { QueryParams } from './bff-client.ts';
 
 export const MAX_PAGE_SIZE = 200;
 export interface CursorParams {

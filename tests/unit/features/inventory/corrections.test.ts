@@ -16,7 +16,7 @@ import {
 	updateProductBody
 } from '#lib/features/inventory/view-models.ts';
 import { until } from '../../helpers/wait.ts';
-import { batch, product } from './factories';
+import { batch, product } from './inventory-record-factories';
 
 const sent = vi.hoisted(() => [] as unknown[]);
 

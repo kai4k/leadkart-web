@@ -1,8 +1,8 @@
 /** Settling money against open bills: Go's lines from what was typed, and Go's refusal of a line back onto the form's. */
 import { describe, expect, it } from 'vitest';
-import { ApiError, type ValidationError } from '#lib/api/errors.ts';
-import { settlementRefusal } from '#lib/features/credit/refusal.ts';
-import { toApplications, type SettlementLine } from '#lib/utils/applications.ts';
+import { ApiError, type ValidationError } from '#lib/api/api-errors.ts';
+import { settlementRefusal } from '#lib/features/credit/settlement-refusal.ts';
+import { toApplications, type SettlementLine } from '#lib/utils/bill-application-lines.ts';
 
 const refused = (status: number, body: Record<string, unknown>) =>
 	ApiError.fromResponse(new Response(null, { status }), body);

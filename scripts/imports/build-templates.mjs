@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
  * Writes the import templates ("Download the template") into static/import-templates/ from `TEMPLATES`
- * (src/lib/features/imports/templates.ts): for each file, its sheets (a workbook kind's v1 sheet name; the leads
+ * (src/lib/features/imports/import-template-files.ts): for each file, its sheets (a workbook kind's v1 sheet name; the leads
  * workbook's file holds its Read me, Team, Leads and Follow-ups) each with the header row, the example rows and a
  * column width per header. Run it after a template changes (`node scripts/imports/build-templates.mjs`); the files
- * are committed, and tests/unit/features/imports/templates.test.ts reads them back. The output is the same bytes on
+ * are committed, and tests/unit/features/imports/import-template-files.test.ts reads them back. The output is the same bytes on
  * every run (no dates in the workbook, fixed zip times), so a re-run without a change leaves git clean.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as XLSX from 'xlsx';
-import { templateFiles } from '../../src/lib/features/imports/templates.ts';
+import { templateFiles } from '../../src/lib/features/imports/import-template-files.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 

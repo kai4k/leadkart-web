@@ -2,7 +2,7 @@
  * Gateway for the caller's notification inbox (`/v1/notifications`). Recipient scoping is Go's: a caller only
  * ever reads their own. Marking read and dismissing answer 204 (no body); mark-all answers how many it flipped.
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

@@ -7,7 +7,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Progress, StatCard } from '#lib/components/ui/index.ts';
 	import type { ActivityChanges } from '#lib/api/generated/contract/analytics.ts';
-	import { NotFoundError } from '#lib/api/errors.ts';
+	import { NotFoundError } from '#lib/api/api-errors.ts';
 	import { formatCount, formatDate, formatMoney, formatMoneyShort } from '#lib/utils/format.ts';
 	import { memberScorecardQuery } from '../queries';
 	import type { MemberScorecard, ScorecardNode } from '../schemas';

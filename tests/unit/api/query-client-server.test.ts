@@ -10,7 +10,7 @@ vi.mock('svelte', async (importOriginal) => ({
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
-vi.mock('#lib/api/client.ts', () => ({ api: { delete: vi.fn() } }));
+vi.mock('#lib/api/bff-client.ts', () => ({ api: { delete: vi.fn() } }));
 const pageState = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
 vi.mock('$app/state', () => ({ page: pageState }));
 

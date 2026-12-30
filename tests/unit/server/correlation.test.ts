@@ -15,7 +15,7 @@ vi.mock('$app/server', () => ({
 }));
 
 import { correlationHandle, correlationIdFor } from '#lib/server/correlation.ts';
-import { goFetch } from '#lib/server/go.ts';
+import { goFetch } from '#lib/server/go-fetch.ts';
 import { goAuthFetch } from '#lib/server/proxy.ts';
 
 const EDGE_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';

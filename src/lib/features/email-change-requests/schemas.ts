@@ -12,7 +12,7 @@ import {
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse
 } from '#lib/api/generated/contract/email-change-requests.ts';
-import { formEmailField, reasonField } from '#lib/api/request-schema.ts';
+import { formEmailField, reasonField } from '#lib/api/form-field-rules.ts';
 
 export const emailChangeRequestSchema = EmailChangeRequestDto;
 export type EmailChangeRequest = z.output<typeof emailChangeRequestSchema>;

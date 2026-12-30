@@ -34,5 +34,5 @@ export { session } from './stores/session.svelte';
 
 // "Confirm it's you": the operator's company entry, impersonation and the context banner share it.
 export { createStepUp, type StepUp } from './step-up.svelte';
-// The sign-in pages' forms (`app.ts`) and the account sections (`account.ts`) are not here: the shell reads this barrel, so a section
+// The sign-in pages' forms (`auth-screens.ts`) and the account sections (`account-settings-screens.ts`) are not here: the shell reads this barrel, so a section
 // here loaded its form fields and TanStack Table on every page's first load (2026-12-10, the first-load task).

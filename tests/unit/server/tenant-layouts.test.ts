@@ -7,7 +7,7 @@ import { redirect } from '@sveltejs/kit';
 
 const loadTenant = vi.hoisted(() => vi.fn());
 const ownTenantId = vi.hoisted(() => vi.fn(() => 'own-tenant'));
-vi.mock('#lib/features/tenant/server.ts', () => ({ loadTenant, ownTenantId }));
+vi.mock('#lib/features/tenant/tenant-server-gateway.ts', () => ({ loadTenant, ownTenantId }));
 const readOperatorScope = vi.hoisted(() => vi.fn());
 const clearOperatorScope = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/scope.ts', () => ({ readOperatorScope, clearOperatorScope }));

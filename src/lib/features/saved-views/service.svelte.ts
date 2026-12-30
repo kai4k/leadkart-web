@@ -9,7 +9,7 @@ import type { ListLayout } from '#lib/components/data/index.ts';
 import { savedViewMutations, savedViewsQuery } from './queries';
 import type { SavedView, SavedViewVisibility, ViewTarget } from './schemas';
 import { applyPlan, buildPayload, isBareUrl } from './view-models';
-import type { ViewSource } from './source.ts';
+import type { ViewSource } from './saved-view-source.ts';
 
 export interface SavedViews {
 	readonly views: SavedView[];

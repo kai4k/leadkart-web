@@ -16,7 +16,7 @@ import {
 	PersonDto,
 	PlatformResetPasswordRequest
 } from '#lib/api/generated/contract/platform.ts';
-import { reasonField } from '#lib/api/request-schema.ts';
+import { reasonField } from '#lib/api/form-field-rules.ts';
 import { userDtoSchema } from '#lib/features/auth/schemas.ts';
 
 /** The suspension reason is omitzero in Go; an absent value is read as ''. */

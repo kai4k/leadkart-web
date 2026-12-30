@@ -6,7 +6,7 @@ import { SCREEN_SAMPLES } from './helpers/screens';
 import {
 	documentSettingsFixture,
 	settingsFixture
-} from '../unit/features/company-settings/fixtures';
+} from '../unit/features/company-settings/company-settings-fixtures';
 
 /**
  * The settings frame: Account settings are one working sheet. The sections are the frame's nav, the current

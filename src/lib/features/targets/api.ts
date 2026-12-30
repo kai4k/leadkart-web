@@ -3,7 +3,7 @@
  * board of the month exactly as the read does (200), or 204 (`null`) when the caller may write but not read it
  * (ADR 0074).
  */
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	targetHistorySchema,

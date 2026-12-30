@@ -4,7 +4,7 @@
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import TenantSectionForm from './TenantSectionForm.svelte';
 	import type { Tenant } from '../types';
-	import { CONTACT_TIDY, validateContact } from '../validate.ts';
+	import { CONTACT_TIDY, validateContact } from '../tenant-form-validation.ts';
 	import { tenantSectionValues } from '../view-models.ts';
 
 	/**

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DailyReportsApp } from '#lib/features/daily-reports/app.ts';
+	import { DailyReportsApp } from '#lib/features/daily-reports/daily-reports-screens.ts';
 </script>
 
 <svelte:head>

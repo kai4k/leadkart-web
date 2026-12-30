@@ -1,10 +1,10 @@
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import { drugLicencesKey } from './queries';
 import type { DrugLicenceBody } from './schemas';
-import { drugLicenceRefusal } from './refusal';
+import { drugLicenceRefusal } from './drug-licence-refusal';
 
 /** A licence also answers what the company's data misses. */
 const touched = (tenantId: string) => [drugLicencesKey(tenantId), queryRoots.completeness];

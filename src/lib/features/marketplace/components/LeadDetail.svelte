@@ -7,7 +7,7 @@
 	 */
 	import { onDestroy } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';

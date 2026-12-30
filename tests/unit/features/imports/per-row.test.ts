@@ -16,16 +16,16 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import { createRunner } from '#lib/features/imports/runner.svelte.ts';
 import { doneSummary } from '#lib/features/imports/view-models.ts';
-import { heldLinks } from '#lib/features/imports/workbook/pages.ts';
+import { heldLinks } from '#lib/features/imports/workbook/workbook-pages.ts';
 import type { PlannedRequest } from '#lib/features/imports/types.ts';
-import { takenValue } from '#lib/features/imports/taken.ts';
+import { takenValue } from '#lib/features/imports/import-taken-values.ts';
 import { judgeKeyed, keyedTable, perRowKind, type KeyedRow } from './fake-kind.ts';
 
 beforeEach(() => {

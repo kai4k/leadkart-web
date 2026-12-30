@@ -17,7 +17,7 @@ vi.mock('svelte-i18n', () => ({
 }));
 
 import { codeCopy } from '#lib/api/code-copy.ts';
-import { ScopeChangedError, ScopeInvalidError } from '#lib/api/errors.ts';
+import { ScopeChangedError, ScopeInvalidError } from '#lib/api/api-errors.ts';
 import { SCOPE_CHANGED_MESSAGE, SCOPE_EXPIRED_MESSAGE } from '#lib/api/scope-header.ts';
 
 describe('codeCopy without a locale', () => {

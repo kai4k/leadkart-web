@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Card } from '#lib/components/ui/index.ts';
-	import { TenantDisplayPreferencesForm } from '#lib/features/tenant/app.ts';
+	import { TenantDisplayPreferencesForm } from '#lib/features/tenant/tenant-screens.ts';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

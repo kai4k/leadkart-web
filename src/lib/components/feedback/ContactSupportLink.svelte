@@ -7,7 +7,11 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import { supportChannel, supportMessage, type SupportChannel } from '#lib/config/support.ts';
+	import {
+		supportChannel,
+		supportMessage,
+		type SupportChannel
+	} from '#lib/config/support-channel.ts';
 	import { waMeLink } from '#lib/utils/whatsapp.ts';
 	import { cn } from '#lib/utils/cn.ts';
 

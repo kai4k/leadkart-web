@@ -24,7 +24,7 @@ vi.mock('#lib/features/operator/people/api', () => gw);
 
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
-import { ServerError } from '#lib/api/errors.ts';
+import { ServerError } from '#lib/api/api-errors.ts';
 import GlobalSuspendDialog from '#lib/features/operator/people/components/GlobalSuspendDialog.svelte';
 
 const person = { id: 'p1', email: 'a@b.co' } as unknown as ComponentProps<

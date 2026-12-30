@@ -4,7 +4,7 @@
 	 * Stage, temperature and owner are not here: each has its own control on the lead.
 	 */
 	import { resolve } from '$app/paths';
-	import { ConflictError } from '#lib/api/errors.ts';
+	import { ConflictError } from '#lib/api/api-errors.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';

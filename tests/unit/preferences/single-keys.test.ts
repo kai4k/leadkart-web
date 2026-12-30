@@ -8,16 +8,16 @@ import {
 	decodePreferences,
 	encodePreferences,
 	htmlAttributes
-} from '#lib/features/preferences/codec.ts';
+} from '#lib/features/preferences/preferences-codec.ts';
 import {
 	DEFAULT_PREFERENCES,
 	type Preferences,
 	type ServerPreferences
 } from '#lib/features/preferences/schema.ts';
 import { preferencesToWire } from '#lib/features/preferences/api.ts';
-import { createPreferences } from '#lib/features/preferences/store.svelte.ts';
-import { createPreferencesSync } from '#lib/features/preferences/sync.ts';
-import type { PreferencesStorage } from '#lib/features/preferences/storage.ts';
+import { createPreferences } from '#lib/features/preferences/preferences-store.svelte.ts';
+import { createPreferencesSync } from '#lib/features/preferences/preferences-sync.ts';
+import type { PreferencesStorage } from '#lib/features/preferences/preferences-storage.ts';
 import { CUSTOMIZER_GROUPS } from '#lib/layouts/customizer-config.ts';
 import { singleKeysOn } from '#lib/utils/typing-target.ts';
 

@@ -26,7 +26,7 @@ vi.mock('#lib/server/config.ts', async (importOriginal) => {
 
 import type { Cookies } from '@sveltejs/kit';
 import type * as ConfigModule from '#lib/server/config.ts';
-import { goAuthFetch, goFetch } from '#lib/server/go.ts';
+import { goAuthFetch, goFetch } from '#lib/server/go-fetch.ts';
 import { refreshTokens } from '#lib/server/auth-refresh.ts';
 import {
 	noteForwardedWithoutAddressHeader,

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 import { TemporaryPasswordResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
 

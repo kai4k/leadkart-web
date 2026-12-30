@@ -4,7 +4,7 @@ import { caps } from '../../support/go-personas.ts';
 
 const patchTenant = vi.hoisted(() => vi.fn());
 const loadCapabilities = vi.hoisted(() => vi.fn());
-vi.mock('#lib/features/tenant/server.ts', async (importOriginal) => ({
+vi.mock('#lib/features/tenant/tenant-server-gateway.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	patchTenant,
 	ownTenantId: () => 't-1'
@@ -15,7 +15,7 @@ vi.mock('#lib/server/scope.ts', () => ({
 	scopeFingerprint: (r: { state: string }) => r.state
 }));
 
-import { saveTenantSection } from '../../../src/routes/(app)/settings/tenant/_actions.ts';
+import { saveTenantSection } from '../../../src/routes/(app)/settings/tenant/_tenant-settings-actions.ts';
 
 beforeEach(() => {
 	vi.clearAllMocks();

@@ -5,7 +5,7 @@
  * follow-up the lead. From them:
  * the keys a dry-run chunk assumes (`assumeKeys`), per kind. Pure.
  */
-import type { SheetRow, WorkbookKindKey } from './sheets.ts';
+import type { SheetRow, WorkbookKindKey } from './workbook-sheets.ts';
 
 /** A link column: the member of the row that names a record of `kind`. */
 export interface Link {

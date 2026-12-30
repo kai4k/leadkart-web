@@ -44,7 +44,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import {
 	comboboxOptions,

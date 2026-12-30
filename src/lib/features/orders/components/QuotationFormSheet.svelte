@@ -4,7 +4,7 @@
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
 	import { resolve } from '$app/paths';
-	import { MissingFieldError, type MissingField } from '#lib/api/errors.ts';
+	import { MissingFieldError, type MissingField } from '#lib/api/api-errors.ts';
 	import { onField, onLines } from '#lib/api/on-field.ts';
 	import { FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';

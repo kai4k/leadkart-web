@@ -8,7 +8,7 @@ import {
 	formatWeekdayShort,
 	plural
 } from '#lib/utils/format.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import { dayStatus, hours } from '#lib/utils/day-figures.ts';
 import type {
 	Correction,

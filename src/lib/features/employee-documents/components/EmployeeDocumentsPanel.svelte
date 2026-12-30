@@ -4,8 +4,8 @@
 	import { FormDialog, Select, TextField } from '#lib/components/form/index.ts';
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
-	import { offers } from '#lib/api/offers.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';

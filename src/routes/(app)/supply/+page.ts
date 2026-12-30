@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { firstSupplyPath } from '#lib/features/operator/supply/app.ts';
+import { firstSupplyPath } from '#lib/features/operator/supply/operator-supply-screens.ts';
 import { canAny } from '#lib/features/auth/capabilities.ts';
 import type { PageLoad } from './$types';
 

@@ -1,7 +1,7 @@
 /**
  * Users feature barrel — tenant user management surface: what other features and another app's pages use (names,
  * pickers, the member reads, the view models). It carries no component: nine apps read it, and a Svelte component
- * module is never tree-shaken, so each one here would load in all of them. The Team app and its pieces are `app.ts`.
+ * module is never tree-shaken, so each one here would load in all of them. The Team app and its pieces are `users-screens.ts`.
  */
 export * from './api';
 export * from './schemas';

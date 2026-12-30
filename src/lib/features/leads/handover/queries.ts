@@ -3,7 +3,7 @@
  * remaining }`, not a lead, so every lead read is re-read afterwards (rule 11 has nothing to write into).
  */
 import { createQuery } from '@tanstack/svelte-query';
-import { describeError } from '#lib/api/errors.ts';
+import { describeError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { invalidateIfMoved, transferNamed } from '#lib/api/bulk-transfer.ts';
 import type { HandoverVars } from '#lib/components/data/handover-config.ts';

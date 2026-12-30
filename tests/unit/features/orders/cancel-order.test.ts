@@ -33,7 +33,7 @@ vi.mock('#lib/features/orders/api.ts', async (importOriginal) => ({
 	...gw
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import CancelOrderDialog from '#lib/features/orders/components/CancelOrderDialog.svelte';

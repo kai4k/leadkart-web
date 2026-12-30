@@ -8,4 +8,4 @@ export { listInvoices, getInvoice } from './api';
 export { invoiceRow, INVOICE_STATUS_PILL } from './view-models';
 export type { InvoiceRowVm } from './view-models';
 export type { InvoiceRow, Invoice, ListInvoicesParams } from './schemas';
-export type { InvoiceStatus, InvoiceSort } from './filters';
+export type { InvoiceStatus, InvoiceSort } from './invoice-filters';

@@ -4,8 +4,11 @@
 	import {
 		CompanySettingsPanel,
 		DocumentSettingsPanel
-	} from '#lib/features/company-settings/app.ts';
-	import { TenantActionPanel, SuspendDialog } from '#lib/features/operator/tenants/app.ts';
+	} from '#lib/features/company-settings/company-settings-screens.ts';
+	import {
+		TenantActionPanel,
+		SuspendDialog
+	} from '#lib/features/operator/tenants/operator-tenants-screens.ts';
 	import type { TenantDto } from '#lib/features/operator/tenants/index.ts';
 	import ScopeSection from '../ScopeSection.svelte';
 	import type { PageData } from './$types';

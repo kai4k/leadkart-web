@@ -3,7 +3,7 @@
  * pages). Go has two: the caller's own feed and a tenant's feed. There is no per-person feed yet, so
  * nothing here asks for one. Typed calls through `api.get`, parsed with the generated schema.
  */
-import { api, type LoadTransport, type QueryParams } from '#lib/api/client.ts';
+import { api, type LoadTransport, type QueryParams } from '#lib/api/bff-client.ts';
 import { cursorQuery } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

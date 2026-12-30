@@ -35,7 +35,7 @@
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import SortMenu from '#lib/components/data/SortMenu.svelte';
 	import ListRegister from '#lib/components/data/ListRegister.svelte';
-	import type { RegisterColumn } from '#lib/components/data/register.ts';
+	import type { RegisterColumn } from '#lib/components/data/list-register-columns.ts';
 	import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
@@ -52,7 +52,7 @@
 		ReceiptRefunds,
 		RecordReceiptSheet,
 		RecordRefundSheet
-	} from '#lib/features/credit/app.ts';
+	} from '#lib/features/credit/credit-screens.ts';
 	import { creditKey } from '#lib/features/credit/index.ts';
 	import type { ApplicationRow } from '#lib/features/credit/view-models.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
@@ -61,11 +61,11 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
-	import { HandoverTray } from '#lib/features/users/app.ts';
+	import { HandoverTray } from '#lib/features/users/users-screens.ts';
 	import BarColumns from '#lib/components/data/charts/BarColumns.svelte';
 	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
 	import StepUpField from '#lib/components/form/StepUpField.svelte';
-	import { QrCode, RecoveryCodes } from '#lib/features/auth/app.ts';
+	import { QrCode, RecoveryCodes } from '#lib/features/auth/auth-screens.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';

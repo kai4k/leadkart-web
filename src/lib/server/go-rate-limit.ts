@@ -9,8 +9,8 @@
  */
 import { error } from '@sveltejs/kit';
 import { getRequestEvent } from '$app/server';
-import { parseRetryAfter } from '#lib/api/errors.ts';
-import { discardGoBody } from './go.ts';
+import { parseRetryAfter } from '#lib/api/api-errors.ts';
+import { discardGoBody } from './go-fetch.ts';
 
 const RATE_LIMITED = 'Too many requests';
 

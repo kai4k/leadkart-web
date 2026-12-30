@@ -23,7 +23,12 @@
  * the navigation settles (a navigation that never started releases it at once). Dependencies are injected so the guard is
  * unit-testable without a router.
  */
-import { AuthError, ScopeChangedError, ScopeInvalidError, SESSION_EXPIRED_CODE } from './errors';
+import {
+	AuthError,
+	ScopeChangedError,
+	ScopeInvalidError,
+	SESSION_EXPIRED_CODE
+} from './api-errors';
 
 export interface SessionGuardDeps {
 	goto: (url: string) => unknown;

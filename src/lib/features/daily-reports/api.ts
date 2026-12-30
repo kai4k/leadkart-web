@@ -1,6 +1,6 @@
 /** Gateway for daily reports (`/v1/people/daily-reports`). HTTP shape and parse only. */
-import { api, type LoadTransport } from '#lib/api/client.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

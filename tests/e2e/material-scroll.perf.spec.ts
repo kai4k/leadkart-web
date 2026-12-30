@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 import { test, expect } from './helpers/servers';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMock } from './helpers/mock';

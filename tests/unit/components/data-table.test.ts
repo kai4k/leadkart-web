@@ -3,7 +3,7 @@ import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
 import type { DataTableColumn } from '#lib/components/data/data-table/types.ts';
 import { createBulkSelection } from '#lib/hooks/index.ts';
-import { NetworkError, NotFoundError } from '#lib/api/errors.ts';
+import { NetworkError, NotFoundError } from '#lib/api/api-errors.ts';
 
 type Person = { id: string; name: string; role: string; age: number };
 

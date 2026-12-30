@@ -3,7 +3,7 @@
  * arrival, the rest as the end of the list comes into view. The filters are part of the key, so a different filter
  * is a different list.
  */
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';

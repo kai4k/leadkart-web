@@ -18,7 +18,7 @@
  *   access   any-of permissions (or just "signed in").
  */
 import type { ResolvedPathname } from '$app/types';
-import { offers, type Operation } from '#lib/api/offers.ts';
+import { offers, type Operation } from '#lib/api/impersonation-offered-actions.ts';
 import { can, canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
 

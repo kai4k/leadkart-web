@@ -50,7 +50,7 @@ vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
 	...handoff
 }));
 
-import { ApiError, NotFoundError } from '#lib/api/errors.ts';
+import { ApiError, NotFoundError } from '#lib/api/api-errors.ts';
 import {
 	ChequeAllocationDto,
 	ChequeReturnDto,

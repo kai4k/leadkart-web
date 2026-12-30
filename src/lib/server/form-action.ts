@@ -15,7 +15,7 @@ import { goCodeKey } from '../api/code-copy.ts';
 import { SCOPE_CONTEXT_FIELD } from '../api/scope-header.ts';
 import { loadCapabilities } from './capabilities.ts';
 import type { z } from 'zod';
-import { goErrorStatus, readGoFailure } from './go.ts';
+import { goErrorStatus, readGoFailure } from './go-fetch.ts';
 import { pathForRouteId } from './guards.ts';
 import { isUpstreamFailure, upstreamStatus } from './proxy.ts';
 import { pageShowsContext } from './scope-context.ts';

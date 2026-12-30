@@ -42,7 +42,7 @@ const gw = vi.hoisted(() => ({
 vi.mock('#lib/features/leads/handover/api.ts', () => gw);
 vi.mock('#lib/features/leads/handover/api', () => gw);
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
 import { BulkAssignLeadsResponse } from '#lib/api/generated/index.ts';

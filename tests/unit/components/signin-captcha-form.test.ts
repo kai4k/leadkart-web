@@ -37,7 +37,7 @@ vi.mock('#lib/features/auth/captcha-solver.ts', async (original) => ({
 	solveInWorkers: h.solve
 }));
 
-import { ApiError, RateLimitError } from '#lib/api/errors.ts';
+import { ApiError, RateLimitError } from '#lib/api/api-errors.ts';
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';
 
 let target: HTMLElement;

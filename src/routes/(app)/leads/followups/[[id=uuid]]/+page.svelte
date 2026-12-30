@@ -2,7 +2,7 @@
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { FollowUpsApp } from '#lib/features/leads/followups-app.ts';
-	import { FOLLOW_UPS_LIST } from '#lib/features/leads/followups.ts';
+	import { FOLLOW_UPS_LIST } from '#lib/features/leads/followups-route-exports.ts';
 	import { loadCustomerAccountTray } from '#lib/features/payments/index.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import { createListState } from '#lib/hooks/index.ts';

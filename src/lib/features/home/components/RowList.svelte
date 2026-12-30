@@ -11,7 +11,7 @@
 	import type { AppKey } from '#lib/config/nav.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import { useAppLinks } from '../app-links.ts';
-	import { handOver, useDrill, type DrillLink } from '../drill.ts';
+	import { handOver, useDrill, type DrillLink } from '../home-drill-links.ts';
 	import type { RowView } from '../row-views.ts';
 
 	type Props = {

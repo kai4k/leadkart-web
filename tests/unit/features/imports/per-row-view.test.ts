@@ -7,7 +7,10 @@ import {
 	rowErrorText
 } from '#lib/features/imports/view-models.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
-import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import {
+	workbookImportKind,
+	type WorkbookRow
+} from '#lib/features/imports/workbook/workbook-kind.ts';
 import { fakeKind, perRowKind, type KeyedRow } from './fake-kind.ts';
 
 const ID = '5d9c8a1e-2b3f-4a5b-8c6d-7e8f9a0b1c2d';

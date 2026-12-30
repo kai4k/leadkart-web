@@ -27,7 +27,7 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { formatDate } from '#lib/utils/format.ts';
-	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
+	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk-change-toast.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import { nameMemberFilters } from '#lib/features/users/index.ts';

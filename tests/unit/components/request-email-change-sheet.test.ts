@@ -18,7 +18,7 @@ vi.mock('#lib/features/email-change-requests/queries.ts', () => ({
 	})
 }));
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import RequestEmailChangeSheet from '#lib/features/email-change-requests/components/RequestEmailChangeSheet.svelte';
 
 let target: HTMLElement;

@@ -64,13 +64,13 @@ vi.mock('#lib/features/operator/scope/index.ts', () => ({
 		}
 	})
 }));
-vi.mock('#lib/features/operator/scope/app.ts', async () => ({
+vi.mock('#lib/features/operator/scope/operator-scope-screens.ts', async () => ({
 	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
 }));
 vi.mock('#lib/features/operator/tenants/components/CreateTenantDrawer.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-vi.mock('#lib/features/operator/impersonation/app.ts', async () => ({
+vi.mock('#lib/features/operator/impersonation/operator-impersonation-screens.ts', async () => ({
 	ImpersonateModal: (await import('../stubs/Empty.svelte')).default
 }));
 const nav = vi.hoisted(() => ({

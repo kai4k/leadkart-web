@@ -7,13 +7,13 @@
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Combobox, FormSheet, TextareaField } from '#lib/components/form/index.ts';
-	import { optionalReasonField } from '#lib/api/request-schema.ts';
+	import { optionalReasonField } from '#lib/api/form-field-rules.ts';
 	import { assignManagerMutation, removeManagerMutation } from '#lib/features/users/queries.ts';
 	import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 	import type { MemberName } from '#lib/features/users/schemas.ts';
 	import { isEligibleManager } from '#lib/features/users/view-models.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
-	import { ValidationError } from '#lib/api/errors.ts';
+	import { ValidationError } from '#lib/api/api-errors.ts';
 	import { createDirectoryPicker } from '../directory-picker.svelte';
 
 	type Props = {

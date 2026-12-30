@@ -56,7 +56,7 @@ vi.mock('#lib/features/roles/api', async (importOriginal) => ({
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { until } from '../helpers/wait.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
-import { ServerError, ValidationError } from '#lib/api/errors.ts';
+import { ServerError, ValidationError } from '#lib/api/api-errors.ts';
 import RoleDetail from '#lib/features/roles/components/RoleDetail.svelte';
 import { fakeRole } from '../../support/fake/vitest.ts';
 

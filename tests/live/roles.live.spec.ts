@@ -8,7 +8,7 @@ import {
 	liveName,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import {
 	addMember,
 	asOwnPersonInCompany,

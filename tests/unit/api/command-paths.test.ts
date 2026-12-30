@@ -4,7 +4,7 @@
  */
 import { describe, expectTypeOf, it } from 'vitest';
 import type { NeedsCommandId } from '#lib/api/command-paths.ts';
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { commandHeader } from '#lib/api/command-header.ts';
 
 // Never called: only the compiler reads it.
@@ -27,7 +27,7 @@ export function refused(id: string, built: string) {
 	void api.post('/v1/orders/cheques?x=1', {});
 	// @ts-expect-error: nor does a trailing slash
 	void api.post('/v1/orders/cheques/', {});
-	// @ts-expect-error: client.ts adds the leading slash
+	// @ts-expect-error: bff-client.ts adds the leading slash
 	void api.post('v1/orders/cheques', {});
 	void api.post('/v1/orders/cheques', {}, { headers: commandHeader(id) });
 	void api.post('/v1/saved-views', {});

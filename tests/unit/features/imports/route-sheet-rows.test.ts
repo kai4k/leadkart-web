@@ -1,5 +1,5 @@
 /**
- * A sheet lands as its kinds (`workbook/route.ts`, `workbook/links.ts`, `workbook/land.ts`; conformance design 4.3): each
+ * A sheet lands as its kinds (`workbook/workbook-route.ts`, `workbook/links.ts`, `workbook/workbook-land.ts`; conformance design 4.3): each
  * row goes to every kind of the sheet that takes it, as that kind's row; a row no kind takes is to fix here; what the
  * kinds answered of one row is one answer; the keys a dry run assumes are worked out per kind.
  */
@@ -10,13 +10,13 @@ vi.mock('#lib/features/imports/workbook/api.ts', async (importOriginal) => ({
 }));
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { landedAnswer, landRows, type LandedRow } from '#lib/features/imports/workbook/api.ts';
-import { takenValue } from '#lib/features/imports/taken.ts';
-import { derivedId, landSheetChunk } from '#lib/features/imports/workbook/land.ts';
+import { takenValue } from '#lib/features/imports/import-taken-values.ts';
+import { derivedId, landSheetChunk } from '#lib/features/imports/workbook/workbook-land.ts';
 import { assumeKeys, noKeys, addKey } from '#lib/features/imports/workbook/links.ts';
-import { mergeLanded, routeSheetRows } from '#lib/features/imports/workbook/route.ts';
-import { WORKBOOK_SHEETS, type SheetRow } from '#lib/features/imports/workbook/sheets.ts';
+import { mergeLanded, routeSheetRows } from '#lib/features/imports/workbook/workbook-route.ts';
+import { WORKBOOK_SHEETS, type SheetRow } from '#lib/features/imports/workbook/workbook-sheets.ts';
 import type { BulkImportBody } from '#lib/features/imports/types.ts';
-import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import type { WorkbookRow } from '#lib/features/imports/workbook/workbook-kind.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 const landed = (row: Partial<LandedRow>): LandedRow => fake(BulkLandedRow, row);

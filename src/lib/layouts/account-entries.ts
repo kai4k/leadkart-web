@@ -7,8 +7,8 @@ import {
 	User,
 	type LucideIcon
 } from '#lib/icons/index.ts';
-import { supportChannel } from '#lib/config/support.ts';
-import { offers } from '#lib/api/offers.ts';
+import { supportChannel } from '#lib/config/support-channel.ts';
+import { offers } from '#lib/api/impersonation-offered-actions.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 import type { ShellContext } from './shell-context.svelte.ts';
 import { signOut } from './sign-out.ts';

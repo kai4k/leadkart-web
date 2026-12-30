@@ -7,8 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BOOK_SHEETS, readBook } from '#lib/features/imports/book/book.ts';
-import { V1_BOOK } from '#lib/features/imports/workbook/sheets.ts';
-import type { RawBook, RawSheet } from '#lib/features/imports/book/raw.ts';
+import { V1_BOOK } from '#lib/features/imports/workbook/workbook-sheets.ts';
+import type { RawBook, RawSheet } from '#lib/features/imports/book/book-raw-cells.ts';
 
 const README = { 'Workbook version': '1', 'Source system': 'MARG' };
 const all = () => true;

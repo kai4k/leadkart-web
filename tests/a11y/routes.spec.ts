@@ -1,7 +1,7 @@
 import { expectAccessible } from '../e2e/helpers/axe';
 import { printOrder } from '../support/print-order';
 import { DEFAULT_PREFERENCES, type Preferences } from '../../src/lib/features/preferences/schema';
-import { encodePreferences } from '../../src/lib/features/preferences/codec';
+import { encodePreferences } from '../../src/lib/features/preferences/preferences-codec';
 import type { Page } from '@playwright/test';
 import { utils, write } from 'xlsx';
 import { test, expect } from '../e2e/helpers/test';
@@ -14,7 +14,7 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from '../e2e/helpers/fake-jwt';
-import { requestsAnswered, settleForScan } from '../e2e/helpers/settle';
+import { requestsAnswered, settleForScan } from '../e2e/helpers/page-settled-waits';
 import { stockBatch, stockMovement, stockProduct } from '../e2e/helpers/stock-fixtures';
 import { gstRatesList } from '../e2e/helpers/gst-rate-fixtures';
 import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
@@ -26,7 +26,7 @@ import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import {
 	documentSettingsFixture,
 	settingsFixture
-} from '../unit/features/company-settings/fixtures';
+} from '../unit/features/company-settings/company-settings-fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	LeadWalletEntryDto,
@@ -223,7 +223,7 @@ const COMPANIES = {
  */
 
 async function expectClean(page: Page, scope?: string): Promise<void> {
-	// Hydrated, and no card still fading in (helpers/settle.ts says why).
+	// Hydrated, and no card still fading in (helpers/page-settled-waits.ts says why).
 	await settleForScan(page);
 	// One <h1> per route (PageHeader / the auth form / RouteError), every state of the page.
 	await expect(page.locator('h1')).toHaveCount(1);

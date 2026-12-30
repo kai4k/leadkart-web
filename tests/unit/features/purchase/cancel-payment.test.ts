@@ -6,19 +6,25 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/credit/queries.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	...(await import('./support.ts')).creditQueriesStub()
+	...(await import('./purchase-queries-stand-in.ts')).creditQueriesStub()
 }));
-vi.mock('#lib/features/users/index.ts', async () => (await import('./support.ts')).membersStub());
+vi.mock('#lib/features/users/index.ts', async () =>
+	(await import('./purchase-queries-stand-in.ts')).membersStub()
+);
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	session: {
@@ -43,7 +49,14 @@ import {
 	fakePurchaseSupplier,
 	fakeSupplierCredits
 } from '../../../support/fake/vitest.ts';
-import { button, cleanup, mountIn, resetWorld, sentTo, world } from './support.ts';
+import {
+	button,
+	cleanup,
+	mountIn,
+	resetWorld,
+	sentTo,
+	world
+} from './purchase-queries-stand-in.ts';
 import { openDialog, shown, until } from '../../helpers/wait.ts';
 
 const g = globalThis as never as { __held: Set<string> };

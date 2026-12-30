@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
-import { scrollSettled } from './helpers/settle';
+import { scrollSettled } from './helpers/page-settled-waits';
 import { tabBarMore } from './helpers/shell';
 import { MORE_SHEET_APPS, TAB_BAR_KEYS } from './helpers/dock-apps';
 

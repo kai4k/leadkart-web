@@ -8,7 +8,7 @@
 	import { ListPane, ListRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Alert, Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import { Package } from '#lib/icons/index.ts';

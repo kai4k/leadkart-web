@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { INVOICE_FILTER_FIELDS, INVOICES_LIST } from '#lib/features/invoices/list-config.ts';
-import { INVOICE_SORT } from '#lib/features/invoices/filters.ts';
+import { INVOICE_SORT } from '#lib/features/invoices/invoice-filters.ts';
 import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 type Parameter = { name?: string; schema?: { allOf?: { enum?: string[] }[] } };

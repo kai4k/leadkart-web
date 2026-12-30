@@ -52,8 +52,8 @@ export {
 	ORDER_CHOICE_LABEL,
 	ORDER_CHOICE_HINT
 } from './view-models';
-export { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
-export { moneyBlockedNote, settlementRefusal } from './refusal';
+export { CREDIT_SIDES, creditKey, type CreditSide } from './credit-sides';
+export { moneyBlockedNote, settlementRefusal } from './settlement-refusal';
 export {
 	loadApplyCreditSheet,
 	loadCreditApplications,

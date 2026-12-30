@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { LeaveBalancesPanel } from '#lib/features/leave/app.ts';
+	import { LeaveBalancesPanel } from '#lib/features/leave/leave-screens.ts';
 </script>
 
 <svelte:head>

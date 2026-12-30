@@ -62,7 +62,7 @@ import {
 	sessionRenewalPending
 } from '#lib/server/cookies.ts';
 import { isAuthExpired, refreshSession } from '#lib/server/auth-refresh.ts';
-import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/errors.ts';
+import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/api-errors.ts';
 import {
 	SCOPE_CHANGED_CODE,
 	SCOPE_CHANGED_MESSAGE,
@@ -78,13 +78,13 @@ import {
 	sendsOperatorScope,
 	sessionIdOf
 } from '#lib/server/impersonation.ts';
-import { endImpersonationSession, endSessionsJustOpened } from '#lib/server/go.ts';
+import { endImpersonationSession, endSessionsJustOpened } from '#lib/server/go-fetch.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { deviceHeaders, readDeviceRef, readsDeviceToken } from '#lib/server/device.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
 import { forwardedCommandId } from '#lib/server/command-id.ts';
-import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { jsonError, upstreamJsonError } from '#lib/server/json-error-response.ts';
 import { log } from '#lib/server/log.ts';
 import {
 	bodySizeRefusal,

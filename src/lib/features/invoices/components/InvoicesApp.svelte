@@ -22,7 +22,7 @@
 	import { parseDate } from '@internationalized/date';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-	import { INVOICE_SEARCH_HINT } from '../filters';
+	import { INVOICE_SEARCH_HINT } from '../invoice-filters';
 	import { INVOICES_LIST } from '../list-config';
 	import { exportInvoices, invoicesList } from '../queries';
 	import { invoiceEmpty, invoiceListParams, invoiceRow } from '../view-models';

@@ -9,14 +9,14 @@ import {
 	DEFAULT_TIMEOUT_MS,
 	DOWNLOAD_MAX_BYTES,
 	DOWNLOAD_MAX_DURATION_MS
-} from '#lib/api/client.ts';
+} from '#lib/api/bff-client.ts';
 import {
 	DownloadTooLargeError,
 	DownloadTooLongError,
 	DownloadCutOffError,
 	NetworkError,
 	TimeoutError
-} from '#lib/api/errors.ts';
+} from '#lib/api/api-errors.ts';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

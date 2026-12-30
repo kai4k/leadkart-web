@@ -15,7 +15,7 @@ import {
 	livePhone,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import { endImpersonation, impersonate, scopeFingerprint } from './flows.ts';
 import { callerOf, landSheet, rowOf } from './import-flows.ts';
 
@@ -107,7 +107,7 @@ test('customer and supplier credit: figures before and after each step', async (
 		const company = await read(`/api/v1/tenants/${String(caps.tenant_id)}`);
 		expect(
 			company.gst_number && asRecord(company.admin_address).state_code,
-			'the live company has no GSTIN or state: the global setup (ensureSellingDetails, tests/live/company.ts) provisions them'
+			'the live company has no GSTIN or state: the global setup (ensureSellingDetails, tests/live/live-company.ts) provisions them'
 		).toBeTruthy();
 
 		// stock for the orders: one product on an active GST rate, one batch holding plenty

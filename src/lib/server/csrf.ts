@@ -7,7 +7,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { RequestEvent } from '@sveltejs/kit';
 import { CSRF_COOKIE } from './cookies.ts';
-import { jsonError } from './http.ts';
+import { jsonError } from './json-error-response.ts';
 
 export function timingSafeEqualString(a: string, b: string): boolean {
 	const ab = Buffer.from(a);

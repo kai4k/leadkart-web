@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { PaymentsApp } from '#lib/features/payments/app.ts';
+	import { PaymentsApp } from '#lib/features/payments/payments-screens.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import type { PageProps } from './$types';
 

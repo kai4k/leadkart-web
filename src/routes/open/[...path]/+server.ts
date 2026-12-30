@@ -9,7 +9,7 @@ import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { ACCESS_COOKIE, sessionRenewalPending } from '#lib/server/cookies.ts';
 import { IMAGE_TYPES, streamFile } from '#lib/server/file-stream.ts';
-import { goFetch } from '#lib/server/go.ts';
+import { goFetch } from '#lib/server/go-fetch.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
 import { sameOriginSite } from '#lib/server/same-origin.ts';
 import { pageShowsContext } from '#lib/server/scope-context.ts';

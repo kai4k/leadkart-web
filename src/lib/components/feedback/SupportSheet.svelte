@@ -16,7 +16,7 @@
 		supportMessage,
 		telLink,
 		type SupportChannel
-	} from '#lib/config/support.ts';
+	} from '#lib/config/support-channel.ts';
 	import { waMeLink } from '#lib/utils/whatsapp.ts';
 
 	let {

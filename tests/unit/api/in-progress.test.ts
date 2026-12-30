@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 
 const inProgress = (retryAfterSeconds?: number) => {

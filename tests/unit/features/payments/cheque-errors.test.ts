@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, ConflictError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, describeError, ValidationError } from '#lib/api/api-errors.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { onField } from '#lib/api/on-field.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';

@@ -14,7 +14,7 @@ import {
 	readClientErrorReport,
 	sameOriginReport
 } from '#lib/server/client-errors.ts';
-import { jsonError } from '#lib/server/http.ts';
+import { jsonError } from '#lib/server/json-error-response.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const foreign = sameOriginReport(event);

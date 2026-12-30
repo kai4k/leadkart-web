@@ -23,7 +23,7 @@ import {
 	endImpersonationSession,
 	endSessionsJustOpened,
 	goFetch
-} from '#lib/server/go.ts';
+} from '#lib/server/go-fetch.ts';
 import { setOperatorScope } from '#lib/server/scope.ts';
 import { fakeImpersonationSession } from '../../support/fake/vitest.ts';
 

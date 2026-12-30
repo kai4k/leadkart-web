@@ -116,7 +116,7 @@ export const RENDER_SPECS = [
 	'role-aware-shell',
 	'role-hierarchy',
 	'scope-tree-fit',
-	'screens-helper',
+	'screen-reachability-check',
 	'settings-frame',
 	'shell-corrections',
 	'shell-positions',

@@ -5,7 +5,7 @@
 	import ContextBanner from '#lib/layouts/ContextBanner.svelte';
 	import EntityName from '#lib/layouts/EntityName.svelte';
 	import { session } from '#lib/features/auth/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { refreshCapabilities } from '#lib/api/capabilities-refresh.ts';
 	import { resetPending } from '#lib/api/hard-reset.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';

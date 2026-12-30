@@ -1,7 +1,7 @@
 /** createSignInCaptcha: when a challenge is fetched, what a submit waits for, and that a failure never blocks it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignInCaptcha } from '#lib/features/auth/signin-captcha.svelte.ts';
-import { ApiError, RateLimitError } from '#lib/api/errors.ts';
+import { ApiError, RateLimitError } from '#lib/api/api-errors.ts';
 import { goCodeKey } from '#lib/api/code-copy.ts';
 
 const challenge = (nonce: string) => ({ parameters: { nonce }, signature: 's' });

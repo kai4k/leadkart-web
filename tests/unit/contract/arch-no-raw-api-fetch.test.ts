@@ -142,8 +142,8 @@ const o = { a: 'XMLHttpRequest' };`)
 	});
 
 	it('HTTP client libraries are refused even in a pinned file (the gate reports them there)', () => {
-		expect(isAllowed('src/lib/server/go.ts')).toBe(true);
-		expect(flagged(`import got from 'got';`, 'src/lib/server/go.ts')).toBe(true);
+		expect(isAllowed('src/lib/server/go-fetch.ts')).toBe(true);
+		expect(flagged(`import got from 'got';`, 'src/lib/server/go-fetch.ts')).toBe(true);
 	});
 });
 
@@ -209,7 +209,7 @@ describe('check-no-raw-api-fetch: the pinned files', () => {
 			expect(file.endsWith('/')).toBe(false);
 			expect(reason.length).toBeGreaterThan(10);
 		}
-		expect(isAllowed('src/lib/api/client.ts')).toBe(true);
+		expect(isAllowed('src/lib/api/bff-client.ts')).toBe(true);
 		expect(isAllowed('src/lib/api/operator-scope.ts')).toBe(false);
 		expect(isAllowed('src/routes/api/other/+server.ts')).toBe(false);
 		expect(isAllowed('src/lib/server/other.ts')).toBe(false);

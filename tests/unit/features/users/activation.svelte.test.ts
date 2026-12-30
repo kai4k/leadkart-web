@@ -12,7 +12,7 @@ import {
 	ActivatedUserDto,
 	SkippedUserDto
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createActivation } from '#lib/features/users/activation.svelte.ts';
 import type {
 	ActivateUsersRequest,

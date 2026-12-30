@@ -19,7 +19,7 @@
  */
 import { CaptchaChallenge } from '#lib/api/generated/contract/auth.ts';
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { getCsrfToken } from '#lib/api/csrf.ts';
 import {
 	userDtoSchema,

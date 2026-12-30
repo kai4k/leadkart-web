@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from '#lib/api/client.ts';
+import { api } from '#lib/api/bff-client.ts';
 import { CatalogueLeadDto, ContactDetailDto } from '#lib/api/generated/contract/platform.ts';
 import { P } from '#lib/features/auth/index.ts';
 import { listEntitlements, listTiers, logCall } from '#lib/features/operator/supply/api.ts';

@@ -1,12 +1,12 @@
 /**
  * The public share link: whoever holds the token sees the document, signed in or not. No session: no cookie is read or
- * written (hooks skip the refresh under /d/) and the Go call (go.ts `fetchSharedDocument`) sends no Authorization or
+ * written (hooks skip the refresh under /d/) and the Go call (go-fetch.ts `fetchSharedDocument`) sends no Authorization or
  * tenant header. The only thing forwarded is the client address, which Go rate-limits by. Never cached, never indexed,
  * and the token never leaves as a referrer.
  */
 import { error } from '@sveltejs/kit';
 import { PrintDocument } from '#lib/api/generated/contract/documents.ts';
-import { fetchSharedDocument } from '#lib/server/go.ts';
+import { fetchSharedDocument } from '#lib/server/go-fetch.ts';
 import type { PageServerLoad } from './$types';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;

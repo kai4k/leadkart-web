@@ -2,7 +2,7 @@ import { expect, test } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { fakeDrugLicence } from '../support/fake/factories.ts';
+import { fakeDrugLicence } from '../support/fake/fake-record-factories.ts';
 
 /** Settings › Drug licences: the list, adding one, deactivating one. */
 

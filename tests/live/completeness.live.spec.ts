@@ -18,7 +18,7 @@ import {
 	signedInAsOwnPerson,
 	test,
 	watchPage
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import {
 	asOwnPersonInCompany,
 	COMPANY,

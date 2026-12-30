@@ -17,7 +17,7 @@ import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api.ts';
 import type { NotificationDto } from './schemas.ts';
-import { withAllRead, withNoticeState, type InboxPages } from './cache.ts';
+import { withAllRead, withNoticeState, type InboxPages } from './inbox-cache.ts';
 
 const notificationKeys = {
 	all: queryRoots.notifications,

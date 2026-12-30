@@ -7,14 +7,14 @@
 	import { _ } from 'svelte-i18n';
 	import * as Stepper from '#lib/components/ui/stepper/index.ts';
 	import { useAppLinks } from '../app-links.ts';
-	import { useDrill } from '../drill.ts';
-	import { periodName, type HomePeriod } from '../period.ts';
+	import { useDrill } from '../home-drill-links.ts';
+	import { periodName, type HomePeriod } from '../home-date-period.ts';
 	import { shownFooter, viewAll } from '../row-widgets.ts';
 	import { translator } from '../row-views.ts';
 	import { stoneCounts } from '../view-models.ts';
 	import type { WidgetProps } from '../widget-props.ts';
 	import ViewAllFooter from './ViewAllFooter.svelte';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	let {
 		slot,

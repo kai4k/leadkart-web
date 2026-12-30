@@ -48,7 +48,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import en from '#lib/i18n/locales/en.json';
-import { ApiError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ValidationError } from '#lib/api/api-errors.ts';
 import { holdersIn, reachablePath } from '../helpers/reachable.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';

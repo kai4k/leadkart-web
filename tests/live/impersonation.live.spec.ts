@@ -1,7 +1,7 @@
 import { asRecord } from './api.ts';
-import { expect, expectClean, liveApi, signedInAsOwnPerson, test } from './helpers.ts';
+import { expect, expectClean, liveApi, signedInAsOwnPerson, test } from './live-spec-actions.ts';
 import { COMPANY, endImpersonation, impersonate, scopeFingerprint } from './flows.ts';
-import { slugOf } from './company.ts';
+import { slugOf } from './live-company.ts';
 
 /**
  * LeadKart staff impersonating a company (ADR 0045; the BFF holds the session's scoped token in `lk_imp`): the

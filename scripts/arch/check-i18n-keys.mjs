@@ -45,7 +45,7 @@ export const REGISTRY = [
 		template: 'home.period.${}',
 		expand: (read) =>
 			literalsBetween(
-				read('src/lib/features/home/period.ts'),
+				read('src/lib/features/home/home-date-period.ts'),
 				/HOME_PERIODS\s*=\s*\[/,
 				/\]\s*as const/
 			).map((p) => `home.period.${p}`)

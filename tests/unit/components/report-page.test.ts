@@ -1,7 +1,7 @@
 /** ReportPage over a faked read: the too-large tray, the empty period and the phone cards. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 const h = vi.hoisted(() => ({ phone: false, query: {} as Record<string, unknown> }));
 
@@ -23,7 +23,7 @@ vi.mock('#lib/layouts/shell-bottom-slot.svelte.ts', async (importOriginal) => ({
 
 import ReportPage from '#lib/features/reports/components/ReportPage.svelte';
 import type { ReportEntry } from '#lib/features/reports/view-models.ts';
-import { groupedReport, salesReport } from '../features/reports/fixture';
+import { groupedReport, salesReport } from '../features/reports/report-fixtures';
 
 const entry: ReportEntry = {
 	key: 'sales-register',

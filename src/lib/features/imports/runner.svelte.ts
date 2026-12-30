@@ -21,7 +21,7 @@
  */
 import { useQueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { SvelteMap } from 'svelte/reactivity';
-import { isApiError, isTransientError } from '#lib/api/errors.ts';
+import { isApiError, isTransientError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import type { Checker } from './checker.svelte.ts';
@@ -34,8 +34,8 @@ import {
 	requestBody,
 	verdictsOf,
 	type ImportSource
-} from './requests.ts';
-import { landedIndices } from './rows.ts';
+} from './import-request-bodies.ts';
+import { landedIndices } from './import-rows.ts';
 import type { BulkImportBody, ImportKindKey, PlannedRequest, RowVerdict } from './types.ts';
 
 type RunnerState = 'idle' | 'sending' | 'stopped' | 'offline' | 'done';

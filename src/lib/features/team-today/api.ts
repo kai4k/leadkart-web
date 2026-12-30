@@ -1,5 +1,5 @@
 /** Gateway for `/v1/people/team-today`. HTTP shape and parse only. */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { teamTodaySchema, type TeamFilter, type TeamRow, type TeamSummary } from './schemas';
 

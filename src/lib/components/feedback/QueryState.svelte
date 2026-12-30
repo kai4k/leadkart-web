@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { AuthError, isTransientError, NotFoundError } from '#lib/api/errors.ts';
+	import { AuthError, isTransientError, NotFoundError } from '#lib/api/api-errors.ts';
 
 	/** The slice of a TanStack query result `QueryState` reads. The caller creates the query. */
 	export interface QueryLike<T> {

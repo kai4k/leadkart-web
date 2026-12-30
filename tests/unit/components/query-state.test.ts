@@ -11,7 +11,7 @@ import {
 	RateLimitError,
 	ServerError,
 	TimeoutError
-} from '#lib/api/errors.ts';
+} from '#lib/api/api-errors.ts';
 
 type Lead = { name: string };
 interface FakeQuery {

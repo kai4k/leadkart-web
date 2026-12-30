@@ -1,7 +1,7 @@
 /**
  * The UI flows more than one live spec drives (enter a company, create a role, add a member, assign a role).
  * Each one is the same sequence of clicks a person makes; none calls the API. Records are named by the caller
- * with `liveName` (helpers.ts) and only ever switched off or deactivated, never deleted.
+ * with `liveName` (live-spec-actions.ts) and only ever switched off or deactivated, never deleted.
  */
 import {
 	expect,
@@ -11,8 +11,15 @@ import {
 	type Page
 } from '@playwright/test';
 import { asRecord, scopeContextIn, type Api } from './api.ts';
-import { COMPANY } from './company.ts';
-import { nextOwnCode, ownClient, sharedPrefix, signIn, sessionState, test } from './helpers.ts';
+import { COMPANY } from './live-company.ts';
+import {
+	nextOwnCode,
+	ownClient,
+	sharedPrefix,
+	signIn,
+	sessionState,
+	test
+} from './live-spec-actions.ts';
 import { inOwnContext } from './session.ts';
 
 export { COMPANY };

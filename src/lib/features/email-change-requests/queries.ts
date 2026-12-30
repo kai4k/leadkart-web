@@ -7,7 +7,7 @@
  * an approval changes the member's email, so the members' lists re-read too.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';

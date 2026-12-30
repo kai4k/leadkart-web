@@ -5,7 +5,7 @@
  */
 import { P } from '#lib/features/auth/index.ts';
 import { INBOX_KINDS, type InboxApp } from './paths';
-import { KIND_ORDER, type WorkbookKindKey } from '../workbook/sheets.ts';
+import { KIND_ORDER, type WorkbookKindKey } from '../workbook/workbook-sheets.ts';
 import type { InboxKind } from './schemas';
 
 export const KIND_PERMISSION: Readonly<Record<InboxKind, string>> = {

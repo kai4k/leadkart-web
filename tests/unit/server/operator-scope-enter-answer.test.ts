@@ -11,7 +11,10 @@ const loadCapabilities = vi.hoisted(() => vi.fn());
 const goFetch = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
-vi.mock('#lib/server/go.ts', () => ({ goFetch, endHeldImpersonation: () => Promise.resolve() }));
+vi.mock('#lib/server/go-fetch.ts', () => ({
+	goFetch,
+	endHeldImpersonation: () => Promise.resolve()
+}));
 vi.mock('#lib/server/csrf.ts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	assertCsrf: () => null

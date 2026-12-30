@@ -3,7 +3,7 @@ import { resetMock } from './helpers/mock';
 import { glass, opaque, paint } from './helpers/materials';
 import { enterAcme } from './helpers/enter-scope';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
-import { animationsEnded, pointerOffDock } from './helpers/settle';
+import { animationsEnded, pointerOffDock } from './helpers/page-settled-waits';
 import {
 	barOf,
 	box,

@@ -1,5 +1,5 @@
 import { ACTION, isBelowAdminTier, session } from '#lib/features/auth/index.ts';
-import { offers } from '#lib/api/offers.ts';
+import { offers } from '#lib/api/impersonation-offered-actions.ts';
 
 /**
  * What the caller may do to a team member, by the permission each Go route needs

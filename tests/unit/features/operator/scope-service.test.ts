@@ -18,8 +18,8 @@ const gw = vi.hoisted(() => ({ enterScope: vi.fn(), exitScope: vi.fn() }));
 vi.mock('#lib/features/operator/scope/api.ts', () => gw);
 vi.mock('#lib/features/operator/scope/api', () => gw);
 const del = vi.hoisted(() => vi.fn());
-vi.mock('#lib/api/client.ts', () => ({ api: { deleteJson: del } }));
-vi.mock('#lib/api/client', () => ({ api: { deleteJson: del } }));
+vi.mock('#lib/api/bff-client.ts', () => ({ api: { deleteJson: del } }));
+vi.mock('#lib/api/bff-client', () => ({ api: { deleteJson: del } }));
 
 import type * as ScopeModule from '#lib/api/operator-scope.ts';
 import type * as ServiceModule from '#lib/features/operator/scope/service.ts';

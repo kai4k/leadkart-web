@@ -13,7 +13,7 @@
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { Download, Icon } from '#lib/icons/index.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { fromDateOnly } from '#lib/utils/date-only.ts';

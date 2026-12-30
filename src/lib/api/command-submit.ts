@@ -13,7 +13,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 import { ALREADY_APPLIED } from './already-applied.ts';
-import { ApiError } from './errors.ts';
+import { ApiError } from './api-errors.ts';
 
 const SAVED_EARLIER = [ALREADY_APPLIED, 'idempotency.key_reuse'];
 

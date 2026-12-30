@@ -4,7 +4,7 @@
  * meanwhile. That is not a failure: what was asked for is done. The answer is nothing (`null`), so the caller reads the
  * record again, and the screen shows the step as done with no error.
  */
-import { ConflictError } from './errors.ts';
+import { ConflictError } from './api-errors.ts';
 
 const NOT_PENDING = 'not_pending';
 

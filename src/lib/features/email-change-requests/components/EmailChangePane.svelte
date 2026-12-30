@@ -9,10 +9,10 @@
 	 * routes and hands the answer to `onDecided` (the queue lists pending requests only, so the decided one leaves it).
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { Alert, Badge, Button, DescriptionList, toast } from '#lib/components/ui/index.ts';
-	import { describeError, NotFoundError } from '#lib/api/errors.ts';
+	import { describeError, NotFoundError } from '#lib/api/api-errors.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';

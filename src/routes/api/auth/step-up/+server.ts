@@ -3,11 +3,11 @@
  * or Go's refusal as JSON (403 `mfa_code_invalid` with `attempts_left`, 423, 429). CSRF enforced.
  */
 import type { RequestEvent } from '@sveltejs/kit';
-import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/errors.ts';
+import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/api-errors.ts';
 import { stepUp } from '#lib/server/auth-refresh.ts';
 import { ACCESS_COOKIE, sessionEnded, sessionRenewalPending } from '#lib/server/cookies.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
-import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { jsonError, upstreamJsonError } from '#lib/server/json-error-response.ts';
 
 const sessionExpired = (): Response =>
 	jsonError(401, SESSION_EXPIRED_CODE, 'Your session has expired');

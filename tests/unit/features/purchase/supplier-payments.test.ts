@@ -11,10 +11,14 @@ vi.mock('#lib/features/saved-views/index.ts', async () => ({
 	SavedViewsMenu: (await import('../../stubs/Empty.svelte')).default
 }));
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
-	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+	(await import('./purchase-queries-stand-in.ts')).queriesStub(
+		await importOriginal<{ purchaseKeys: unknown }>()
+	)
 );
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../../helpers/reactive-page.svelte.ts');
@@ -59,7 +63,7 @@ import {
 } from '#lib/features/purchase/list-config.ts';
 import { payableRow, paymentRow } from '#lib/features/purchase/view-models.ts';
 import { fakePayable, fakePurchasePayment } from '../../../support/fake/vitest.ts';
-import { cleanup, mountIn, resetWorld, world } from './support.ts';
+import { cleanup, mountIn, resetWorld, world } from './purchase-queries-stand-in.ts';
 
 const page = kitPage as unknown as { url: URL };
 const g = globalThis as never as { __held: Set<string> };

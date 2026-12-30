@@ -46,7 +46,7 @@
 
 import { isHttpError, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
-import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/errors.ts';
+import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/api-errors.ts';
 import { SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE } from '#lib/api/scope-header.ts';
 import {
 	checkScopeReason,
@@ -65,9 +65,9 @@ import { assertCsrf } from '#lib/server/csrf.ts';
 import { ACCESS_COOKIE, sessionEnded, sessionRenewalPending } from '#lib/server/cookies.ts';
 import { loadCapabilities } from '#lib/server/capabilities.ts';
 import { stepUp } from '#lib/server/auth-refresh.ts';
-import { endHeldImpersonation, goFetch } from '#lib/server/go.ts';
+import { endHeldImpersonation, goFetch } from '#lib/server/go-fetch.ts';
 import { meetsAccess, NAV_ROUTES } from '#lib/config/nav.ts';
-import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { jsonError, upstreamJsonError } from '#lib/server/json-error-response.ts';
 import { log } from '#lib/server/log.ts';
 
 /** The 200 answer to a change: the fingerprint of the context the cookie names now. */

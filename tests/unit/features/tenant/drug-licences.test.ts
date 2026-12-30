@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 import { companyHref } from '#lib/components/feedback/missing-field-links.ts';
 import { drugLicenceFormSchema, type DrugLicence } from '#lib/features/tenant/schemas.ts';
 import {
 	drugLicenceBody,
 	drugLicenceRows
 } from '#lib/features/tenant/view-models-drug-licences.ts';
-import { drugLicenceRefusal } from '#lib/features/tenant/refusal.ts';
+import { drugLicenceRefusal } from '#lib/features/tenant/drug-licence-refusal.ts';
 import { fakeDrugLicence } from '../../../support/fake/vitest.ts';
 
 const licence = (over: Partial<DrugLicence> = {}): DrugLicence =>

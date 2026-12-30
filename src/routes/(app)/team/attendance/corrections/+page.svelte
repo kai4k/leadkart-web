@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CorrectionsApp } from '#lib/features/attendance/app.ts';
+	import { CorrectionsApp } from '#lib/features/attendance/attendance-screens.ts';
 </script>
 
 <svelte:head>

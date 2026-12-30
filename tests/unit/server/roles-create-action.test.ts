@@ -11,7 +11,7 @@ vi.mock('#lib/server/scope.ts', () => ({
 	readOperatorScope: () => scopeState,
 	scopeFingerprint: (r: { state: string }) => r.state
 }));
-vi.mock('#lib/server/go.ts', () => ({
+vi.mock('#lib/server/go-fetch.ts', () => ({
 	goFetch,
 	readGoJson,
 	readGoFailure: vi.fn()

@@ -8,11 +8,11 @@
  * critical path.
  */
 import { seedQuery, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 import { HOME_BOARDS, homeVariantOf, webCardsFor, type WebCardKey } from './home-layout.ts';
 import { HOME_LIST_ROWS } from './list-rows.ts';
-import { readHomePeriod } from './period.ts';
+import { readHomePeriod } from './home-date-period.ts';
 import { homeSummaryRead, myRemindersRead, purchaseSummaryRead } from './queries.ts';
 
 const WEB_CARD_READS: Record<WebCardKey, ((via: LoadTransport) => Seed) | null> = {

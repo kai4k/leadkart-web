@@ -43,7 +43,7 @@ vi.mock('#lib/features/targets/components/SpreadQuarterSheet.svelte', async () =
 }));
 
 import SetTargetsGrid from '#lib/features/targets/components/SetTargetsGrid.svelte';
-import { ApiError, ConflictError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError } from '#lib/api/api-errors.ts';
 import {
 	SalesTargetNode,
 	SalesTargetProduct,

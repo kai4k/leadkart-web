@@ -2,7 +2,7 @@
  * TanStack Query hooks for the platform-access trail. The list pages by cursor as it scrolls;
  * the filters (company, day range) are part of the key, so changing one starts a fresh list.
  */
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { PlatformAccessDto, PlatformAccessFilters } from './schemas';

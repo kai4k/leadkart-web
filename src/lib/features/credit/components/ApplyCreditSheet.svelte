@@ -12,12 +12,12 @@
 	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
-	import { toApplications } from '#lib/utils/applications.ts';
+	import { toApplications } from '#lib/utils/bill-application-lines.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { applyCreditMutation, openBillsQuery } from '../queries';
 	import { applyCreditFormSchema, type ApplyCreditBody } from '../schemas';
-	import { settlementRefusal } from '../refusal';
-	import { CREDIT_SIDES } from '../sides';
+	import { settlementRefusal } from '../settlement-refusal';
+	import { CREDIT_SIDES } from '../credit-sides';
 	import { documentLabel } from '../view-models';
 	import type { ApplyCreditSheetProps } from '../lazy';
 

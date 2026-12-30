@@ -46,7 +46,7 @@ vi.mock('#lib/features/operator/impersonation/queries.ts', async (importOriginal
 	};
 });
 
-import { StepUpRequiredError } from '#lib/api/errors.ts';
+import { StepUpRequiredError } from '#lib/api/api-errors.ts';
 import { createQueryClient, stepUpSignalOf } from '#lib/api/query-client.ts';
 import type { EnterScope } from '#lib/features/operator/scope/enter-scope.svelte.ts';
 import TenantContextBanner from '#lib/layouts/TenantContextBanner.svelte';

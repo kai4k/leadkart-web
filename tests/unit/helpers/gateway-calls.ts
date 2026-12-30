@@ -235,14 +235,14 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		return [HOLE];
 	}
 
-	// The two doors to Go: the methods of client.ts's `api`, and the server's goFetch / goAuthFetch.
+	// The two doors to Go: the methods of bff-client.ts's `api`, and the server's goFetch / goAuthFetch.
 	const clientMethod = (node: ts.Node) => {
 		if (!ts.isPropertyAccessExpression(node)) return undefined;
 		const d = symbolAt(node.name)?.declarations?.[0];
 		const object = d?.parent?.parent;
 		return d &&
 			object &&
-			d.getSourceFile().fileName.endsWith('/src/lib/api/client.ts') &&
+			d.getSourceFile().fileName.endsWith('/src/lib/api/bff-client.ts') &&
 			ts.isVariableDeclaration(object) &&
 			object.name.getText() === 'api'
 			? node.name.text

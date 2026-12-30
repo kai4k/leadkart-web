@@ -3,7 +3,7 @@ import { registerMocks } from './helpers/mock';
 import { ACME, enterAcme } from './helpers/enter-scope';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { settingsFixture } from '../unit/features/company-settings/company-settings-fixtures';
 import { fakeRole } from '../support/fake/playwright';
 
 /**

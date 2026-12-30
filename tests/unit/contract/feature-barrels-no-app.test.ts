@@ -13,7 +13,7 @@ import { createModuleGraph, importsOf, type ModuleGraph } from '../../support/mo
  * component loads them all and fails. A sub-feature's barrel (`operator/impersonation/index.ts`, which the shell reads
  * for its banner) is a feature barrel too, and an import is read by what it resolves to, whatever its spelling
  * (`#lib/`, relative, a re-export: `tests/support/module-graph.ts`). A component that other features' pages do not
- * render is reached by its own pages through `<feature>/app.ts` (or `leaver.ts`), never the barrel.
+ * render is reached by its own pages through `<feature>/<feature>-screens.ts` (or its handover exports), never the barrel.
  *
  * KEPT is the list of components a barrel carries on purpose although some of its importers do not render them. It only
  * shrinks: an entry that no longer excuses anything fails, and a new one is a reviewed change.
@@ -26,7 +26,7 @@ const KEPT: Readonly<Record<string, string>> = {
 	'preferences:PreferencesSync': 'the shell (root layout)',
 	'operator:EnterScopeDialog': 'the shell (operator scope entry)',
 	// FOLLOW-UP (found by this test, FWR-I2): the settings sections and the companies scope each render one of these
-	// but load all of them; each wants an entry of its own like `<feature>/app.ts`
+	// but load all of them; each wants an entry of its own like `<feature>/<feature>-screens.ts`
 	'audit:ActivityFeed': 'follow-up: per-section entries',
 	'audit:ActivityFilters': 'follow-up: per-section entries',
 	'audit:ActivityTimeline': 'follow-up: per-section entries'
@@ -260,7 +260,7 @@ describe('a feature barrel loads no component its importer does not render', () 
 			.map(norm)
 			.filter((f) => !/\.(test|spec)\.ts$/.test(f) && !f.startsWith('src/lib/api/generated/'));
 		expect(globSync('src/lib/features/*/index.ts').length).toBeGreaterThan(10);
-		expect(existsSync('src/lib/features/users/app.ts')).toBe(true);
+		expect(existsSync('src/lib/features/users/users-screens.ts')).toBe(true);
 		const { problems, used } = unrendered(createModuleGraph(), readers, KEPT);
 		expect(problems).toEqual([]);
 		expect(Object.keys(KEPT).filter((k) => !used.has(k))).toEqual([]);

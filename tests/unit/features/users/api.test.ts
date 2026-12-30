@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConflictError, SchemaError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, SchemaError, ValidationError } from '#lib/api/api-errors.ts';
 import {
 	assignManager,
 	assignRole,

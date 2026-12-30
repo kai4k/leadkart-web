@@ -3,7 +3,7 @@
  * person's edits laid over them, so what another admin saved shows through every field the person has not typed in.
  * A save replaces every field, against the version the edits started from.
  */
-import { ConflictError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, describeError, ValidationError } from '#lib/api/api-errors.ts';
 import { createBaseVersion } from '#lib/hooks/use-base-version.svelte.ts';
 import type { DocumentSettings, SaveDocumentSettings } from './schemas';
 import {

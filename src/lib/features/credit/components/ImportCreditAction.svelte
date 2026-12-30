@@ -12,7 +12,7 @@
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import type { ImportCreditActionProps } from '../lazy';
 	import { importCreditPreviewQuery } from '../queries';
-	import { CREDIT_SIDES } from '../sides';
+	import { CREDIT_SIDES } from '../credit-sides';
 
 	let { side: sideProp, importId, named = false }: ImportCreditActionProps = $props();
 	const loadImportCreditSheet = () => import('./ImportCreditSheet.svelte');

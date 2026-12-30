@@ -23,7 +23,7 @@ import {
 	lookupEmailField,
 	newPasswordField,
 	optionalMobileField
-} from '#lib/api/request-schema.ts';
+} from '#lib/api/form-field-rules.ts';
 
 /**
  * CapabilitiesDto — GET /v1/auth/me/capabilities, straight from the generated

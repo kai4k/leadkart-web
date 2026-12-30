@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { journeyStones } from '#lib/utils/journey-stones.ts';
 import { stageStones } from '#lib/features/leads/view-models.ts';
-import { orderStones } from '#lib/features/orders/advance.ts';
+import { orderStones } from '#lib/features/orders/order-advance.ts';
 
 type K = 'a' | 'b' | 'c' | 'gone' | 'draft';
 const JOURNEY: readonly K[] = ['a', 'b', 'c'];

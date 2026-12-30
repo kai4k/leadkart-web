@@ -18,7 +18,7 @@
 	import { shownFooter, viewAll } from '../row-widgets.ts';
 	import RowList from './RowList.svelte';
 	import ViewAllFooter from './ViewAllFooter.svelte';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	let { slot }: { slot: WidgetSlot } = $props();
 

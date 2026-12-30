@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getListErrorMessage } from '#lib/api/error-messages.ts';
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 
 const res = (status: number) => new Response(null, { status });
 

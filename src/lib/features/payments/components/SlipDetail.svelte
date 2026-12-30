@@ -14,7 +14,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { depositSlipMutation, depositSlipQuery } from '../queries';
 	import { chequeSection, chequeStateView, slipStateView } from '../view-models';

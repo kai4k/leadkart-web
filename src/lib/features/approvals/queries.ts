@@ -5,12 +5,12 @@
  * posts a payment, so what is owed re-reads) and the Home's approvals card.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { paramsKey, type RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
-import { bulkSummary } from '#lib/utils/bulk.ts';
+import { bulkSummary } from '#lib/utils/bulk-change-toast.ts';
 import * as api from './api';
 import type { Approval, ApprovalBox, ApprovalKind } from './schemas';
 

@@ -7,7 +7,7 @@ import {
 	lookupEmailField,
 	newPasswordField,
 	reasonField
-} from '#lib/api/request-schema.ts';
+} from '#lib/api/form-field-rules.ts';
 import { fieldMessageText, isCopyKey } from '#lib/utils/field-error-copy.ts';
 
 /**

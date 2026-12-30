@@ -5,7 +5,7 @@
 	 * paid at once. Needs `orders.payments.record`.
 	 */
 	import { FormSheet } from '#lib/components/form/index.ts';
-	import { ValidationError } from '#lib/api/errors.ts';
+	import { ValidationError } from '#lib/api/api-errors.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { createAllocation } from '../allocation.svelte.ts';

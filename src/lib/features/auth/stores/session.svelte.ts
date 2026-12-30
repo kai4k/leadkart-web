@@ -7,7 +7,7 @@
  * the SSR-bootstrapped capabilities snapshot from +layout.server.ts.
  *
  * No localStorage reads/writes. No JWT decoding. No auth hooks wired
- * to the API client (CSRF header injection happens directly in client.ts).
+ * to the API client (CSRF header injection happens directly in bff-client.ts).
  *
  * The store exposes:
  *   - principal: derived from $page.data.capabilities (null = signed-out)

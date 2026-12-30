@@ -12,7 +12,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
-import { bulkToast } from '#lib/utils/bulk.ts';
+import { bulkToast } from '#lib/utils/bulk-change-toast.ts';
 import * as api from './api';
 import type { ProductBulkKind } from './bulk-actions';
 import type {

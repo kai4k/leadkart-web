@@ -39,7 +39,7 @@
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { _ } from 'svelte-i18n';
-	import { ApiError } from '#lib/api/errors.ts';
+	import { ApiError } from '#lib/api/api-errors.ts';
 	import {
 		consignmentNoteQuery,
 		markDeliveredMutation,

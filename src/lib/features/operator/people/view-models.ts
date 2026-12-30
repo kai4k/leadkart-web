@@ -1,7 +1,7 @@
 import type { ResetCompany } from '#lib/features/account-recovery/types.ts';
 import type { ListPersonMembershipsResponse, PersonDto } from './types';
 import { displayName, type NamedPerson } from '#lib/utils/person-name.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 
 type PersonMembership = ListPersonMembershipsResponse['memberships'][number];
 

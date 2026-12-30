@@ -10,7 +10,7 @@ const capabilities = vi.hoisted(() => ({ loadCapabilities: vi.fn() }));
 vi.mock('#lib/server/capabilities.ts', () => capabilities);
 
 import { failFromGo } from '#lib/server/form-action.ts';
-import { readGoFailure } from '#lib/server/go.ts';
+import { readGoFailure } from '#lib/server/go-fetch.ts';
 import { scopeFingerprint } from '#lib/server/scope.ts';
 import { caps } from '../../support/go-personas.ts';
 import { actions as profileActions } from '../../../src/routes/(app)/settings/account/profile/+page.server.ts';

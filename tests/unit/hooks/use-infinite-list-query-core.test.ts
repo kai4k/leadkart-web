@@ -17,7 +17,7 @@ vi.mock('@tanstack/svelte-query', async (original) => ({
 }));
 
 import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/svelte-query';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 import { createInfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 
 describe('createInfiniteList on the real query core', () => {

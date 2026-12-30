@@ -5,7 +5,7 @@
 	 */
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { ConfirmDialog } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { plural } from '#lib/utils/format.ts';
 	import type { ReorderOutcome, ReorderPlan } from '../bulk-reorder';

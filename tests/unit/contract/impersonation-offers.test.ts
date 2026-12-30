@@ -5,8 +5,8 @@ import {
 	IMPERSONATION_REFUSED,
 	type Operation
 } from '../../../src/lib/api/generated/impersonation-refused.ts';
-import { offers } from '../../../src/lib/api/offers.ts';
-import { REPORTS } from '../../../src/lib/features/reports/catalogue.ts';
+import { offers } from '../../../src/lib/api/impersonation-offered-actions.ts';
+import { REPORTS } from '../../../src/lib/features/reports/report-catalogue.ts';
 import { findEndpoint, normalizePath } from '../../e2e/helpers/contract.ts';
 import { gatewayCalls } from '../helpers/gateway-calls.ts';
 
@@ -97,7 +97,9 @@ function calls(file: string, name: string): Node[] {
 const askers = [...files.keys()].filter(
 	(file) =>
 		files.get(file)!.includes('offers') &&
-		imports(file).some((i) => i.from === 'src/lib/api/offers.ts' && i.names.includes('offers'))
+		imports(file).some(
+			(i) => i.from === 'src/lib/api/impersonation-offered-actions.ts' && i.names.includes('offers')
+		)
 );
 
 /** A consumer passes an `op` member it was handed to `offers`. */

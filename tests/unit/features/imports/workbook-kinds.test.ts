@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('#lib/features/imports/workbook/land.ts', () => ({ sendSheetChunk: vi.fn() }));
+vi.mock('#lib/features/imports/workbook/workbook-land.ts', () => ({ sendSheetChunk: vi.fn() }));
 import SOURCE from '#lib/api/generated/SOURCE.json';
 import { BulkImportBatchRow } from '#lib/api/generated/contract/schema/BulkImportBatchRow.ts';
 import { BulkImportOpeningPayableRow } from '#lib/api/generated/contract/schema/BulkImportOpeningPayableRow.ts';
@@ -16,13 +16,13 @@ import { CustomerImportRow } from '#lib/api/generated/contract/schema/CustomerIm
 import { OpeningReceivableImportRow } from '#lib/api/generated/contract/schema/OpeningReceivableImportRow.ts';
 import { BulkImportProductRow } from '#lib/api/generated/contract/schema/BulkImportProductRow.ts';
 import { BulkImportSupplierRow } from '#lib/api/generated/contract/schema/BulkImportSupplierRow.ts';
-import { sendSheetChunk } from '#lib/features/imports/workbook/land.ts';
+import { sendSheetChunk } from '#lib/features/imports/workbook/workbook-land.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
 import {
 	workbookImportKind,
 	workbookRow,
 	type WorkbookRow
-} from '#lib/features/imports/workbook/kind.ts';
+} from '#lib/features/imports/workbook/workbook-kind.ts';
 import {
 	INFO_HEADERS,
 	SHEET_ORDER,
@@ -33,7 +33,7 @@ import {
 	type V1SheetKey,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
-} from '#lib/features/imports/workbook/sheets.ts';
+} from '#lib/features/imports/workbook/workbook-sheets.ts';
 
 // the v1 workbook's sheets (the leads workbook's are checked in leads-book.test.ts)
 const KINDS: V1SheetKey[] = [...SHEET_ORDER];

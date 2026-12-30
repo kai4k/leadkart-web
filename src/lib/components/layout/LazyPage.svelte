@@ -8,7 +8,7 @@
 	 * `onerror`.
 	 */
 	import { onMount, type Component, type Snippet } from 'svelte';
-	import { NetworkError } from '#lib/api/errors.ts';
+	import { NetworkError } from '#lib/api/api-errors.ts';
 	import QueryState, { type QueryLike } from '#lib/components/feedback/QueryState.svelte';
 
 	type Props = {

@@ -28,7 +28,7 @@ const gw = vi.hoisted(() => ({ enterScope: vi.fn(), exitScope: vi.fn() }));
 vi.mock('#lib/features/operator/scope/api.ts', () => gw);
 vi.mock('#lib/features/operator/scope/api', () => gw);
 
-import { ApiError } from '#lib/api/errors.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import type { EnterScope } from '#lib/features/operator/scope/enter-scope.svelte.ts';
 import EnterScopeHost from '../stubs/EnterScopeHost.svelte';

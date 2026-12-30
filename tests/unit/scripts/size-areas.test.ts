@@ -68,16 +68,16 @@ const manifest = {
 		dynamicImports: ['src/lib/features/users/import-app.ts']
 	}),
 	// the bulk import: the wizard and one kind's page, lazy entries; a chunk both reach is the import's own
-	...chunk('src/lib/features/imports/app.ts', 'chunks/wizard.js', {
+	...chunk('src/lib/features/imports/imports-screens.ts', 'chunks/wizard.js', {
 		isDynamicEntry: true,
-		src: 'src/lib/features/imports/app.ts',
+		src: 'src/lib/features/imports/imports-screens.ts',
 		imports: ['_import-common.js']
 	}),
 	...chunk('src/lib/features/users/import-app.ts', 'chunks/team-import.js', {
 		isDynamicEntry: true,
 		src: 'src/lib/features/users/import-app.ts',
 		imports: ['_import-common.js'],
-		dynamicImports: ['src/lib/features/imports/app.ts']
+		dynamicImports: ['src/lib/features/imports/imports-screens.ts']
 	}),
 	...chunk('_import-common.js', 'chunks/import-common.js'),
 	// the dev-only catalogue: its own chunks are no area

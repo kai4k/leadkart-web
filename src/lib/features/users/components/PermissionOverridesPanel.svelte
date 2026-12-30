@@ -11,7 +11,7 @@
 	} from '#lib/features/users/queries.ts';
 	import type { UserDto } from '#lib/features/users/types.ts';
 	import { displayName, session } from '#lib/features/auth/index.ts';
-	import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+	import { ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { PLATFORM_MANAGED_ROLE, mayConferPlatformManaged } from '#lib/features/roles/index.ts';
 

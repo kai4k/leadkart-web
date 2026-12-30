@@ -4,7 +4,7 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
-import type { DrillLink, HomeDrill } from './drill.ts';
+import type { DrillLink, HomeDrill } from './home-drill-links.ts';
 import { leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
 	formatClock,

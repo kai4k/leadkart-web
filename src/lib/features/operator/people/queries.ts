@@ -3,7 +3,7 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
-import type { LoadTransport } from '#lib/api/client.ts';
+import type { LoadTransport } from '#lib/api/bff-client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';

@@ -4,7 +4,7 @@
  * (a rate is never deleted). Go's field refusals arrive as a typed `ValidationError` keyed by field.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 import { addGstRate, listGstRates, setGstRateActive } from '#lib/features/company-settings/api.ts';
 import { fake, fakeGstRate } from '../../../support/fake/vitest.ts';
 import {

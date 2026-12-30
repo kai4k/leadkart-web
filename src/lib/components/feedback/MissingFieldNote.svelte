@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { Button } from '#lib/components/ui/index.ts';
-	import { MissingFieldError, type MissingField } from '#lib/api/errors.ts';
+	import { MissingFieldError, type MissingField } from '#lib/api/api-errors.ts';
 
 	/** A form that shows this note says the refusal here: no banner and no field line beside it (`FormSheet` `says`). */
 	export const saidByNote = (err: unknown): boolean => err instanceof MissingFieldError;

@@ -11,7 +11,7 @@
 	 * and the permission queue sort and filter as Go offers them (oldest first), with saved views; the queue of discounts
 	 * or write-offs also approves in bulk.
 	 */
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -43,7 +43,7 @@
 		type ListState
 	} from '#lib/hooks/index.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
-	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
+	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk-change-toast.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';

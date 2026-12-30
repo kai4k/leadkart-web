@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import en from '#lib/i18n/locales/en.json';
-import { ApiError, describeError } from '#lib/api/errors.ts';
+import { ApiError, describeError } from '#lib/api/api-errors.ts';
 import { codeCopy, GO_CODE_KEYS, goCodeKey } from '#lib/api/code-copy.ts';
 import { goFailureKey } from '#lib/server/form-action.ts';
 

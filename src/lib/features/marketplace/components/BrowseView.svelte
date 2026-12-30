@@ -13,7 +13,7 @@
 	import type { BulkAction } from '#lib/components/data/BulkActionBar.svelte';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { Button, EmptyState, toast } from '#lib/components/ui/index.ts';
-	import { offers } from '#lib/api/offers.ts';
+	import { offers } from '#lib/api/impersonation-offered-actions.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		createPaneSelection,

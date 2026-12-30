@@ -7,7 +7,7 @@ import { normaliseCode } from '#lib/features/auth/mfa.ts';
 import { readMfaChallenge } from '#lib/server/cookies.ts';
 import { deviceHeaders, readMfaRef } from '#lib/server/device.ts';
 import { callGoForAction, failForm, failOutage } from '#lib/server/form-action.ts';
-import { goAuthFetch } from '#lib/server/go.ts';
+import { goAuthFetch } from '#lib/server/go-fetch.ts';
 import { safeRedirectPath } from '#lib/server/redirect.ts';
 import { continueSignIn } from '#lib/server/signin-continuation.ts';
 import type { Actions, PageServerLoad } from './$types';

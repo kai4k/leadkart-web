@@ -2,8 +2,8 @@
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import ExportAction from '#lib/components/data/ExportAction.svelte';
-	import { REPORTS } from '#lib/features/reports/catalogue.ts';
-	import { ReportPage, ReturnPeriodField } from '#lib/features/reports/app.ts';
+	import { REPORTS } from '#lib/features/reports/report-catalogue.ts';
+	import { ReportPage, ReturnPeriodField } from '#lib/features/reports/reports-screens.ts';
 	import { reportParams, requestReportExport } from '#lib/features/reports/index.ts';
 	import NestedPageHeaders from '#lib/layouts/NestedPageHeaders.svelte';
 	import { businessDay } from '#lib/utils/business-time.ts';

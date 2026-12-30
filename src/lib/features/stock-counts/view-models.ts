@@ -1,7 +1,7 @@
 /** Pure view-model helpers for stock counts: DTO in, render-ready shape out. */
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { formatDateTime } from '#lib/utils/format.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type { StockCount, StockCountLine } from './schemas';
 
 export const stockCountState = defineStatusMap<StockCount['state']>({

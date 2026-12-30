@@ -158,7 +158,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	'(auth)/signin/setup/+page.server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch':
 			'Two calls: the enrolment (the load) and its confirmation (the action), both with the parked token.',
-		'src/lib/server/go.ts#readGoError': "A refused enrolment's code.",
+		'src/lib/server/go-fetch.ts#readGoError': "A refused enrolment's code.",
 		'src/lib/server/cookies.ts#readMfaChallenge': 'The parked challenge token (httpOnly cookie).',
 		'src/lib/server/cookies.ts#readMfaDone':
 			'The marker a finished enrolment leaves, so a reload says the codes were shown once.',
@@ -188,9 +188,9 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	'(auth)/choose-company/+page.server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch':
 			'The two anonymous choice calls: POST /v1/auth/login/companies (the list) and /v1/auth/login/company (the choice).',
-		'src/lib/server/go.ts#goFetch':
+		'src/lib/server/go-fetch.ts#goFetch':
 			"The switch: POST /v1/auth/company-switches with the session Bearer, scoped:false (one refresh on Go's challenge).",
-		'src/lib/server/go.ts#readGoError':
+		'src/lib/server/go-fetch.ts#readGoError':
 			'Reads the refusal: its code (the 403s) and the membership_id field (422 already_current or not).',
 		'src/lib/server/go-rate-limit.ts#throwGoRateLimited':
 			"The list's 429 (the person's choice budget): the error page says how long to wait.",
@@ -231,7 +231,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	'(dev)/+layout.server.ts': {},
 	'auth/logout/+server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch': 'Revokes the refresh token at Go.',
-		'src/lib/server/go.ts#endHeldImpersonation':
+		'src/lib/server/go-fetch.ts#endHeldImpersonation':
 			"Ends a held impersonation session at Go first (best effort: one DELETE with the operator's token, while the access cookie is still here) and drops lk_imp.",
 		'src/lib/server/cookies.ts#REFRESH_COOKIE': 'The refresh token to revoke.',
 		'src/lib/server/cookies.ts#clearAuthCookies': 'Ends the session in the browser.',
@@ -272,17 +272,17 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A pending renewal is a 503, not a sign-out.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
-		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
-		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/json-error-response.ts#jsonError': 'JSON error answer.',
+		'src/lib/server/json-error-response.ts#upstreamJsonError': 'JSON error answer for an outage.',
 		'src/lib/server/impersonation.ts#bearerFor':
 			'The one route table: which token a call carries while a session is held (pure, no I/O).',
 		'src/lib/server/impersonation.ts#sendsOperatorScope':
 			'The impersonation session calls never carry X-Tenant-Id or the reason (pure, no I/O).',
 		'src/lib/server/impersonation.ts#sessionIdOf':
 			'The session a create answer names, to end one the BFF could not hold (pure, no I/O).',
-		'src/lib/server/go.ts#endImpersonationSession':
+		'src/lib/server/go-fetch.ts#endImpersonationSession':
 			"A second Go call: one best-effort DELETE of a session Go opened that the BFF could not hold, or of the held session after a 401 without a challenge to its token (the operator's token, never beside the scope).",
-		'src/lib/server/go.ts#endSessionsJustOpened':
+		'src/lib/server/go-fetch.ts#endSessionsJustOpened':
 			"Second Go calls after a create with no answer: the operator's session list, then a best-effort DELETE of each session this operator opened on that company since the call went out.",
 		'src/lib/server/impersonation.ts#endsHeldSession':
 			'Is this the DELETE of the held session (pure, no I/O).',
@@ -312,9 +312,9 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'The new context fingerprint the impersonation start and end answer carry.'
 	},
 	'api/operator/scope/+server.ts': {
-		'src/lib/server/go.ts#goFetch':
+		'src/lib/server/go-fetch.ts#goFetch':
 			"The tenant lookup by slug (scoped:false, asOperator: the operator's token even while a session is held).",
-		'src/lib/server/go.ts#endHeldImpersonation':
+		'src/lib/server/go-fetch.ts#endHeldImpersonation':
 			"Once the entry is made, a held impersonation session ends (best effort: one DELETE with the operator's token) and lk_imp goes: the two contexts are exclusive.",
 		'src/lib/server/capabilities.ts#loadCapabilities':
 			"The permission check for entering a context: the operator's own (asOperator), even while a session is held.",
@@ -325,8 +325,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A pending renewal is a 503, not a sign-out.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
-		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
-		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/json-error-response.ts#jsonError': 'JSON error answer.',
+		'src/lib/server/json-error-response.ts#upstreamJsonError': 'JSON error answer for an outage.',
 		'src/lib/server/log.ts#log':
 			'One JSON error line when a scope is not signed (502): the correlation id, the route id, the status, and for a tenant that fails a schema the failing field paths; never a value, the slug or the reason (allow-listed keys only, no I/O but stdout).',
 		'src/lib/server/scope-context.ts#pageShowsCurrentContext':
@@ -346,13 +346,13 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A pending renewal is a 503, not a sign-out.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
-		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
-		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.'
+		'src/lib/server/json-error-response.ts#jsonError': 'JSON error answer.',
+		'src/lib/server/json-error-response.ts#upstreamJsonError': 'JSON error answer for an outage.'
 	},
 	'api/auth/login-challenge/+server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch': 'The one Go call: the public challenge.',
-		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
-		'src/lib/server/http.ts#jsonError':
+		'src/lib/server/json-error-response.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/json-error-response.ts#jsonError':
 			'JSON error answer (403 cross origin, 502 from a failing upstream).',
 		'src/lib/server/same-origin.ts#sameOriginSite': 'Reads Sec-Fetch-Site only: no I/O.'
 	},
@@ -365,10 +365,10 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Reads the body once, capped at 16 KiB, and parses it against the report schema: no Go call.',
 		'src/lib/server/client-errors.ts#logClientError':
 			'The one log line (log.ts scrubs the message and the stack): no Go call.',
-		'src/lib/server/http.ts#jsonError': 'JSON error answer (429 / 400).'
+		'src/lib/server/json-error-response.ts#jsonError': 'JSON error answer (429 / 400).'
 	},
 	'd/[token]/+page.server.ts': {
-		'src/lib/server/go.ts#fetchSharedDocument':
+		'src/lib/server/go-fetch.ts#fetchSharedDocument':
 			'The one GET to Go: the shared document by its token, no Authorization or tenant header.'
 	},
 	'print/[kind]/[id]/+page.server.ts': {
@@ -377,7 +377,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Reads the access cookie: no session, sign in.',
 		'src/lib/server/cookies.ts#mustChangePassword':
 			'A forced password change goes first: cookie read.',
-		'src/lib/server/go.ts#goFetch': 'The one GET to Go: the print data of one document.',
+		'src/lib/server/go-fetch.ts#goFetch': 'The one GET to Go: the print data of one document.',
 		'src/lib/server/scope-context.ts#pageShowsContext':
 			'The ctx parameter must name the context the cookies name now.',
 		'src/lib/server/scope.ts#readOperatorScope': 'The operator scope that fingerprint covers.'
@@ -389,7 +389,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/file-stream.ts#IMAGE_TYPES': 'The types a stored file may answer with: data.',
 		'src/lib/server/file-stream.ts#streamFile':
 			"Go's body under a pinned type and a default-src none CSP: no Go call, no cookie.",
-		'src/lib/server/go.ts#goFetch': 'The one GET to Go: a file.',
+		'src/lib/server/go-fetch.ts#goFetch': 'The one GET to Go: a file.',
 		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.',
 		'src/lib/server/same-origin.ts#sameOriginSite': 'Reads Sec-Fetch-Site only: no I/O.',
 		'src/lib/server/scope-context.ts#pageShowsContext':
@@ -424,24 +424,24 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 			'Zod schemas of the secret and the confirmation answer: no I/O.'
 	},
 	'(auth)/choose-company/+page.server.ts': {
-		'src/lib/api/errors.ts': 'parseRetryAfter only (the 429 countdown): no I/O.',
+		'src/lib/api/api-errors.ts': 'parseRetryAfter only (the 429 countdown): no I/O.',
 		'src/lib/features/auth/schemas.ts':
 			'Zod schemas of the picker field and the company list answer: no I/O.'
 	},
 	'api/[...path]/+server.ts': {
-		'src/lib/api/errors.ts': 'Error code constants: no I/O.',
+		'src/lib/api/api-errors.ts': 'Error code constants: no I/O.',
 		'src/lib/api/scope-header.ts':
 			'The scope-context header and the scope_changed answer constants.'
 	},
 	'api/operator/scope/+server.ts': {
-		'src/lib/api/errors.ts': 'Error code constants: no I/O.',
+		'src/lib/api/api-errors.ts': 'Error code constants: no I/O.',
 		'src/lib/api/scope-header.ts': 'The scope_changed answer constants.',
 		'src/lib/api/scope-reason.ts':
 			'The operator reason rule (ADR 0076 P3: trim, 1-500 printable ASCII) and its 400 code: pure, no I/O.',
 		'src/lib/config/nav.ts': 'The nav table the permission check reads: pure data and predicates.'
 	},
 	'api/auth/step-up/+server.ts': {
-		'src/lib/api/errors.ts': 'Error code and message constants: no I/O.'
+		'src/lib/api/api-errors.ts': 'Error code and message constants: no I/O.'
 	},
 	// no local value import: everything it uses is under src/lib/server and pinned above
 	'api/client-errors/+server.ts': {},
@@ -474,7 +474,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Captcha review fixes (2026-12-20), read in full: 403 first for a cross-site request (sameOriginSite, request
 	// headers only); the same one public GET; a 5xx or non-JSON answer is our own 502; a 429 keeps Retry-After. No
 	// cookie read or written, no new header forwarded. Hash by scratch sha256 script (CRLF normalised).
-	'api/auth/login-challenge/+server.ts': 'c3870b438f72e9092d0eadd2',
+	'api/auth/login-challenge/+server.ts': '737c718a4f6dd5568e24f08a',
 	'+layout.server.ts': 'a3aa6cf586cade7fa9c7c830',
 	// /home review (2026-11-26, pinned batch): the signed-in target is /home (the route /dashboard
 	// became); one cookie read (the access cookie), assertRefreshReachable, no Go call, no cookie set.
@@ -512,7 +512,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// to /choose-company with the validated next (withNext). The refusal table moved to auth-errors.ts
 	// (signInRefusalKey, same four codes); the landing rule to redirect.ts (landingAfterSignIn, same targets). Go call
 	// unchanged (the one login via goAuthFetch); other cookies unchanged (establishSession on success, takeSigninNotice
-	// in the load); local imports unchanged (errors.ts, schemas.ts); the refused body is read once before the 403
+	// in the load); local imports unchanged (api-errors.ts, schemas.ts); the refused body is read once before the 403
 	// branches; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
 	// Company choice fix round (2026-12-07, review I-3): a parked choice no longer outlives the sign-in it belonged
 	// to. The load now also calls clearCompanyChoice (one cookie DELETE, lk_company_choice at Path=/choose-company,
@@ -543,12 +543,12 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// logged; no password or code in any returned value. Hash by scratch sha256 script, not from a failure.
 	// Sign-in captcha (2026-12-20, Go ADR 0093): the action reads one more form field, captcha, and adds it to the one login
 	// call's body when present. Same Go call, cookies and imports; nothing logged. Re-read in full.
-	'(auth)/signin/+page.server.ts': '2ceb4aacc86cf3c9d6cdf516',
+	'(auth)/signin/+page.server.ts': '89aad05a21648cd7f68e1c8c',
 	// New (2026-12-19, PL-WebB Task 5), read in full. load: redirect to /signin without lk_mfa; no call. Action:
 	// one Go call, POST /v1/auth/login/mfa {mfa_token, code} with X-Device-Token from the parked email's cookie;
 	// cookies only through continueSignIn (session on 200, choice on company_choice_required, restart on 401
 	// mfa_challenge_expired). The code is never returned to the page and nothing is logged.
-	'(auth)/signin/verify/+page.server.ts': 'e694d9f92dad4e149b8816fb',
+	'(auth)/signin/verify/+page.server.ts': '444bbdea0ec91ef326b5dd66',
 	// New (2026-12-19, PL-WebB Task 5), read in full. load (no-store): POST /v1/auth/login/mfa/enrolment {mfa_token},
 	// the secret and otpauth URI go to the page (they are what it shows). Action `confirm`: POST
 	// .../enrolment/confirmation {mfa_token, code} with X-Device-Token; the session is written by establishSession
@@ -556,7 +556,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// the page. Nothing logged.
 	// Comment-only review (2026-12-19, PL-WebB review M3), re-read in full: the load says why its POST is safe to
 	// repeat. No code, import, call or cookie changed.
-	'(auth)/signin/setup/+page.server.ts': 'd8cdaf5336194b4740031964',
+	'(auth)/signin/setup/+page.server.ts': 'f7ad341b190fae6b9e0ec5f6',
 	// New (2026-12-07, ADR 0079, BFF_API_CHANGES 5m parts 2 and 3), read in full. Go calls: load, sign-in mode POST
 	// /v1/auth/login/companies (goAuthFetch, the parked token in the body); load, switch mode GET capabilities
 	// (loadCapabilities); action, sign-in mode POST /v1/auth/login/company (goAuthFetch, token + membership_id);
@@ -588,7 +588,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// establishSession in sign-in mode, so a choice whose parked ref failed its MAC deletes a leftover lk_device_ref
 	// instead of carrying it onto the new session (a switch still passes undefined and keeps its own). No new Go call,
 	// cookie name or import. Hash by scratch sha256 script, not from a failure.
-	'(auth)/choose-company/+page.server.ts': 'bcc879e4c9800428599b0135',
+	'(auth)/choose-company/+page.server.ts': '29debf16807c4ec0c0cc1fe7',
 	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
 	// pins with them. Each was read in full before it went: forgot-password made one Go call
 	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST
@@ -602,7 +602,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Go's logout revokes the refresh family, not the session's token. CSRF still runs first (a refused sign-out ends
 	// nothing, tested); the revoke, the cookie clearing and the answers are unchanged; no new local import; nothing
 	// logged. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
-	'auth/logout/+server.ts': 'e2013b0fef51262bec9e6f60',
+	'auth/logout/+server.ts': '61d2d265cf2c2b759d540594',
 	// Command-id comment review (2026-12-18, apply-credit web, ruling 5): the whole file re-read (every Go call, cookie and
 	// import). The only change is the comment above forwardedCommandId, which said only bulk import routes forward
 	// x-command-id; it now also names the four money writes the helper allows. No code, import, Go call, cookie or header
@@ -638,7 +638,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// create whose fetch failed (timeout, connection lost) lists the operator's sessions and ends those this operator
 	// opened on the request's target_tenant_id since the call went out (endSessionsJustOpened; the request body is
 	// read from the buffered bytes, never logged). Cookies unchanged otherwise (goFetch may renew the operator's
-	// session once on a challenged 401, as anywhere). New import: #lib/server/go.ts (pinned callees); no new local
+	// session once on a challenged 401, as anywhere). New import: #lib/server/go-fetch.ts (pinned callees); no new local
 	// import. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
 	// Impersonation re-review (2026-12-12, N-2): a Go 401 to the scoped token WITHOUT the Bearer challenge (an audience
 	// or actor mismatch; the session may still be live at Go) now also ends the held session: one best-effort DELETE
@@ -710,7 +710,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Command id on every write (2026-12-26, PBI-88), re-read in full: forwardedCommandId no longer takes the path, so
 	// x-command-id goes to Go on any write when it is a UUID. Checked in Go: no stored replay holds a secret (auth routes
 	// are never stored; impersonation and share links keep only an id). No new header, Go call, cookie or import.
-	'api/[...path]/+server.ts': 'a136bd8030e0d320243f2040',
+	'api/[...path]/+server.ts': '57caaab025a89998fd6e5f41',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,
@@ -747,12 +747,12 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// computed from the file with a scratch sha256 script (CRLF normalised).
 	// Review (2026-12-19, PL-WebB review M6), re-read in full: STEP_UP_FRESH_MS is 4.5 minutes (a margin under Go 5 for
 	// the two clocks) and its comments say so. No call, cookie, import or callee changed.
-	'api/operator/scope/+server.ts': '758e28ef5f23dff300dee6d0',
+	'api/operator/scope/+server.ts': 'f02eb42eb9d698bd006ee788',
 	// New (2026-12-19, production lane web Task 6): POST only. In order: sessionEnded (401), assertCsrf (403), the access
 	// cookie (503 while a renewal is pending, else 401), body.code a non-empty string (400), then stepUp: 204 with the new
 	// access cookie, or Go's refusal as JSON (an outage through upstreamJsonError). The code is never logged and never in
 	// a URL; no other cookie written, no forwarded browser header. Read in full; hash computed with the same script.
-	'api/auth/step-up/+server.ts': '3083dfad98e0131d06989900',
+	'api/auth/step-up/+server.ts': 'daa9afe90d061b8c4994e8c2',
 	// New (2026-12-17, production lane Task 4): POST only. In order: assertCsrf (403), clientReportWait (429 with
 	// Retry-After; an in-memory bucket per client address), readClientErrorReport (the body read once, capped at 16 KiB,
 	// zod-strict: 400), logClientError (one error line, kind client), 204 no-store. No Go call, no fetch, no cookie read
@@ -766,7 +766,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// minute per client, an IPv6 client by its /64, and 300 in all, with one warn line for what the ceiling refused),
 	// the capped body and the one log line, as before. No cookie read or written any more, no Go call, no local import.
 	// Read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
-	'api/client-errors/+server.ts': '83185ad195fd7c44f12a1e56',
+	'api/client-errors/+server.ts': '2a136940ecba1e1aa7db231f',
 	// New (W1 documents): GET only; two path shapes, else 404 without a call; session, Sec-Fetch-Site and the ctx
 	// fingerprint checked before the one goFetch; no cookie written; no-store. Read in full after prettier.
 	// Documents review fixes (2026-12-20), read in full: the answer goes out through streamFile (pinned type, else 502,
@@ -779,14 +779,14 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// anew, no new header. Hash by scratch sha256 script (CRLF normalised).
 	// PBI-86 (2026-12-30), read in full: documents are no longer streamed here; only files/{id}/content, same checks
 	// in the same order, the same single GET, no cookie written. PDF types gone from streamFile.
-	'open/[...path]/+server.ts': 'd86ceb14aee4357750641eb1',
+	'open/[...path]/+server.ts': '0d181af66dbb9475a5347328',
 	// PBI-86 (2026-12-30), read in full: the file is now a page load. Token shape checked before any call; the one
-	// call is go.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; noindex, no-referrer,
+	// call is go-fetch.ts fetchSharedDocument (x-forwarded-for only); no cookie read or written; noindex, no-referrer,
 	// no-store set before the checks; the body is parsed against PrintDocument before it reaches the page.
-	'd/[token]/+page.server.ts': '7c9f4b5fb6ddea8f65829210',
+	'd/[token]/+page.server.ts': 'b033eeb7d215db286b1d0f9f',
 	// New (PBI-86, 2026-12-30), read in full: no session is a 303 to sign-in (503 when Go could not refresh), a forced
 	// change 303s, kind/id/ctx/from/to are checked before the one goFetch; no cookie written; no-store.
-	'print/[kind]/[id]/+page.server.ts': 'a1cadaf41332007219600d2c'
+	'print/[kind]/[id]/+page.server.ts': '8d243891ca039a778d17fc4a'
 };
 
 /**
@@ -938,7 +938,7 @@ const SHARED_REVIEWED: Record<string, string> = {
 	// setSigninNotice on an expired challenge. No token in any returned value; nothing logged.
 	// Sign-in captcha (2026-12-20, Go ADR 0093): 422 captcha_required / captcha_invalid become the form's own line.
 	// No cookie, redirect, call or import changed. Re-read in full.
-	'src/lib/server/signin-continuation.ts': 'fdc5da8a20828617e574ca94'
+	'src/lib/server/signin-continuation.ts': '60c11ab9bff87cd7be8ee36b'
 };
 
 describe('server modules behind unguarded files: the reviewed hash', () => {

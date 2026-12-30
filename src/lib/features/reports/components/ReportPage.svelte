@@ -10,7 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { ResolvedPathname } from '$app/types';
-	import { ApiError, describeError } from '#lib/api/errors.ts';
+	import { ApiError, describeError } from '#lib/api/api-errors.ts';
 	import ExportAction from '#lib/components/data/ExportAction.svelte';
 	import FilterBar, {
 		type FilterBarField,
@@ -26,7 +26,7 @@
 	import type { PageFilters } from '#lib/hooks/use-page-filters.svelte.ts';
 	import { createUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import type { ViewSource } from '#lib/features/saved-views/source.ts';
+	import type { ViewSource } from '#lib/features/saved-views/saved-view-source.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/index.ts';
 	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { requestReportExport, type QueryParams } from '../api';

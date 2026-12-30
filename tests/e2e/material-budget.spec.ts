@@ -2,7 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
 import { tabBarMore } from './helpers/shell';
 import { inboxPage, notice, unreadCount } from './helpers/notification-fixtures';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded } from './helpers/page-settled-waits';
 import {
 	countFilteredLayers,
 	hasFixedDescendant,

@@ -1,7 +1,7 @@
 /**
  * Gateway for the Home screens: one call per Home. Components never call it: they go through `queries.ts`.
  */
-import { api, type LoadTransport } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { HomeLayout } from '#lib/api/generated/contract/home.ts';
 import {
 	homeSummarySchema,
@@ -13,7 +13,7 @@ import {
 	type MyReminders,
 	type PurchaseSummaryDto
 } from './schemas.ts';
-import type { HomePeriod } from './period.ts';
+import type { HomePeriod } from './home-date-period.ts';
 
 /**
  * `GET /v1/crm/reminders?responsible=me`: the first `pageSize` reminders that remind the caller (soonest first), plus

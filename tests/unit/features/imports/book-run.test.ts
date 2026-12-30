@@ -22,7 +22,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
-import { ConflictError, NetworkError, SchemaError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError, SchemaError } from '#lib/api/api-errors.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
@@ -33,8 +33,11 @@ import {
 } from '#lib/features/imports/book/book-run.svelte.ts';
 import { bookResult, doneLinks, runSheets } from '#lib/features/imports/book/view-models.ts';
 import type { BulkImportBody } from '#lib/features/imports/types.ts';
-import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
-import type { WorkbookKindKey, WorkbookSheetKey } from '#lib/features/imports/workbook/sheets.ts';
+import type { WorkbookRow } from '#lib/features/imports/workbook/workbook-kind.ts';
+import type {
+	WorkbookKindKey,
+	WorkbookSheetKey
+} from '#lib/features/imports/workbook/workbook-sheets.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 /** The run over its landing (dry runs direct, commits one mutation), as the page makes them. */

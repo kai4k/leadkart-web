@@ -3,7 +3,7 @@
  * to render-ready shapes. No async, no side effects, no DOM access.
  * Per CLAUDE.md gateway → service → VM → component layering.
  */
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type { StatusPillOption } from '#lib/components/ui/index.ts';
 import type { UserDto } from './types';
 

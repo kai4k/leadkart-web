@@ -13,7 +13,7 @@ import {
 	SALES_EXECUTIVE
 } from '../../../support/go-personas.ts';
 import { homeSummary } from '../../../support/home-fixtures.ts';
-import { AuthError, ServerError } from '#lib/api/errors.ts';
+import { AuthError, ServerError } from '#lib/api/api-errors.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import type { HomeKind, HomeSummary } from '#lib/features/home/schemas.ts';

@@ -30,7 +30,7 @@ vi.mock('svelte', async (importOriginal) => ({
 vi.mock('#lib/features/imports/inbox/api.ts', () => gw);
 vi.mock('#lib/features/imports/inbox/api', () => gw);
 
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { BulkRetryAnswer } from '#lib/api/generated/contract/purchase.ts';
 import { InboxRow } from '#lib/api/generated/contract/imports.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';

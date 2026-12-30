@@ -4,7 +4,7 @@
  * through everywhere the person has not typed, and an edit is never lost to a reload. What is sent is
  * what moved, against the version the edits started from.
  */
-import { ConflictError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, describeError, ValidationError } from '#lib/api/api-errors.ts';
 import { createBaseVersion } from '#lib/hooks/use-base-version.svelte.ts';
 import type { CompanySettings, PatchCompanySettings } from './schemas';
 import {

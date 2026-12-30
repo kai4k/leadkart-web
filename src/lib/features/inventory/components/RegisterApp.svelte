@@ -15,7 +15,7 @@
 	import { ListPane, ListToolbar } from '#lib/components/data/index.ts';
 	import ListRegister from '#lib/components/data/ListRegister.svelte';
 	import type { PageFilterChip } from '#lib/components/data/FilterChips.svelte';
-	import type { RegisterColumn } from '#lib/components/data/register.ts';
+	import type { RegisterColumn } from '#lib/components/data/list-register-columns.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import {
 		createListLayout,

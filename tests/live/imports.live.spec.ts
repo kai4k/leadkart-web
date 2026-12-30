@@ -25,7 +25,7 @@ import {
 	signedInAsOwnPerson,
 	test,
 	watchPage
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import { asOwnPersonInCompany, hydrated, membershipIdOf, switchOffIfActive } from './flows.ts';
 import {
 	USERS_BULK,
@@ -52,8 +52,8 @@ import {
 	SHEET_ORDER,
 	WORKBOOK_SHEETS,
 	type WorkbookKindKey
-} from '../../src/lib/features/imports/workbook/sheets.ts';
-import { mergeLanded } from '../../src/lib/features/imports/workbook/route.ts';
+} from '../../src/lib/features/imports/workbook/workbook-sheets.ts';
+import { mergeLanded } from '../../src/lib/features/imports/workbook/workbook-route.ts';
 
 /**
  * The bulk imports on the real Go (ADR 0080, 0081; leadkart-go conf/main 05970927): the team import
@@ -430,7 +430,7 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 	const run = page.getByRole('table', { name: 'What each sheet became' });
 	for (const sheet of SHEET_ORDER.map((key) => WORKBOOK_SHEETS[key])) {
 		// every kind the sheet lands as answered its own commit (Customers: customers and accounts; Open bills:
-		// receivables and payables), and a row's answer is the worst of its kinds' (route.ts mergeLanded)
+		// receivables and payables), and a row's answer is the worst of its kinds' (workbook-route.ts mergeLanded)
 		const rows = new Map<string, LandingAnswer['results'][number]>();
 		for (const route of sheet.kinds) {
 			const answer = commits.get(route.kind);

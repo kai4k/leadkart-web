@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { refreshSession } from '#lib/server/auth-refresh.ts';
 import { changePasswordViaGo } from '#lib/server/auth-errors.ts';
 import { callGoForAction } from '#lib/server/form-action.ts';
-import { goFetch } from '#lib/server/go.ts';
+import { goFetch } from '#lib/server/go-fetch.ts';
 import { CSRF_COOKIE, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 
 /** A cookie jar that honours `delete` (the stubs elsewhere only record it). */

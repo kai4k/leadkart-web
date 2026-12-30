@@ -5,7 +5,7 @@
  * `email_change_request_not_found`. LeadKart staff decide the requests whose approver is `platform` through the
  * People app (`features/operator/people`), which answers the same shapes.
  */
-import { api, type CreatedId, type LoadTransport } from '#lib/api/client.ts';
+import { api, type CreatedId, type LoadTransport } from '#lib/api/bff-client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

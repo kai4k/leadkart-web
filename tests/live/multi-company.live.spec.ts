@@ -9,7 +9,7 @@ import {
 	signIn,
 	signedInAsOwnPerson,
 	test
-} from './helpers.ts';
+} from './live-spec-actions.ts';
 import {
 	activateInactive,
 	addMember,
@@ -24,7 +24,7 @@ import {
 	switchOffIfActive,
 	switchOffMember
 } from './flows.ts';
-import { SECOND_COMPANY } from './company.ts';
+import { SECOND_COMPANY } from './live-company.ts';
 
 /**
  * One person in two companies (ADR 0079 and its amendment of 2026-12-09: a login is (company, email)), on the real Go:

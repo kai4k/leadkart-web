@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import ActivityTimeline from '#lib/features/audit/components/ActivityTimeline.svelte';
 import type { ActivityDto, ActivityListResponse } from '#lib/features/audit/schemas.ts';
 import { activityOf } from '../../support/activity.ts';
-import { AuthError, NetworkError, NotFoundError } from '#lib/api/errors.ts';
+import { AuthError, NetworkError, NotFoundError } from '#lib/api/api-errors.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

@@ -14,7 +14,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { liveEmail } from './diagnostics.ts';
-import { specKey } from './state.ts';
+import { specKey } from './live-session-paths.ts';
 
 /** A platform role the suite gives its people: the permissions one or more spec files need, and nothing else. */
 export interface StaffRole {

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { z } from 'zod';
-	import { ApiError, StepUpRequiredError } from '#lib/api/errors.ts';
+	import { ApiError, StepUpRequiredError } from '#lib/api/api-errors.ts';
 	import FormDialog from '#lib/components/form/FormDialog.svelte';
 	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
 	import StepUpField from '#lib/components/form/StepUpField.svelte';

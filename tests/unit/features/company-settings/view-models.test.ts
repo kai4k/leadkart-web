@@ -15,7 +15,7 @@ import {
 	toWire,
 	validateDraft
 } from '#lib/features/company-settings/view-models.ts';
-import { OPTIONS, settingsFixture } from './fixtures.ts';
+import { OPTIONS, settingsFixture } from './company-settings-fixtures.ts';
 
 const { policy } = settingsFixture();
 

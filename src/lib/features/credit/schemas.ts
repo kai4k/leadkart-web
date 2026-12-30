@@ -29,7 +29,7 @@ import {
 	PurchaseSupplierCredits
 } from '#lib/api/generated/contract/purchase.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
-import { MAX_APPLICATIONS, checkApplications } from '#lib/utils/settle.ts';
+import { MAX_APPLICATIONS, checkApplications } from '#lib/utils/oldest-bill-first.ts';
 
 /** `POST /orders/receipts`: money received from a customer. */
 export type RecordReceiptBody = z.input<typeof RecordReceiptRequest>;

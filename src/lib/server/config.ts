@@ -209,7 +209,7 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			ADDRESS_HEADER: z.preprocess(emptyToUndefined, z.string().optional()),
 
 			/**
-			 * The support channel (#lib/config/support.ts reads it in the browser): WhatsApp digits, a phone line and the
+			 * The support channel (#lib/config/support-channel.ts reads it in the browser): WhatsApp digits, a phone line and the
 			 * hours. Required in production (superRefine); unset elsewhere hides the entry.
 			 */
 			PUBLIC_SUPPORT_WHATSAPP: supportSetting(checkedSupportWhatsapp),

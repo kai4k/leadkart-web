@@ -7,7 +7,7 @@
 	import { _ } from 'svelte-i18n';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { useAppLinks } from '../app-links.ts';
-	import { useDrill } from '../drill.ts';
+	import { useDrill } from '../home-drill-links.ts';
 	import { rowWidgetOf, shownFooter } from '../row-widgets.ts';
 	import { translator } from '../row-views.ts';
 	import type { WidgetSlot } from '../home-layout.ts';

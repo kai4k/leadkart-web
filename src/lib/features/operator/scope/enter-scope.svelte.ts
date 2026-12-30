@@ -13,7 +13,7 @@
  * One entry at a time: while one runs (`entering`), a second `start` or submit does nothing. The landing is the
  * scope page the entry opens on (the profile unless the caller asks for another).
  */
-import { describeError } from '#lib/api/errors.ts';
+import { describeError } from '#lib/api/api-errors.ts';
 import { toast } from '#lib/components/ui/index.ts';
 import { createStepUp, session, type StepUp } from '#lib/features/auth/index.ts';
 import { createDialogState, type DialogState } from '#lib/hooks/use-dialog-state.svelte.ts';

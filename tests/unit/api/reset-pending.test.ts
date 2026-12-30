@@ -8,8 +8,8 @@ import { z } from 'zod';
 vi.mock('$app/state', () => ({ page: { data: { scopeContext: 'fp-a' } } }));
 vi.mock('#lib/api/capabilities-refresh.ts', () => ({ refreshCapabilities: vi.fn() }));
 
-import { api } from '#lib/api/client.ts';
-import { ScopeChangedError } from '#lib/api/errors.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { ScopeChangedError } from '#lib/api/api-errors.ts';
 import { toast } from 'svelte-sonner';
 import { hardReset, resetPending } from '#lib/api/hard-reset.ts';
 import { resetBlock } from '#lib/api/reset-block.svelte.ts';

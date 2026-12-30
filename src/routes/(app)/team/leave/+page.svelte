@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LeaveApp } from '#lib/features/leave/app.ts';
+	import { LeaveApp } from '#lib/features/leave/leave-screens.ts';
 </script>
 
 <svelte:head>

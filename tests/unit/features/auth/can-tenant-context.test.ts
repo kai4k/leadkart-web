@@ -1,4 +1,4 @@
-import { offers } from '#lib/api/offers.ts';
+import { offers } from '#lib/api/impersonation-offered-actions.ts';
 import { describe, expect, it } from 'vitest';
 import { can } from '#lib/features/auth/capabilities.ts';
 import { P } from '#lib/features/auth/permissions.ts';

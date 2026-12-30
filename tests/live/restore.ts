@@ -3,7 +3,7 @@
  * pages as the test fails with it (the page that just hit Go's rate limit, or the error page, is not a form to fill):
  * the company then keeps a `live-*` name and every later run starts from it. This is plain HTTP through the BFF, so a
  * 429 is waited out (Go's `Retry-After`) and a stale version is re-read (`answered`, api.ts); nothing here knows
- * Playwright, so it is unit-tested (tests/unit/live/restore.test.ts) and `helpers.ts` wires it to the browser's session.
+ * Playwright, so it is unit-tested (tests/unit/live/restore.test.ts) and `live-spec-actions.ts` wires it to the browser's session.
  */
 import { answered, asRecord, retryOptions, type Api, type RetryOptions } from './api.ts';
 

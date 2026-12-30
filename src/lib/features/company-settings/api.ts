@@ -6,7 +6,7 @@
  * Inside a company an operator reads through the scope header the BFF adds (the same call); Go refuses
  * the write there (`tenant_scope_read_only`).
  */
-import { api, type CreatedId, type LoadTransport } from '#lib/api/client.ts';
+import { api, type CreatedId, type LoadTransport } from '#lib/api/bff-client.ts';
 import { FileCreated } from '#lib/api/generated/contract/documents.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {

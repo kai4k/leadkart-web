@@ -14,7 +14,7 @@
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import { NumberInput } from '#lib/components/form/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import {

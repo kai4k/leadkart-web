@@ -131,7 +131,7 @@ describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () =
 	}) => Promise<unknown>;
 
 	const refused = async () => {
-		const { ValidationError } = await import('#lib/api/errors.ts');
+		const { ValidationError } = await import('#lib/api/api-errors.ts');
 		const err = new ValidationError({}, 400, 'cursor of another sort');
 		err.code = 'invalid_cursor';
 		return err;

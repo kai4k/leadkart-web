@@ -1,19 +1,19 @@
 /**
- * How a workbook's sheets link and are cut for the run (`workbook/links.ts` says how the kinds link, `workbook/plan.ts`
+ * How a workbook's sheets link and are cut for the run (`workbook/links.ts` says how the kinds link, `workbook/workbook-plan.ts`
  * how a sheet is cut into requests): the sheets a sheet depends on, and what the person may import. Pure.
  */
 import { LINKS } from '../workbook/links.ts';
-import { planKinds, type PlanChunk } from '../workbook/plan.ts';
-import { routeSheetRows } from '../workbook/route.ts';
+import { planKinds, type PlanChunk } from '../workbook/workbook-plan.ts';
+import { routeSheetRows } from '../workbook/workbook-route.ts';
 import {
 	SHEET_OF_KIND,
 	WORKBOOK_SHEETS,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
-} from '../workbook/sheets.ts';
+} from '../workbook/workbook-sheets.ts';
 import type { BookSheet } from './book.ts';
 
-/** A sheet's requests (`workbook/plan.ts`), the book's rows and kinds the person may import. */
+/** A sheet's requests (`workbook/workbook-plan.ts`), the book's rows and kinds the person may import. */
 export function planSheet(sheet: BookSheet, fileName: string): PlanChunk[] {
 	return planKinds(
 		WORKBOOK_SHEETS[sheet.key],

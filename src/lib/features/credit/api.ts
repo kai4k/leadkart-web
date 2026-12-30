@@ -4,9 +4,9 @@
  * generated contract.
  */
 import type { z } from 'zod';
-import { api } from '#lib/api/client.ts';
-import { requestExport, type ExportFormat } from '#lib/api/export.ts';
-import { NetworkError } from '#lib/api/errors.ts';
+import { api } from '#lib/api/bff-client.ts';
+import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
+import { NetworkError } from '#lib/api/api-errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { orAlreadyDone } from '#lib/api/not-pending.ts';
 import { ListReceivablesResponse } from '#lib/api/generated/contract/orders.ts';
@@ -45,9 +45,9 @@ import {
 	orderRefundSchema,
 	receiptSchema
 } from './schemas';
-import { CREDIT_SIDES, type CreditSide } from './sides';
+import { CREDIT_SIDES, type CreditSide } from './credit-sides';
 import { commandHeader } from '#lib/api/command-header.ts';
-import type { OpenBill } from '#lib/utils/settle.ts';
+import type { OpenBill } from '#lib/utils/oldest-bill-first.ts';
 
 /**
  * Money received from a customer (`orders.payments.record`): 201 `{ id, number }`. With `order_id` it is the token of

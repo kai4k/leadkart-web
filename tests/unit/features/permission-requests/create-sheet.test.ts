@@ -26,7 +26,7 @@ vi.mock('#lib/features/permission-requests/api', async (importOriginal) => ({
 	...gw
 }));
 
-import { ValidationError } from '#lib/api/errors.ts';
+import { ValidationError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import CreatePermissionRequestSheet from '#lib/features/permission-requests/components/CreatePermissionRequestSheet.svelte';
 import { requestablePermissions } from '#lib/features/roles/permissions-catalogue.ts';

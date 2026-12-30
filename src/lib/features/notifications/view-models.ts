@@ -6,7 +6,12 @@
 import type { LucideIcon } from '#lib/icons/index.ts';
 import { businessDay, BUSINESS_ZONE } from '#lib/utils/business-time.ts';
 import { BUSINESS_LOCALE } from '#lib/utils/format.ts';
-import { categoryEntry, targetExport, type NoticeGroup, type NoticePane } from './categories.ts';
+import {
+	categoryEntry,
+	targetExport,
+	type NoticeGroup,
+	type NoticePane
+} from './notification-categories.ts';
 import type { NotificationDto } from './schemas.ts';
 
 export interface InboxRow {
@@ -61,9 +66,9 @@ function toRow(n: NotificationDto): InboxRow {
 	};
 }
 
-// the cache projections of the inbox's writes live in `cache.ts` (the bell's count query reads them, and this module
+// the cache projections of the inbox's writes live in `inbox-cache.ts` (the bell's count query reads them, and this module
 // reaches the categories and the business clock, which the shell need not load)
-export { withAllRead, withNoticeState } from './cache.ts';
+export { withAllRead, withNoticeState } from './inbox-cache.ts';
 
 /**
  * The inbox in the order Go sent it (newest first; Go leaves the dismissed ones out), consecutive notices of one

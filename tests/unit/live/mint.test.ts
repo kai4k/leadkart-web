@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { cookiesFromSetCookie, mintSession } from '../../live/mint.ts';
 import { FILE_PERSON } from '../../live/people.ts';
-import { liveSpecFiles } from '../../live/state.ts';
+import { liveSpecFiles } from '../../live/live-session-paths.ts';
 
 /**
  * A live spec file's session is minted OUTSIDE Playwright: a plain HTTP sign-in at the app's own sign-in action, its
@@ -166,7 +166,7 @@ describe('no password reaches a trace', () => {
 	});
 
 	it("a spec file's own session is minted, never signed in through a page", () => {
-		const helpers = live('helpers.ts');
+		const helpers = live('live-spec-actions.ts');
 		const bodyOf = (signature: string) => {
 			const start = helpers.indexOf(signature);
 			expect(start, signature).toBeGreaterThan(-1);

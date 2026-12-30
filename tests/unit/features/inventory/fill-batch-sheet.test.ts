@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { flushSync, mount, unmount } from 'svelte';
 import { batchSchema } from '#lib/features/inventory/schemas.ts';
 import { until } from '../../helpers/wait.ts';
-import { batch } from './factories';
+import { batch } from './inventory-record-factories';
 
 const sent = vi.hoisted(() => [] as unknown[]);
 

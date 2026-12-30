@@ -1,6 +1,6 @@
 /**
  * A whole v1 workbook as the importer takes it (the CLI's reader, `cmd/import-workbook/workbook/read.go`, rule for
- * rule): the worker's read (`raw.ts`) checked and mapped. Pure.
+ * rule): the worker's read (`book-raw-cells.ts`) checked and mapped. Pure.
  *
  * - Version 1 only: the Read me's "Workbook version" must be 1; a workbook without a Read me, or of another version, is
  *   refused whole.
@@ -12,7 +12,7 @@
  *   as a number) or looks wrong (a choice outside its list: Go decides). A row is a row when it has a member value.
  * - A sheet the person may not import is read (the result workbook lists it) and not sent.
  */
-import { workbookRow, type StoredAs, type WorkbookRow } from '../workbook/kind.ts';
+import { workbookRow, type StoredAs, type WorkbookRow } from '../workbook/workbook-kind.ts';
 import {
 	INFO_HEADERS,
 	sheetRequiredHeaders,
@@ -26,8 +26,8 @@ import {
 	type SheetColumn,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
-} from '../workbook/sheets.ts';
-import type { CellMark, RawBook, RawRow, RawSheet } from './raw.ts';
+} from '../workbook/workbook-sheets.ts';
+import type { CellMark, RawBook, RawRow, RawSheet } from './book-raw-cells.ts';
 
 /** The sheets the worker reads for a book: its sheets in link order, then its lookups. */
 export const bookSheetNames = (spec: BookSpec): string[] => [

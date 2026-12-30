@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { BatchRegister, MovementRegister, StockApp } from '#lib/features/inventory/app.ts';
+	import {
+		BatchRegister,
+		MovementRegister,
+		StockApp
+	} from '#lib/features/inventory/inventory-screens.ts';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();

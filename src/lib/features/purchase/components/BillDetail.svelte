@@ -20,7 +20,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
-	import { isApiError } from '#lib/api/errors.ts';
+	import { isApiError } from '#lib/api/api-errors.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';

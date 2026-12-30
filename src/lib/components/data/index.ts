@@ -30,7 +30,7 @@ export type {
 	ListSortOption,
 	ListSortSpec
 } from './list-config.ts';
-export type { RegisterColumn } from './register.ts';
+export type { RegisterColumn } from './list-register-columns.ts';
 export { default as SearchInput } from './SearchInput.svelte';
 export { default as StatusChips } from './StatusChips.svelte';
 export { default as BulkActionBar } from './BulkActionBar.svelte';

@@ -1,11 +1,11 @@
 /**
- * The result workbook of a whole-workbook import (`book/result.ts`), the CLI's (`cmd/import-workbook/run/result.go`):
+ * The result workbook of a whole-workbook import (`book/book-result-sheets.ts`), the CLI's (`cmd/import-workbook/run/result.go`):
  * per sheet a title row, the header (Source row, the sheet's own headers, then what LeadKart made of each row), and
  * each source row as read with its state, reasons (in the importer's words), missing fields, Go's notes, the importer's
  * warnings and the id.
  */
 import { describe, expect, it } from 'vitest';
-import { RESULT_COLUMNS, resultSheets } from '#lib/features/imports/book/result.ts';
+import { RESULT_COLUMNS, resultSheets } from '#lib/features/imports/book/book-result-sheets.ts';
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import type { LandedRow } from '#lib/features/imports/workbook/api.ts';
@@ -90,7 +90,7 @@ describe('resultSheets', () => {
 					'P9',
 					'old',
 					'to fix',
-					// the importer's words (`reasons.ts`), where the CLI writes Go's codes; like the CLI's, the file still
+					// the importer's words (`import-refusal-reasons.ts`), where the CLI writes Go's codes; like the CLI's, the file still
 					// names the record a reason points at and a code the importer has no words for
 					`Waiting for medicine P9. This row cannot be imported. (duplicate) (record ${RECORD}) Batch number is already used by another record. (record ${RECORD})`,
 					'',

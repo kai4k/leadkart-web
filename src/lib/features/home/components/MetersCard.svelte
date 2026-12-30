@@ -6,15 +6,15 @@
 	import { _ } from 'svelte-i18n';
 	import { Badge } from '#lib/components/ui/index.ts';
 	import { useAppLinks } from '../app-links.ts';
-	import { useDrill } from '../drill.ts';
+	import { useDrill } from '../home-drill-links.ts';
 	import { meterWidgetOf } from '../meter-widgets.ts';
-	import type { HomePeriod } from '../period.ts';
+	import type { HomePeriod } from '../home-date-period.ts';
 	import { shownFooter, viewAll } from '../row-widgets.ts';
 	import { translator } from '../row-views.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import MeterList from './MeterList.svelte';
 	import ViewAllFooter from './ViewAllFooter.svelte';
-	import Widget from './Widget.svelte';
+	import Widget from './HomeWidgetCard.svelte';
 
 	let { slot, data, period }: { slot: WidgetSlot; data: unknown; period?: HomePeriod } = $props();
 

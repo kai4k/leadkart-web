@@ -3,7 +3,7 @@
  * DTO shape lives here. `version` is the optimistic-concurrency token a save sends back.
  */
 import { z } from 'zod';
-import { reasonField, requiredText } from '#lib/api/request-schema.ts';
+import { reasonField, requiredText } from '#lib/api/form-field-rules.ts';
 import {
 	BankAccountDto,
 	type BankAccountRequest,

@@ -4,7 +4,7 @@
  */
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { formatBps, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-import { defineStatusMap } from '#lib/utils/status.ts';
+import { defineStatusMap } from '#lib/utils/status-badge-map.ts';
 import type { Approval, ApprovalState } from './schemas';
 
 /** The app's two boxes by the name in its path (`/approvals/{queue|mine}/…`, the `requestbox` matcher). */
