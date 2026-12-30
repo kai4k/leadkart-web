@@ -2,7 +2,7 @@
  * Plain HTTP for the live suite's set-up and clean-up, kept apart from Playwright so a unit test drives it
  * (tests/unit/live/api.test.ts): one call shape (`Api`), one retry rule (`answered`: a 429 is waited out for Go's
  * `Retry-After`, a version conflict is re-read), and the client for Go's own API that the global setup and teardown
- * use (`goApi`). The browser's twin, through the BFF as the signed-in page, is `liveApi` in helpers.ts.
+ * use (`goApi`). The browser's twin, through the BFF as the signed-in page, is `liveApi` in live-spec-actions.ts.
  */
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';

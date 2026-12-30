@@ -18,7 +18,7 @@ const NAMES = new Set(
 	)
 );
 // Names a framework or tool fixes.
-const FIXED = new Set(['server.ts', 'src/app.d.ts']);
+const FIXED = new Set(['src/app.d.ts']);
 
 const files = execFileSync(
 	'git',

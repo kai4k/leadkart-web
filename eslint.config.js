@@ -524,7 +524,7 @@ export default ts.config(
 			'no-restricted-syntax': 'off'
 		}
 	},
-	// ─── Components MUST NOT import from #lib/api/client (rule 1) ───
+	// ─── Components MUST NOT import from #lib/api/bff-client (rule 1) ───
 	{
 		files: [
 			'src/lib/components/**/*.{ts,svelte}',
