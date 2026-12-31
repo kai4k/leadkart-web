@@ -317,6 +317,14 @@ describe('writes', () => {
 			`opening-payables/${ID}`,
 			OpeningPayableDto,
 			{ bill_number: 'INV-77' }
+		],
+		[
+			'cancelOpeningPayable',
+			() => gw.cancelOpeningPayable(ID, 'Wrong supplier', 'c1'),
+			'POST',
+			`opening-payables/${ID}/cancellations`,
+			OpeningPayableDto,
+			{ reason: 'Wrong supplier' }
 		]
 	];
 	it.each(steps)(

@@ -10,6 +10,7 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import ReasonConfirmDialog from '#lib/components/feedback/ReasonConfirmDialog.svelte';
 	import OpeningBillGaps from '#lib/components/feedback/OpeningBillGaps.svelte';
 	import { openingLine } from '#lib/components/feedback/opening-words.ts';
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
@@ -22,7 +23,12 @@
 	} from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
-	import { fillOpeningBillNumberMutation, openingReceivableQuery } from '../queries';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import {
+		cancelOpeningReceivableMutation,
+		fillOpeningBillNumberMutation,
+		openingReceivableQuery
+	} from '../queries';
 	import { dueDistance, openingFacts, openingStatusView } from '../view-models';
 
 	let { id }: { id: string } = $props();
@@ -37,6 +43,9 @@
 	const returning = createDialogState();
 	const apply = createDialogState();
 	const canReadPayments = $derived(session.canAny(P.ordersPaymentsRead));
+	const cancelling = createDialogState();
+	const cancel = cancelOpeningReceivableMutation();
+	const submitCancel = createCommandSubmit(cancel, () => cancelling.open);
 </script>
 
 <QueryState
@@ -53,10 +62,20 @@
 		{@const credit = isCredit && r.outstanding_paise < 0 ? -r.outstanding_paise : 0}
 		{@const canApply = canRecord && credit > 0}
 		<!-- goods come back against a numbered bill only (Go refuses the rest) -->
-		{@const returnable = canReturn && r.kind === 'bill' && r.number !== ''}
+		{@const cancelled = r.status === 'cancelled'}
+		{@const returnable = canReturn && !cancelled && r.kind === 'bill' && r.number !== ''}
+		<!-- only an entry no money has moved on can be cancelled (Go refuses the rest) -->
+		{@const cancellable =
+			canFill &&
+			!cancelled &&
+			r.applied_in_paise === 0 &&
+			r.applied_out_paise === 0 &&
+			r.credit_notes.length === 0}
 		<DetailPane
 			testId="opening-detail"
-			footer={(canRecord && owed) || canApply || returnable ? openingFooter : undefined}
+			footer={(canRecord && owed) || canApply || returnable || cancellable
+				? openingFooter
+				: undefined}
 		>
 			{#snippet title()}{r.customer_name || 'Customer'}{/snippet}
 			{#snippet meta()}<p>{openingLine(r, 'received')}</p>{/snippet}
@@ -66,7 +85,7 @@
 				kind="opening_receivable"
 				gaps={r.missing_fields}
 				party={r.customer_name || 'The customer'}
-				fill={canFill
+				fill={canFill && !cancelled
 					? {
 							send: (bill_number) => fill.mutateAsync({ id: r.id, req: { bill_number } }),
 							reset: () => fill.reset()
@@ -77,7 +96,8 @@
 			<DescriptionList
 				items={[
 					{ label: 'Due', value: owed ? `${formatDate(r.due_on)} · ${dueDistance(r)}` : null },
-					...openingFacts(r)
+					...openingFacts(r),
+					...(cancelled ? [{ label: 'Cancelled because', value: r.cancel_reason }] : [])
 				]}
 			/>
 
@@ -129,6 +149,11 @@
 		</DetailPane>
 
 		{#snippet openingFooter()}
+			{#if cancellable}
+				<Button variant="secondary" onclick={() => cancelling.show()}>
+					Cancel opening balance
+				</Button>
+			{/if}
 			{#if returnable}
 				<Button variant="secondary" onclick={() => returning.show()}>Record a return</Button>
 			{/if}
@@ -138,6 +163,26 @@
 				<Button onclick={() => apply.show()}>Apply credit</Button>
 			{/if}
 		{/snippet}
+
+		<ReasonConfirmDialog
+			open={cancelling.open}
+			onOpenChange={cancelling.onOpenChange}
+			title="Cancel this opening balance?"
+			description="For one imported wrong. Nothing will be owed on it, and its bill number can be imported again. This cannot be undone."
+			variant="danger"
+			confirmLabel="Cancel balance"
+			reasonLabel="Reason (required, audited)"
+			reasonMaxLength={500}
+			messages={{
+				failed: 'This could not be done. Try again.',
+				forbidden: "You don't have permission to do this.",
+				notFound: "This record isn't in your view any more.",
+				conflict: 'Money has already moved on this balance, so it cannot be cancelled.'
+			}}
+			onConfirm={async (reason) => {
+				await submitCancel({ id: r.id, reason });
+			}}
+		/>
 
 		{#if canApply}
 			<LazyComponent
