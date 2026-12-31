@@ -60,8 +60,6 @@
 		text-size-adjust: 100%;
 		-webkit-text-size-adjust: 100%;
 		tab-size: 4;
-		/* a long page's scrollbar must not move what is centred (the dock) from app to app */
-		scrollbar-gutter: stable;
 	}
 
 	body {
