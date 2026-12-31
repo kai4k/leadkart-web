@@ -200,7 +200,8 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 	// a wrongly imported opening is cancelled with a reason, only while no money has moved on it (Go refuses the rest)
 	describe('cancelling a wrong opening balance', () => {
 		const untouched = (over: Parameters<typeof owed>[0] = {}) =>
-			owed({
+			fakeOpeningReceivable({
+				...owed(),
 				applied_in_paise: 0,
 				applied_out_paise: 0,
 				outstanding_paise: 90_000,
@@ -240,7 +241,8 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 
 		it('a cancelled one says so with the reason, and offers no step', () => {
 			held.set = new Set([P.ordersCustomersImport, P.ordersPaymentsRecord, P.ordersOrdersManage]);
-			state.opening = untouched({
+			state.opening = fakeOpeningReceivable({
+				...untouched(),
 				status: 'cancelled',
 				outstanding_paise: 0,
 				cancelled_at: '2026-12-30T10:00:00Z',

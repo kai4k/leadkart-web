@@ -504,7 +504,11 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 	});
 
 	it('a wrongly imported one is cancelled with a reason by whoever imports suppliers', async () => {
-		world.data.openingPayable = opening({ paid_paise: 0, outstanding_paise: 90_000 });
+		world.data.openingPayable = fakeOpeningPayable({
+			...opening(),
+			paid_paise: 0,
+			outstanding_paise: 90_000
+		});
 		hold(P.purchaseSuppliersImport);
 		const root = mountIn(OpeningPayableDetail, { id: ID });
 		button(root, 'Cancel opening balance')!.click();
@@ -529,12 +533,13 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 	});
 
 	it('a cancelled one says so with the reason, never Paid', () => {
-		world.data.openingPayable = opening({
+		world.data.openingPayable = fakeOpeningPayable({
+			...opening(),
 			paid_paise: 0,
 			outstanding_paise: 0,
 			cancelled_at: '2026-12-30T10:00:00Z',
 			cancel_reason: 'Wrong supplier'
-		});
+		} as never);
 		hold(P.purchaseSuppliersImport);
 		const root = mountIn(OpeningPayableDetail, { id: ID });
 		expect(root.textContent).toContain('Cancelled');
