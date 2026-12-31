@@ -32,7 +32,8 @@ const gw = vi.hoisted(() => ({
 	acceptVariance: vi.fn(),
 	recordCreditNote: vi.fn(),
 	sendChallan: vi.fn(),
-	receiveChallan: vi.fn()
+	receiveChallan: vi.fn(),
+	cancelOpeningPayable: vi.fn()
 }));
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
@@ -46,6 +47,7 @@ vi.mock('#lib/features/purchase/api', async (importOriginal) => ({
 import {
 	acceptVarianceMutation,
 	adjustMaterialMutation,
+	cancelOpeningPayableMutation,
 	createMaterialMutation,
 	createOrderMutation,
 	createSupplierMutation,
@@ -217,5 +219,13 @@ describe('changes: the answer is the detail', () => {
 		gw.acceptVariance.mockResolvedValue(null);
 		await run(acceptVarianceMutation, { id: 'b1', commandId: 'c1' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'bill', 'b1']);
+	});
+});
+
+describe('a cancelled opening balance', () => {
+	it('re-reads the supplier, whose page shows what is owed', async () => {
+		gw.cancelOpeningPayable.mockResolvedValue(null);
+		await run(cancelOpeningPayableMutation, { id: 'o1', reason: 'typed twice', commandId: 'c1' });
+		expect(invalidated).toContainEqual(['purchase', 'detail', 'supplier']);
 	});
 });

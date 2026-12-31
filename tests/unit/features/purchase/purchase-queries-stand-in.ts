@@ -183,7 +183,8 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'recordCreditNote',
 				'sendChallan',
 				'receiveChallan',
-				'fillOpeningPayableBillNumber'
+				'fillOpeningPayableBillNumber',
+				'cancelOpeningPayable'
 			].map((n) => [`${n}Mutation`, write(n)])
 		)
 	};

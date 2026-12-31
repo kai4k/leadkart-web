@@ -30,13 +30,16 @@ export const OpeningReceivableDto = /*#__PURE__*/ z
 			'due_soon',
 			'due_today',
 			'overdue',
-			'on_account'
+			'on_account',
+			'cancelled'
 		]),
 		days_past_due: /*#__PURE__*/ z.number().int().gte(0),
 		bucket: /*#__PURE__*/ z.enum(['not_due', '1-30', '31-60', '61-90', '90+']).optional(),
 		import_id: /*#__PURE__*/ z.string().uuid(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap),
-		credit_notes: /*#__PURE__*/ z.array(CreditNoteDto)
+		credit_notes: /*#__PURE__*/ z.array(CreditNoteDto),
+		cancelled_at: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		cancel_reason: /*#__PURE__*/ z.string()
 	})
 	.passthrough();

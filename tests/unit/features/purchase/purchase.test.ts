@@ -23,6 +23,7 @@ import {
 import {
 	billFormSchema,
 	debitNoteFormSchema,
+	debitNoteSchema,
 	paymentFormSchema,
 	receiptFormSchema,
 	supplierFormSchemaFor
@@ -678,6 +679,11 @@ describe('form schemas', () => {
 });
 
 describe('returns to a supplier (PUR-I15, PUR-I16)', () => {
+	// goods nobody billed go back at no money (Go debitnote.go): the return must still open
+	it('reads a line returned at no money', () => {
+		expect(debitNoteSchema.shape.lines.element.shape.rate_paise.safeParse(0).success).toBe(true);
+	});
+
 	it('an expired or damaged return needs a batch, and no more than the units held back there', () => {
 		expect(debitNoteFormSchema.safeParse(returnNote('expired', {})).success).toBe(true);
 		expect(debitNoteFormSchema.safeParse(returnNote('damaged', { qty: 6 })).success).toBe(false);

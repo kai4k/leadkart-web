@@ -26,6 +26,8 @@ export const OpeningPayableDto = /*#__PURE__*/ z
 		version: /*#__PURE__*/ z.number().int().gte(1),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap)
+		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap),
+		cancelled_at: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		cancel_reason: /*#__PURE__*/ z.string()
 	})
 	.passthrough();

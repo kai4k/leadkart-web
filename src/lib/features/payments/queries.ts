@@ -297,6 +297,17 @@ export const fillOpeningBillNumberMutation = () =>
 		inlineErrors: true
 	});
 
+/** A cancelled opening owes nothing: every list, total and count that held it is re-read. */
+export const cancelOpeningReceivableMutation = () =>
+	createResourceMutation({
+		fn: (v: { id: string; reason: string; commandId: string }) =>
+			api.cancelOpeningReceivable(v.id, v.reason, v.commandId),
+		writes: (v, opening) => [[paymentsKeys.opening(v.id), opening]],
+		invalidate: () => [paymentsKeys.all, queryRoots.orders, queryRoots.completeness],
+		successToast: 'Opening balance cancelled',
+		inlineErrors: true
+	});
+
 /** A return moves stock and what the customer owes, on every screen that shows either. */
 export const mintOpeningCreditNoteMutation = () =>
 	createResourceMutation({

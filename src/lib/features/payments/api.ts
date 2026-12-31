@@ -92,6 +92,22 @@ export const fillOpeningReceivableBillNumber = (
 ): Promise<OpeningReceivable | null> =>
 	api.patchResource(`/v1/orders/opening-receivables/${seg(id)}`, req, openingReceivableSchema);
 
+/**
+ * Cancels a wrongly imported opening balance while no money has moved on it, else 409 `opening_receivable_settled`.
+ * Answers the opening as its GET, or null on a 204.
+ */
+export const cancelOpeningReceivable = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<OpeningReceivable | null> =>
+	api.postResource(
+		`/v1/orders/opening-receivables/${seg(id)}/cancellations`,
+		{ reason },
+		openingReceivableSchema,
+		{ headers: commandHeader(commandId) }
+	);
+
 /** Goods returned against an opening bill (PBI-20): a credit note that takes the packs back into Stock. */
 export const mintOpeningCreditNote = (id: string, req: OpeningReturnBody, commandId: string) =>
 	api.postResource(

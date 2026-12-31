@@ -676,6 +676,20 @@ export const fillOpeningPayableBillNumberMutation = () =>
 		successToast: 'Bill number added',
 		inlineErrors: true
 	});
+export const cancelOpeningPayableMutation = () =>
+	createResourceMutation({
+		fn: (v: { id: string; reason: string; commandId: string }) =>
+			api.cancelOpeningPayable(v.id, v.reason, v.commandId),
+		writes: (v, doc) => [[purchaseKeys.detail('openingPayable', v.id), doc]],
+		// a cancel moves money the supplier's page shows; filling a bill number does not
+		invalidate: () => [
+			...touches('openingPayable'),
+			purchaseKeys.details('supplier'),
+			queryRoots.completeness
+		],
+		successToast: 'Opening balance cancelled',
+		inlineErrors: true
+	});
 export const sendChallanMutation = () =>
 	creating(
 		'challan',

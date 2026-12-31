@@ -190,13 +190,17 @@ export const dueStatusView = (status: ReceivableStatus): StatusVm => DUE_STATUSE
  * An opening receivable's pill: a bill's due status; an on-account receipt (lane OA, BFF 5aa) is "On account", quiet: a
  * credit is never due and never paid.
  */
-export const openingStatusView = (status: OpeningReceivable['status']): StatusVm =>
-	status === 'on_account' ? { label: 'On account', variant: 'neutral' } : dueStatusView(status);
+export const openingStatusView = (status: OpeningReceivable['status']): StatusVm => {
+	if (status === 'cancelled') return { label: 'Cancelled', variant: 'neutral' };
+	return status === 'on_account'
+		? { label: 'On account', variant: 'neutral' }
+		: dueStatusView(status);
+};
 
 /** "12 days late", "due in 3 days", "due today": the line under a due pill. */
 export function dueDistance(
 	r: Pick<ReceivableDto, 'days_past_due' | 'due_on'> & {
-		status: ReceivableDto['status'] | 'on_account';
+		status: ReceivableDto['status'] | 'on_account' | 'cancelled';
 	}
 ): string {
 	if (r.status === 'overdue') {
