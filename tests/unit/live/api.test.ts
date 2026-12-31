@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { goApi, retryAfterOf, scopeContextIn } from '../../live/api.ts';
+import { commandPerCall, goApi, retryAfterOf, scopeContextIn } from '../../live/api.ts';
 
 /**
  * The context fingerprint a page holds, read from the layout data SvelteKit inlines in the server's HTML: the page's
@@ -124,5 +124,20 @@ describe('goApi', () => {
 			status: 502,
 			body: null
 		});
+	});
+});
+
+describe('commandPerCall', () => {
+	it('gives every call its own X-Command-Id, which Go requires on a repeatable write', async () => {
+		const sent: string[] = [];
+		const api = commandPerCall((headers) => () => {
+			sent.push(headers['x-command-id']);
+			return Promise.resolve({ status: 201, body: null });
+		});
+		await api('POST', '/a', {});
+		await api('POST', '/a', {});
+		expect(sent).toHaveLength(2);
+		expect(sent[0]).toMatch(/^[0-9a-f-]{36}$/);
+		expect(sent[1]).not.toBe(sent[0]);
 	});
 });

@@ -1,4 +1,4 @@
-import { asRecord } from './api.ts';
+import { asRecord, commandPerCall } from './api.ts';
 import { expect, expectClean, liveApi, signedInAsOwnPerson, test } from './live-spec-actions.ts';
 import { COMPANY, endImpersonation, impersonate, scopeFingerprint } from './flows.ts';
 import { slugOf } from './live-company.ts';
@@ -58,9 +58,12 @@ test('impersonate a company: a read and a write as the company, the token never 
 		const search = await api('GET', '/api/v1/search?q=ac');
 		expect(search.status).toBe(403);
 		expect(asRecord(search.body).error).toBe('impersonation_not_allowed');
-		const purchase = await api('POST', '/api/v1/marketplace/purchases', {
-			lead_id: '00000000-0000-4000-8000-00000000dead'
-		});
+		const fingerprint = await scopeFingerprint(page, '/settings/users');
+		const purchase = await commandPerCall((h) => liveApi(page, fingerprint, h))(
+			'POST',
+			'/api/v1/marketplace/purchases',
+			{ lead_id: '00000000-0000-4000-8000-00000000dead' }
+		);
 		expect(purchase.status).toBe(403);
 		// The session's refusal, not the operator's: the operator token would be 403 forbidden (this person holds no
 		// marketplace.leads.purchase), so only the code tells the two routes apart.

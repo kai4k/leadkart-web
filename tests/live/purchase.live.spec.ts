@@ -1,4 +1,4 @@
-import { answered, asRecord, retryOptions, type Api } from './api.ts';
+import { answered, asRecord, retryOptions, type Api, commandPerCall } from './api.ts';
 import { liveCalls } from './consignment-flow.ts';
 import {
 	cleanup,
@@ -45,7 +45,8 @@ test('a receipt and a return settle on Go: Pending, then Received and Issued', a
 	let productId: string | undefined;
 	let supplierId: string | undefined;
 	try {
-		api = liveApi(page, await scopeFingerprint(page, '/settings/users'));
+		const scope = await scopeFingerprint(page, '/settings/users');
+		api = commandPerCall((h) => liveApi(page, scope, h));
 		const opts = retryOptions();
 		const call = (method: 'GET' | 'POST', path: string, body?: unknown) =>
 			answered(api!, method, path, body, opts);

@@ -67,7 +67,10 @@ test('support starts an impersonation session of the company, and the banner say
 	} finally {
 		await endImpersonation(page);
 	}
-	expectClean(diag);
+	// a read already on its way when the scope switches is refused by the BFF (409 scope_changed), never sent to Go
+	expectClean(diag, {
+		allow4xx: ['GET /api/v1/purchase/summary -> 409', 'GET /api/v1/data-completeness -> 409']
+	});
 });
 
 // Needs the BFF to keep the impersonation session's tokens (owner, 2026-12-11: fixed in its own lane); until then the

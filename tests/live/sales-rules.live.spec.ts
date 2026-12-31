@@ -1,4 +1,4 @@
-import { asRecord, type Api } from './api.ts';
+import { asRecord, type Api, commandPerCall } from './api.ts';
 import { created, liveCalls } from './consignment-flow.ts';
 import {
 	cleanup,
@@ -35,7 +35,8 @@ test('advance rule and stock gate', async ({ page, diag }) => {
 	let productId: string | undefined;
 	let restore: (() => Promise<unknown>) | undefined;
 	try {
-		api = liveApi(page, await scopeFingerprint(page, '/settings/users'));
+		const scope = await scopeFingerprint(page, '/settings/users');
+		api = commandPerCall((h) => liveApi(page, scope, h));
 		const { call, read } = liveCalls(api);
 
 		const settings = async () => {
@@ -131,6 +132,13 @@ test('advance rule and stock gate', async ({ page, diag }) => {
 		// ── 3. a fixed advance: confirm says what is owed and paid ──────
 		await advance('fixed', 10_000);
 		const owing = await newOrder();
+		// Orders takes the company's rule by event: confirm only once the order itself asks for the advance
+		await expect
+			.poll(async () => asRecord((await read(owing)).advance).required_paise, {
+				message: 'the order asks the fixed advance',
+				timeout: SETTLE_MS
+			})
+			.toBe(10_000);
 		const refused = await api('POST', `${owing}/confirm`, {});
 		expect(refused.status).toBe(409);
 		expect(asRecord(refused.body)).toMatchObject({

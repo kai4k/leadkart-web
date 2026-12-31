@@ -1,4 +1,4 @@
-import { asRecord, type Api } from './api.ts';
+import { asRecord, type Api, commandPerCall } from './api.ts';
 import { liveCalls, openConsignmentNote } from './consignment-flow.ts';
 import {
 	cleanup,
@@ -39,7 +39,8 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 	let api: Api | undefined;
 	const made: { productId?: string } = {};
 	try {
-		api = liveApi(page, await scopeFingerprint(page, '/settings/users'));
+		const scope = await scopeFingerprint(page, '/settings/users');
+		api = commandPerCall((h) => liveApi(page, scope, h));
 		const calls = liveCalls(api);
 		const { call, read } = calls;
 		const { orderPath, noteId } = await openConsignmentNote(calls, made, 'dispatch');
