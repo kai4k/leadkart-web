@@ -514,8 +514,12 @@ const OPENING_PAYABLE_KIND: Readonly<Record<OpeningPayable['kind'], string>> = {
 };
 
 /** An on-account payment is a credit (never a bill, never due); the rest are owed like a bill. */
-export const openingPayableTone = (p: Pick<OpeningPayable, 'kind' | 'outstanding_paise'>): Tone =>
-	p.kind === 'on_account' ? { label: 'On account', variant: 'neutral' } : owingTone(p);
+export const openingPayableTone = (
+	p: Pick<OpeningPayable, 'kind' | 'outstanding_paise' | 'cancelled_at'>
+): Tone => {
+	if (p.cancelled_at) return { label: 'Cancelled', variant: 'neutral' };
+	return p.kind === 'on_account' ? { label: 'On account', variant: 'neutral' } : owingTone(p);
+};
 
 /**
  * The facts of an opening payable. A field the import left out (the bill amount) stays with no value, drawn as
@@ -529,7 +533,8 @@ export function openingPayableFacts(
 	const bill = p.kind !== 'on_account';
 	return [
 		{ label: 'What it is', value: OPENING_PAYABLE_KIND[p.kind] },
-		...(bill
+		// a cancelled entry is never due (nor "Paid")
+		...(bill && !p.cancelled_at
 			? [
 					{
 						label: 'Due on',
@@ -555,7 +560,9 @@ export function openingPayableFacts(
 					{ label: 'Terms', value: `${p.terms_days} days` }
 				]
 			: []),
-		{ label: 'Paid', value: p.paid_paise ? formatMoney(p.paid_paise) : null }
+		...(p.cancelled_at
+			? []
+			: [{ label: 'Paid', value: p.paid_paise ? formatMoney(p.paid_paise) : null }])
 	];
 }
 

@@ -457,6 +457,8 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 			open_paise: 90_000,
 			paid_paise: 20_000,
 			outstanding_paise: 70_000,
+			applied_paise: 0,
+			cancelled_at: null,
 			missing_fields: [],
 			...over
 		} as never);
@@ -499,6 +501,46 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 				{ id: ID, body: { bill_number: 'INV-77' } }
 			])
 		);
+	});
+
+	it('a wrongly imported one is cancelled with a reason by whoever imports suppliers', async () => {
+		world.data.openingPayable = opening({ paid_paise: 0, outstanding_paise: 90_000 });
+		hold(P.purchaseSuppliersImport);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		button(root, 'Cancel opening balance')!.click();
+		const dialog = await openDialog('Cancel this opening balance?');
+		const reason = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+		reason.value = 'Wrong supplier';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		button(document.body, 'Cancel balance')!.click();
+		await until(() =>
+			expect(sentTo('cancelOpeningPayable')).toEqual([
+				expect.objectContaining({ id: ID, reason: 'Wrong supplier' })
+			])
+		);
+	});
+
+	it('offers no cancel once money has moved on it', () => {
+		world.data.openingPayable = opening();
+		hold(P.purchaseSuppliersImport);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(button(root, 'Cancel opening balance')).toBeUndefined();
+	});
+
+	it('a cancelled one says so with the reason, never Paid', () => {
+		world.data.openingPayable = opening({
+			paid_paise: 0,
+			outstanding_paise: 0,
+			cancelled_at: '2026-12-30T10:00:00Z',
+			cancel_reason: 'Wrong supplier'
+		});
+		hold(P.purchaseSuppliersImport);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.textContent).toContain('Cancelled');
+		expect(root.textContent).toContain('Wrong supplier');
+		expect(root.textContent).not.toContain('Paid');
+		expect(button(root, 'Cancel opening balance')).toBeUndefined();
 	});
 
 	it('offers no number to a caller who does not import Open bills', () => {

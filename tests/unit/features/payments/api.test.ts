@@ -103,6 +103,18 @@ describe('receivables', () => {
 		).resolves.toBeNull();
 	});
 
+	it('cancels a wrong opening balance with its reason and command id; null on a 204', async () => {
+		const f = answer(fakeOpeningReceivable({ id: ID }));
+		await gw.cancelOpeningReceivable(ID, 'Wrong customer', 'c1');
+		expect(urlOf(f)).toBe(`/api/v1/orders/opening-receivables/${ID}/cancellations`);
+		expect(initOf(f).method).toBe('POST');
+		expect(bodyOf(f)).toEqual({ reason: 'Wrong customer' });
+		expect(new Headers(initOf(f).headers).get('X-Command-Id')).toBe('c1');
+
+		answer(null, 204);
+		await expect(gw.cancelOpeningReceivable(ID, 'Wrong customer', 'c1')).resolves.toBeNull();
+	});
+
 	it('a due-date change posts the new day and the reason; 204 is null, never a SchemaError', async () => {
 		const f = answer(fakeReceivable({ invoice_id: ID }));
 		await expect(

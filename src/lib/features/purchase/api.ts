@@ -308,6 +308,14 @@ export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>
 /** A payables row of the old books (`kind: opening_bill`) is its own resource, never a bill. */
 export const getOpeningPayable = (id: string, signal?: AbortSignal): Promise<OpeningPayable> =>
 	api.get(`/v1/purchase/opening-payables/${seg(id)}`, openingPayableSchema, { signal });
+export const cancelOpeningPayable = (id: string, reason: string, commandId: string) =>
+	api.postResource(
+		`/v1/purchase/opening-payables/${seg(id)}/cancellations`,
+		{ reason },
+		openingPayableSchema,
+		{ headers: commandHeader(commandId) }
+	);
+
 /** Adds the number of an opening bill an import landed without one (fill-only); answers the opening, or 204. */
 export const fillOpeningPayableBillNumber = (
 	id: string,

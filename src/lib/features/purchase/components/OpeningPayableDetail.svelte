@@ -15,8 +15,14 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
-	import { fillOpeningPayableBillNumberMutation, openingPayableQuery } from '../queries';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import {
+		cancelOpeningPayableMutation,
+		fillOpeningPayableBillNumberMutation,
+		openingPayableQuery
+	} from '../queries';
 	import { openingPayableFacts, openingPayableTone } from '../view-models';
+	import ReasonAction from './ReasonAction.svelte';
 
 	let { id }: { id: string } = $props();
 
@@ -26,6 +32,9 @@
 	const canFill = $derived(session.canAny(P.purchaseSuppliersImport));
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
+	const cancelling = createDialogState();
+	const cancel = cancelOpeningPayableMutation();
+	const submitCancel = createCommandSubmit(cancel, () => cancelling.open);
 </script>
 
 <QueryState
@@ -37,9 +46,12 @@
 		{@const tone = openingPayableTone(p)}
 		{@const credit = -p.outstanding_paise}
 		{@const isCredit = p.open_paise < 0}
+		{@const cancelled = Boolean(p.cancelled_at)}
+		<!-- only an entry no money has moved on can be cancelled (Go refuses the rest) -->
+		{@const cancellable = canFill && !cancelled && p.paid_paise === 0 && p.applied_paise === 0}
 		<DetailPane
 			testId="opening-payable-detail"
-			footer={mayRecord && credit > 0 ? openingFooter : undefined}
+			footer={(mayRecord && credit > 0) || cancellable ? openingFooter : undefined}
 		>
 			{#snippet title()}{p.supplier_name || 'Supplier'}{/snippet}
 			{#snippet meta()}<p>{openingLine(p, 'paid')}</p>{/snippet}
@@ -49,14 +61,19 @@
 				kind="opening_payable"
 				gaps={p.missing_fields}
 				party={p.supplier_name || 'The supplier'}
-				fill={canFill
+				fill={canFill && !cancelled
 					? {
 							send: (bill_number) => fill.mutateAsync({ id: p.id, body: { bill_number } }),
 							reset: () => fill.reset()
 						}
 					: undefined}
 			/>
-			<DescriptionList items={openingPayableFacts(p)} />
+			<DescriptionList
+				items={[
+					...openingPayableFacts(p),
+					...(cancelled ? [{ label: 'Cancelled because', value: p.cancel_reason }] : [])
+				]}
+			/>
 
 			{#if mayRead}
 				<LazyComponent
@@ -81,8 +98,27 @@
 		</DetailPane>
 
 		{#snippet openingFooter()}
-			<Button onclick={() => apply.show()}>Apply credit</Button>
+			{#if cancellable}
+				<Button variant="secondary" onclick={() => cancelling.show()}>
+					Cancel opening balance
+				</Button>
+			{/if}
+			{#if mayRecord && credit > 0}
+				<Button onclick={() => apply.show()}>Apply credit</Button>
+			{/if}
 		{/snippet}
+
+		<ReasonAction
+			open={cancelling.open}
+			onOpenChange={cancelling.onOpenChange}
+			title="Cancel this opening balance?"
+			description="For one imported wrong. Nothing will be owed on it, and its bill number can be imported again. This cannot be undone."
+			confirmLabel="Cancel balance"
+			conflict="Money has already moved on this balance, so it cannot be cancelled."
+			onConfirm={async (reason) => {
+				await submitCancel({ id: p.id, reason });
+			}}
+		/>
 
 		<LazyComponent
 			load={loadApplyCreditSheet}

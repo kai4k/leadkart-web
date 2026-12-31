@@ -197,6 +197,64 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		expect(button('Record receipt')).toBeUndefined();
 	});
 
+	// a wrongly imported opening is cancelled with a reason, only while no money has moved on it (Go refuses the rest)
+	describe('cancelling a wrong opening balance', () => {
+		const untouched = (over: Parameters<typeof owed>[0] = {}) =>
+			owed({
+				applied_in_paise: 0,
+				applied_out_paise: 0,
+				outstanding_paise: 90_000,
+				credit_notes: [],
+				...over
+			});
+
+		it('asks an importer why, then sends the reason for this opening', async () => {
+			held.set = new Set([P.ordersCustomersImport]);
+			state.opening = untouched();
+			render(OpeningDetail);
+			click('Cancel opening balance');
+			await until(() => expect(document.querySelector('textarea[name="reason"]')).not.toBeNull());
+			const reason = document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+			reason.value = 'Wrong customer';
+			reason.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			click('Cancel balance');
+			await until(() =>
+				expect(muts.cancelOpeningReceivable.mutateAsync).toHaveBeenCalledWith(
+					expect.objectContaining({ id: ID, reason: 'Wrong customer' })
+				)
+			);
+		});
+
+		it('is not offered once money has moved on it, or to someone who does not import', () => {
+			held.set = new Set([P.ordersCustomersImport]);
+			state.opening = owed({ applied_in_paise: 20_000 });
+			render(OpeningDetail);
+			expect(button('Cancel opening balance')).toBeUndefined();
+			cleanupOpening();
+			held.set = new Set([P.ordersPaymentsRecord]);
+			state.opening = untouched();
+			render(OpeningDetail);
+			expect(button('Cancel opening balance')).toBeUndefined();
+		});
+
+		it('a cancelled one says so with the reason, and offers no step', () => {
+			held.set = new Set([P.ordersCustomersImport, P.ordersPaymentsRecord, P.ordersOrdersManage]);
+			state.opening = untouched({
+				status: 'cancelled',
+				outstanding_paise: 0,
+				cancelled_at: '2026-12-30T10:00:00Z',
+				cancel_reason: 'Wrong customer'
+			} as never);
+			render(OpeningDetail);
+			expect(text()).toContain('Cancelled');
+			expect(text()).toContain('Wrong customer');
+			expect(button('Cancel opening balance')).toBeUndefined();
+			expect(button('Record a return')).toBeUndefined();
+			expect(button('Record receipt')).toBeUndefined();
+		});
+	});
+
 	// lane OA (BFF 5ab): a bill landed without its number takes one, once, from whoever imports Open bills
 	describe('a bill without its number', () => {
 		const numberless = () =>
