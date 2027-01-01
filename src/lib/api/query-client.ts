@@ -244,7 +244,7 @@ let browserClient: QueryClient | undefined;
  */
 export function renderQueryClient(): QueryClient {
 	const client = browser ? (browserClient ??= createQueryClient()) : createQueryClient();
-	hydrate(client, (page.data as { firstScreen?: DehydratedState }).firstScreen);
+	hydrate(client, (page.data as { firstScreen?: DehydratedState }).firstScreen ?? {});
 	if (browser) return client;
 	// Queries never fetch during SSR (the load read the first screen), but the cache holds this
 	// request's data and gc timers; drop both once the render is done.
