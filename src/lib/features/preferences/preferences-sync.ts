@@ -91,6 +91,11 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		timer = null;
 	}
 
+	function report(err: unknown): void {
+		// no server copy after all (another tab impersonated, or the password change began): not a failure
+		if (!(isApiError(err) && err.code !== undefined && NO_SERVER_COPY.has(err.code))) onError(err);
+	}
+
 	/** The one place a save is planned: whenever the store differs from what the server holds. */
 	function schedule(): void {
 		cancel();
@@ -112,9 +117,7 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 			synced = stored;
 			opts.session?.remember(stored);
 		} catch (err) {
-			// no server copy after all (another tab impersonated, or the password change began): not a failure
-			if (!(isApiError(err) && err.code !== undefined && NO_SERVER_COPY.has(err.code)))
-				onError(err);
+			report(err);
 		} finally {
 			sending = false;
 		}
@@ -123,16 +126,21 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 	}
 
 	/** Reads the saved look; `before` is the device's look that any later move is measured from. */
-	async function readSaved(before: ServerPreferences): Promise<void> {
+	async function readSaved(
+		before: ServerPreferences,
+		onFail?: (err: unknown) => void
+	): Promise<void> {
 		// the device's look (the cookie) as the read starts: only a move from it is newer than the saved look
 		const device = store.stored();
+		const again = unread !== null;
 		let read: SavedLook;
 		reading = true;
 		try {
 			read = await load();
-		} catch {
+		} catch (err) {
 			// nothing is saved until the saved look has been seen: the next change reads it again
 			unread = before;
+			onFail?.(err);
 			return;
 		} finally {
 			reading = false;
@@ -143,15 +151,17 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		if (disposed) return;
 		synced = read.look;
 		const now = store.stored();
-		if (!same(now, device))
-			// the device's look (the cookie) moved while the read was in flight (another tab, a cookie just set):
-			// the newer look stands, in this tab too, never overwritten by the older saved one, and is saved below
-			store.set(now);
-		else if (read.savedAt !== null) {
-			// saved: the server wins every axis nobody touched since `before`
+		// the device's look (the cookie) moved while the read was in flight (another tab, a cookie just set):
+		// the newer look stands, in this tab too, and is saved below
+		const moved = !same(now, device);
+		if (moved) store.set(now);
+		// On a first read a moved look stands whole. On a re-read the saved look has never been on this screen,
+		// so it still wins each axis nobody touched.
+		if (read.savedAt !== null && (again || !moved)) {
+			// saved: the server wins every axis nobody touched, neither since `before` nor during this read
 			const look = store.all;
 			const taken = SERVER_PREFERENCE_KEYS.filter(
-				(k) => look[k] === before[k] && look[k] !== read.look[k]
+				(k) => now[k] === device[k] && look[k] === before[k] && look[k] !== read.look[k]
 			);
 			if (taken.length > 0) store.set(Object.fromEntries(taken.map((k) => [k, read.look[k]])));
 		}
@@ -175,7 +185,7 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		changed() {
 			if (unread === null) schedule();
 			else if (!reading && !disposed && serverCopy() && !same(store.all, unread))
-				void readSaved(unread);
+				void readSaved(unread, report);
 		},
 		dispose() {
 			disposed = true;
