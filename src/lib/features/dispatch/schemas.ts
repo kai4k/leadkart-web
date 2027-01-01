@@ -59,10 +59,7 @@ export type RecordEwayBillBody = z.input<typeof RecordEwayBillRequest>;
  * `GET /dispatch/consignment-notes?status=&cursor=&page_size=`: the keyset page of the notes the caller may work.
  * Without `order_id` Go answers this list (C-3); with it, the one note of that order.
  */
-export const listConsignmentNotesResponseSchema = ListConsignmentNotesResponse.extend({
-	// Go answers the sort it applied; its spec names only the default as the value
-	sort: z.string().optional()
-});
+export const listConsignmentNotesResponseSchema = ListConsignmentNotesResponse;
 
 /** `POST /dispatch/consignment-notes/dispatches`: how many were accepted, and which were left out, by code. */
 export const bulkDispatchResponseSchema = BulkDispatchResponse;
