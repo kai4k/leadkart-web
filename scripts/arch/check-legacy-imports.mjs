@@ -31,8 +31,7 @@ export const NOT_IMPORTERS = ['src/lib/components/ui/drawer/', 'src/lib/componen
 
 const DRAWER_SPECIFIER = /^#lib\/components\/ui\/drawer(?:\/|$)/;
 const TABLE_SPECIFIER = /^#lib\/components\/ui\/data-table(?:\/|$)/;
-const UI_BARREL_IMPORT =
-	/(?:^|[\s;>])import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]#lib\/components\/ui(?:\/index\.ts)?['"]/g;
+const UI_BARREL = /^#lib\/components\/ui(?:\/index\.ts)?$/;
 const TABLE_NAMES = new Set(['DataTable', 'DataTableColumn', 'DataTableProps']);
 
 /** @returns {Array<{ line: number, list: 'drawer' | 'legacyDataTable', what: string }>} */
@@ -40,29 +39,17 @@ export function findLegacyImports(rel, src) {
 	const norm = rel.replaceAll('\\', '/');
 	if (!norm.startsWith('src/') || NOT_IMPORTERS.some((p) => norm.startsWith(p))) return [];
 	const found = [];
-	for (const { line, specifier } of importSpecifiers(src)) {
+	for (const { line, specifier, names } of importSpecifiers(src, norm)) {
 		if (DRAWER_SPECIFIER.test(specifier)) found.push({ line, list: 'drawer', what: specifier });
 		else if (TABLE_SPECIFIER.test(specifier))
 			found.push({ line, list: 'legacyDataTable', what: specifier });
-	}
-	const blank = (/** @type {string} */ m) => m.replace(/[^\n]/g, ' ');
-	const text = src
-		.replace(/\/\*[\s\S]*?\*\//g, blank)
-		.replace(/<!--[\s\S]*?-->/g, blank)
-		.replace(/^[ \t]*\/\/.*$/gm, blank);
-	for (const m of text.matchAll(UI_BARREL_IMPORT)) {
-		const line = text.slice(0, m.index + m[0].indexOf('import')).split('\n').length;
-		for (const part of m[1].split(',')) {
-			const name = part
-				.trim()
-				.replace(/^type\s+/, '')
-				.split(/\s+as\s+/)[0]
-				.trim();
-			if (name === 'Drawer')
-				found.push({ line, list: 'drawer', what: `${name} from the ui barrel` });
-			else if (TABLE_NAMES.has(name))
-				found.push({ line, list: 'legacyDataTable', what: `${name} from the ui barrel` });
-		}
+		else if (UI_BARREL.test(specifier))
+			for (const name of names) {
+				if (name === 'Drawer')
+					found.push({ line, list: 'drawer', what: `${name} from the ui barrel` });
+				else if (TABLE_NAMES.has(name))
+					found.push({ line, list: 'legacyDataTable', what: `${name} from the ui barrel` });
+			}
 	}
 	return found;
 }

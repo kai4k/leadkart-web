@@ -376,9 +376,9 @@ describe('the rebuild-pending allowlist only shrinks', () => {
 
 	it('a listed file that gains a legacy import fails', () => {
 		const path = 'src/lib/features/x/B.svelte';
-		const one = "import { Drawer } from '#lib/components/ui/index.ts';";
-		const two =
-			"import { Drawer } from '#lib/components/ui/index.ts';\nimport D from '#lib/components/ui/drawer/index.ts';";
+		const drawer = "import { Drawer } from '#lib/components/ui/index.ts';";
+		const one = `<script lang="ts">\n${drawer}\n</script>`;
+		const two = `<script lang="ts">\n${drawer}\nimport D from '#lib/components/ui/drawer/index.ts';\n</script>`;
 		const allow = {
 			drawer: [path],
 			counts: { drawer: { [path]: 1 } }

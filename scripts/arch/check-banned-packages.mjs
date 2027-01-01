@@ -18,13 +18,13 @@
 import { readFileSync, globSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { blankComments, importSpecifiers, isPackage } from './lib/import-specifiers.mjs';
+import { importSpecifiers, isPackage, stringLiterals } from './lib/import-specifiers.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const BANNED = ['vaul-svelte', 'lucide-svelte', 'mode-watcher', 'tailwind-variants'];
 const AXE_OWNER = 'tests/e2e/helpers/axe.ts';
 const AXE =
-	/['"`]((?:[^'"`\n]*node_modules\/)?(?:@axe-core\/[\w-]+|axe-core)(?:\/[^'"`\n]*)?|[^'"`\n]*\baxe(?:\.min)?\.js)['"`]/g;
+	/^(?:(?:.*node_modules\/)?(?:@axe-core\/[\w-]+|axe-core)(?:\/.*)?|.*\baxe(?:\.min)?\.js)$/;
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
 /**
@@ -33,11 +33,12 @@ const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'opti
  * @returns {Array<{ line: number, specifier: string }>}
  */
 export function findImportViolations(src, rel) {
-	const found = importSpecifiers(src).filter((i) => BANNED.some((b) => isPackage(i.specifier, b)));
+	const found = importSpecifiers(src, rel)
+		.filter((i) => BANNED.some((b) => isPackage(i.specifier, b)))
+		.map(({ line, specifier }) => ({ line, specifier }));
 	if (rel === AXE_OWNER) return found;
-	const text = blankComments(src);
-	for (const m of text.matchAll(AXE))
-		found.push({ line: text.slice(0, m.index).split('\n').length, specifier: m[1] });
+	for (const { line, value } of stringLiterals(src, rel))
+		if (AXE.test(value)) found.push({ line, specifier: value });
 	return found;
 }
 

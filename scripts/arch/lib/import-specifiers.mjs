@@ -1,46 +1,77 @@
 /**
- * Module specifiers a source file imports, read from the import syntax (not from any text that
- * merely mentions a package): `import x from 'm'`, `import { a } from 'm'`, `import type … from 'm'`,
- * `export … from 'm'`, `import 'm'`, `import('m')`, `require('m')`. Comments are dropped first, and an import
- * only counts at the start of a statement, so a fixture inside a string or a template literal does
- * not.
- *
- * @param {string} src a `.ts`, `.js` or `.svelte` file
- * @returns {Array<{ line: number, specifier: string }>}
+ * What a source file imports and which strings it holds, read from its syntax tree: a comment, or a fixture
+ * inside a string, is not an import, and a comment mark inside a string hides nothing.
  */
-export function importSpecifiers(src) {
-	const text = blankComments(src);
+import { parseSource, walk } from './lint-source.mjs';
+
+const lineOf = (/** @type {string} */ src, /** @type {number} */ offset) =>
+	src.slice(0, offset).split('\n').length;
+const textOf = (/** @type {any} */ node) =>
+	node?.type === 'Literal' && typeof node.value === 'string'
+		? node.value
+		: node?.type === 'TemplateLiteral' && node.expressions.length === 0
+			? node.quasis[0].value.cooked
+			: undefined;
+
+const isRequire = (/** @type {any} */ callee) =>
+	callee.name === 'require' ||
+	(callee.type === 'MemberExpression' &&
+		callee.object.name === 'require' &&
+		callee.property.name === 'resolve');
+
+/** @param {any} node */
+function moduleNode(node) {
+	switch (node.type) {
+		case 'ImportDeclaration':
+		case 'ExportNamedDeclaration':
+		case 'ExportAllDeclaration':
+		case 'ImportExpression':
+			return node.source;
+		case 'TSImportType':
+			return node.source ?? node.argument?.literal ?? node.argument;
+		case 'CallExpression':
+			return isRequire(node.callee) ? node.arguments[0] : undefined;
+	}
+}
+
+/**
+ * Every `import`, `export … from`, `import()` and `require()` of a `.ts`, `.js` or `.svelte` file.
+ * `names` are the names an `import { … }` takes from the module.
+ *
+ * @param {string} src
+ * @param {string} [filename] says which language `src` is
+ * @returns {Array<{ line: number, specifier: string, names: string[] }>}
+ */
+export function importSpecifiers(src, filename = 'source.ts') {
+	/** @type {Array<{ line: number, specifier: string, names: string[] }>} */
 	const found = [];
-	const patterns = [
-		/(?:^|[>\s;{}])(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"\n]+)['"]/gm,
-		/(?:^|[>\s;{}])import\s*['"]([^'"\n]+)['"]/gm,
-		/(?:^|[^\w$.])import\s*\(\s*['"`]([^'"`$\n]+)['"`]\s*\)/gm,
-		// not after a quote: a fixture that is a string does not count
-		/(?:^|[^\w$.'"`])require(?:\.resolve)?\s*\(\s*['"`]([^'"`$\n]+)['"`]\s*\)/gm
-	];
-	for (const re of patterns)
-		for (const m of text.matchAll(re)) {
-			const at = m.index + m[0].lastIndexOf(m[1]);
-			found.push({ line: text.slice(0, at).split('\n').length, specifier: m[1] });
-		}
+	walk(parseSource(src, filename), (node) => {
+		const from = moduleNode(node);
+		const specifier = textOf(from);
+		if (specifier === undefined) return;
+		const names = (node.specifiers ?? []).flatMap((/** @type {any} */ s) => s.imported?.name ?? []);
+		found.push({ line: lineOf(src, from.start), specifier, names });
+	});
 	return found.sort((a, b) => a.line - b.line);
 }
 
 /**
- * The source with its comments blanked, line numbers kept.
+ * Every string and template text of a file.
  *
  * @param {string} src
+ * @param {string} [filename]
+ * @returns {Array<{ line: number, value: string }>}
  */
-export function blankComments(src) {
-	// Block and HTML comments become same-length blanks (keeps line numbers); whole-line `//`
-	// comments too. A trailing `// …` after code is kept: it cannot hide an import statement.
-	/** @param {string} m */
-	const blank = (m) => m.replace(/[^\n]/g, ' ');
-	const text = src
-		.replace(/\/\*[\s\S]*?\*\//g, blank)
-		.replace(/<!--[\s\S]*?-->/g, blank)
-		.replace(/^[ \t]*\/\/.*$/gm, blank);
-	return text;
+export function stringLiterals(src, filename = 'source.ts') {
+	/** @type {Array<{ line: number, value: string }>} */
+	const found = [];
+	walk(parseSource(src, filename), (node) => {
+		const value = node.type === 'TemplateElement' ? node.value.cooked : textOf(node);
+		// a template with no expression is read by its one TemplateElement
+		if (typeof value === 'string' && node.type !== 'TemplateLiteral')
+			found.push({ line: lineOf(src, node.start), value });
+	});
+	return found;
 }
 
 /**
