@@ -326,7 +326,6 @@ export function logMovementMutation() {
 			api.logMovement(v.batchId, v.body, v.commandId),
 		invalidate: (v) => [keys.product(v.productId), keys.batchLedger(v.batchId), keys.lists()],
 		successToast: 'Stock updated',
-		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),
 		inlineErrors: true
 	});
 }

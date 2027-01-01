@@ -29,6 +29,7 @@ const minuteOf = (clock: string): number => {
 };
 
 export const rulesForm = (p: WorkdayPolicy): RulesForm => ({
+	version: p.version,
 	work_start: clockOf(p.work_start_minute),
 	late_grace_minutes: String(p.late_grace_minutes),
 	half_day_min_minutes: String(p.half_day_min_minutes),
@@ -40,8 +41,8 @@ export const rulesForm = (p: WorkdayPolicy): RulesForm => ({
 
 const numbers = (values: readonly string[]): number[] => values.map(Number).sort((a, b) => a - b);
 
-export const rulesPatch = (version: number, f: RulesForm): PatchWorkdayPolicy => ({
-	expected_version: version,
+export const rulesPatch = (f: RulesForm): PatchWorkdayPolicy => ({
+	expected_version: f.version,
 	work_start_minute: minuteOf(f.work_start),
 	late_grace_minutes: Number(f.late_grace_minutes),
 	half_day_min_minutes: Number(f.half_day_min_minutes),

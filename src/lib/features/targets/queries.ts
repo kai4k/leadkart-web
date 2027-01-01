@@ -4,7 +4,7 @@
  * that contain a saved month (its financial-year quarter), the history of the members it touched and the Home's
  * target cards. A month before or after the saved ones is never re-read: a save of November cannot change October.
  */
-import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+import { createQuery } from '@tanstack/svelte-query';
 import { ConflictError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
@@ -59,30 +59,27 @@ export function targetHistoryQuery(getKey: () => { membershipId: string; period:
 /**
  * Spread a quarter: one member's quarter number split evenly over the quarter's months that are not past (the
  * remainder in the last), saved in ONE call: every month or none (Go's transaction). Each month is checked at the
- * version its own board holds (read from the cache when fresh); a month that changed meanwhile is a 409 that saves
- * nothing, and the month boards are re-read so the next try has the versions.
+ * version the caller showed the person; a month that changed meanwhile is a 409 that saves nothing, and the month
+ * boards are re-read so they see it.
  */
 export function spreadQuarterMutation(savedToast: string) {
-	const qc = useQueryClient();
-	const monthBoard = (month: Period) =>
-		qc.fetchQuery({
-			queryKey: targetKeys.board(month, month),
-			queryFn: ({ signal }) => api.getBoard(month, month, { signal }),
-			staleTime: BOARD_STALE_MS
-		});
 	const span = (months: readonly Period[]) =>
 		[months[0] ?? '', months[months.length - 1] ?? ''] as const;
 	return createResourceMutation({
-		fn: async (vars: { membershipId: string; totalPaise: number; months: Period[] }) => {
+		fn: (vars: {
+			membershipId: string;
+			totalPaise: number;
+			months: Period[];
+			/** per month, the version of the member's plan as the person saw it */
+			versions: number[];
+		}) => {
 			const parts = spreadEvenly(vars.totalPaise, vars.months.length);
-			const boards = await Promise.all(vars.months.map(monthBoard));
 			return api.saveMonths({
 				plans: vars.months.map((period, i) => ({
 					period,
 					membership_id: vars.membershipId,
 					value_paise: parts[i] ?? 0,
-					expected_version:
-						boards[i]?.nodes.find((n) => n.membership_id === vars.membershipId)?.version ?? 0
+					expected_version: vars.versions[i] ?? 0
 				}))
 			});
 		},

@@ -31,6 +31,11 @@ describe('stock changes', () => {
 		expect(stockChangePacks(change({ type: 'adjustment', direction: 'up' }))).toBe('+20 packs');
 	});
 
+	it('a manual stock in or out is named', () => {
+		expect(stockChangeTitle(change({ type: 'inbound' }))).toBe('Stock in · Paracetamol B123');
+		expect(stockChangeTitle(change({ type: 'outbound' }))).toBe('Stock out · Paracetamol B123');
+	});
+
 	it('the queue row says who asked; the own row does not', () => {
 		expect(stockChangeRow(change(), 'queue').sub).toBe('Asha: 20 packs · Water damage');
 		expect(stockChangeRow(change(), 'mine').sub).toBe('20 packs · Water damage');

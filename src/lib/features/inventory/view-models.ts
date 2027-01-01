@@ -322,7 +322,6 @@ const ACTION_LABEL: Readonly<Record<LoggableMovement, string>> = {
 	quarantine: 'Hold back',
 	release_quarantine: 'Release held stock',
 	write_off: 'Write off',
-	return_to_maker: 'Return to maker',
 	rebatch: 'Move to another batch'
 };
 
@@ -335,8 +334,8 @@ export interface MovementOption {
 
 /**
  * The movements this batch may take now, in the order a person reads them. Stock in and release need a batch that is
- * not past its printed expiry (Go: `batch_expired`); stock out and hold back need free stock; the three that finish
- * held stock need some held. Go still decides.
+ * not past its printed expiry (Go: `batch_expired`); stock out and hold back need free stock; release and write-off
+ * need held stock. Go still decides.
  */
 export function movementOptions(b: Batch): MovementOption[] {
 	const live = !b.past_printed_expiry;
@@ -349,7 +348,6 @@ export function movementOptions(b: Batch): MovementOption[] {
 		['quarantine', free > 0, free],
 		['release_quarantine', live && held > 0, held],
 		['write_off', held > 0, held],
-		['return_to_maker', held > 0, held],
 		// a wrongly recorded batch is corrected whatever its printed date
 		['rebatch', free > 0, free]
 	];
@@ -633,9 +631,16 @@ export function productOptions(
 	}));
 }
 
-/** A write-off, a count adjustment and a batch move are asked for, not logged: a second person decides them (Go: `approval_required`). */
-export const needsApproval = (type: string): type is StockChangeBody['type'] =>
-	type === 'write_off' || type === 'adjustment' || type === 'rebatch';
+const ASKED: ReadonlySet<string> = new Set<StockChangeBody['type']>([
+	'inbound',
+	'outbound',
+	'write_off',
+	'adjustment',
+	'rebatch'
+]);
+
+/** Whatever changes the count or moves units is asked for, not logged: a second person decides it (Go: `approval_required`). */
+export const needsApproval = (type: string): type is StockChangeBody['type'] => ASKED.has(type);
 
 export function stockChangeBody(
 	batchId: string,

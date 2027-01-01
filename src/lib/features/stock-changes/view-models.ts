@@ -18,6 +18,8 @@ export const stockChangeState = defineStatusMap<StockChange['state']>({
 });
 
 const KIND: Readonly<Record<StockChange['type'], string>> = {
+	inbound: 'Stock in',
+	outbound: 'Stock out',
 	write_off: 'Stock write-off',
 	adjustment: 'Stock adjustment',
 	rebatch: 'Batch correction'

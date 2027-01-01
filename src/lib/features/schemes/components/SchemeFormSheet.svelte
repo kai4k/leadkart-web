@@ -33,7 +33,7 @@
 
 	async function onSubmit(v: SchemeForm) {
 		if (scheme) {
-			await update.mutateAsync({ id: scheme.id, req: toUpdateRequest(v, scheme.version) });
+			await update.mutateAsync({ id: scheme.id, req: toUpdateRequest(v) });
 			return;
 		}
 		const made = await create.mutateAsync({
@@ -66,12 +66,15 @@
 		applies_to: scheme?.applies_to ?? 'all',
 		customers: scheme?.customers.map((c) => ({ ...c })) ?? [],
 		valid_from: scheme?.valid_from ?? '',
-		valid_to: scheme?.valid_to
+		valid_to: scheme?.valid_to,
+		version: scheme?.version ?? 0
 	})}
 	{onSubmit}
 	formId="scheme-form"
 	validateOn="blur"
-	errorLines={{ 409: 'Someone changed this scheme; it has been reloaded.' }}
+	errorLines={{
+		409: 'Someone else changed this scheme. Close and open it again to edit the latest version.'
+	}}
 >
 	{#snippet fields(form)}
 		<TextField

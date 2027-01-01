@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { createFakeSave, type FakeSave } from './fake-save.svelte.ts';
+import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 
 const h = vi.hoisted(() => ({
 	board: { isPending: false, isError: false, error: null, data: undefined as unknown } as Record<
@@ -78,12 +79,12 @@ const boardOf = (nodes: unknown[], mayEditPast = false) =>
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
-	h.board = {
+	h.board = reactiveProps({
 		isPending: false,
 		isError: false,
 		error: null,
-		data: boardOf([boss(), priya(), ravi()])
-	};
+		data: boardOf([boss(), priya(), ravi()]) as unknown
+	});
 	h.last = { isPending: false, isError: false, error: null, data: undefined };
 	h.getters = [];
 	h.save = createFakeSave();
@@ -197,6 +198,48 @@ describe('saving', () => {
 		flushSync();
 		expect(button('Save targets')!.disabled).toBe(true);
 		expect(cell('Priya Nair').value).toBe('50000');
+	});
+
+	const reread = (priyaOver: Record<string, unknown>) => {
+		h.board.data = boardOf([boss(), node({ ...priya(), ...priyaOver }), ravi()]);
+		flushSync();
+	};
+	const saveNow = () => {
+		button('Save targets')!.click();
+		flushSync();
+	};
+
+	it('saves at the version the row was first typed over, not one read since', () => {
+		open();
+		typeInto(cell('Priya Nair'), '75000');
+		reread({ target_paise: 6_000_000, version: 4 });
+		saveNow();
+		expect(h.save.sent[0]!.vars).toMatchObject({
+			body: { plans: [{ membership_id: U(1), value_paise: 7_500_000, expected_version: 3 }] }
+		});
+	});
+
+	it('after a conflict, saving again applies over the numbers now shown', () => {
+		open();
+		typeInto(cell('Priya Nair'), '75000');
+		saveNow();
+		reread({ target_paise: 6_000_000, version: 4 });
+		h.save.sent[0]!.onError!(new ConflictError('x'));
+		flushSync();
+		saveNow();
+		expect(h.save.sent[1]!.vars).toMatchObject({ body: { plans: [{ expected_version: 4 }] } });
+	});
+
+	it('keeps what was typed while a save was in flight', () => {
+		open();
+		typeInto(cell('Priya Nair'), '75000');
+		saveNow();
+		typeInto(cell('Ravi Kumar'), '1000');
+		h.save.sent[0]!.onSuccess!();
+		flushSync();
+		expect(cell('Ravi Kumar').value).toBe('1000');
+		expect(cell('Priya Nair').value).toBe('50000');
+		expect(button('Save targets')!.disabled).toBe(false);
 	});
 
 	it('cannot be pressed twice while it is in flight', () => {

@@ -76,7 +76,8 @@
 			<Sheet.Title>{$_('home.customize.title')}</Sheet.Title>
 		</Sheet.Header>
 		<Sheet.Body>
-			<div class="stack">
+			<!-- locked while it saves: the sheet closes on the answer -->
+			<fieldset disabled={save.isPending} class="stack m-0 min-w-0 border-0 p-0">
 				{#if draft.changedElsewhere}
 					<ChangedElsewhere noun={$_('home.customize.noun')} onReload={draft.reset} />
 				{/if}
@@ -143,7 +144,7 @@
 						</div>
 					</section>
 				{/if}
-			</div>
+			</fieldset>
 		</Sheet.Body>
 		<Sheet.Footer>
 			<Button variant="ghost" onclick={() => (confirming = true)}>

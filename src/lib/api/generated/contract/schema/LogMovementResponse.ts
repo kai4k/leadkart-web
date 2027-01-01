@@ -10,7 +10,6 @@ export const LogMovementResponse = /*#__PURE__*/ z
 	.object({
 		movement_id: /*#__PURE__*/ z.string().uuid(),
 		quantity_on_hand_after: /*#__PURE__*/ z.number().int().gte(0),
-		quantity_quarantined_after: /*#__PURE__*/ z.number().int().gte(0),
-		warnings: /*#__PURE__*/ z.array(/*#__PURE__*/ z.literal('past_sellable_cutoff'))
+		quantity_quarantined_after: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

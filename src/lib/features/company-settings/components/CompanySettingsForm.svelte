@@ -61,7 +61,12 @@
 					{#each group.fields as field (field.option.key)}
 						{@const shown = shownField(field, form.draft)}
 						{#if shown}
-							<SettingField field={shown} {form} disabled={!mayChange(shown.option, held)} />
+							<!-- locked while it saves: what is typed then would be dropped when the answer lands -->
+							<SettingField
+								field={shown}
+								{form}
+								disabled={form.pending || !mayChange(shown.option, held)}
+							/>
 						{/if}
 						{#if field.option.key === 'payment.advance_mode' && noMoneyCheck(form.draft)}
 							<Alert variant="tray" tone="neutral">{$_('pages.tenant.rules.noMoneyCheck')}</Alert>
@@ -81,6 +86,7 @@
 				maxlength={REASON_MAX}
 				singleLine
 				required
+				disabled={form.pending}
 				bind:value={() => form.reason, (next) => (form.reason = next)}
 				error={form.errors.reason}
 			/>

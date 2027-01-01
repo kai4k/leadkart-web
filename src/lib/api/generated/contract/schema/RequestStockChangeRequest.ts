@@ -9,7 +9,7 @@ import { z } from 'zod';
 export const RequestStockChangeRequest = /*#__PURE__*/ z
 	.object({
 		batch_id: /*#__PURE__*/ z.string().uuid(),
-		type: /*#__PURE__*/ z.enum(['write_off', 'adjustment', 'rebatch']),
+		type: /*#__PURE__*/ z.enum(['inbound', 'outbound', 'write_off', 'adjustment', 'rebatch']),
 		direction: /*#__PURE__*/ z.enum(['up', 'down']).optional(),
 		target_batch_id: /*#__PURE__*/ z.string().uuid().optional(),
 		quantity: /*#__PURE__*/ z.number().int().gte(1),

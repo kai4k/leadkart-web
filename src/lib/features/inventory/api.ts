@@ -253,7 +253,7 @@ export function logMovement(batchId: string, body: LogMovementBody, commandId: s
 	);
 }
 
-/** Ask for a write-off or an adjustment; the stock moves when a second person approves it. */
+/** Ask for a change of the count (stock in or out, adjustment, write-off, batch move); a second person approves it. */
 export function requestStockChange(body: StockChangeBody, commandId: string) {
 	return api.postJson('/v1/inventory/adjustment-requests', body, CreatedStockChangeResponse, {
 		headers: commandHeader(commandId)

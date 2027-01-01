@@ -26,18 +26,16 @@ describe('free-quantity schemes', () => {
 	});
 
 	it('removes the end date with an empty string', () => {
-		const sent = toUpdateRequest(
-			{
-				name: 'n',
-				product_id: 'p1',
-				buy_quantity: 10,
-				free_quantity: 1,
-				applies_to: 'all',
-				customers: [],
-				valid_from: '2026-01-01'
-			},
-			3
-		);
+		const sent = toUpdateRequest({
+			name: 'n',
+			product_id: 'p1',
+			buy_quantity: 10,
+			free_quantity: 1,
+			applies_to: 'all',
+			customers: [],
+			valid_from: '2026-01-01',
+			version: 3
+		});
 		expect(sent).toEqual({ name: 'n', valid_to: '', applies_to: 'all', expected_version: 3 });
 	});
 });
