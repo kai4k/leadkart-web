@@ -101,7 +101,14 @@ describe('TEMPLATES', () => {
 			'Lead notes'
 		]);
 		expect(rows('Leads')).toHaveLength(3); // two example leads
-		expect(rows('Follow-ups')[0]).toEqual(['Lead key', 'Date', 'Outcome', 'Notes', 'By']);
+		expect(rows('Follow-ups')[0]).toEqual([
+			'Source key',
+			'Lead key',
+			'Date',
+			'Outcome',
+			'Notes',
+			'By'
+		]);
 		expect(rows('Follow-ups')).toHaveLength(4); // three example calls
 	});
 });

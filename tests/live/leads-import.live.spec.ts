@@ -61,10 +61,10 @@ function leadsWorkbook(run: string) {
 	utils.book_append_sheet(
 		wb,
 		utils.aoa_to_sheet([
-			['Lead key', 'Date', 'Outcome', 'Notes'],
-			[lead(1), '2026-12-10 11:00', 'connected', 'Asked for the rate list'],
-			[lead(1), '2026-12-10 16:30', 'callback requested', ''],
-			[lead(2), '2026-12-05', 'no answer', '']
+			['Source key', 'Lead key', 'Date', 'Outcome', 'Notes'],
+			[`${run}-call-1`, lead(1), '2026-12-10 11:00', 'connected', 'Asked for the rate list'],
+			[`${run}-call-2`, lead(1), '2026-12-10 16:30', 'callback requested', ''],
+			[`${run}-call-3`, lead(2), '2026-12-05', 'no answer', '']
 		]),
 		'Follow-ups'
 	);
