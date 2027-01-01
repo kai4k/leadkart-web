@@ -35,7 +35,8 @@
 	});
 	useLeaveGuard(() => form.dirty);
 
-	const disabled = $derived(!canManage);
+	// locked while it saves: what is typed then would be dropped when the answer lands
+	const disabled = $derived(!canManage || form.pending);
 	const logoSrc = $derived(
 		form.draft.logo_file_id ? fileContentHref(form.draft.logo_file_id, ctx) : null
 	);

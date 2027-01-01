@@ -83,6 +83,16 @@ describe('Customize Home', () => {
 		expect(body.lanes.flat()).toContain('cheques');
 	});
 
+	it('locks the arrangement while it saves, as the sheet closes on the answer', async () => {
+		h.put.mockReturnValue(new Promise(() => {}));
+		open();
+		const toggle = (await card('approvals')).querySelector<HTMLElement>('[role="switch"]')!;
+		toggle.click();
+		flushSync();
+		press('Save', document.body);
+		await until(() => expect(toggle.matches(':disabled')).toBe(true));
+	});
+
 	it('resets only after the member confirms', async () => {
 		const onOpenChange = open();
 		await card('today');
