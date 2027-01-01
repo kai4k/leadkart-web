@@ -123,6 +123,8 @@ export interface SavedKeys {
 	max?: Readonly<Record<string, number>>;
 	/** false for a list whose sort Go does not register */
 	sort?: false;
+	/** true for a list Go can watch: a view's owner is told about new matching rows */
+	alerts?: true;
 }
 
 /**

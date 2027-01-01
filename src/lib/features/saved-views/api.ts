@@ -29,7 +29,9 @@ export interface NewSavedView {
 export const createSavedView = (body: NewSavedView) =>
 	api.createResource('/v1/saved-views', body, SavedViewCreatedDto);
 
-export type SavedViewChange = Partial<Pick<NewSavedView, 'name' | 'visibility' | 'payload'>>;
+export type SavedViewChange = Partial<Pick<NewSavedView, 'name' | 'visibility' | 'payload'>> & {
+	alerts?: boolean;
+};
 
 export const updateSavedView = (id: string, change: SavedViewChange) =>
 	api.patchResource(`/v1/saved-views/${seg(id)}`, change, z.object({}).passthrough());

@@ -20,6 +20,7 @@ export interface SavedViews {
 	rename(name: string): Promise<void>;
 	remove(): Promise<void>;
 	toggleDefault(): void;
+	toggleAlerts(): void;
 }
 
 export function createSavedViews(getSource: () => ViewSource): SavedViews {
@@ -105,6 +106,10 @@ export function createSavedViews(getSource: () => ViewSource): SavedViews {
 		toggleDefault() {
 			const view = current();
 			if (view) writes.choose.mutate(view.is_default ? null : view.id);
+		},
+		toggleAlerts() {
+			const view = current();
+			if (view) writes.alerts.mutate({ id: view.id, alerts: !view.alerts });
 		}
 	};
 }

@@ -27,6 +27,8 @@ export interface SavedView {
 	mine: boolean;
 	/** the reader's own default for this list */
 	is_default: boolean;
+	/** the owner is told about new rows that match */
+	alerts: boolean;
 	payload: SavedViewPayload;
 }
 
