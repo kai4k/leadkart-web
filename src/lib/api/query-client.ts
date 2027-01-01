@@ -142,9 +142,9 @@ export function createQueryClient(): QueryClient {
 		clearCache: () => clearUserBrowserState(),
 		notify: (message) => toast.error(message),
 		exitScope: () => exitOperatorScope(),
-		leaveScope: () => navigateHard('/operator/tenants', 'scope', client),
+		leaveScope: (sentAs) => navigateHard('/operator/tenants', 'scope', client, 'refusal', sentAs),
 		// A refusal this tab did not cause: the one foreign-change path (hard reset, own change excepted).
-		foreignChange: () => void scopeChangedElsewhere(client, 'refusal'),
+		foreignChange: (sentAs) => void scopeChangedElsewhere(client, 'refusal', 'context', sentAs),
 		location: () => window.location
 	});
 

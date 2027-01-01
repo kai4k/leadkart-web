@@ -23,7 +23,7 @@ import {
 	type ApiErrorBody,
 	type ResponseHead
 } from './api-errors.ts';
-import { resetPending } from './hard-reset.ts';
+import { resetPending, contextAccepted } from './hard-reset.ts';
 import { anySignal, requestSignal } from './abort.ts';
 import { DEFAULT_READ_TIMEOUT_MS } from './timeouts.ts';
 import { getCsrfToken } from './csrf.ts';
@@ -308,6 +308,10 @@ async function send(
 	// older capabilities until the next renewal or navigation: what the person sees, never what Go allows (accepted,
 	// security review 2026-12-10 M2).
 	if (!via && response.headers.has(SESSION_RENEWED_HEADER)) void refreshCapabilities();
+	// An accepted request is the proof the reload loop stop asks for (`hard-reset.ts`).
+	// The call that ends a context says nothing about the page that follows it.
+	if (!via && response.ok && typeof context === 'string' && path !== '/operator/scope')
+		contextAccepted();
 	if (blob !== undefined)
 		return {
 			blob,
@@ -319,6 +323,7 @@ async function send(
 			via ? loadResponseHead(response) : response,
 			(data ?? null) as ApiErrorBody | null
 		);
+		error.sentAs = context as string | undefined;
 		const mayBeWritten = response.status >= 500 && !NOT_WRITTEN_CODES.has(error.code ?? '');
 		throw mayBeWritten ? maybeSaved(error, opts) : error;
 	}

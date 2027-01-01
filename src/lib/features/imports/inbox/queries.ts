@@ -10,7 +10,7 @@
  * asynchronously (typically within 2 s: the module's event feeds it), so the answer is shown at once and the row is
  * polled until it changes (`pollRow`). A retry re-reads the whole import root (every inbox list and row: Go lands the
  * chain that waited below it, deeper than the waiting rows the row names, and the import log's counts move), "Complete
- * your data", and the records it may have landed (`LANDS_IN`, for the row's kind and each waiting row's).
+ * your data", and the records it may have landed (`listsOf`, for the row's kind and each waiting row's).
  */
 import { createQuery, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
@@ -27,6 +27,7 @@ import type {
 	RetryAnswer,
 	RetryInput
 } from './schemas';
+import { listsOf } from '../landed-lists.ts';
 import { retryOutcome } from './view-models';
 
 const root = [...queryRoots.imports, 'inbox'] as const;
@@ -38,19 +39,6 @@ export const inboxKeys = {
 		[...root, 'list', [...kinds], status] as const,
 	rows: () => [...root, 'row'] as const,
 	row: (id: string) => [...root, 'row', id] as const
-};
-
-/** The caches a kind's landed records show in, re-read once a retry lands them. */
-const LANDS_IN: Readonly<Record<InboxKind, readonly QueryKey[]>> = {
-	suppliers: [queryRoots.purchase],
-	products: [queryRoots.inventory],
-	batches: [queryRoots.inventory],
-	customers: [queryRoots.crmLeads],
-	customer_accounts: [queryRoots.crmLeads, queryRoots.orders, queryRoots.payments],
-	opening_receivables: [queryRoots.payments],
-	opening_payables: [queryRoots.purchase],
-	leads: [queryRoots.crmLeads, queryRoots.tasks],
-	lead_follow_ups: [queryRoots.crmLeads]
 };
 
 /** Every page of the rows of `kinds()` in `status()`, newest first. */
@@ -92,7 +80,7 @@ function reread(answer: InboxRowDto | null): QueryKey[] {
 /** The kinds a retry may have landed: the row's and each waiting row's. */
 function landed(kind: InboxKind, row: InboxRowDto | undefined): QueryKey[] {
 	const kinds = new Set([kind, ...(row?.waiting_children.map((c) => c.kind) ?? [])]);
-	return [...new Set([...kinds].flatMap((k) => LANDS_IN[k]))];
+	return [...new Set([...kinds].flatMap(listsOf))];
 }
 
 /** What a retry re-reads once the inbox has caught up with it (and straight away, for what the answer already shows). */

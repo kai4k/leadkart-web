@@ -12,6 +12,7 @@
 	import { FormSheet, Select, type LineColumn } from '#lib/components/form/index.ts';
 	import LineAdder from '#lib/components/form/LineAdder.svelte';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import { QueryState } from '#lib/components/feedback/index.ts';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -137,28 +138,32 @@
 			error={form.errors.supplier_id}
 		/>
 		{#if form.values.supplier_id}
-			<Select
-				label="Against bill"
-				hint={returnTakesStock(form.values.reason)
-					? 'Optional: the bill the goods came on'
-					: 'The bill the note is about'}
-				placeholder="No bill"
-				required={!returnTakesStock(form.values.reason)}
-				options={(bills.data ?? []).map((b) => ({
-					value: b.id,
-					label: `${b.number} · invoice ${b.invoice_no}`
-				}))}
-				bind:value={
-					() => form.values.bill_id,
-					(id) => {
-						if (id !== form.values.bill_id && !returnTakesStock(form.values.reason))
-							form.values.lines = [];
-						billId = id;
-						form.values.bill_id = id;
-					}
-				}
-				error={form.errors.bill_id}
-			/>
+			<QueryState query={bills} noun="this supplier's bills">
+				{#snippet children(known)}
+					<Select
+						label="Against bill"
+						hint={returnTakesStock(form.values.reason)
+							? 'Optional: the bill the goods came on'
+							: 'The bill the note is about'}
+						placeholder="No bill"
+						required={!returnTakesStock(form.values.reason)}
+						options={known.map((b) => ({
+							value: b.id,
+							label: `${b.number} · invoice ${b.invoice_no}`
+						}))}
+						bind:value={
+							() => form.values.bill_id,
+							(id) => {
+								if (id !== form.values.bill_id && !returnTakesStock(form.values.reason))
+									form.values.lines = [];
+								billId = id;
+								form.values.bill_id = id;
+							}
+						}
+						error={form.errors.bill_id}
+					/>
+				{/snippet}
+			</QueryState>
 		{/if}
 		<Select
 			label="Reason"
@@ -207,33 +212,42 @@
 						}}
 					/>
 				{:else}
-					{@const choices = chosenBill.data
-						? billLineChoices(chosenBill.data, form.values.reason)
-						: []}
-					<LineAdder
-						label="Add a line of the bill"
-						placeholder={form.values.bill_id ? 'Choose a bill line' : 'Pick the bill first'}
-						disabled={!form.values.bill_id}
-						options={choices.filter(
-							(c) => !form.values.lines.some((l) => String(l.bill_line_no) === c.value)
-						)}
-						onAdd={(no) => {
-							const c = choices.find((x) => x.value === no);
-							if (!c) return;
-							form.values.lines = [
-								...form.values.lines,
-								{
-									product_id: '',
-									batch_id: '',
-									bill_line_no: Number(c.value),
-									label: c.label,
-									held_qty: c.qty,
-									qty: 1,
-									rate_rupees: 0
-								}
-							];
-						}}
-					/>
+					{#snippet lineOfBill(chosen: PurchaseBillDto | undefined)}
+						{@const choices = chosen ? billLineChoices(chosen, form.values.reason) : []}
+						<LineAdder
+							label="Add a line of the bill"
+							placeholder={form.values.bill_id ? 'Choose a bill line' : 'Pick the bill first'}
+							disabled={!form.values.bill_id}
+							options={choices.filter(
+								(c) => !form.values.lines.some((l) => String(l.bill_line_no) === c.value)
+							)}
+							onAdd={(no) => {
+								const c = choices.find((x) => x.value === no);
+								if (!c) return;
+								form.values.lines = [
+									...form.values.lines,
+									{
+										product_id: '',
+										batch_id: '',
+										bill_line_no: Number(c.value),
+										label: c.label,
+										held_qty: c.qty,
+										qty: 1,
+										rate_rupees: 0
+									}
+								];
+							}}
+						/>
+					{/snippet}
+					{#if form.values.bill_id}
+						<QueryState query={chosenBill} noun="the bill's lines">
+							{#snippet children(chosen)}
+								{@render lineOfBill(chosen)}
+							{/snippet}
+						</QueryState>
+					{:else}
+						{@render lineOfBill(undefined)}
+					{/if}
 				{/if}
 			{/snippet}
 			{#snippet summary()}

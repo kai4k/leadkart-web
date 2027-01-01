@@ -43,18 +43,31 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 		},
 		get isPending() {
 			return (globalThis as never as { __batchesPending?: boolean }).__batchesPending ?? false;
-		}
+		},
+		get isError() {
+			return (globalThis as never as { __batchesError?: unknown }).__batchesError !== undefined;
+		},
+		get error() {
+			return (globalThis as never as { __batchesError?: unknown }).__batchesError ?? null;
+		},
+		refetch: () => Promise.resolve()
 	})
 }));
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	getOrder: () => Promise.resolve((globalThis as never as { __order: unknown }).__order),
-	getReceipt: () => Promise.resolve((globalThis as never as { __receipt: unknown }).__receipt)
+	getReceipt: () => {
+		const { __receipt, __receiptError } = globalThis as never as Record<string, unknown>;
+		return __receiptError ? Promise.reject(__receiptError) : Promise.resolve(__receipt);
+	}
 }));
 vi.mock('#lib/features/purchase/api', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	getOrder: () => Promise.resolve((globalThis as never as { __order: unknown }).__order),
-	getReceipt: () => Promise.resolve((globalThis as never as { __receipt: unknown }).__receipt)
+	getReceipt: () => {
+		const { __receipt, __receiptError } = globalThis as never as Record<string, unknown>;
+		return __receiptError ? Promise.reject(__receiptError) : Promise.resolve(__receipt);
+	}
 }));
 vi.mock('#lib/features/inventory/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -91,6 +104,7 @@ vi.mock('$app/paths', async () => ({
 }));
 
 import { P } from '#lib/features/auth/index.ts';
+import { toast } from '#lib/components/ui/index.ts';
 import BillFormSheet from '#lib/features/purchase/components/BillFormSheet.svelte';
 import ChallanFormSheet from '#lib/features/purchase/components/ChallanFormSheet.svelte';
 import ChallanReceiptFormSheet from '#lib/features/purchase/components/ChallanReceiptFormSheet.svelte';
@@ -148,6 +162,8 @@ const g = globalThis as never as {
 	__receipt: unknown;
 	__batches: unknown;
 	__batchesPending: boolean;
+	__batchesError: unknown;
+	__receiptError: unknown;
 };
 const SUP = '00000000-0000-4000-8000-0000000000a1';
 const GONE = '00000000-0000-4000-8000-0000000000a9';
@@ -164,6 +180,8 @@ beforeEach(() => {
 	g.__held = world.held;
 	g.__batches = [];
 	g.__batchesPending = false;
+	g.__batchesError = undefined;
+	g.__receiptError = undefined;
 	world.data.supplierOptions = [
 		{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
 		{ id: 'inactive-1', name: 'Gone Ltd', kind: 'other', is_active: false }
@@ -769,6 +787,28 @@ describe('supplier bill form', () => {
 		flushSync();
 		expect(lineRows('bill-lines').length).toBe(1);
 	});
+
+	it('unbilled receipts that could not be read are not "nothing is waiting"', async () => {
+		world.errors.unbilledReceipts = new ApiError(500, 'boom');
+		open(BillFormSheet);
+		choose(document, 'supplier_id', SUP);
+		await until(() =>
+			expect(document.body.textContent).toContain("Couldn't load goods waiting to be billed")
+		);
+		expect(document.body.textContent).not.toContain('Nothing is waiting to be billed');
+	});
+
+	it('a picked receipt that cannot be read is said, and adds no line', async () => {
+		const r = receipt();
+		g.__receiptError = new ApiError(500, 'boom');
+		world.data.unbilledReceipts = [{ id: r.id, number: 'GRN-8', supplier_ref: 'DC-1' }];
+		const said = vi.spyOn(toast, 'error');
+		open(BillFormSheet);
+		choose(document, 'supplier_id', SUP);
+		await until(() => chooseOffered(r.id));
+		await until(() => expect(said).toHaveBeenCalled());
+		expect(lineRows('bill-lines').length).toBe(0);
+	});
 });
 
 describe('payment form', () => {
@@ -1083,6 +1123,19 @@ describe('return to supplier form', () => {
 		expect(document.body.textContent).not.toContain('Only units held back');
 	});
 
+	it('batches that could not be read are not "no units are held back"', async () => {
+		g.__batches = undefined;
+		g.__batchesError = new ApiError(500, 'boom');
+		open(DebitNoteFormSheet, { bill: bill() });
+		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
+		await pickStarting('Cough Syrup 100ml');
+		await until(() =>
+			expect(document.body.textContent).toContain("Couldn't load batches held back")
+		);
+		expect(document.body.textContent).not.toContain('No units are held back');
+		expect(document.body.textContent).not.toContain('Only units held back');
+	});
+
 	it('a medicine with nothing held back says where to hold units back', async () => {
 		g.__batches = [];
 		open(DebitNoteFormSheet, { bill: bill() });
@@ -1157,6 +1210,25 @@ describe('return to supplier form', () => {
 		choose(document, 'reason', 'rate_difference');
 		flushSync();
 		expect(lineRows('return-lines').length).toBe(1);
+	});
+
+	it('a supplier’s bills that could not be read are said, not offered as none', async () => {
+		world.errors.billsOfSupplier = new ApiError(500, 'boom');
+		open(DebitNoteFormSheet);
+		choose(document, 'supplier_id', SUP);
+		await until(() =>
+			expect(document.body.textContent).toContain("Couldn't load this supplier's bills")
+		);
+		expect(document.querySelector('select[name="bill_id"]')).toBeNull();
+	});
+
+	it('a chosen bill whose lines could not be read is said, not offered as having none', async () => {
+		world.errors.bill = new ApiError(500, 'boom');
+		open(DebitNoteFormSheet, { bill: fakePurchaseBill({ supplier_id: SUP, lines: [] }) });
+		choose(document, 'reason', 'short');
+		await until(() =>
+			expect(document.body.textContent).toContain("Couldn't load the bill's lines")
+		);
 	});
 
 	it('without a bill the supplier can be chosen, and its bills are offered as the one the goods came on', async () => {

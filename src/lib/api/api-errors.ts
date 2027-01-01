@@ -181,6 +181,8 @@ export class ApiError extends Error {
 	readonly status: number | undefined;
 	readonly traceId: string | undefined;
 	code: string | undefined;
+	/** The context fingerprint the refused request was sent with (set by the API client). */
+	sentAs: string | undefined;
 	/** Seconds from `Retry-After` (429 rate limit, 423 account_locked, ...), any status. */
 	retryAfterSeconds: number | undefined;
 	/** The words a code's copy names (`{slip}` of `cheque_on_open_slip`), read from the body; none for most codes. */

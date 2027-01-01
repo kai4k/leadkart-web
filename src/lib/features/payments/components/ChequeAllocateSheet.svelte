@@ -8,7 +8,8 @@
 	import { ValidationError } from '#lib/api/api-errors.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
-	import { createAllocation } from '../allocation.svelte.ts';
+	import { createAllocation, readsOf } from '../allocation.svelte.ts';
+	import { showsData } from '#lib/components/feedback/index.ts';
 	import {
 		customerChequesQuery,
 		customerDuesQuery,
@@ -31,7 +32,7 @@
 	const dues = customerDuesQuery(lead);
 	const tokens = tokenOrdersQuery(lead);
 	const others = customerChequesQuery(lead);
-	const reading = $derived(dues.isPending || tokens.isPending || others.isPending);
+	const read = readsOf(dues, tokens, others);
 
 	const targets = $derived(
 		editTargets(cheque, dues.data ?? [], tokens.data ?? [], others.data ?? [])
@@ -62,6 +63,10 @@
 	schema={allocateFormSchema}
 	initial={() => ({})}
 	onSubmit={async () => {
+		// lines built from reads that are not in would replace the cheque's allocations with nothing
+		if (!showsData(read)) {
+			throw new ValidationError({ allocations: 'form.errors.duesNotRead' }, 422);
+		}
 		if (allocation.over) {
 			// said on the first line that has an amount (the section above also says it in a tray)
 			const line = allocation.lines.find((l) => l.amount_paise > 0);
@@ -104,7 +109,7 @@
 		<AllocationLines
 			{allocation}
 			total_paise={share}
-			{reading}
+			{read}
 			errors={form.errors}
 			nothing={cleared
 				? 'No other order is waiting for money. The rest stays on the cheque.'

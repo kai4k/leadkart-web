@@ -38,9 +38,9 @@
 		if (resetBlock.kind !== 'offline') return;
 		const retry = () => {
 			// The SAME reset that was declined (its reason and what started it).
-			const { reason, source } = resetBlock.retry;
+			const { reason, source, context } = resetBlock.retry;
 			resetBlock.clear();
-			hardReset(reason, undefined, source);
+			hardReset(reason, undefined, source, context);
 		};
 		window.addEventListener('online', retry);
 		return () => window.removeEventListener('online', retry);

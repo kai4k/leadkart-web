@@ -9,12 +9,12 @@
  *     navigation, so the page that loads can tell the user why (`takeReloadReason`, shown by
  *     `ReloadNotice.svelte`). A toast posted before the navigation dies with the document.
  *   - Not while offline: the reload would land on the offline page. The block banner stands in.
- *   - Never twice in a row, for resets a REFUSAL or the layout's committed-context check start: when
- *     the page that just loaded was itself the result of such a reset (flag under 10 s old) another
- *     one would loop; the block banner offers signing in again instead. An ANNOUNCEMENT from another
+ *   - Never in a loop, for resets a REFUSAL or the layout's committed-context check start. The flag
+ *     carries the context that was refused. A page that loaded from such a reset and is refused for
+ *     that same context before any request of its own was accepted (`contextAccepted`) got nothing
+ *     from the reload: the block banner offers signing in again instead. An ANNOUNCEMENT from another
  *     tab always resets and never counts towards the loop: a tab never hears its own announcement,
- *     so announcements cannot loop, and two legitimate changes made in another tab seconds apart
- *     must both be followed.
+ *     so announcements cannot loop.
  *   - `reloading` swallows the burst of refusals that follows the first one and is the LATCH that
  *     keeps the page from sending: it is released only by `pageshow` (a new or restored document),
  *     never by a timeout. A reset still pending after a few seconds (the browser cancelled it with a
@@ -35,8 +35,6 @@ export type ResetReason = 'context' | 'session' | 'scope';
 
 export const RELOAD_REASON_KEY = 'lk_reload_reason';
 
-/** A page that loads from a reset younger than this must not start another one. */
-const LOOP_WINDOW_MS = 10_000;
 /** A reset whose document is still here after this long stalled (cancelled, or a very slow reload). */
 const STALL_AFTER_MS = 5_000;
 /** A reason older than this is a leftover, not the reason for this load. */
@@ -45,8 +43,10 @@ const REASON_MAX_AGE_MS = 60_000;
 const REASONS: readonly ResetReason[] = ['context', 'session', 'scope'];
 
 let reloading = false;
-/** When the page this document replaced started its reset (set once the reason was taken). */
-let arrivedByResetAt: number | undefined;
+/** The flag of the reset this document arrived by (kept once the reason was taken). */
+let arrivedBy: Flag | undefined;
+/** A request of this document passed the BFF's context check: whatever reloaded it, the reload worked. */
+let accepted = false;
 /** The `at` of the flag THIS document wrote: such a flag is for the next page, not evidence about this one. */
 let wroteFlagAt: number | undefined;
 
@@ -57,6 +57,8 @@ interface Flag {
 	reason: ResetReason;
 	at: number;
 	source: ResetSource;
+	/** The context the refused request was sent with; none for a reset no request's context started. */
+	context?: string;
 }
 
 function readFlag(): Flag | null {
@@ -74,7 +76,8 @@ function readFlag(): Flag | null {
 				reason: parsed.reason as ResetReason,
 				at: parsed.at,
 				// A flag without a source predates the field: it counts towards the loop stop.
-				source: parsed.source === 'announcement' ? 'announcement' : 'refusal'
+				source: parsed.source === 'announcement' ? 'announcement' : 'refusal',
+				context: typeof parsed.context === 'string' ? parsed.context : undefined
 			};
 		}
 	} catch {
@@ -83,12 +86,12 @@ function readFlag(): Flag | null {
 	return null;
 }
 
-function writeFlag(reason: ResetReason, source: ResetSource): void {
+function writeFlag(reason: ResetReason, source: ResetSource, context?: string): void {
 	try {
 		wroteFlagAt = Date.now();
 		sessionStorage.setItem(
 			RELOAD_REASON_KEY,
-			JSON.stringify({ reason, at: wroteFlagAt, source } satisfies Flag)
+			JSON.stringify({ reason, at: wroteFlagAt, source, context } satisfies Flag)
 		);
 	} catch {
 		// unavailable: the reset still happens, just without a reason to show
@@ -104,26 +107,29 @@ function clearFlag(): void {
 }
 
 /**
- * The reason this document was loaded by a reset, once: reads and removes the flag, remembers when
- * it was set (the loop stop needs it after the flag is gone). Null for an ordinary load.
+ * The reason this document was loaded by a reset, once: reads and removes the flag, and keeps it
+ * (the loop stop needs it after the flag is gone). Null for an ordinary load.
  */
 export function takeReloadReason(): ResetReason | null {
 	const flag = readFlag();
 	clearFlag();
 	if (!flag) return null;
-	// Only a reset a refusal started can be one step of a loop (see the header).
-	arrivedByResetAt = flag.source === 'refusal' ? flag.at : undefined;
+	arrivedBy = flag;
 	return Date.now() - flag.at < REASON_MAX_AGE_MS ? flag.reason : null;
 }
 
-function arrivedByRecentReset(): boolean {
+/** The BFF accepted a request of this document under its context (called by the API client). */
+export function contextAccepted(): void {
+	accepted = true;
+}
+
+function reloadDidNotHelp(context: string | undefined): boolean {
+	if (accepted) return false;
 	// Before the reason is taken, the flag in storage is the previous page's, unless this document wrote it.
 	const flag = readFlag();
-	const left = flag && flag.at !== wroteFlagAt && flag.source === 'refusal' ? flag.at : undefined;
-	const at = arrivedByResetAt ?? left;
-	if (at === undefined) return false;
-	const age = Date.now() - at;
-	return age >= 0 && age < LOOP_WINDOW_MS;
+	const prior = arrivedBy ?? (flag && flag.at !== wroteFlagAt ? flag : undefined);
+	// Only a reset a refusal started can be one step of a loop (see the header).
+	return prior?.source === 'refusal' && prior.context === context;
 }
 
 /** Navigate this tab to `url`, replacing the entry. The only `location.replace` in the app. */
@@ -183,21 +189,22 @@ function notifyPendingChange(): void {
 /**
  * Hard-navigate this tab to `url` for `reason`. True when THIS call started it; false when it was
  * declined (already under way, a block banner took over). `qc` is cleared first when given.
- * `source` says what started it: only a `refusal` is subject to the loop stop.
+ * `source` says what started it: only a `refusal` is subject to the loop stop, which compares `context`.
  */
 export function navigateHard(
 	url: string,
 	reason: ResetReason,
 	qc?: { clear: () => void },
-	source: ResetSource = 'refusal'
+	source: ResetSource = 'refusal',
+	context?: string
 ): boolean {
 	if (reloading) return false;
-	if (source === 'refusal' && arrivedByRecentReset()) {
-		resetBlock.show('loop', { reason, source });
+	if (source === 'refusal' && reloadDidNotHelp(context)) {
+		resetBlock.show('loop', { reason, source, context });
 		return false;
 	}
 	if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-		resetBlock.show('offline', { reason, source });
+		resetBlock.show('offline', { reason, source, context });
 		return false;
 	}
 	reloading = true;
@@ -216,7 +223,7 @@ export function navigateHard(
 	} catch {
 		/* best effort */
 	}
-	writeFlag(reason, source);
+	writeFlag(reason, source, context);
 	replaceLocation(url);
 	// observers run last: a throwing one can no longer keep the navigation from being requested
 	notifyPendingChange();
@@ -227,7 +234,8 @@ export function navigateHard(
 export function hardReset(
 	reason: ResetReason,
 	qc?: { clear: () => void },
-	source: ResetSource = 'refusal'
+	source: ResetSource = 'refusal',
+	context?: string
 ): boolean {
-	return navigateHard(location.pathname + location.search, reason, qc, source);
+	return navigateHard(location.pathname + location.search, reason, qc, source, context);
 }

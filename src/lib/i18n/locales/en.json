@@ -423,7 +423,8 @@
 			"account": "Account & Security",
 			"switchCompany": "Switch company",
 			"lookAndFeel": "Look and feel…",
-			"signOut": "Sign out"
+			"signOut": "Sign out",
+			"signOutFailed": "Could not sign out. You are still signed in."
 		},
 		"tenantContext": {
 			"region": "Tenant context",
@@ -1020,6 +1021,7 @@
 			"pickCheque": "Tick at least one cheque.",
 			"pickCompany": "Tick at least one company.",
 			"allocationOver": "The lines add up to more than the cheque.",
+			"duesNotRead": "Wait until what the customer owes has loaded.",
 			"chequeSetRunsOut": "The numbers would run past 999999. Use fewer cheques or a lower first number.",
 			"invalidDate": "That date is not allowed. A cheque step cannot be dated after today.",
 			"bounceChargeNeedsOrder": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",
@@ -1954,6 +1956,7 @@
 			"post:/notifications/read-all": "Marked all notifications read",
 			"post:/notifications/{}/read": "Marked a notification read",
 			"post:/notifications/{}/dismiss": "Dismissed a notification",
+			"put:/notifications/preferences/{}": "Changed a notification preference",
 			"patch:/company/commerce-settings": "Changed the company's commerce settings",
 			"post:/company/gst-rates": "Added a GST rate",
 			"patch:/company/gst-rates/{}": "Changed a GST rate",

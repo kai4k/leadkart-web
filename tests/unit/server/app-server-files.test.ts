@@ -236,7 +236,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#REFRESH_COOKIE': 'The refresh token to revoke.',
 		'src/lib/server/cookies.ts#clearAuthCookies': 'Ends the session in the browser.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
-		'src/lib/server/scope.ts#clearOperatorScope': 'Sign-out ends any operator context.'
+		'src/lib/server/scope.ts#clearOperatorScope': 'Sign-out ends any operator context.',
+		'src/lib/server/log.ts#log': 'Records a revoke Go refused (the status only, no token).'
 	},
 	'api/[...path]/+server.ts': {
 		'src/lib/server/device.ts#deviceHeaders':
@@ -602,7 +603,9 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Go's logout revokes the refresh family, not the session's token. CSRF still runs first (a refused sign-out ends
 	// nothing, tested); the revoke, the cookie clearing and the answers are unchanged; no new local import; nothing
 	// logged. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
-	'auth/logout/+server.ts': '61d2d265cf2c2b759d540594',
+	// Failed-revoke review (PBI-99): a non-OK answer from Go's logout is now logged with its status only; the cookies
+	// are still cleared unconditionally; no new Go call or cookie. Re-read in full.
+	'auth/logout/+server.ts': '3073573d7dfb318919a4d673',
 	// Command-id comment review (2026-12-18, apply-credit web, ruling 5): the whole file re-read (every Go call, cookie and
 	// import). The only change is the comment above forwardedCommandId, which said only bulk import routes forward
 	// x-command-id; it now also names the four money writes the helper allows. No code, import, Go call, cookie or header

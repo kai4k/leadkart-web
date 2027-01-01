@@ -8,7 +8,8 @@ import { flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	lead: [] as Array<() => string>,
-	dues: [] as unknown[]
+	dues: [] as unknown[],
+	duesFailed: false
 }));
 const mut = vi.hoisted(() => () => ({
 	mutateAsync: vi.fn().mockResolvedValue(null),
@@ -38,8 +39,15 @@ const queries = vi.hoisted(() => ({
 		h.lead.push(getLead);
 		return {
 			get data() {
-				return h.dues;
-			}
+				return h.duesFailed ? undefined : h.dues;
+			},
+			get isError() {
+				return h.duesFailed;
+			},
+			get error() {
+				return h.duesFailed ? new Error('offline') : null;
+			},
+			refetch: vi.fn()
 		};
 	}
 }));
@@ -69,6 +77,7 @@ beforeEach(() => {
 	for (const k of Object.keys(m) as Array<keyof typeof m>) m[k] = mut();
 	h.lead = [];
 	h.dues = [];
+	h.duesFailed = false;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -297,6 +306,12 @@ describe('the cheque steps that need something typed', () => {
 			open('bounce', cheque);
 			expect(h.lead.at(-1)!()).toBe(cheque.customer_lead_id);
 			expect(document.body.textContent).toContain('This cheque pays no order');
+		});
+
+		it('a failed read of the customer dues is said, not shown as no order to pick', () => {
+			h.duesFailed = true;
+			open('bounce');
+			expect(document.body.textContent).toContain("Couldn't load this customer's open invoices");
 		});
 
 		it('says the charge needs an order on that field when Go refuses with its code', async () => {

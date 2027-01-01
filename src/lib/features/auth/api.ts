@@ -19,6 +19,7 @@
  */
 import { CaptchaChallenge } from '#lib/api/generated/contract/auth.ts';
 import { seg } from '#lib/utils/path-segment.ts';
+import { ApiError } from '#lib/api/api-errors.ts';
 import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { getCsrfToken } from '#lib/api/csrf.ts';
 import {
@@ -52,11 +53,11 @@ export function fetchLoginChallenge(): Promise<CaptchaChallengeDto> {
 /**
  * BFF logout — POSTs to /auth/logout (BFF) which revokes server-side
  * and clears all three cookies. After this returns, the browser has
- * no auth state.
+ * no auth state. Rejects when the BFF refused: the cookies are then still set.
  */
 export async function logout(): Promise<void> {
 	const csrf = getCsrfToken();
-	await fetch('/auth/logout', {
+	const response = await fetch('/auth/logout', {
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
@@ -64,6 +65,7 @@ export async function logout(): Promise<void> {
 		},
 		credentials: 'same-origin'
 	});
+	if (!response.ok) throw ApiError.fromResponse(response, null);
 }
 
 /** Confirm the second factor of this session (POST /api/auth/step-up, which keeps the new token in the cookie). */
