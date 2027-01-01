@@ -433,9 +433,10 @@ export async function enrolStaff(
 			)
 		).body
 	);
-	const membershipId = created.membership_id;
+	// Go answers the id alone when it cannot read the created user back
+	const membershipId = created.membership_id ?? created.id;
 	if (typeof membershipId !== 'string')
-		throw new Error(`POST /api/v1/users answered no membership_id for ${key}`);
+		throw new Error(`POST /api/v1/users answered no id for ${key}`);
 	await answered(admin, 'POST', `/api/v1/users/${membershipId}/roles`, { role_id: roleId }, opts);
 	const chosen = newPassword();
 	const session = await signInToGo(connect, email, first, options);

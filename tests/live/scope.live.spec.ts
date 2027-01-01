@@ -12,7 +12,6 @@ import {
 	scopeFingerprint
 } from './flows.ts';
 import { newPassword, staffEmail } from './people.ts';
-import { UserDto } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
  * LeadKart staff acting inside a company (CLAUDE.md rule 10): the choice lives in the `lk_op_tenant` cookie, never in
@@ -94,7 +93,7 @@ test("reset a staff member's two-step sign-in: the operator's own code is asked 
 			)
 		).body
 	);
-	const membershipId = UserDto.shape.membership_id.parse(created.membership_id);
+	const membershipId = String(created.membership_id ?? created.id);
 	try {
 		// their first sign-in at Go enrols the factor the reset takes away
 		const connect: Connect = (token) =>

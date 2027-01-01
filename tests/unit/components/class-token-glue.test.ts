@@ -38,12 +38,24 @@ beforeAll(async () => {
 	};
 }, 60_000);
 
+/** Variant starts that are glue wherever they follow a class, also a plain CSS class the compiler cannot vouch for. */
+const VARIANT_START =
+	/[a-z0-9\])%](?:data-\[|disabled:|focus-visible:|focus-within:|hover:|aria-[a-z]+:|group-(?:data|has|hover|focus)|peer-(?:data|has)|dark:|rtl:|has-\[|@[a-z0-9]+\/?[a-z]*:)/;
+/** `group` and `peer` mark an element and compile to nothing. */
+const MARKER = /^(?:group|peer)(?:\/[\w-]+)?$/;
+
 /** Whether the token is no utility itself but is a utility run into a following `variant:utility`. */
 function glued(token: string): boolean {
 	if (!token.includes(':') || known(token)) return false;
+	if (VARIANT_START.test(token)) return true;
 	for (let i = 1; i < token.length; i++) {
 		const next = token.slice(i);
-		if (next.includes(':') && known(token.slice(0, i)) && known(next)) return true;
+		if (
+			next.includes(':') &&
+			(MARKER.test(token.slice(0, i)) || known(token.slice(0, i))) &&
+			known(next)
+		)
+			return true;
 	}
 	return false;
 }
@@ -56,7 +68,10 @@ describe('no glued Tailwind class tokens', () => {
 		'scale-95motion-safe:transition',
 		'p-2max-sm:hidden',
 		'flexbefore:absolute',
-		'gap-2[&_svg]:size-4'
+		'gap-2[&_svg]:size-4',
+		'peersm:flex',
+		'group/rowsm:underline',
+		'material-surfacehover:underline'
 	])('the scan catches %s', (token) => {
 		expect(glued(token)).toBe(true);
 	});
