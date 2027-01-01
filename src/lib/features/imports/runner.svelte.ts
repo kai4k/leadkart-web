@@ -19,11 +19,10 @@
  * The lists the kind fills are re-read once: after the last chunk, or when the run stops (the chunks before it were
  * imported). The answer is per-row verdicts, not a resource, so nothing is written into the cache.
  */
-import { useQueryClient, type QueryKey } from '@tanstack/svelte-query';
+import { useQueryClient } from '@tanstack/svelte-query';
 import { SvelteMap } from 'svelte/reactivity';
 import { isApiError, isTransientError } from '#lib/api/api-errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import type { Checker } from './checker.svelte.ts';
 import type { ImportDraft } from './draft.svelte.ts';
 import { pollHeldRows } from './inbox/queries.ts';
@@ -36,6 +35,7 @@ import {
 	type ImportSource
 } from './import-request-bodies.ts';
 import { landedIndices } from './import-rows.ts';
+import { listsOf } from './landed-lists.ts';
 import type { BulkImportBody, ImportKindKey, PlannedRequest, RowVerdict } from './types.ts';
 
 type RunnerState = 'idle' | 'sending' | 'stopped' | 'offline' | 'done';
@@ -57,32 +57,6 @@ export interface Runner {
 	/** The kinds that held a row to fix in an Import inbox, this run (a sheet lands as several kinds). */
 	readonly held: readonly ImportKindKey[];
 }
-
-/** What an import of each kind changes in the cache: the kind's lists. A kind joins when it imports. */
-const LISTS: Partial<Record<ImportKindKey, () => QueryKey[]>> = {
-	users: () => [sharedKeys.memberLists(), sharedKeys.memberNames(), sharedKeys.memberSearches()],
-	platform_contacts: () => [queryRoots.supply],
-	suppliers: () => [queryRoots.purchase],
-	products: () => [queryRoots.inventory],
-	batches: () => [queryRoots.inventory],
-	// a customer is a CRM record with its credit account (Payments); the Customers sheet lands both
-	customers: () => [queryRoots.crmLeads, queryRoots.orders, queryRoots.payments, queryRoots.home],
-	customer_accounts: () => [
-		queryRoots.crmLeads,
-		queryRoots.orders,
-		queryRoots.payments,
-		queryRoots.home
-	],
-	// a customer's open bill is a receivable (Payments, Home), a supplier's a payable (Purchase): the Open bills sheet lands both
-	opening_receivables: () => [queryRoots.payments, queryRoots.purchase, queryRoots.home],
-	opening_payables: () => [queryRoots.payments, queryRoots.purchase, queryRoots.home]
-};
-
-/** Re-read after a run that wrote something: the kind's lists and the import log. */
-export const listsOf = (kind: ImportKindKey): QueryKey[] => [
-	...(LISTS[kind]?.() ?? []),
-	queryRoots.imports
-];
 
 /**
  * Go answered the chunk (a refusal, or an answer that is not the contract, which a retry with the same id would only
