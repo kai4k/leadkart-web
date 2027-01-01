@@ -3,7 +3,10 @@
  * filters, page filters and sort to Go's `GET /crm/leads` params (the list and its first screen read it); `LEADS_LIST`
  * is the config. Every expectation names what it overrides: nothing else of a param set is asserted.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import { readListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 import { leadSort, LEADS_LIST } from '#lib/features/leads/list-config.ts';
 import { leadListParams, leadRow } from '#lib/features/leads/view-models.ts';
@@ -212,5 +215,33 @@ describe('leadRow', () => {
 		);
 		expect(vm.lastContacted).toBe('Contacted 2 days ago');
 		expect(vm.nextFollowUp).toBe('Follow-up tomorrow');
+	});
+});
+
+describe("Go's x-view-sorts for /crm/leads", () => {
+	const doc = parse(readFileSync('src/lib/api/generated/openapi.yaml', 'utf8')) as {
+		paths: Record<
+			string,
+			{ get: { parameters: { name?: string; 'x-view-sorts'?: Record<string, string[]> }[] } }
+		>;
+	};
+	// Go's view name → how the web reaches that view; a view Go adds has no entry and fails below
+	const REACHED_BY: Record<string, [view: string, search: string]> = {
+		unassigned: ['unassigned', ''],
+		manual: ['all', '?source=manual'],
+		imported: ['all', '?source=imported'],
+		missing: ['all', `?missing=${Object.keys(CUSTOMER_WORDS)[0]}`],
+		handover: ['handover', '']
+	};
+	const narrowed = doc.paths['/api/v1/crm/leads'].get.parameters.find((p) => p.name === 'sort')![
+		'x-view-sorts'
+	]!;
+
+	it('names only views the web knows how to reach', () => {
+		expect(Object.keys(narrowed).sort()).toEqual(Object.keys(REACHED_BY).sort());
+	});
+
+	it.each(Object.entries(narrowed))('%s offers exactly its sorts', (name, sorts) => {
+		expect(sortFor(...REACHED_BY[name])).toEqual(sorts);
 	});
 });
