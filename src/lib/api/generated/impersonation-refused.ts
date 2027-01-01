@@ -422,6 +422,8 @@ export type Operation =
 	| 'PUT /v1/crm/distribution-rules'
 	| 'GET /v1/notifications'
 	| 'GET /v1/notifications/unread-count'
+	| 'GET /v1/notifications/preferences'
+	| 'PUT /v1/notifications/preferences/{categoryId}'
 	| 'POST /v1/notifications/read-all'
 	| 'POST /v1/notifications/{notificationId}/read'
 	| 'POST /v1/notifications/{notificationId}/dismiss'

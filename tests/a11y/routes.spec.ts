@@ -548,6 +548,12 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('account/notifications', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await page.goto('/settings/account/notifications');
+			await expectClean(page, 'main');
+		});
+
 		test('tenant/profile', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([

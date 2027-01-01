@@ -6,6 +6,8 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { ListNotificationPreferencesResponse } from './schema/ListNotificationPreferencesResponse';
+export { SetNotificationPreferenceRequest } from './schema/SetNotificationPreferenceRequest';
 export { NotificationDto } from './schema/NotificationDto';
 export { ListNotificationsResponse } from './schema/ListNotificationsResponse';
 export { UnreadCountResponse } from './schema/UnreadCountResponse';

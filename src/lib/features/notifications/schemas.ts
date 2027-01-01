@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import {
+	ListNotificationPreferencesResponse,
 	ListNotificationsResponse as ListNotificationsResponseContract,
 	MarkAllReadResponse,
 	NotificationDto as NotificationDtoContract,
@@ -24,6 +25,14 @@ export type NotificationDto = z.output<typeof notificationSchema>;
 export const listNotificationsResponseSchema = ListNotificationsResponseContract.extend({
 	items: z.array(notificationSchema)
 });
+
+/** Every category and whether the caller muted it; `category` widened like the notice's. */
+export const preferencesSchema = ListNotificationPreferencesResponse.extend({
+	items: z.array(
+		ListNotificationPreferencesResponse.shape.items.element.extend({ category: z.string() })
+	)
+});
+export type NotificationPreferenceDto = z.output<typeof preferencesSchema>['items'][number];
 
 export const unreadCountSchema = UnreadCountResponse;
 export const markAllReadSchema = MarkAllReadResponse;

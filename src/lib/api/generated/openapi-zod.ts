@@ -660,6 +660,8 @@ import { CreditNoteDetailDto } from './contract/schema/CreditNoteDetailDto';
 import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
+import { ListNotificationPreferencesResponse } from './contract/schema/ListNotificationPreferencesResponse';
+import { SetNotificationPreferenceRequest } from './contract/schema/SetNotificationPreferenceRequest';
 import { NotificationDto } from './contract/schema/NotificationDto';
 import { ListNotificationsResponse } from './contract/schema/ListNotificationsResponse';
 import { UnreadCountResponse } from './contract/schema/UnreadCountResponse';
@@ -1388,6 +1390,8 @@ export {
 	ListCreditNotesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
+	ListNotificationPreferencesResponse,
+	SetNotificationPreferenceRequest,
 	NotificationDto,
 	ListNotificationsResponse,
 	UnreadCountResponse,
@@ -2010,6 +2014,16 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{
 		method: 'post',
 		path: '/api/v1/notifications/:notificationId/read',
+		response: /*#__PURE__*/ z.void()
+	},
+	{
+		method: 'get',
+		path: '/api/v1/notifications/preferences',
+		response: ListNotificationPreferencesResponse
+	},
+	{
+		method: 'put',
+		path: '/api/v1/notifications/preferences/:categoryId',
 		response: /*#__PURE__*/ z.void()
 	},
 	{ method: 'post', path: '/api/v1/notifications/read-all', response: MarkAllReadResponse },
