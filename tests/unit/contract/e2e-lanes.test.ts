@@ -24,7 +24,7 @@ const onDisk = (readdirSync(E2E) as string[])
 	.sort();
 
 const LANES = { JOURNEY_SPECS, RENDER_SPECS, BFF_SPECS } as const;
-const listed = [...JOURNEY_SPECS, ...RENDER_SPECS, ...BFF_SPECS];
+const listed: string[] = [...JOURNEY_SPECS, ...RENDER_SPECS, ...BFF_SPECS];
 
 describe('the e2e lanes partition tests/e2e', () => {
 	it('found the specs', () => {
@@ -33,7 +33,7 @@ describe('the e2e lanes partition tests/e2e', () => {
 
 	it('every spec on disk is in exactly one lane (or is a perf bench)', () => {
 		const unlaned = onDisk.filter(
-			(name) => !listed.includes(name as never) && !PERF_SPEC_PATTERN.test(`${name}.spec.ts`)
+			(name) => !listed.includes(name) && !PERF_SPEC_PATTERN.test(`${name}.spec.ts`)
 		);
 		expect(unlaned, 'spec in no lane: it runs in no project').toEqual([]);
 	});

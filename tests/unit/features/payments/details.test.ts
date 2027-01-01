@@ -4,7 +4,7 @@
  * Go has the last word, so the pane never decides more than that.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type Component } from 'svelte';
 import { until } from '../../helpers/wait.ts';
 
 const held = vi.hoisted(() => ({ set: new Set<string>(), account: undefined as unknown }));
@@ -94,8 +94,8 @@ afterEach(() => {
 	target.remove();
 	document.body.innerHTML = '';
 });
-const render = (C: unknown, id = ID) => {
-	component = mount(C as never, { target, props: { id } });
+const render = (C: Component<{ id: string }>, id = ID) => {
+	component = mount(C, { target, props: { id } });
 	flushSync();
 };
 const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -247,7 +247,7 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 				outstanding_paise: 0,
 				cancelled_at: '2026-12-30T10:00:00Z',
 				cancel_reason: 'Wrong customer'
-			} as never);
+			});
 			render(OpeningDetail);
 			expect(text()).toContain('Cancelled');
 			expect(text()).toContain('Wrong customer');

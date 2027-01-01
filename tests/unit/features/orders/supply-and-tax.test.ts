@@ -295,19 +295,20 @@ describe('a credit note by line and head (GOR-I6)', () => {
 
 describe('who overrode a credit hold', () => {
 	const override = {
+		by_membership_id: 'm1',
 		by_name: 'Asha Rao',
 		reason: 'Long-standing customer',
 		at: '2026-11-12T10:40:00Z'
 	};
 
 	it('is named with the reason and the time', () => {
-		expect(creditOverrideText(override as never, '12 Nov, 4:10 pm')).toBe(
+		expect(creditOverrideText(override, '12 Nov, 4:10 pm')).toBe(
 			'Asha Rao: Long-standing customer (12 Nov, 4:10 pm)'
 		);
 	});
 
 	it('says no name for a member gone from the directory (Go sends it empty)', () => {
-		expect(creditOverrideText({ ...override, by_name: '' } as never, 'then')).toBe(
+		expect(creditOverrideText({ ...override, by_name: '' }, 'then')).toBe(
 			'Long-standing customer (then)'
 		);
 	});

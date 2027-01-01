@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 const run = (m: unknown, vars: unknown) =>
-	(m as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	(m as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 const OWN_READS = [
 	['orders', 'order', 'o1'],

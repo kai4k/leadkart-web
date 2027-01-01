@@ -1,11 +1,12 @@
+import type { ApiErrorBody } from '#lib/api/api-errors.ts';
 import { describe, expect, it } from 'vitest';
 import { ApiError, ConflictError } from '../../../src/lib/api/api-errors';
 import { ChequeInHandDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { fake } from '../../support/fake/vitest.ts';
 import { creditReasonLine } from '../../../src/lib/features/orders/credit-copy';
 
-const answer = (body: unknown, status = 409) =>
-	ApiError.fromResponse(new Response(null, { status }), body as never);
+const answer = (body: ApiErrorBody, status = 409) =>
+	ApiError.fromResponse(new Response(null, { status }), body);
 
 describe('409 credit_hold', () => {
 	it('carries why the confirm stopped and the position judged', () => {
@@ -28,6 +29,7 @@ describe('409 credit_hold', () => {
 		expect((answer({ error: 'credit_hold', reasons: ['bogus'] }) as ConflictError).creditHold).toBe(
 			undefined
 		);
+		// @ts-expect-error a reason that is not a string: the reader must drop it
 		const partial = answer({ error: 'credit_hold', reasons: ['on_hold', 7] }) as ConflictError;
 		expect(partial.creditHold?.reasons).toEqual(['on_hold']);
 		expect(partial.creditHold?.exposurePaise).toBe(0);

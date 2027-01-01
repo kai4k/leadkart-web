@@ -1,3 +1,4 @@
+import type { Cookies } from '@sveltejs/kit';
 /**
  * The impersonation token the BFF holds (ADR 0045; BFF_API_CHANGES 3, rows 35 / 58 / 66): which Bearer a call
  * carries while a session is held, and the `lk_imp` cookie that holds it (set from Go's create answer, read only
@@ -13,6 +14,7 @@ import {
 	sendsOperatorScope
 } from '#lib/server/impersonation.ts';
 import { IMPERSONATION_COOKIE, clearAuthCookies, clearImpersonation } from '#lib/server/cookies.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const prod = vi.hoisted(() => ({ on: false }));
 vi.mock('#lib/server/config.ts', () => ({ isProd: () => prod.on }));
@@ -38,7 +40,7 @@ const scoped = (session = SESSION, operator = OPERATOR, extra: Record<string, un
 		...extra
 	});
 
-type Call = { name: string; value?: string; opts: Record<string, unknown> };
+type Call = { name: string; value?: string; opts: NonNullable<Parameters<Cookies['set']>[2]> };
 function jar(existing: Record<string, string> = {}) {
 	const store = new Map(Object.entries(existing));
 	const sets: Call[] = [];
@@ -47,17 +49,17 @@ function jar(existing: Record<string, string> = {}) {
 		store,
 		sets,
 		deletes,
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
-			set: (n: string, v: string, opts: Record<string, unknown>) => {
-				sets.push({ name: n, value: v, opts });
+			set: (n: string, v: string, opts: Parameters<Cookies['set']>[2]) => {
+				sets.push({ name: n, value: v, opts: opts! });
 				store.set(n, v);
 			},
-			delete: (n: string, opts: Record<string, unknown>) => {
-				deletes.push({ name: n, opts });
+			delete: (n: string, opts: Parameters<Cookies['delete']>[1]) => {
+				deletes.push({ name: n, opts: opts! });
 				store.delete(n);
 			}
-		} as never
+		})
 	};
 }
 

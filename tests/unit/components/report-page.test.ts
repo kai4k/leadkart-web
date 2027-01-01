@@ -24,6 +24,7 @@ vi.mock('#lib/layouts/shell-bottom-slot.svelte.ts', async (importOriginal) => ({
 import ReportPage from '#lib/features/reports/components/ReportPage.svelte';
 import type { ReportEntry } from '#lib/features/reports/view-models.ts';
 import { groupedReport, salesReport } from '../features/reports/report-fixtures';
+import { persona } from '../../support/go-personas.ts';
 
 const entry: ReportEntry = {
 	key: 'sales-register',
@@ -58,7 +59,7 @@ function render(state: { data?: unknown; error?: unknown }, shown: ReportEntry =
 		props: {
 			entry: shown,
 			query: {},
-			caps: { effective_permissions: [] } as never,
+			caps: persona({ grants: [] }),
 			inTenantContext: false
 		}
 	});

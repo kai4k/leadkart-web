@@ -87,7 +87,8 @@ describe('views and the list query', () => {
 	});
 
 	it('the search is page state: a `q` in the URL is not read, and a text Go would refuse is not sent', () => {
-		expect(productListParams('medicines', { q: 'para' } as never)).toEqual({ status: 'active' });
+		// @ts-expect-error q is not a URL filter
+		expect(productListParams('medicines', { q: 'para' })).toEqual({ status: 'active' });
 		expect(productListParams('medicines', {}, 'pa\u0000ra')).toEqual({ status: 'active' });
 		expect(productListParams('medicines', {}, 'x'.repeat(101))).toEqual({ status: 'active' });
 		expect(productListParams('medicines', {}, 'para')).toEqual({

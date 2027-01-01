@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELETE, GET, POST } from '../../../src/routes/api/[...path]/+server.ts';
 import { scopeFingerprint, setOperatorScope, type OperatorScope } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const PERSON = 'person-aaaa';
 const TENANT_A: OperatorScope = {
@@ -32,11 +33,11 @@ function newJar(person = PERSON, tenant = 't1') {
 	]);
 	return {
 		store,
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
 			set: (n: string, v: string) => void store.set(n, v),
 			delete: (n: string) => void store.delete(n)
-		}
+		})
 	};
 }
 
@@ -46,12 +47,11 @@ const enter = (
 	jar: ReturnType<typeof newJar>,
 	scope: OperatorScope,
 	reason: string | null = REASON
-) => setOperatorScope(jar.api as never, scope, reason);
+) => setOperatorScope(jar.api, scope, reason);
 
 const fpOf = (scope: OperatorScope, person = PERSON) =>
-	scopeFingerprint({ state: 'valid', scope, reason: REASON }, newJar(person).api as never);
-const fpNone = (person = PERSON) =>
-	scopeFingerprint({ state: 'none' }, newJar(person).api as never);
+	scopeFingerprint({ state: 'valid', scope, reason: REASON }, newJar(person).api);
+const fpNone = (person = PERSON) => scopeFingerprint({ state: 'none' }, newJar(person).api);
 
 let upstream: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -69,15 +69,17 @@ function call(
 	const headers = new Headers(opts.headers);
 	if (opts.context !== undefined) headers.set(SCOPE_CONTEXT_HEADER, opts.context);
 	if (method !== 'GET') headers.set('x-csrf-token', 'csrf-1');
-	return handler({
-		request: new Request('http://app/api/v1/users', {
-			method,
-			headers,
-			body: method === 'GET' ? undefined : JSON.stringify({ a: 1 })
-		}),
-		params: { path: 'v1/users' },
-		cookies: jar.api
-	} as never);
+	return handler(
+		eventFrom({
+			request: new Request('http://app/api/v1/users', {
+				method,
+				headers,
+				body: method === 'GET' ? undefined : JSON.stringify({ a: 1 })
+			}),
+			params: { path: 'v1/users' },
+			cookies: jar.api
+		})
+	);
 }
 
 const sentTenantHeader = () =>
@@ -389,14 +391,16 @@ describe('session renewal signal', () => {
 
 	it('a refresh the hook already did for this request is reported too', async () => {
 		const jar = newJar();
-		const res = await (GET as (e: never) => Promise<Response>)({
-			request: new Request('http://app/api/v1/users', {
-				headers: { [SCOPE_CONTEXT_HEADER]: fpNone() }
-			}),
-			params: { path: 'v1/users' },
-			cookies: jar.api,
-			locals: { refreshOutcome: 'renewed' }
-		} as never);
+		const res = await GET(
+			eventFrom({
+				request: new Request('http://app/api/v1/users', {
+					headers: { [SCOPE_CONTEXT_HEADER]: fpNone() }
+				}),
+				params: { path: 'v1/users' },
+				cookies: jar.api,
+				locals: { refreshOutcome: 'renewed' }
+			})
+		);
 		expect(res.headers.get('x-lk-session-renewed')).toBe('1');
 	});
 });
@@ -404,15 +408,17 @@ describe('session renewal signal', () => {
 describe('proxy: an ended session is reported as one, whatever the CSRF state', () => {
 	/** A write whose CSRF token does not match the cookie (or whose cookie is gone). */
 	const badCsrfWrite = (jar: ReturnType<typeof newJar>) =>
-		(POST as (e: never) => Promise<Response>)({
-			request: new Request('http://app/api/v1/users', {
-				method: 'POST',
-				headers: { 'x-csrf-token': 'not-the-cookie', [SCOPE_CONTEXT_HEADER]: fpNone() },
-				body: '{}'
-			}),
-			params: { path: 'v1/users' },
-			cookies: jar.api
-		} as never);
+		POST(
+			eventFrom({
+				request: new Request('http://app/api/v1/users', {
+					method: 'POST',
+					headers: { 'x-csrf-token': 'not-the-cookie', [SCOPE_CONTEXT_HEADER]: fpNone() },
+					body: '{}'
+				}),
+				params: { path: 'v1/users' },
+				cookies: jar.api
+			})
+		);
 
 	it('no access and no refresh cookie (the rejected refresh deleted lk_csrf too): 401 session_expired, not csrf_mismatch', async () => {
 		const jar = newJar();

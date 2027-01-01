@@ -79,7 +79,7 @@ async function run(seed: number, withCalendar: boolean) {
 	const r = rng(seed);
 	const pick = <T>(a: T[]) => a[Math.floor(r() * a.length)]!;
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Host as never, { target, props: {} as never });
+	component = mount(Host, { target, props: {} });
 	flushSync();
 	segs()[0]!.focus();
 	const steps = 6 + Math.floor(r() * 14);

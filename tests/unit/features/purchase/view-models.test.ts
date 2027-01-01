@@ -115,7 +115,7 @@ describe('rows: one shape for every list', () => {
 		page: S,
 		over: Record<string, unknown> = {}
 	) =>
-		fake(page.shape.items.element, over as never, { lenient: true }) as z.output<
+		fake(page.shape.items.element, over, { lenient: true }) as z.output<
 			S['shape']['items']['element']
 		>;
 
@@ -518,7 +518,21 @@ describe('forms: starting values', () => {
 			reorder_level: 20
 		});
 		const s = fakePurchaseSupplier({ payment_terms_days: 0, name: 'Gamma' });
-		expect(toSupplierBody({ ...s, msme_category: '' } as never).name).toBe('Gamma');
+		expect(
+			toSupplierBody({
+				...s,
+				gstin: '',
+				pan: '',
+				address: '',
+				phone: '',
+				email: '',
+				payment_terms_days: 0,
+				msme_udyam: '',
+				msme_category: '',
+				drug_licence: '',
+				mfg_licence: ''
+			}).name
+		).toBe('Gamma');
 	});
 	it('a payment starts empty for NEFT today, for the supplier it is given', () => {
 		expect(paymentFormInitial(U(5))).toMatchObject({
@@ -614,7 +628,7 @@ describe('forms: what Go is sent', () => {
 					rejected_qty: 0
 				}
 			]
-		} as never);
+		});
 		expect(body.purchase_order_id).toBeUndefined();
 		expect(body.notes).toBeUndefined();
 		expect(body.lines[0]).toMatchObject({
@@ -697,8 +711,8 @@ describe('forms: what Go is sent', () => {
 				job_worker_id: U(1),
 				challan_date: '2026-12-03',
 				purpose: '',
-				lines: [{ material_id: U(2), qty_sent: 10, value_rupees: 40 }]
-			} as never)
+				lines: [{ material_id: U(2), label: 'Foil', qty_sent: 10, value_rupees: 40 }]
+			})
 		).toEqual({
 			job_worker_id: U(1),
 			challan_date: '2026-12-03',
@@ -711,8 +725,8 @@ describe('forms: what Go is sent', () => {
 				challan_ref: '',
 				fg_description: 'Tablets',
 				fg_qty: 90,
-				lines: [{ line_no: 1, qty_returned: 3, qty_consumed: 7 }]
-			} as never)
+				lines: [{ line_no: 1, label: 'Foil', qty_returned: 3, qty_consumed: 7 }]
+			})
 		).toEqual({
 			received_on: '2026-12-04',
 			challan_ref: undefined,
@@ -789,7 +803,7 @@ describe('receiptCancelView', () => {
 			cancellation: undefined,
 			has_debit_note: false,
 			...over
-		} as never);
+		});
 	const cancellation = (over: Record<string, unknown>) => ({
 		reason: 'wrong entry',
 		requested_at: '2026-12-24T10:00:00Z',

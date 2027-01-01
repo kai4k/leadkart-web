@@ -1,14 +1,16 @@
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import StatCard from '#lib/components/ui/StatCard.svelte';
 import { Coins } from '#lib/icons/index.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render(
+	props: Omit<ComponentProps<typeof StatCard>, 'timeframe'> & { timeframe?: string }
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(StatCard as never, { target, props: { timeframe: 'Right now', ...props } });
+	component = mount(StatCard, { target, props: { timeframe: 'Right now', ...props } });
 	flushSync();
 }
 afterEach(() => {

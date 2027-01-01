@@ -30,9 +30,9 @@ function render(extra: Record<string, unknown> = {}) {
 		onAdd,
 		...extra
 	});
-	component = mount(LineAdder as never, {
+	component = mount(LineAdder, {
 		target: document.body.appendChild(document.createElement('div')),
-		props: props as never
+		props
 	});
 	flushSync();
 	return { onAdd, props };

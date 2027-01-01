@@ -29,9 +29,10 @@ describe('log', () => {
 			correlation_id: 'c-1',
 			route: 'api/[...path]',
 			status: 502,
+			// @ts-expect-error a field outside the allow-list, passed on purpose
 			path: '/api/v1/leads/123',
 			body: '{"a":1}'
-		} as never);
+		});
 		const line = only();
 		expect(line).toMatchObject({
 			level: 'warn',
@@ -48,12 +49,13 @@ describe('log', () => {
 
 	it('log never writes a cookie or authorization value even if passed', () => {
 		log('error', 'oops', {
+			// @ts-expect-error a field outside the allow-list, passed on purpose
 			cookie: 'lk_access=secret-token',
 			authorization: 'Bearer secret-token',
 			set_cookie: 'lk_refresh=r',
 			error_message:
 				'upstream said Bearer eyJhbGciOi.x.y for lk_access=abc; and __Host-lk_access=def'
-		} as never);
+		});
 		const raw = lines()[0]!;
 		expect(raw).not.toContain('secret-token');
 		expect(raw).not.toContain('eyJhbGciOi');

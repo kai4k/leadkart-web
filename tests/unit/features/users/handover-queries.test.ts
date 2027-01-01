@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InfiniteListOptions } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { QueryClient } from '@tanstack/svelte-query';
 
-type Opts = Record<string, (...a: never[]) => unknown> & {
+type Opts = Record<string, (...a: unknown[]) => unknown> & {
 	queryKey: readonly unknown[];
 	enabled?: boolean;
 };
@@ -84,10 +84,10 @@ describe('leaverReportsQuery', () => {
 		const o = last();
 		expect(o.enabled).toBe(false);
 		expect(o.queryKey).toEqual(usersKeys.leaverReports());
-		await o.queryFn({ signal } as never);
+		await o.queryFn({ signal });
 		// no load transport: the page's own read
 		expect(gw.listAllUsers).toHaveBeenCalledWith('active', signal, { manager: 'left' }, undefined);
-		expect(o.select({ items: ['row'] } as never)).toEqual(['row']);
+		expect(o.select({ items: ['row'] })).toEqual(['row']);
 		leaverReportsQuery();
 		expect(last().enabled).toBe(true);
 	});
@@ -100,7 +100,7 @@ describe('directReportsQuery', () => {
 		const o = last();
 		expect(o.enabled).toBe(true);
 		expect(o.queryKey).toEqual(usersKeys.filtered('all', { reports_to: 'm1' }));
-		await o.queryFn({ signal } as never);
+		await o.queryFn({ signal });
 		expect(gw.listAllUsers).toHaveBeenCalledWith('all', signal, { reports_to: 'm1' });
 		directReportsQuery(() => undefined);
 		expect(last().enabled).toBe(false);
@@ -124,7 +124,7 @@ describe('memberNamesQuery', () => {
 	it('resolves through the per-id cache', async () => {
 		gw.getMemberNames.mockResolvedValue(new Map([['a', { id: 'a', display_name: 'Asha' }]]));
 		memberNamesQuery(() => ['a']);
-		const names = (await last().queryFn({ signal } as never)) as Map<string, unknown>;
+		const names = (await last().queryFn({ signal })) as Map<string, unknown>;
 		expect(names.get('a')).toMatchObject({ display_name: 'Asha' });
 		expect(gw.getMemberNames).toHaveBeenCalledWith(['a'], signal);
 	});
@@ -136,7 +136,7 @@ describe('handoverPreviewQuery', () => {
 		const o = last();
 		expect(o).toMatchObject({ enabled: true, staleTime: 0 });
 		expect(o.queryKey).toEqual(usersKeys.handoverPreview('m1'));
-		await o.queryFn({ signal } as never);
+		await o.queryFn({ signal });
 		expect(gw.getHandoverPreview).toHaveBeenCalledWith('m1', signal);
 		handoverPreviewQuery(() => undefined);
 		expect(last().enabled).toBe(false);
@@ -151,7 +151,7 @@ describe('reportingHistoryList', () => {
 		const o = h.lists[0]!;
 		expect(o.read().queryKey).toEqual(usersKeys.reportingHistory('m1'));
 		expect(o.enabled!()).toBe(true);
-		await o.read().queryFn({ cursor: 'c2', signal } as never);
+		await o.read().queryFn({ cursor: 'c2', signal, client: new QueryClient() });
 		expect(gw.listReportingHistory).toHaveBeenCalledWith('m1', { cursor: 'c2' }, signal);
 		id = '';
 		expect(o.enabled!()).toBe(false);
@@ -162,16 +162,19 @@ describe('userDetailQuery', () => {
 	/** One poll read of the member: the queryFn runs and its answer lands in the cache, as a fetch does. */
 	const read = async (o: Opts, status: string) => {
 		const member = fakeMember({
-			handover: fakeUserHandover({ status: status as never, work: [] })
+			handover: fakeUserHandover({
+				status: status as ReturnType<typeof fakeUserHandover>['status'],
+				work: []
+			})
 		});
 		// a fetch always has its entry: seed it with what the read will find, so the read is not a change
 		if (!h.qc.getQueryData(usersKeys.detail('m1')))
 			h.qc.setQueryData(usersKeys.detail('m1'), member);
 		gw.getUser.mockResolvedValueOnce(member);
-		h.qc.setQueryData(usersKeys.detail('m1'), await o.queryFn({ signal } as never));
+		h.qc.setQueryData(usersKeys.detail('m1'), await o.queryFn({ signal }));
 	};
 	const poll = (o: Opts) =>
-		o.refetchInterval!(h.qc.getQueryCache().find({ queryKey: usersKeys.detail('m1') }) as never);
+		o.refetchInterval!(h.qc.getQueryCache().find({ queryKey: usersKeys.detail('m1') }));
 
 	it('asks again, less often each time, only while the hand-over runs', async () => {
 		userDetailQuery(() => 'm1');
@@ -215,18 +218,18 @@ describe('userDetailQuery', () => {
 
 		// nothing cached yet: nothing to compare with
 		gw.getUser.mockResolvedValueOnce(running);
-		await queryFn({ signal } as never);
+		await queryFn({ signal });
 		expect(spy).not.toHaveBeenCalled();
 
 		// the same state again
 		h.qc.setQueryData(usersKeys.detail('m1'), running);
 		gw.getUser.mockResolvedValueOnce(running);
-		await queryFn({ signal } as never);
+		await queryFn({ signal });
 		expect(spy).not.toHaveBeenCalled();
 
 		// it settled
 		gw.getUser.mockResolvedValueOnce(done);
-		expect(await queryFn({ signal } as never)).toBe(done);
+		expect(await queryFn({ signal })).toBe(done);
 		expect(spy).toHaveBeenCalledWith({ queryKey: usersKeys.list() });
 	});
 });

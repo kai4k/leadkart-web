@@ -79,8 +79,8 @@ beforeEach(() => {
 
 describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', () => {
 	const member = { membership_id: 'm1', first_name: 'Ada' };
-	type Row = MutationObserver<unknown, Error, never>;
-	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	type Row = MutationObserver<unknown, Error, unknown>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars);
 
 	it.each([
 		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
@@ -122,8 +122,8 @@ describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', ()
 });
 
 describe('the "manager left" read is asked again only by a write that can move it (429: one read per resource)', () => {
-	type Row = MutationObserver<unknown, Error, never>;
-	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	type Row = MutationObserver<unknown, Error, unknown>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars);
 	const LEAVERS = ['users', 'leaver-reports'];
 
 	it.each([
@@ -263,8 +263,8 @@ describe('activate members', () => {
 });
 
 describe('a status change re-asks the names on screen (RW3-I3: "(left)" follows the member)', () => {
-	type Row = MutationObserver<unknown, Error, never>;
-	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	type Row = MutationObserver<unknown, Error, unknown>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars);
 	const ravi = { first_name: 'Ravi', last_name: 'Kumar', status: 'active' };
 
 	it.each([
@@ -312,7 +312,7 @@ describe('roles mutations (real QueryClient)', () => {
 		'%s: the role fills its detail (no refetch of it); the list is re-read',
 		async (_n, make, gwFn, vars) => {
 			gwFn.mockResolvedValue(role);
-			await (make() as unknown as M<never>).mutate(vars as never);
+			await (make() as unknown as M<unknown>).mutate(vars);
 			expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toEqual(role);
 			expect(invalidated).toEqual([['roles', 'list']]);
 		}
@@ -327,7 +327,7 @@ describe('roles mutations (real QueryClient)', () => {
 		]
 	])('%s answered 204: the detail and the list are both re-read', async (_n, make, gwFn, vars) => {
 		gwFn.mockResolvedValue(null);
-		await (make() as unknown as M<never>).mutate(vars as never);
+		await (make() as unknown as M<unknown>).mutate(vars);
 		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
 		expect(invalidated).toEqual([
 			['roles', 'list'],

@@ -1,3 +1,4 @@
+import type { Cookies } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	COMPANY_CHOICE_COOKIE,
@@ -12,6 +13,7 @@ import {
 	takeSigninNotice
 } from '#lib/server/cookies.ts';
 import { SIGNIN_NOTICES } from '#lib/api/signin-notice.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 // The one switch the cookies read for `Secure` and the `__Host-` prefix: off (dev / test) unless a test turns it on.
 const prod = vi.hoisted(() => ({ on: false }));
@@ -20,19 +22,20 @@ afterEach(() => {
 	prod.on = false;
 });
 
-type Call = { name: string; value?: string; opts: Record<string, unknown> };
+type Call = { name: string; value?: string; opts: NonNullable<Parameters<Cookies['set']>[2]> };
 function fakeCookies(existing: Record<string, string> = {}) {
 	const sets: Call[] = [];
 	const deletes: Call[] = [];
 	return {
 		sets,
 		deletes,
-		jar: {
-			set: (name: string, value: string, opts: Record<string, unknown>) =>
-				sets.push({ name, value, opts }),
-			delete: (name: string, opts: Record<string, unknown>) => deletes.push({ name, opts }),
+		jar: cookiesFrom({
+			set: (name: string, value: string, opts: Parameters<Cookies['set']>[2]) =>
+				sets.push({ name, value, opts: opts! }),
+			delete: (name: string, opts: Parameters<Cookies['delete']>[1]) =>
+				deletes.push({ name, opts: opts! }),
 			get: (name: string) => existing[name]
-		} as never
+		})
 	};
 }
 

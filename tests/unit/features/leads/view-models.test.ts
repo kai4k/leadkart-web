@@ -195,8 +195,10 @@ describe('the list query', () => {
 	});
 
 	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {
-		expect(leadListParams('all', { assignee: U(4) } as never, me)).toEqual({});
-		expect(leadListParams('all', { q: 'mahesh' } as never, me)).toEqual({});
+		// @ts-expect-error assignee is not a URL filter
+		expect(leadListParams('all', { assignee: U(4) }, me)).toEqual({});
+		// @ts-expect-error q is not a URL filter
+		expect(leadListParams('all', { q: 'mahesh' }, me)).toEqual({});
 	});
 
 	it('My leads and Unassigned name their own owner: a chosen owner is not sent (RW2-I6)', () => {

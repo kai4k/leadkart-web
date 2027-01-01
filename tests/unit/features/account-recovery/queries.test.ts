@@ -21,7 +21,7 @@ import {
 	resetPasswordMutation
 } from '#lib/features/account-recovery/queries.ts';
 
-type Row = MutationObserver<unknown, Error, never> & {
+type Row = MutationObserver<unknown, Error, unknown> & {
 	reset: () => void;
 	getCurrentResult: () => { isSuccess: boolean };
 };
@@ -52,7 +52,7 @@ describe('changing an email: the answer is the refetch (ADR 0074), 204 re-reads'
 		await (changeEmailMutation(target) as unknown as Row).mutate({
 			id: 'm1',
 			email: 'new@example.in'
-		} as never);
+		});
 		await vi.waitFor(() =>
 			expect(toastMock.success).toHaveBeenCalledWith('Email changed', undefined)
 		);
@@ -66,7 +66,7 @@ describe('changing an email: the answer is the refetch (ADR 0074), 204 re-reads'
 		await (changeEmailMutation(target) as unknown as Row).mutate({
 			id: 'm1',
 			email: 'new@example.in'
-		} as never);
+		});
 		await vi.waitFor(() => expect(invalidated).toContainEqual(['users', 'detail', 'm1']));
 		expect(h.qc.getQueryData(['users', 'detail', 'm1'])).toBeUndefined();
 	});
@@ -77,7 +77,7 @@ describe('a password reset answers a one-time secret (ADR 0078)', () => {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'one-time-secret-value' });
 		gw.resetPassword.mockResolvedValue(answer);
 		const m = resetPasswordMutation(target) as unknown as Row;
-		m.mutate({ id: 'm1', membershipIds: ['m-a'] } as never);
+		m.mutate({ id: 'm1', membershipIds: ['m-a'] });
 		// the mutation has finished (onSuccess ran) before "no toast" means anything
 		await vi.waitFor(() => expect(m.getCurrentResult().isSuccess).toBe(true));
 		expect(gw.resetPassword).toHaveBeenCalledWith('m1', ['m-a']);

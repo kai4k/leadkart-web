@@ -233,7 +233,8 @@ describe('todayRow', () => {
 	it('recent activity is a payment received, the one kind Go sends', () => {
 		const item = homeSummary('owner').widgets.recent_activity!.items[0]!;
 		expect(activityRow(item, t())).toMatchObject({ title: 'Ravi Pharma paid ₹12,000' });
-		expect(activityRow({ ...item, kind: 'discount_requested' } as never, t())).toBeUndefined();
+		// @ts-expect-error a kind Go does not send
+		expect(activityRow({ ...item, kind: 'discount_requested' }, t())).toBeUndefined();
 	});
 
 	it('drops a kind it has no words for', () => {
@@ -403,33 +404,36 @@ describe('the keyed cards', () => {
 
 	it('ends every list card but Today with "View all" into its app, with a total only where the target lists that same set (RR2-M2)', () => {
 		const now = new Date(2026, 10, 24, 10, 42);
-		const footerOf = (kind: 'owner' | 'office' | 'rep' | 'accounts', key: never) => {
+		const footerOf = (
+			kind: 'owner' | 'office' | 'rep' | 'accounts',
+			key: Parameters<typeof rowWidgetOf>[0]
+		) => {
 			const action = rowWidgetOf(key, homeSummary(kind).widgets[key], t(), now)!.footer?.action;
 			return action && { label: action.label, link: action.link };
 		};
-		expect(footerOf('owner', 'today' as never)).toBeUndefined();
-		expect(footerOf('owner', 'recent_activity' as never)).toEqual({
+		expect(footerOf('owner', 'today')).toBeUndefined();
+		expect(footerOf('owner', 'recent_activity')).toEqual({
 			label: 'View all',
 			link: 'payments'
 		});
-		expect(footerOf('office', 'stock_alerts' as never)).toEqual({
+		expect(footerOf('office', 'stock_alerts')).toEqual({
 			label: 'View all',
 			link: 'stock'
 		});
-		expect(footerOf('office', 'on_the_road' as never)).toEqual({
+		expect(footerOf('office', 'on_the_road')).toEqual({
 			label: 'View all',
 			link: 'dispatch'
 		});
-		expect(footerOf('rep', 'my_orders' as never)).toEqual({ label: 'View all', link: 'orders' });
+		expect(footerOf('rep', 'my_orders')).toEqual({ label: 'View all', link: 'orders' });
 		// Go counts the reminders due today; the Leads app lists leads: no number the click does not open
-		expect(footerOf('rep', 'follow_ups' as never)).toEqual({ label: 'View all', link: 'leads' });
+		expect(footerOf('rep', 'follow_ups')).toEqual({ label: 'View all', link: 'leads' });
 		// Go counts the packed orders; the link opens the orders list filtered to packed: the same set
-		expect(footerOf('accounts', 'invoices_to_raise' as never)).toEqual({
+		expect(footerOf('accounts', 'invoices_to_raise')).toEqual({
 			label: 'View all 11',
 			link: 'invoicesToRaise'
 		});
 		// the Due list filtered to overdue lists the invoices a reminder is for (RCV-M23)
-		expect(footerOf('accounts', 'payment_reminders' as never)).toEqual({
+		expect(footerOf('accounts', 'payment_reminders')).toEqual({
 			label: 'View all',
 			link: 'overdueInvoices'
 		});
@@ -439,7 +443,7 @@ describe('the keyed cards', () => {
 		const now = new Date(2026, 10, 24, 10, 42);
 		const names = (['owner', 'office', 'rep', 'accounts'] as const).flatMap((kind) =>
 			Object.entries(homeSummary(kind).widgets).flatMap(([key, data]) => {
-				const action = rowWidgetOf(key as never, data, t(), now)?.footer?.action;
+				const action = rowWidgetOf(key, data, t(), now)?.footer?.action;
 				return action ? [{ kind, name: action.name, label: action.label }] : [];
 			})
 		);

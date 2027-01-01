@@ -75,7 +75,7 @@ describe('the contacts upload', () => {
 	it('commit lands unverified', async () => {
 		const post = vi
 			.spyOn(api, 'postJson')
-			.mockResolvedValue({ results: [{ index: 0, ok: true, id: 'c1' }] } as never);
+			.mockResolvedValue({ results: [{ index: 0, ok: true, id: 'c1' }] });
 		const kind = contactsImportKind();
 		const [{ row }] = draftRows('9876500011');
 		const body = {

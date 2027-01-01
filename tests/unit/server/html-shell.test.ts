@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { encodePreferences } from '#lib/features/preferences/preferences-codec.ts';
 import { DEFAULT_PREFERENCES } from '#lib/features/preferences/schema.ts';
 import { htmlShellHandle } from '#lib/server/html-shell.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 type Transform = (input: {
 	html: string;
@@ -10,14 +11,14 @@ type Transform = (input: {
 }) => string | undefined | Promise<string | undefined>;
 
 async function run(raw: string | undefined, acceptLanguage?: string) {
-	const event = {
-		cookies: { get: (n: string) => (n === 'lk_ui' ? raw : undefined) },
+	const event = eventFrom({
+		cookies: cookiesFrom({ get: (n: string) => (n === 'lk_ui' ? raw : undefined) }),
 		locals: {} as App.Locals,
 		request: new Request(
 			'http://x/',
 			acceptLanguage ? { headers: { 'accept-language': acceptLanguage } } : {}
 		)
-	} as unknown as RequestEvent;
+	});
 	let transform: Transform | undefined;
 	await htmlShellHandle({
 		event,

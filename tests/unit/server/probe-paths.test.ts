@@ -7,9 +7,11 @@
  * or calls Go. App paths (no file extension), every other route (the BFF proxy too) and Kit's data and remote
  * requests still reach `resolve`.
  */
+import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handle } from '../../../src/hooks.server.ts';
 import { CATCH_ALL_ROUTE, isProbePath } from '#lib/server/probe-paths.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 // Kit's `sequence` needs a live request store; run the handles in order instead.
 vi.mock('@sveltejs/kit/hooks', () => ({
@@ -28,13 +30,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 function jar(values: Record<string, string> = {}) {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: vi.fn((n: string, v: string) => void store.set(n, v)),
 		delete: vi.fn((n: string) => void store.delete(n)),
 		getAll: () => [],
 		serialize: () => ''
-	};
+	});
 }
 
 let tokens = 0;
@@ -57,13 +59,13 @@ async function request(
 	const event = {
 		cookies: jar({ lk_refresh: `rt-${++tokens}` }),
 		url: new URL(`http://x${pathname}`),
-		route: { id: routeId },
+		route: { id: routeId as RequestEvent['route']['id'] },
 		request: new Request(`http://x${pathname}`),
-		locals: {} as Record<string, unknown>,
+		locals: {} as Partial<App.Locals>,
 		isDataRequest: flags.isDataRequest ?? false,
 		isRemoteRequest: false
 	};
-	const res = await handle({ event: event as never, resolve: resolve as never });
+	const res = await handle({ event: eventFrom(event), resolve });
 	return { res, resolve, fetch };
 }
 

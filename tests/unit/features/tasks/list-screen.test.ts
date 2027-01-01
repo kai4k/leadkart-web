@@ -14,6 +14,7 @@ import {
 	reassignWorkItem,
 	startWorkItem
 } from '#lib/features/tasks/api.ts';
+import MemberFieldStub from '../../stubs/MemberFieldStub.svelte';
 import { TASKS_LIST, taskListFields } from '#lib/features/tasks/list-config.ts';
 import { createTaskSchema, reassignTaskSchema } from '#lib/features/tasks/schemas.ts';
 import {
@@ -104,8 +105,7 @@ describe("the config is Go's tasks.work_items list", () => {
 	});
 
 	it('the people filters are offered only to someone who may search for a task’s member', () => {
-		const member = (() => {}) as never;
-		expect(taskListFields(member).map((f) => f.key)).toEqual(
+		expect(taskListFields(MemberFieldStub).map((f) => f.key)).toEqual(
 			expect.arrayContaining(['assignee', 'team'])
 		);
 		expect(taskListFields().map((f) => f.key)).toEqual(['state', 'type', 'priority', 'due']);

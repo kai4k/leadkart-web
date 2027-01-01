@@ -4,7 +4,7 @@
  * permission set for the session, and `mountIn` which mounts a component and returns its root. The queries module is
  * replaced, never the components: every component under test is the real one.
  */
-import { flushSync, mount, unmount } from 'svelte';
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { openBillOfPayable } from '#lib/features/credit/api.ts';
 import { fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
@@ -209,9 +209,12 @@ export function productPickerStub() {
 }
 
 let mounted: ReturnType<typeof mount> | undefined;
-export function mountIn(component: unknown, props: Record<string, unknown> = {}): HTMLElement {
+export function mountIn(
+	component: Component<never, object, string>,
+	props: Record<string, unknown> = {}
+): HTMLElement {
 	const target = document.body.appendChild(document.createElement('div'));
-	mounted = mount(component as never, { target, props });
+	mounted = mount(component as Component<Record<string, unknown>>, { target, props });
 	flushSync();
 	return target;
 }

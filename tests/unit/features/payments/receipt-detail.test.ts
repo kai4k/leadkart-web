@@ -263,13 +263,15 @@ describe('cancelling a receipt', () => {
 });
 
 describe('what a cancelled receipt did to its order', () => {
-	const cancelled = (order_effect: unknown) =>
+	const cancelled = (
+		order_effect: NonNullable<Parameters<typeof fakeReceipt>[0]>['order_effect']
+	) =>
 		receipt({
 			cancelled_at: '2026-12-01T10:00:00Z',
 			earmark: 'released',
 			stalled: false,
 			order_id: '00000000-0000-4000-8000-0000000000aa',
-			order_effect: order_effect as never
+			order_effect
 		});
 
 	it('pending: the order is changing', () => {
@@ -290,7 +292,7 @@ describe('what a cancelled receipt did to its order', () => {
 		expect(text()).toContain(words);
 	});
 
-	it.each([
+	it.each<['order_moved_on' | 'money_changed', string]>([
 		['order_moved_on', 'it had moved on'],
 		['money_changed', 'its money had changed']
 	])('failed (%s): says so, opens the order, offers Dismiss', (reason, words) => {

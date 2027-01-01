@@ -3,6 +3,8 @@
  * to its cap and only with a length; every other path keeps the 1 MiB it had, though adapter-node's own limit is now
  * the largest upload's.
  */
+import { eventFrom } from '../../support/server-event-fakes.ts';
+import type { RequestEvent } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
 import {
 	bodyLimitHandle,
@@ -117,9 +119,10 @@ describe('bodyLimitHandle (every route the proxy does not hold)', () => {
 		let resolved = 0;
 		const request = new Request(`http://app${pathname}`, init);
 		// the route Kit matched: the proxy is the one catch-all route
-		const route = { id: pathname.startsWith('/api/v1/') ? '/api/[...path]' : pathname };
+		const id = pathname.startsWith('/api/v1/') ? '/api/[...path]' : pathname;
+		const route = { id: id as RequestEvent['route']['id'] };
 		const out = bodyLimitHandle({
-			event: { request, url: new URL(request.url), route } as never,
+			event: eventFrom({ request, url: new URL(request.url), route }),
 			resolve: () => {
 				resolved += 1;
 				return Promise.resolve(new Response('ok'));
@@ -152,11 +155,12 @@ describe('bodyLimitHandle (every route the proxy does not hold)', () => {
 			headers: { 'content-length': String(2 * MiB) }
 		});
 		const out = bodyLimitHandle({
-			event: {
+			event: eventFrom({
 				request,
 				url: new URL(request.url),
+				// @ts-expect-error a rest route that does not exist: only the proxy one is exempt
 				route: { id: '/(dev)/files/[...path]' }
-			} as never,
+			}),
 			resolve: () => Promise.resolve(new Response('ok'))
 		}) as Response;
 		expect(out.status).toBe(413);

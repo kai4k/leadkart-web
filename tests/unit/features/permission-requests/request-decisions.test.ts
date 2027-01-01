@@ -98,7 +98,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 function open() {
-	component = mount(PermissionRequestDetail as never, { target, props: { id: ID } });
+	component = mount(PermissionRequestDetail, { target, props: { id: ID } });
 	flushSync();
 }
 const button = (name: string) =>

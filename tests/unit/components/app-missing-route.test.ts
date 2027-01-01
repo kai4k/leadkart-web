@@ -15,7 +15,8 @@ describe('(app)/[...missing]', () => {
 		const { load } = await import('../../../src/routes/(app)/[...missing]/+page.ts');
 		expect.assertions(2);
 		try {
-			await load({ params: { missing: 'orders/quotations' } } as never);
+			// @ts-expect-error a partial event: load reads only params
+			await load({ params: { missing: 'orders/quotations' } });
 		} catch (err) {
 			expect(err).toMatchObject({ status: 404 });
 			expect((err as { body: { message: string } }).body.message).toBe('Not Found');

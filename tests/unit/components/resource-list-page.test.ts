@@ -14,7 +14,7 @@ const body = createRawSnippet(() => ({ render: () => '<p data-testid="body">rows
 const chips = createRawSnippet(() => ({ render: () => '<div data-testid="chips">chips</div>' }));
 
 function render(props: Record<string, unknown>) {
-	component = mount(ResourceListPage as never, {
+	component = mount(ResourceListPage, {
 		target,
 		props: { title: 'Tenants', children: body, ...props }
 	});

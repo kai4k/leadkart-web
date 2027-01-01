@@ -40,7 +40,7 @@ let component: ReturnType<typeof mount> | undefined;
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(DataTable as never, {
+	component = mount(DataTable<Person>, {
 		target,
 		props: {
 			columns: columns(),

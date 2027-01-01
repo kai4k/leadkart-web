@@ -101,7 +101,8 @@ describe('leadListParams', () => {
 		expect(params).not.toHaveProperty('assignee');
 		expect(params).not.toHaveProperty('unassigned');
 		// a URL that names an owner changes nothing: a person id is never a URL filter
-		expect(leadListParams('all', { owner: [OWNER_A] } as never, ME)).not.toHaveProperty('owner');
+		// @ts-expect-error owner is not a URL filter
+		expect(leadListParams('all', { owner: [OWNER_A] }, ME)).not.toHaveProperty('owner');
 	});
 
 	it('the unassigned view sends owner=none and mine sends the caller', () => {

@@ -197,10 +197,11 @@ describe('ApiError.fromResponse — status mapping', () => {
 	});
 	it('ignores the removed code/fields/trace_id keys', () => {
 		const err = ApiError.fromResponse(res(422), {
+			// @ts-expect-error keys that were removed from the body
 			code: 'x',
 			fields: { a: 'b' },
 			trace_id: 't'
-		} as never) as ValidationError;
+		}) as ValidationError;
 		expect(err.code).toBeUndefined();
 		expect(err.fields).toEqual({});
 		expect(err.traceId).toBeUndefined();
@@ -424,19 +425,20 @@ describe('fromResponse robustness', () => {
 	it('flattenFieldErrors ignores malformed entries instead of throwing', () => {
 		const bad = {
 			errors: { a: 'str', b: 5, c: null, d: [1, '', '  ', 'ok'], e: {}, f: ['first'] }
-		} as never;
+		};
+		// @ts-expect-error a malformed body
 		const err = ApiError.fromResponse(res(422), bad) as ValidationError;
 		expect(err.fields).toEqual({ d: 'ok', f: 'first' });
-		expect(ApiError.fromResponse(res(422), { errors: 'nope' } as never)).toBeInstanceOf(
-			ValidationError
-		);
-		expect(ApiError.fromResponse(res(422), { errors: [1, 2] } as never)).toBeInstanceOf(
-			ValidationError
-		);
+		// @ts-expect-error errors is not a list
+		expect(ApiError.fromResponse(res(422), { errors: 'nope' })).toBeInstanceOf(ValidationError);
+		// @ts-expect-error errors holds no objects
+		expect(ApiError.fromResponse(res(422), { errors: [1, 2] })).toBeInstanceOf(ValidationError);
 	});
 	it('a body that is not an object does not throw', () => {
-		expect(ApiError.fromResponse(res(500), 'oops' as never)).toBeInstanceOf(ServerError);
-		expect(ApiError.fromResponse(res(400), 7 as never)).toBeInstanceOf(ValidationError);
+		// @ts-expect-error a body that is not an object
+		expect(ApiError.fromResponse(res(500), 'oops')).toBeInstanceOf(ServerError);
+		// @ts-expect-error a body that is not an object
+		expect(ApiError.fromResponse(res(400), 7)).toBeInstanceOf(ValidationError);
 	});
 	it('a 409 shows the fixed conflict line; Go text, when sent, is only `detail`', () => {
 		const err = ApiError.fromResponse(res(409), { error: 'x' }) as ConflictError;

@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 // short ids ('r1') are what the assertions read: not held to Go's UUIDs
 const role = (id: string) =>
 	fakeRole(
-		{ id, name: `Role ${id}`, hierarchy_level: 5, parent_role_id: null as never },
+		{ id, name: `Role ${id}`, hierarchy_level: 5, parent_role_id: undefined },
 		{
 			lenient: true,
 			include: []
@@ -70,7 +70,7 @@ beforeEach(() => {
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	target = document.body.appendChild(document.createElement('div'));
 	props = reactiveProps({ roleId: 'r1' });
-	component = mount(RoleDetail, { target, props: props as never });
+	component = mount(RoleDetail, { target, props });
 	flushSync();
 });
 afterEach(() => {

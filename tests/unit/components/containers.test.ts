@@ -1,5 +1,5 @@
+import { type Component, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { Alert } from '#lib/components/ui/alert/index.ts';
 import * as Card from '#lib/components/ui/card/index.ts';
 import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -14,9 +14,12 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 const body = createRawSnippet(() => ({ render: () => '<span>Stock is low</span>' }));
 
-function render(Component: unknown, props: Record<string, unknown>) {
+function render<P extends Record<string, unknown>>(
+	Component: Component<P>,
+	props: Partial<P> = {}
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Component as never, { target, props });
+	component = mount(Component, { target, props: props as P });
 	flushSync();
 }
 // bits-ui's command list scrolls the highlighted item into view; jsdom has no layout to do it with.

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '#lib/api/bff-client.ts';
 import { NotFoundError } from '#lib/api/api-errors.ts';
@@ -131,8 +132,9 @@ describe('the Pilots first screen', () => {
 			P.platformTenantsView
 		]);
 		expect(seeds).toHaveLength(1);
-		const prefetch = vi.fn((_query: { queryKey: unknown }) => Promise.resolve());
-		await seeds[0]!.prefetch({ prefetchInfiniteQuery: prefetch } as never);
+		const client = new QueryClient();
+		const prefetch = vi.spyOn(client, 'prefetchInfiniteQuery').mockResolvedValue();
+		await seeds[0]!.prefetch(client);
 		expect(prefetch.mock.calls[0]?.[0].queryKey).toEqual(
 			supplyKeys.pilots(
 				pilotListParams({ mode: ['paid'], ended: 'true' }, undefined, 'ends_on:asc')

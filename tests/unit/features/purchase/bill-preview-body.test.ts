@@ -74,7 +74,7 @@ describe("Go's amounts on the sheet", () => {
 			cgst_paise: 243,
 			sgst_paise: 243,
 			igst_paise: 0
-		} as never);
+		});
 
 	it('matches a preview line to its row on the receipt and line number', () => {
 		const text = previewLineText([answered()], line)!;

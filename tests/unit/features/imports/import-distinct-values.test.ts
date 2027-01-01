@@ -35,7 +35,7 @@ describe('matchOf', () => {
 	});
 
 	it('a value the maps never saw (a Review edit) is matched by a list label; a choice in the maps stands', () => {
-		const sets = [
+		const sets: Parameters<typeof matchOf>[1] = [
 			{
 				key: 'roles',
 				target: {
@@ -48,7 +48,8 @@ describe('matchOf', () => {
 					]
 				}
 			},
-			{ key: 'manager', target: { kind: 'search' as const, picker: () => ({}) as never } }
+			// @ts-expect-error a picker stub: matchOf never opens it
+			{ key: 'manager', target: { kind: 'search' as const, picker: () => ({}) } }
 		];
 		const match = matchOf({ roles: { 'area mgr': 'r1', mr: '' } }, sets);
 		expect(match('roles', '  area MANAGER ')).toBe('r1');

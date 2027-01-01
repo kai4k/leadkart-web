@@ -92,7 +92,7 @@ describe('check-i18n-keys', () => {
 				verify: () => 'registry nav.items.*: extracted 1 entries but the table has 2 href: lines'
 			}
 		];
-		const p = run({ 'n.svelte': '{$_(`nav.items.${item.key}`)}' }, registry as never);
+		const p = run({ 'n.svelte': '{$_(`nav.items.${item.key}`)}' }, registry);
 		expect(p.some((x) => x.includes('table has 2 href'))).toBe(true);
 	});
 

@@ -36,7 +36,7 @@ const open = (category: string, kind: Kind, id?: string, over: Record<string, un
 		category,
 		target: id === undefined ? { kind } : { kind, id },
 		...over
-	} as never);
+	});
 
 describe('the category table', () => {
 	it('has an entry for every category Go sends (a new one fails here and in the compiler)', () => {
@@ -111,18 +111,17 @@ describe('the category table', () => {
 	});
 
 	it('an export notice carries its export id and opens no page', () => {
-		const n = notice({ category: 'export', target: { kind: 'export', id: ID } } as never);
+		const n = notice({ category: 'export', target: { kind: 'export', id: ID } });
 		expect(targetExport(n)).toBe(ID);
 		expect(categoryEntry('export').href(n)).toBeNull();
 		expect(categoryEntry('export').group).toBe('work');
 	});
 
 	it('a target without a UUID opens nothing', () => {
-		const aimed = (id?: string) =>
-			({
-				...notice(),
-				target: id === undefined ? { kind: 'export' } : { kind: 'export', id }
-			}) as never;
+		const aimed = (id?: string): ReturnType<typeof notice> => ({
+			...notice(),
+			target: id === undefined ? { kind: 'export' } : { kind: 'export', id }
+		});
 		expect(targetExport(aimed('../../x'))).toBeNull();
 		expect(targetExport(aimed())).toBeNull();
 	});
@@ -187,19 +186,17 @@ describe('the category table', () => {
 	it('names an account-security notice and gives it its own icon, with no page of its own', () => {
 		const entry = categoryEntry('account_security');
 		expect(entry.labelKey).toBe('notifications.category.account_security');
-		expect(
-			entry.href({ ...notice(), category: 'account_security', target: undefined } as never)
-		).toBeNull();
+		expect(entry.href({ ...notice(), category: 'account_security', target: undefined })).toBeNull();
 	});
 
 	// owner decision 4 (2026-12-08): a person still in the company signed in to another one; the notice opens that
 	// member in Team as page state, never with the id in the URL (rule 10)
 	it('opens the member who signed in elsewhere in Team, the id as page state only', () => {
-		const n = {
+		const n: ReturnType<typeof notice> = {
 			...notice(),
 			category: 'member_signed_in_elsewhere',
 			target: { kind: 'team_member', id: ID }
-		} as never;
+		};
 		const entry = categoryEntry('member_signed_in_elsewhere');
 		expect(entry.labelKey).toBe('notifications.category.member_signed_in_elsewhere');
 		expect(entry.href(n)).toBe('/settings/users');
@@ -207,14 +204,14 @@ describe('the category table', () => {
 		// no pane for anything but a UUID, and none for a kind that is a page or a record with a path
 		for (const id of ['../../x', 'not-a-uuid', undefined])
 			expect(
-				entry.pane({ ...notice(), target: { kind: 'team_member', id } } as never),
+				entry.pane({ ...notice(), target: { kind: 'team_member', id } }),
 				String(id)
 			).toBeNull();
 		expect(
 			categoryEntry('lead_assigned').pane({
 				...notice(),
 				target: { kind: 'lead', id: ID }
-			} as never)
+			})
 		).toBeNull();
 	});
 
@@ -227,8 +224,9 @@ describe('the category table', () => {
 		expect(
 			categoryEntry('order_confirmed').href({
 				...notice({ category: 'order_confirmed' }),
+				// @ts-expect-error a target kind this build does not know
 				target: { kind: 'hologram', id: ID }
-			} as never)
+			})
 		).toBeNull();
 	});
 

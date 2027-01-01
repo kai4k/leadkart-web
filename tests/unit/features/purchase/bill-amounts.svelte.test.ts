@@ -4,7 +4,7 @@
  * gateway is a stand-in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import { ApiError, NetworkError } from '#lib/api/api-errors.ts';
 import type * as Queries from '#lib/features/purchase/queries.ts';
@@ -68,7 +68,7 @@ const line = (qty: number) => ({
 	cash_discount_pct: 0
 });
 
-let values = $state({} as Record<string, unknown> & { lines: unknown[]; charges: unknown[] });
+let values = $state({} as ComponentProps<typeof BillAmounts>['values']);
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -101,7 +101,7 @@ async function wait(ms = 500) {
 async function open() {
 	// the fields sit in the sheet's form
 	const target = document.body.appendChild(document.createElement('form'));
-	mounted = mount(BillAmounts, { target, props: { values: values as never, errors: {} } });
+	mounted = mount(BillAmounts, { target, props: { values, errors: {} } });
 	flushSync();
 	await wait();
 }
@@ -109,7 +109,7 @@ const block = () =>
 	document.querySelector('[data-testid="bill-preview"]')?.textContent!.replace(/\s+/g, ' ') ?? '';
 const lineText = () => lineRows('bill-lines')[0]!.textContent!.replace(/\s+/g, ' ');
 const refusal = (status: number, body: object) =>
-	ApiError.fromResponse(new Response(null, { status }), body as never);
+	ApiError.fromResponse(new Response(null, { status }), body);
 
 /** A new quantity, committed, with Go's next answer as given. */
 async function change(qty: number, ms = 500) {

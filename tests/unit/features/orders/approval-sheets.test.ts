@@ -64,7 +64,7 @@ const submit = (formId: string) => {
 
 describe('Write off balance', () => {
 	const open = () => {
-		component = mount(WriteOffSheet as never, {
+		component = mount(WriteOffSheet, {
 			target,
 			props: reactiveProps({
 				orderId: U(1),
@@ -109,7 +109,7 @@ describe('Write off balance', () => {
 describe('Ask for approval', () => {
 	it('says the discount against the limit and sends the reason', async () => {
 		gw.requestDiscountApproval.mockResolvedValue({ id: U(3) });
-		component = mount(DiscountApprovalSheet as never, {
+		component = mount(DiscountApprovalSheet, {
 			target,
 			props: reactiveProps({
 				quotationId: U(4),

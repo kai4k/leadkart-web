@@ -21,7 +21,7 @@ const slots = {
 
 function render(props: Record<string, unknown> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ListRow as never, { target, props: { ...slots, ...props } });
+	component = mount(ListRow, { target, props: { ...slots, ...props } });
 	flushSync();
 }
 afterEach(() => {

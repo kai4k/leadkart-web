@@ -134,16 +134,20 @@ const PERSONAS = {
 	'no permissions': caps([])
 };
 
+type ParentCaps = Awaited<
+	ReturnType<Parameters<typeof guardAppRoute>[0]['parent']>
+>['capabilities'];
+
 async function outcome(
 	routeId: string,
-	capabilities: unknown,
+	capabilities: ParentCaps,
 	inTenantContext: boolean
 ): Promise<string> {
 	try {
 		await guardAppRoute({
 			route: { id: routeId },
 			parent: () => Promise.resolve({ capabilities, inTenantContext })
-		} as never);
+		});
 		return 'allowed';
 	} catch (e) {
 		const err = e as { status: number; location?: string };
@@ -177,7 +181,7 @@ describe('guard matrix: persona x tenant context x page = what the nav shows', (
 });
 
 describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
-	const allowedIds = async (persona: unknown, inTenantContext: boolean) => {
+	const allowedIds = async (persona: ParentCaps, inTenantContext: boolean) => {
 		const ids: string[] = [];
 		for (const id of GUARDED_IDS)
 			if ((await outcome(id, persona, inTenantContext)) === 'allowed') ids.push(id);

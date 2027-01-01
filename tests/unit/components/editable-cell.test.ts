@@ -24,7 +24,7 @@ const editor = createRawSnippet<[{ value: string; set: (v: string) => void }]>((
 function render(props: Record<string, unknown> = {}) {
 	const onSave = vi.fn();
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(EditableCell as never, {
+	component = mount(EditableCell, {
 		target,
 		props: { label: 'Edit email, row 17', value: 'asha@example.test', onSave, editor, ...props }
 	});

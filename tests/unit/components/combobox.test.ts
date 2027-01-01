@@ -1,5 +1,5 @@
+import { type ComponentProps, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
 import Combobox from '#lib/components/form/Combobox.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { settledAfter } from '../helpers/wait.ts';
@@ -30,7 +30,7 @@ function render(props: Record<string, unknown> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(Combobox, {
 		target,
-		props: { label: 'Letter', options, ...props } as never
+		props: { label: 'Letter', options, ...props }
 	});
 	flushSync();
 	return target.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
@@ -129,14 +129,14 @@ describe('Combobox', () => {
 	});
 
 	describe('a chosen value keeps its label', () => {
-		function renderReactive(props: Record<string, unknown>) {
-			const reactive = reactiveProps<Record<string, unknown>>({
+		function renderReactive(props: Partial<ComponentProps<typeof Combobox>>) {
+			const reactive = reactiveProps<ComponentProps<typeof Combobox>>({
 				label: 'Letter',
 				options,
 				...props
 			});
 			target = document.body.appendChild(document.createElement('div'));
-			component = mount(Combobox, { target, props: reactive as never });
+			component = mount(Combobox, { target, props: reactive });
 			flushSync();
 			return {
 				reactive,

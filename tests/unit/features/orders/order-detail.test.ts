@@ -166,7 +166,7 @@ afterEach(() => {
 });
 
 function render() {
-	component = mount(OrderDetail as never, { target, props: { id: U(10) } });
+	component = mount(OrderDetail, { target, props: { id: U(10) } });
 	flushSync();
 }
 const section = (name: string) => target.querySelector(`[data-testid="order-${name}"]`);
@@ -379,7 +379,7 @@ describe('what the order waits for by event', () => {
 				applying: false,
 				stalled: false,
 				...over
-			} as never
+			}
 		});
 
 	it('says it is taking the token, and says no amount is final', () => {
@@ -734,7 +734,7 @@ describe('the advance and the dispatch gate', () => {
 					needed_paise: 140_000,
 					counted_paise: 50_000,
 					cheques_in_hand_paise: 0
-				} as never
+				}
 			})
 		);
 		render();
@@ -747,7 +747,7 @@ describe('the stock of an order', () => {
 		fakeOrder({
 			...order('confirmed'),
 			stock_state: 'short',
-			stock: { state: 'short', stalled: false, shortfalls: [], ...over } as never
+			stock: { state: 'short', stalled: false, shortfalls: [], ...over }
 		});
 	const tray = () => target.querySelector('[data-testid="stock-tray"]');
 	const again = () =>

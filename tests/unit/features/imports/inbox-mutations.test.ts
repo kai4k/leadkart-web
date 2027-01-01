@@ -63,7 +63,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const run = (m: unknown, vars: unknown) =>
-	(m as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	(m as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 /** What a module answers of a retry: the row's outcome. */
 const outcome = (state: 'created' | 'incomplete' | 'already_there' | 'to_fix') =>

@@ -221,7 +221,7 @@ describe('g chords', () => {
 		const call = vi.fn();
 		const logCall = vi.fn();
 		const record = document.body.appendChild(document.createElement('div'));
-		component2 = mount(DetailPane as never, {
+		component2 = mount(DetailPane, {
 			target: record,
 			props: {
 				title: createRawSnippet(() => ({ render: () => '<span>Sunrise Pharma</span>' })),

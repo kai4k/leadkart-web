@@ -35,11 +35,13 @@ describe('describeMissing', () => {
 	it('a kind, a field and an action Go adds after this build keep words of their own', () => {
 		expect(
 			describeMissing({
-				kind: 'warehouse' as never,
+				// @ts-expect-error a kind this build does not know
+				kind: 'warehouse',
 				record_id: ID,
 				record_name: 'Bhiwandi',
 				field: 'fssai_licence',
-				action: 'stock_transfer' as never
+				// @ts-expect-error an action this build does not know
+				action: 'stock_transfer'
 			})
 		).toBe('Add the fssai licence to Bhiwandi to stock transfer');
 	});

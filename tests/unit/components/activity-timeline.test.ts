@@ -1,9 +1,11 @@
+import type { InfiniteListState } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ActivityTimeline from '#lib/features/audit/components/ActivityTimeline.svelte';
 import type { ActivityDto, ActivityListResponse } from '#lib/features/audit/schemas.ts';
 import { activityOf } from '../../support/activity.ts';
 import { AuthError, NetworkError, NotFoundError } from '#lib/api/api-errors.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -40,14 +42,12 @@ const failed = (error: unknown, refetch = vi.fn()): Query => ({
 
 /** A keyset-paged list over the query: what the timeline reads (its pages are the query's one answer). */
 function listOf(query: Query, fetchNextPage = vi.fn(), extra: object = {}) {
-	return {
+	return fakeInfiniteList({
 		query: { ...query, fetchNextPage },
-		sentinelRef: null,
-		rootRef: null,
 		get items() {
 			return query.data?.items ?? [];
 		},
-		get state() {
+		get state(): InfiniteListState {
 			return 'ready';
 		},
 		error: null,
@@ -56,12 +56,12 @@ function listOf(query: Query, fetchNextPage = vi.fn(), extra: object = {}) {
 		hasNextPage: Boolean(query.data?.next_cursor),
 		truncated: false,
 		...extra
-	};
+	});
 }
 
 function render(query: Query, fetchNextPage = vi.fn(), extra: object = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ActivityTimeline as never, {
+	component = mount(ActivityTimeline, {
 		target,
 		props: { list: listOf(query, fetchNextPage, extra) }
 	});

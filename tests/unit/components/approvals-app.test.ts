@@ -40,7 +40,7 @@ const approvalsQueries = vi.hoisted(() => ({
 			h.orderAsked.push(`${getBox()}/${getKind()}`);
 			h.params.push(getParams);
 		}
-		return {
+		return fakeInfiniteList({
 			get items() {
 				return h.orderRequests;
 			},
@@ -50,11 +50,8 @@ const approvalsQueries = vi.hoisted(() => ({
 			query: { isPending: false, isError: false, error: null },
 			hasNextPage: false,
 			isFetchingNextPage: false,
-			sentinelRef: null,
-			rootRef: null,
-			error: null,
-			loadMore: () => {}
-		};
+			error: null
+		});
 	}
 }));
 vi.mock('#lib/features/approvals/queries.ts', () => approvalsQueries);
@@ -113,7 +110,7 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 			if (enabled()) h.params.push(getParams);
 			// the role the app asks Go for, read once as the list is made
 			h.asked.push(getRole());
-			return {
+			return fakeInfiniteList({
 				get items() {
 					return h.requests;
 				},
@@ -123,11 +120,8 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 				query: { isPending: false, isError: false, error: null },
 				hasNextPage: false,
 				isFetchingNextPage: false,
-				sentinelRef: null,
-				rootRef: null,
-				error: null,
-				loadMore: vi.fn()
-			};
+				error: null
+			});
 		}
 	};
 });
@@ -140,17 +134,14 @@ vi.mock('#lib/features/email-change-requests/index.ts', async () => {
 		EmailChangeDetail: Empty,
 		emailChangeList: (getRole: () => string, enabled: () => boolean) => {
 			if (enabled()) h.emailRolesAsked.push(getRole());
-			return {
+			return fakeInfiniteList({
 				items: [],
 				state: 'empty',
 				query: { isPending: false, isError: false, error: null },
 				hasNextPage: false,
 				isFetchingNextPage: false,
-				sentinelRef: null,
-				rootRef: null,
-				error: null,
-				loadMore: vi.fn()
-			};
+				error: null
+			});
 		}
 	};
 });
@@ -160,17 +151,15 @@ vi.mock('#lib/features/stock-changes/index.ts', async () => {
 		STOCK_CHANGE_BOXES: vm.STOCK_CHANGE_BOXES,
 		stockChangeRow: vm.stockChangeRow,
 		StockChangeDetail: (await import('../stubs/Empty.svelte')).default,
-		stockChangeList: () => ({
-			items: [],
-			state: 'empty',
-			query: { isPending: false, isError: false, error: null },
-			hasNextPage: false,
-			isFetchingNextPage: false,
-			sentinelRef: null,
-			rootRef: null,
-			error: null,
-			loadMore: vi.fn()
-		})
+		stockChangeList: () =>
+			fakeInfiniteList({
+				items: [],
+				state: 'empty',
+				query: { isPending: false, isError: false, error: null },
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				error: null
+			})
 	};
 });
 vi.mock('#lib/features/auth/index.ts', async () => {
@@ -194,6 +183,7 @@ import { PERMISSION_QUEUE_LIST } from '#lib/features/permission-requests/list-co
 import { createListState } from '#lib/hooks/index.ts';
 import { BulkApproveResponse } from '#lib/api/generated/contract/orders.ts';
 import { fake, fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
 const request = fakePermissionRequest({

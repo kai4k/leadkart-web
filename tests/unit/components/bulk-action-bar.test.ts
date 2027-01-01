@@ -31,7 +31,7 @@ function render(onClick = vi.fn()) {
 		}
 	];
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(BulkActionBar as never, { target, props: { selection, actions } });
+	component = mount(BulkActionBar, { target, props: { selection, actions } });
 	flushSync();
 	return { selection, onClick };
 }
@@ -136,7 +136,7 @@ describe('BulkActionBar: one row, the actions that do not fit go under More', ()
 			{ id: 'follow-up', label: 'Add follow-up', shortLabel: 'Follow-up', onClick: vi.fn() }
 		];
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(BulkActionBar as never, { target, props: { selection, actions } });
+		component = mount(BulkActionBar, { target, props: { selection, actions } });
 		flushSync();
 		return { selection };
 	}
@@ -195,7 +195,7 @@ describe('BulkActionBar: one row, the actions that do not fit go under More', ()
 		const selection = createBulkSelection<{ id: string }>();
 		selection.toggle('a');
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(BulkActionBar as never, {
+		component = mount(BulkActionBar, {
 			target,
 			props: {
 				selection,

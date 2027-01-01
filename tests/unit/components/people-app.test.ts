@@ -13,25 +13,24 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
-	personsList: (getQuery: () => string) => ({
-		get query() {
-			return { data: { pages: [{ items: h.items, has_more: false, partial: h.partial }] } };
-		},
-		sentinelRef: null,
-		rootRef: null,
-		get items() {
-			h.asked.push(getQuery());
-			return getQuery().length >= 2 ? h.items : [];
-		},
-		get state() {
-			return getQuery().length >= 2 && h.items.length > 0 ? 'ready' : 'empty';
-		},
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	})
+	personsList: (getQuery: () => string) =>
+		fakeInfiniteList({
+			get query() {
+				return { data: { pages: [{ items: h.items, has_more: false, partial: h.partial }] } };
+			},
+			get items() {
+				h.asked.push(getQuery());
+				return getQuery().length >= 2 ? h.items : [];
+			},
+			get state() {
+				return getQuery().length >= 2 && h.items.length > 0 ? 'ready' : 'empty';
+			},
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		})
 }));
 // the app's views come from nav.ts by the caller's capabilities: `h.perms` are the permissions the caller holds
 vi.mock('#lib/features/auth/index.ts', async () => ({
@@ -66,6 +65,7 @@ import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { paneEntryState } from '#lib/hooks/use-pane-selection.svelte.ts';
 import PeopleApp from '#lib/features/operator/people/components/PeopleApp.svelte';
 import { fakeSearchPersonHit } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const hit = (n: number) =>

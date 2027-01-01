@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+import type { Cookies } from '@sveltejs/kit';
 /**
  * The company picker (ADR 0079, BFF_API_CHANGES 5m parts 2 and 3): after a right password of a person Active in more
  * than one company, and as "Switch company" from a session. The choice token is Go's, opaque, single-use, and lives
@@ -14,6 +16,7 @@ import {
 } from '#lib/api/generated/contract/auth.ts';
 import { CapabilitiesDto } from '#lib/api/generated/contract/capabilities.ts';
 import { fake } from '../../support/fake/vitest.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 // Kit's `sequence` needs a live request store; run the handles in order instead.
 vi.mock('@sveltejs/kit/hooks', () => ({
@@ -46,14 +49,12 @@ const goError = (status: number, error: string, extra: Record<string, unknown> =
 type SetCall = [string, string, Record<string, unknown>];
 function jar(values: Record<string, string> = {}) {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		store,
 		get: (n: string) => store.get(n),
-		set: vi.fn((n: string, v: string, _o: Record<string, unknown>) => void store.set(n, v)),
-		delete: vi.fn((n: string, _o: Record<string, unknown>) => void store.delete(n)),
-		getAll: () => [],
-		serialize: () => ''
-	};
+		set: vi.fn((n: string, v: string, _o: Parameters<Cookies['set']>[2]) => void store.set(n, v)),
+		delete: vi.fn((n: string, _o: Parameters<Cookies['delete']>[1]) => void store.delete(n))
+	});
 }
 const setOf = (cookies: ReturnType<typeof jar>, name: string) =>
 	(cookies.set.mock.calls as SetCall[]).find(([n]) => n === name);
@@ -83,19 +84,23 @@ const choose = (membershipId: string) =>
 	});
 type Fail = { status: number; data: Record<string, unknown> };
 const runLoad = (cookies: ReturnType<typeof jar>, url = 'http://x/choose-company') =>
-	(load as (e: never) => Promise<unknown>)({
-		cookies,
-		url: new URL(url),
-		locals: {}
-	} as never);
+	load(
+		eventFrom({
+			cookies,
+			url: new URL(url),
+			locals: {}
+		})
+	);
 const runAction = (cookies: ReturnType<typeof jar>, id: string, url = 'http://x/choose-company') =>
-	(actions.default as (e: never) => Promise<unknown>)({
-		cookies,
-		request: choose(id),
-		url: new URL(url),
-		locals: {}
-	} as never);
-async function thrown(p: Promise<unknown>) {
+	actions.default(
+		eventFrom({
+			cookies,
+			request: choose(id),
+			url: new URL(url),
+			locals: {}
+		})
+	);
+async function thrown(p: unknown) {
 	try {
 		await p;
 	} catch (e) {
@@ -225,8 +230,8 @@ describe('sign-in mode: the parked choice', () => {
 });
 
 describe('switch mode: a signed-in person opens another company', () => {
-	const caps = (companies: unknown[]) =>
-		json(200, fake(CapabilitiesDto, { membership_id: A, companies } as never));
+	const caps = (companies: NonNullable<z.input<typeof CapabilitiesDto>['companies']>) =>
+		json(200, fake(CapabilitiesDto, { membership_id: A, companies }));
 
 	it('switch mode lists capabilities.companies and posts to company-switches', async () => {
 		const f = go({
@@ -347,15 +352,15 @@ describe('the hook and the picker', () => {
 		const event = {
 			cookies,
 			url: new URL(`http://x${pathname}`),
-			route: { id: '/(auth)/choose-company' },
+			route: { id: '/(auth)/choose-company' as const },
 			request: new Request(`http://x${pathname}`),
-			locals: {} as Record<string, unknown>,
+			locals: {} as Partial<App.Locals>,
 			isDataRequest: false,
 			isRemoteRequest: false
 		};
 		await handle({
-			event: event as never,
-			resolve: (() => Promise.resolve(new Response('page'))) as never
+			event: eventFrom(event),
+			resolve: () => Promise.resolve(new Response('page'))
 		});
 		return event;
 	};

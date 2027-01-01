@@ -30,11 +30,11 @@ import en from '#lib/i18n/locales/en.json';
 import { ApiError } from '#lib/api/api-errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import MemberMobileDialog from '#lib/features/users/components/MemberMobileDialog.svelte';
-import { fakeMember } from '../../support/fake/vitest.ts';
+import { fakeProfiledMember } from '../../support/profiled-member-fake.ts';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const member = (over: Record<string, unknown> = {}) =>
-	fakeMember({
+	fakeProfiledMember({
 		membership_id: ID,
 		first_name: 'Ravi',
 		last_name: 'Kumar',
@@ -64,7 +64,7 @@ function render(over: Record<string, unknown> = {}) {
 	const props: ComponentProps<typeof MemberMobileDialog> = {
 		open: true,
 		onOpenChange,
-		member: member(over) as never
+		member: member(over)
 	};
 	component = mount(MemberMobileDialog, { target, props });
 	flushSync();

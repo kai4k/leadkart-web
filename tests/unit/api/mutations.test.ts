@@ -226,7 +226,7 @@ describe('resourceMutationOptions', () => {
 				qc,
 				resourceMutationOptions(qc, { fn: failing, invalidate: () => [], inlineErrors })
 			);
-			await observer.mutate(undefined as never).catch(() => {});
+			await observer.mutate(undefined).catch(() => {});
 		}
 		expect(toastMock.error).toHaveBeenCalledTimes(1);
 		expect(toastMock.error).toHaveBeenCalledWith('An unexpected error occurred.');
@@ -254,7 +254,7 @@ describe('inlineErrors: the global handler toasts when no consumer is left to sh
 	it('a mounted consumer shows the error itself: no toast', async () => {
 		const { observer, fail } = setup();
 		const unsubscribe = observer.subscribe(() => {}); // the component's subscription
-		const done = observer.mutate(undefined as never).catch(() => {});
+		const done = observer.mutate(undefined).catch(() => {});
 		fail();
 		await done;
 		expect(toastMock.error).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe('inlineErrors: the global handler toasts when no consumer is left to sh
 	it('a consumer that unmounted before the mutation settled: exactly one toast', async () => {
 		const { observer, fail } = setup();
 		const unsubscribe = observer.subscribe(() => {});
-		const done = observer.mutate(undefined as never).catch(() => {});
+		const done = observer.mutate(undefined).catch(() => {});
 		unsubscribe(); // navigated away
 		fail();
 		await done;
@@ -284,8 +284,8 @@ describe('inlineErrors: the global handler toasts when no consumer is left to sh
 			})
 		);
 		const unsubscribe = observer.subscribe(() => {});
-		const first = observer.mutate(undefined as never).catch(() => {});
-		const second = observer.mutate(undefined as never).catch(() => {});
+		const first = observer.mutate(undefined).catch(() => {});
+		const second = observer.mutate(undefined).catch(() => {});
 		await vi.waitFor(() => expect(failures).toHaveLength(2));
 		failures[0]!(new ApiError(500)); // the first one fails: nobody shows it
 		await first;

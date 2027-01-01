@@ -68,8 +68,8 @@ import { fake } from '../../../support/fake/vitest.ts';
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const node = (over: Record<string, unknown>) =>
 	fake(SalesTargetNode, { products: [], active: true, version: 0, ...over });
-const boardOf = (nodes: unknown[], basis: 'billed' | 'booked' = 'billed') =>
-	fake(SalesTargetsResponse, { basis, nodes: nodes as never[] });
+const boardOf = (nodes: Array<ReturnType<typeof node>>, basis: 'billed' | 'booked' = 'billed') =>
+	fake(SalesTargetsResponse, { basis, nodes });
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -87,7 +87,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 const open = (view: 'month' | 'quarter' | 'set' = 'month') => {
-	component = mount(TargetsApp as never, { target, props: { view } });
+	component = mount(TargetsApp, { target, props: { view } });
 	flushSync();
 };
 const text = () => target.textContent ?? '';
@@ -244,7 +244,7 @@ describe('the toolbar over the tree', () => {
 	});
 	const mountWithList = () => {
 		const listState = createListState(TARGETS_LIST);
-		component = mount(TargetsApp as never, {
+		component = mount(TargetsApp, {
 			target,
 			props: { view: 'month', listState, memberField: MemberFieldStub }
 		});

@@ -3,8 +3,9 @@
  * is offered only to who may assign (the member search is Go's `crm.leads.assign` read) and only in a view without
  * its own owner; a view the person may not read sends no list request.
  */
+import type { InfiniteListState } from '#lib/hooks/use-infinite-list.svelte.ts';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	held: new Set<string>(),
@@ -26,19 +27,18 @@ vi.mock('#lib/features/saved-views/index.ts', async () => ({
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadsList: (getParams: () => Record<string, unknown>, enabled: () => boolean = () => true) => {
 		h.enabledFn = enabled;
-		return {
+		return fakeInfiniteList({
 			query: { error: null, refetch: () => {} },
-			sentinelRef: null,
 			items: [],
 			// the page reads the list on every render: the params it would ask with are the latest
-			get state() {
+			get state(): InfiniteListState {
 				h.asked.push(getParams());
 				return 'empty';
 			},
 			isFetchingNextPage: false,
 			hasNextPage: false,
 			truncated: false
-		};
+		});
 	},
 	createLeadMutation: () => ({
 		isPending: false,
@@ -82,6 +82,7 @@ import { LEADS_LIST } from '#lib/features/leads/list-config.ts';
 import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
 import { createListState } from '#lib/hooks/use-list-state.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -97,11 +98,11 @@ afterEach(() => {
 	target.remove();
 });
 
-function render(view: string) {
+function render(view: ComponentProps<typeof LeadsApp>['view']) {
 	component = mount(LeadsApp, {
 		target,
 		props: {
-			view: view as never,
+			view,
 			listState: createListState(LEADS_LIST, () => view),
 			memberField: MemberFieldStub
 		}

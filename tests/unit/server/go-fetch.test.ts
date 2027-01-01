@@ -9,28 +9,27 @@ import {
 	readGoError
 } from '#lib/server/go-fetch.ts';
 import { AUTH_BODY_LIMIT_BYTES, isUpstreamTimeout, upstreamStatus } from '#lib/server/proxy.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 function jar(values: Record<string, string>): Cookies {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
 		delete: (n: string) => void store.delete(n),
 		getAll: () => [],
 		serialize: () => ''
-	} as unknown as Cookies;
+	});
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('goFetch: the outgoing headers come from an allowlist', () => {
 	const send = async (headers: Record<string, string>, init: object = {}) => {
-		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
-			Promise.resolve(new Response('{}', { status: 200 }))
-		);
+		const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
 		vi.stubGlobal('fetch', fetchFn);
 		await goFetch(jar({ lk_access: 'tok' }), '/v1/users', { headers, ...init });
-		const out = fetchFn.mock.calls[0]![1];
+		const out = fetchFn.mock.calls[0]![1]!;
 		const sent = Object.fromEntries(
 			Object.entries(out.headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])
 		);
@@ -91,9 +90,7 @@ describe('goFetch: the outgoing headers come from an allowlist', () => {
 
 describe('goFetch', () => {
 	it('drops a caller-supplied X-Tenant-Id (any case) and never follows redirects', async () => {
-		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
-			Promise.resolve(new Response('{}', { status: 200 }))
-		);
+		const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
 		vi.stubGlobal('fetch', fetchFn);
 
 		await goFetch(jar({ lk_access: 'tok' }), '/v1/users', {
@@ -101,9 +98,9 @@ describe('goFetch', () => {
 		});
 
 		const init = fetchFn.mock.calls[0][1];
-		expect(init.redirect).toBe('manual');
+		expect(init!.redirect).toBe('manual');
 		const sent = Object.fromEntries(
-			Object.entries(init.headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])
+			Object.entries(init!.headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])
 		);
 		expect(sent['x-tenant-id']).toBeUndefined();
 		expect(sent['x-other']).toBeUndefined(); // not on the allowlist
@@ -143,13 +140,11 @@ describe('goFetch in an operator context: X-Tenant-Id and X-Tenant-Scope-Reason 
 		const { setOperatorScope } = await import('#lib/server/scope.ts');
 		const cookies = jar({ lk_access: access(own ? TENANT.id : 't1') });
 		setOperatorScope(cookies, TENANT, own ? null : REASON);
-		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
-			Promise.resolve(new Response('{}', { status: 200 }))
-		);
+		const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
 		vi.stubGlobal('fetch', fetchFn);
 		await goFetch(cookies, '/v1/users', init);
 		return Object.fromEntries(
-			Object.entries(fetchFn.mock.calls[0]![1].headers as Record<string, string>).map(([k, v]) => [
+			Object.entries(fetchFn.mock.calls[0]![1]!.headers as Record<string, string>).map(([k, v]) => [
 				k.toLowerCase(),
 				v
 			])
@@ -232,22 +227,20 @@ describe('goErrorStatus', () => {
 
 describe('goAuthFetch', () => {
 	it('POSTs JSON to the Go API, never follows redirects, carries no auth or scope', async () => {
-		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
-			Promise.resolve(new Response(null, { status: 204 }))
-		);
+		const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
 		vi.stubGlobal('fetch', fetchFn);
 
 		const resp = await goAuthFetch('/v1/auth/login', { body: { email: 'a@b.test' } });
 
 		expect(resp.status).toBe(204);
-		const [url, init] = fetchFn.mock.calls[0];
+		const [url, init] = fetchFn.mock.calls[0]!;
 		expect(url).toMatch(/\/api\/v1\/auth\/login$/);
-		expect(init.method).toBe('POST');
-		expect(init.redirect).toBe('manual');
-		expect(init.body).toBe('{"email":"a@b.test"}');
-		expect(init.signal).toBeInstanceOf(AbortSignal);
+		expect(init!.method).toBe('POST');
+		expect(init!.redirect).toBe('manual');
+		expect(init!.body).toBe('{"email":"a@b.test"}');
+		expect(init!.signal).toBeInstanceOf(AbortSignal);
 		const sent = Object.fromEntries(
-			Object.entries(init.headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])
+			Object.entries(init!.headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])
 		);
 		expect(sent['content-type']).toBe('application/json');
 		expect(sent['authorization']).toBeUndefined();
@@ -270,7 +263,7 @@ describe('goAuthFetch', () => {
 				vi.fn(
 					(_url: string, init: RequestInit) =>
 						new Promise((_resolve, reject) => {
-							init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+							init!.signal?.addEventListener('abort', () => reject(init!.signal?.reason));
 						})
 				)
 			);
@@ -291,15 +284,13 @@ describe('goAuthFetch is the one pre-login / refresh call', () => {
 	});
 
 	it('uses the injected fetch (refresh tests) with the same hardening', async () => {
-		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
-			Promise.resolve(new Response(null, { status: 204 }))
-		);
-		await goAuthFetch('/v1/auth/refresh', { body: { refresh_token: 'r' } }, fetchFn as never);
-		const [url, init] = fetchFn.mock.calls[0];
+		const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+		await goAuthFetch('/v1/auth/refresh', { body: { refresh_token: 'r' } }, fetchFn);
+		const [url, init] = fetchFn.mock.calls[0]!;
 		expect(url).toMatch(/\/api\/v1\/auth\/refresh$/);
-		expect(init.redirect).toBe('manual');
-		expect(init.signal).toBeInstanceOf(AbortSignal);
-		expect(init.body).toBe('{"refresh_token":"r"}');
+		expect(init!.redirect).toBe('manual');
+		expect(init!.signal).toBeInstanceOf(AbortSignal);
+		expect(init!.body).toBe('{"refresh_token":"r"}');
 	});
 });
 
@@ -328,10 +319,10 @@ describe('goAuthFetch bounds the body read by the same deadline', () => {
 	it('rejects with a timeout when the body stalls after headers arrived', async () => {
 		vi.useFakeTimers();
 		try {
-			const fetchFn = vi.fn((_url: string, init: RequestInit) => {
+			const fetchFn = vi.fn<typeof fetch>((_url, init) => {
 				const body = new ReadableStream<Uint8Array>({
 					start(controller) {
-						init.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+						init!.signal?.addEventListener('abort', () => controller.error(init!.signal?.reason));
 					}
 				});
 				return Promise.resolve(new Response(body, { status: 200 }));
@@ -339,7 +330,7 @@ describe('goAuthFetch bounds the body read by the same deadline', () => {
 			const caught = goAuthFetch(
 				'/v1/auth/refresh',
 				{ body: { refresh_token: 'r' } },
-				fetchFn as never
+				fetchFn
 			).catch((e: unknown) => e);
 			await vi.advanceTimersByTimeAsync(config.UPSTREAM_TIMEOUT_MS + 1);
 			expect(isUpstreamTimeout(await caught)).toBe(true);
@@ -357,7 +348,7 @@ describe('goAuthFetch bounds the body read by the same deadline', () => {
 				})
 			)
 		);
-		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn as never);
+		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn);
 		expect(resp.status).toBe(401);
 		expect(resp.headers.get('www-authenticate')).toBe('Bearer');
 		expect(await resp.json()).toEqual({ a: 1 });
@@ -367,7 +358,7 @@ describe('goAuthFetch bounds the body read by the same deadline', () => {
 		const fetchFn = vi.fn(() =>
 			Promise.resolve(new Response(null, { status: 302, headers: { location: '/x' } }))
 		);
-		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn as never);
+		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn);
 		expect(resp.status).toBe(302);
 		expect(resp.headers.get('location')).toBe('/x');
 	});
@@ -386,7 +377,7 @@ describe('goAuthFetch caps the body it buffers', () => {
 			}
 		});
 		const fetchFn = vi.fn(() => Promise.resolve(new Response(body, { status: 200 })));
-		const caught = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn as never).catch(
+		const caught = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn).catch(
 			(e: unknown) => e
 		);
 		expect(caught).toBeInstanceOf(Error);
@@ -398,7 +389,7 @@ describe('goAuthFetch caps the body it buffers', () => {
 		expect(AUTH_BODY_LIMIT_BYTES).toBe(64 * 1024);
 		const text = 'a'.repeat(AUTH_BODY_LIMIT_BYTES);
 		const fetchFn = vi.fn(() => Promise.resolve(new Response(text, { status: 200 })));
-		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn as never);
+		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn);
 		expect((await resp.text()).length).toBe(AUTH_BODY_LIMIT_BYTES);
 	});
 
@@ -411,7 +402,7 @@ describe('goAuthFetch caps the body it buffers', () => {
 				})
 			)
 		);
-		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn as never);
+		const resp = await goAuthFetch('/v1/auth/login', { body: {} }, fetchFn);
 		expect(resp.headers.get('content-encoding')).toBeNull();
 		expect(resp.headers.get('content-length')).toBeNull();
 		expect(resp.headers.get('x-keep')).toBe('1');

@@ -62,9 +62,7 @@ describe('createUrlFilters.setMany edge cases', () => {
 	it('skips keys that are not in the schema (dev warning) instead of throwing', () => {
 		goto.mockClear();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		expect(() =>
-			make().setMany({ stage: 'won', bogus: 'x' } as never, { clearOthers: true })
-		).not.toThrow();
+		expect(() => make().setMany({ stage: 'won', bogus: 'x' }, { clearOthers: true })).not.toThrow();
 		expect(goto.mock.calls[0]![0]).toBe('/leads?name=ab&view=table&stage=won');
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('bogus'));
 		warn.mockRestore();

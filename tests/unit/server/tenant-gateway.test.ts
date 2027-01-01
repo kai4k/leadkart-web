@@ -20,6 +20,7 @@ import {
 	type TenantSection
 } from '#lib/features/tenant/tenant-server-gateway.ts';
 import { fakeTenant } from '../../support/fake/vitest.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const TENANT = fakeTenant({
 	id: '00000000-0000-4000-8000-000000000001',
@@ -31,7 +32,7 @@ const TENANT = fakeTenant({
 });
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const cookies = { get: () => 'tok' } as never;
+const cookies = cookiesFrom({ get: () => 'tok' });
 const ID = TENANT.id;
 
 beforeEach(() => {
@@ -106,14 +107,16 @@ describe('loadTenant', () => {
 
 describe('ownTenantId', () => {
 	it('is the access token principal tenant, and sends a signed-out caller to /signin', () => {
-		expect(() => ownTenantId({ get: () => undefined } as never)).toThrowError(
+		expect(() => ownTenantId(cookiesFrom({ get: () => undefined }))).toThrowError(
 			expect.objectContaining({ status: 303, location: '/signin' })
 		);
 	});
 });
 
 /** One full body per section: every field Go requires, blank as ''. */
-const FULL_BODIES: Record<TenantSection, { sent: unknown; keys: string[] }> = {
+const FULL_BODIES: {
+	[S in TenantSection]: { sent: Parameters<typeof patchTenant<S>>[3]; keys: string[] };
+} = {
 	profile: {
 		sent: { legal_name: 'Acme', display_name: 'A' },
 		keys: ['legal_name', 'display_name']
@@ -195,7 +198,8 @@ describe('patchTenant', () => {
 					: section === 'settings'
 						? FULL_BODIES.settings.sent
 						: {};
-			const call = await patchTenant(cookies, ID, section, sparse as never);
+			// @ts-expect-error a sparse body on purpose: the gateway fills the missing fields
+			const call = await patchTenant(cookies, ID, section, sparse);
 			expect(call).toMatchObject({ ok: true });
 			const [, path, init] = goFetch.mock.calls[0] as [unknown, string, Record<string, unknown>];
 			expect(path).toBe(`/v1/tenants/${ID}/${section}`);
@@ -218,7 +222,7 @@ describe('patchTenant', () => {
 
 	it('sends a complete body unchanged', async () => {
 		goFetch.mockResolvedValue(new Response(null, { status: 204 }));
-		await patchTenant(cookies, ID, 'profile', FULL_BODIES.profile.sent as never);
+		await patchTenant(cookies, ID, 'profile', FULL_BODIES.profile.sent);
 		const init = goFetch.mock.calls[0]![2] as { body: string };
 		expect(JSON.parse(init.body)).toEqual(FULL_BODIES.profile.sent);
 	});
@@ -227,7 +231,7 @@ describe('patchTenant', () => {
 		goFetch.mockImplementation(() => {
 			throw new TypeError('fetch failed');
 		});
-		expect(await patchTenant(cookies, ID, 'profile', FULL_BODIES.profile.sent as never)).toEqual({
+		expect(await patchTenant(cookies, ID, 'profile', FULL_BODIES.profile.sent)).toEqual({
 			ok: false,
 			status: 502,
 			key: 'auth.errors.upstreamUnavailable'
@@ -236,7 +240,7 @@ describe('patchTenant', () => {
 
 	it('hands a Go refusal back for the action to map', async () => {
 		goFetch.mockResolvedValue(json({ error: 'forbidden' }, 403));
-		const call = await patchTenant(cookies, ID, 'profile', FULL_BODIES.profile.sent as never);
+		const call = await patchTenant(cookies, ID, 'profile', FULL_BODIES.profile.sent);
 		expect(call).toMatchObject({ ok: true });
 		expect(call.ok && call.resp.status).toBe(403);
 	});

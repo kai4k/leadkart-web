@@ -3,7 +3,7 @@
  * unless the app names what it brings in). It guards itself by the import's nav entry (`canSee`): a caller who may
  * not see the import page gets nothing.
  */
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import ImportAction from '#lib/components/data/ImportAction.svelte';
 import { NAV_ROUTES } from '#lib/config/nav.ts';
@@ -15,9 +15,10 @@ let component: ReturnType<typeof mount> | undefined;
 
 const capsWith = (...grants: string[]) => persona({ grants, rank: 10 });
 
-function render(props: Record<string, unknown>) {
+type Props = ComponentProps<typeof ImportAction>;
+function render(props: Pick<Props, 'href'> & Partial<Props>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ImportAction as never, {
+	component = mount(ImportAction, {
 		target,
 		props: {
 			route: NAV_ROUTES.purchaseImport,

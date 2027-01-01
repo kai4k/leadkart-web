@@ -19,18 +19,18 @@ vi.mock('#lib/server/go-fetch.ts', () => ({
 
 import { actions } from '../../../src/routes/(app)/settings/roles/new/+page.server.ts';
 import { caps } from '../../support/go-personas.ts';
+import { cookiesFrom, callWith } from '../../support/server-event-fakes.ts';
 
-const event = (ctx = 'none') =>
-	({
-		request: new Request('http://x/settings/roles/new', {
-			method: 'POST',
-			body: new URLSearchParams({ name: 'Auditor', hierarchy_level: '5', scope_context: ctx })
-		}),
-		cookies: { get: () => 'tok' },
-		route: { id: '/(app)/settings/roles/new' }
-	}) as never;
+const event = (ctx = 'none') => ({
+	request: new Request('http://x/settings/roles/new', {
+		method: 'POST',
+		body: new URLSearchParams({ name: 'Auditor', hierarchy_level: '5', scope_context: ctx })
+	}),
+	cookies: cookiesFrom({ get: () => 'tok' }),
+	route: { id: '/(app)/settings/roles/new' }
+});
 
-const run = (ctx?: string) => (actions.default as (e: never) => Promise<unknown>)(event(ctx));
+const run = (ctx?: string) => callWith(actions.default, event(ctx));
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -68,7 +68,7 @@ describe('create-role action authorisation', () => {
 // input-audit-identity C5: `Number()` read `1e1` as 10 and `0x10` as 16; the level is digits only.
 describe('the hierarchy level is digits only, or no role is created', () => {
 	const post = (level: string) =>
-		(actions.default as (e: never) => Promise<unknown>)({
+		callWith(actions.default, {
 			request: new Request('http://x/settings/roles/new', {
 				method: 'POST',
 				body: new URLSearchParams({
@@ -77,9 +77,9 @@ describe('the hierarchy level is digits only, or no role is created', () => {
 					scope_context: 'none'
 				})
 			}),
-			cookies: { get: () => 'tok' },
+			cookies: cookiesFrom({ get: () => 'tok' }),
 			route: { id: '/(app)/settings/roles/new' }
-		} as never);
+		});
 	beforeEach(() =>
 		loadCapabilities.mockResolvedValue(caps(['identity.roles.create'], { permissions: [] }))
 	);

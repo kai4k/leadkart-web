@@ -8,7 +8,7 @@ const label = createRawSnippet(() => ({ render: () => '<span>Go</span>' }));
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Button as never, { target, props: { children: label, ...props } });
+	component = mount(Button, { target, props: { children: label, ...props } });
 	flushSync();
 }
 afterEach(() => {

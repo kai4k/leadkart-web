@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 const open = () => {
-	component = mount(CancelReceiptDialog as never, {
+	component = mount(CancelReceiptDialog, {
 		target,
 		props: reactiveProps({ receipt, open: true, onOpenChange: vi.fn() })
 	});

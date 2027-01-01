@@ -129,10 +129,10 @@ describe('the customer account hooks', () => {
 		const observer = setCustomerAccountMutation() as unknown as MutationObserver<
 			unknown,
 			Error,
-			never
+			unknown
 		>;
 		const req = { hold: 'on', reason: 'Cheque bounced', expected_version: 4 } as const;
-		await observer.mutate({ leadId: LEAD, req } as never);
+		await observer.mutate({ leadId: LEAD, req });
 		expect(putResource).toHaveBeenCalledWith(LEAD, req);
 		expect(h.qc.getQueryData(['orders', 'customer-account', LEAD])).toEqual(account);
 		expect(spy.mock.calls).toEqual([[{ queryKey: ['orders', 'customer-account-list'] }]]);
@@ -145,12 +145,12 @@ describe('the customer account hooks', () => {
 		const observer = setCustomerAccountMutation() as unknown as MutationObserver<
 			unknown,
 			Error,
-			never
+			unknown
 		>;
 		await observer.mutate({
 			leadId: LEAD,
 			req: { hold: 'auto', reason: 'x', expected_version: 1 }
-		} as never);
+		});
 		expect(h.qc.getQueryData(['orders', 'customer-account', LEAD])).toBeUndefined();
 		expect(spy).toHaveBeenCalledWith({ queryKey: ['orders', 'customer-account', LEAD] });
 	});

@@ -45,7 +45,7 @@ import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/
 import { createQueryClient } from '#lib/api/query-client.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
-import { fakeMember } from '../../support/fake/vitest.ts';
+import { fakeMember, fakeRole } from '../../support/fake/vitest.ts';
 
 const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
 	fakeMember(
@@ -53,8 +53,10 @@ const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto 
 		{ include: [], lenient: true }
 	) as UserDto;
 
-const SENIOR = { id: 'role-senior', hierarchy_level: 10 };
-const JUNIOR = { id: 'role-junior', hierarchy_level: 50 };
+const level = (id: string, hierarchy_level: number) =>
+	fakeRole({ id, hierarchy_level }, { include: [], lenient: true });
+const SENIOR = level('role-senior', 10);
+const JUNIOR = level('role-junior', 50);
 const BOSS = member('00000000-0000-4000-8000-0000000000b0', 'Boss', { role_ids: [SENIOR.id] });
 const NEW_BOSS = member('00000000-0000-4000-8000-0000000000b1', 'Newboss', {
 	role_ids: [SENIOR.id]
@@ -87,7 +89,7 @@ function open() {
 		onOpenChange: vi.fn(),
 		user: REPORT,
 		currentManager: { display_name: 'Boss Test', status: 'active' },
-		roleList: [SENIOR, JUNIOR] as never
+		roleList: [SENIOR, JUNIOR]
 	});
 	component = mount(ManagerSelectorDrawer, { target, props });
 	flushSync();

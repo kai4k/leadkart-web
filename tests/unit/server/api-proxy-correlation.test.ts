@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '../../../src/routes/api/[...path]/+server.ts';
 import { readOperatorScope, scopeFingerprint } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const ID = '9b2c6f0e-3a4d-4e5f-8a6b-7c8d9e0f1a2b';
 const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -18,11 +19,11 @@ const jar = () => {
 		['lk_refresh', 'refresh-1'],
 		['lk_csrf', 'csrf-1']
 	]);
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
 		delete: (n: string) => void store.delete(n)
-	} as never;
+	});
 };
 
 let upstream: ReturnType<typeof vi.fn>;
@@ -47,17 +48,19 @@ function call(method: 'GET' | 'POST', path: string) {
 		headers.set('content-type', 'application/json');
 	}
 	const handler = method === 'GET' ? GET : POST;
-	return handler({
-		request: new Request(`http://app/api/${path}?q=asha`, {
-			method,
-			headers,
-			body: method === 'POST' ? '{"name":"Asha"}' : undefined
-		}),
-		params: { path },
-		cookies,
-		locals: { correlationId: ID },
-		getClientAddress: () => '203.0.113.9'
-	} as never);
+	return handler(
+		eventFrom({
+			request: new Request(`http://app/api/${path}?q=asha`, {
+				method,
+				headers,
+				body: method === 'POST' ? '{"name":"Asha"}' : undefined
+			}),
+			params: { path },
+			cookies,
+			locals: { correlationId: ID },
+			getClientAddress: () => '203.0.113.9'
+		})
+	);
 }
 
 const sent = () => (upstream.mock.calls[0]![1] as RequestInit).headers as Headers;
@@ -75,18 +78,20 @@ describe('the proxy and the correlation id', () => {
 
 	it('a browser x-correlation-id is never forwarded (the headers are built from scratch)', async () => {
 		const cookies = jar();
-		await GET({
-			request: new Request('http://app/api/v1/leads', {
-				headers: {
-					[SCOPE_CONTEXT_HEADER]: scopeFingerprint(readOperatorScope(cookies), cookies),
-					'x-correlation-id': 'browser-chosen'
-				}
-			}),
-			params: { path: 'v1/leads' },
-			cookies,
-			locals: { correlationId: ID },
-			getClientAddress: () => '203.0.113.9'
-		} as never);
+		await GET(
+			eventFrom({
+				request: new Request('http://app/api/v1/leads', {
+					headers: {
+						[SCOPE_CONTEXT_HEADER]: scopeFingerprint(readOperatorScope(cookies), cookies),
+						'x-correlation-id': 'browser-chosen'
+					}
+				}),
+				params: { path: 'v1/leads' },
+				cookies,
+				locals: { correlationId: ID },
+				getClientAddress: () => '203.0.113.9'
+			})
+		);
 		expect(sent().get('x-correlation-id')).toBe(ID);
 	});
 

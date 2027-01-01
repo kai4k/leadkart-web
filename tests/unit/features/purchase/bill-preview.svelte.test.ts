@@ -18,12 +18,16 @@ vi.mock('#lib/features/purchase/api', async (importOriginal) => ({
 }));
 
 // the mutation's options as declared, to run its failure on the same client
+const made = vi.hoisted(() => ({
+	save: undefined as ResourceMutationOptions<unknown, unknown> | undefined
+}));
 vi.mock('#lib/api/mutations.ts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	createResourceMutation: (options: unknown) => options
+	createResourceMutation: (options: ResourceMutationOptions<unknown, unknown>) =>
+		(made.save = options)
 }));
 
-import { resourceMutationOptions } from '#lib/api/mutations.ts';
+import { resourceMutationOptions, type ResourceMutationOptions } from '#lib/api/mutations.ts';
 import { postBillMutation } from '#lib/features/purchase/queries.ts';
 import { createBillPreview } from '#lib/features/purchase/bill-preview.svelte.ts';
 import type { BillPreviewBody } from '#lib/features/purchase/schemas.ts';
@@ -51,7 +55,7 @@ beforeEach(() => {
 						reject(
 							ValidationError.fromResponse(new Response(null, { status: 422 }), {
 								error: 'invalid_bill'
-							} as never)
+							})
 						)
 				});
 			})
@@ -154,8 +158,9 @@ describe('createBillPreview', () => {
 		await p.type(body(1));
 		asks[0]!.answer(100);
 		await settle();
-		const save = resourceMutationOptions(p.client, postBillMutation() as never);
-		void save.onError(new NetworkError(new Error('refused')), {} as never);
+		postBillMutation();
+		const save = resourceMutationOptions(p.client, made.save!);
+		void save.onError(new NetworkError(new Error('refused')), {});
 		await settle();
 		expect(asks).toHaveLength(2);
 	});

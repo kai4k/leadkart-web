@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { CSRF_COOKIE } from '#lib/server/cookies.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 function event(header: string | null, cookie: string | undefined) {
 	return {
@@ -8,8 +9,8 @@ function event(header: string | null, cookie: string | undefined) {
 			method: 'POST',
 			headers: header === null ? {} : { 'x-csrf-token': header }
 		}),
-		cookies: { get: (name: string) => (name === CSRF_COOKIE ? cookie : undefined) }
-	} as never;
+		cookies: cookiesFrom({ get: (name: string) => (name === CSRF_COOKIE ? cookie : undefined) })
+	};
 }
 
 describe('assertCsrf', () => {

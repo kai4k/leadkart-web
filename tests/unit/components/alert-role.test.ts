@@ -8,7 +8,7 @@ const body = createRawSnippet(() => ({ render: () => '<span>Something happened</
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Alert as never, { target, props: { children: body, ...props } });
+	component = mount(Alert, { target, props: { children: body, ...props } });
 	flushSync();
 }
 afterEach(() => {

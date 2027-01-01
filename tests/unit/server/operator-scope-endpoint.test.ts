@@ -31,6 +31,7 @@ vi.mock('#lib/server/scope.ts', async (importOriginal) => ({
 
 import { POST } from '../../../src/routes/api/operator/scope/+server.ts';
 import { caps } from '../../support/go-personas.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const TENANT = { id: '00000000-0000-4000-8000-000000000001', slug: 'acme', display_name: 'Acme' };
 // the operator's own company is not the one being opened ('acme'): a reason is asked for any other
@@ -49,15 +50,17 @@ function post(
 	opts: { access?: boolean; body?: Record<string, unknown>; headers?: Record<string, string> } = {}
 ) {
 	const jar = new Map<string, string>(opts.access === false ? [] : [['lk_access', 'token']]);
-	return POST({
-		request: new Request('http://x/api/operator/scope', {
-			method: 'POST',
-			headers: opts.headers,
-			body: JSON.stringify(opts.body ?? { slug: 'acme', reason: REASON })
-		}),
-		cookies: { get: (n: string) => jar.get(n) },
-		locals: { correlationId: CORRELATION_ID }
-	} as never);
+	return POST(
+		eventFrom({
+			request: new Request('http://x/api/operator/scope', {
+				method: 'POST',
+				headers: opts.headers,
+				body: JSON.stringify(opts.body ?? { slug: 'acme', reason: REASON })
+			}),
+			cookies: cookiesFrom({ get: (n: string) => jar.get(n) }),
+			locals: { correlationId: CORRELATION_ID }
+		})
+	);
 }
 
 const CORRELATION_ID = '7d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6';

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { focusFirstInvalid, withFocusOnFailure } from '#lib/utils/focus-first-invalid.ts';
+import { callWith } from '../../support/server-event-fakes.ts';
 
 afterEach(() => {
 	document.body.innerHTML = '';
@@ -41,11 +42,11 @@ describe('focusFirstInvalid', () => {
 });
 
 describe('withFocusOnFailure (server-action forms)', () => {
-	const run = async (resultType: string, inner?: () => unknown) => {
+	const run = async (resultType: string, inner?: Parameters<typeof withFocusOnFailure>[0]) => {
 		const form = html('<input id="x" aria-invalid="true" />');
 		const update = vi.fn().mockResolvedValue(undefined);
-		const submit = withFocusOnFailure(inner as never);
-		const callback = (await submit({ formElement: form } as never)) as (
+		const submit = withFocusOnFailure(inner);
+		const callback = (await callWith(submit, { formElement: form })) as (
 			o: unknown
 		) => Promise<void>;
 		await callback({ result: { type: resultType }, update });
@@ -108,7 +109,7 @@ describe('a failure that is not a field (fix round B)', () => {
 	it('withFocusOnFailure falls back to the alert after a failed result with no field error', async () => {
 		const form = html('<div role="alert" id="b2">Server said no</div>');
 		const update = vi.fn().mockResolvedValue(undefined);
-		const callback = (await withFocusOnFailure()({ formElement: form } as never)) as (
+		const callback = (await callWith(withFocusOnFailure(), { formElement: form })) as (
 			o: unknown
 		) => Promise<void>;
 		await callback({ result: { type: 'failure' }, update });

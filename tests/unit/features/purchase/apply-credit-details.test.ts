@@ -25,9 +25,8 @@ vi.mock('#lib/features/users/index.ts', async () =>
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	session: {
-		canAny: (...p: string[]) =>
-			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
-		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		canAny: (...p: string[]) => p.some((x) => globalThis.__held.has(x)),
+		can: (x: string) => globalThis.__held.has(x),
 		principal: { membershipId: 'me' }
 	}
 }));
@@ -49,7 +48,7 @@ import {
 import { button, cleanup, mountIn, resetWorld, world } from './purchase-queries-stand-in.ts';
 import { openDialog, shown, until } from '../../helpers/wait.ts';
 
-const g = globalThis as never as { __held: Set<string> };
+const g = globalThis;
 const hold = (...perms: string[]) => {
 	world.held = new Set(perms);
 	g.__held = world.held;
@@ -219,7 +218,7 @@ describe('a bill', () => {
 			outstanding_paise: 50_000,
 			lines: [],
 			created_by_membership_id: '00000000-0000-4000-8000-0000000000dd'
-		} as never);
+		});
 		mountIn(BillDetail, { id: ID });
 		await shown('[data-testid="credit-applications"]', 'Paid by');
 		expect(button(document.body, 'Apply credit')).toBeUndefined();

@@ -69,11 +69,11 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 		const props = propsFor(css, 'off');
 		const { results, problems } = checkMaterials(props, 'light', 'fx', 'off', [
 			layer({ text: ['mfg', 'text'] })
-		] as never) as { results: Array<{ token: string; ratio: number }>; problems: string[] };
+		]) as { results: Array<{ token: string; ratio: number }>; problems: string[] };
 		expect(problems).toEqual([]);
 		expect(results.length).toBeGreaterThan(0);
 		for (const t of ['mfg', 'text']) {
-			const plain = pairRatio(pair({ fg: t, bg: 'card' }) as never, props, 'light') as number;
+			const plain = pairRatio(pair({ fg: t, bg: 'card' }), props, 'light') as number;
 			for (const r of results.filter((x) => x.token === t)) expect(r.ratio).toBeCloseTo(plain, 6);
 		}
 	});
@@ -98,8 +98,8 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 
 	it('7. under a scrim in dark mode a lower opacity is enough', () => {
 		const props = propsFor(base().replace('--bar-con: 1', '--bar-con: 0.6'), 'glass', 'dark');
-		const without = minAlpha(props, 'dark', layer() as never, 'mfg') as number;
-		const withScrim = minAlpha(props, 'dark', layer({ under: 'scrim' }) as never, 'mfg') as number;
+		const without = minAlpha(props, 'dark', layer(), 'mfg') as number;
+		const withScrim = minAlpha(props, 'dark', layer({ under: 'scrim' }), 'mfg') as number;
 		expect(withScrim).toBeLessThan(without);
 	});
 
@@ -128,7 +128,7 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 			n.endsWith('materials.css') ? mutate(css) : css
 		]) as Array<[string, string]>;
 		expect(bad[2][1]).not.toBe(files[2][1]);
-		const r = checkCss(bad, { layers: MATERIAL_LAYERS as never });
+		const r = checkCss(bad, { layers: MATERIAL_LAYERS });
 		expect(r.problems.some((p: string) => p.includes('topbar: material-muted-foreground'))).toBe(
 			true
 		);

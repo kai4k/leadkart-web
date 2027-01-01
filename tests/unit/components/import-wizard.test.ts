@@ -22,19 +22,18 @@ vi.mock('#lib/features/imports/read-file.ts', async (importOriginal) => ({
 	readSpreadsheet: vi.fn()
 }));
 vi.mock('#lib/features/imports/queries.ts', () => ({
-	pastImportsList: () => ({
-		query: { isPending: false, isError: false, error: null },
-		meta: undefined,
-		sentinelRef: null,
-		rootRef: null,
-		items: [],
-		state: 'ready',
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	})
+	pastImportsList: () =>
+		fakeInfiniteList({
+			query: { isPending: false, isError: false, error: null },
+			meta: undefined,
+			items: [],
+			state: 'ready',
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		})
 }));
 vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 
@@ -58,6 +57,7 @@ import {
 } from '../features/imports/fake-kind.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { openDialog, shown, until, settledAfter, drained } from '../helpers/wait.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -80,7 +80,7 @@ const afterLinks = createRawSnippet((args: () => { importId: string }) => ({
 function render(kind: ReturnType<typeof fakeKind>['kind']) {
 	const onDone = vi.fn();
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ImportWizard as never, {
+	component = mount(ImportWizard<FakeRow>, {
 		target,
 		props: { kind, back: { href: '/team', label: 'Back to the team' }, onDone, afterLinks }
 	});

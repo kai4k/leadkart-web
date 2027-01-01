@@ -22,27 +22,26 @@ vi.mock('#lib/hooks/use-leave-guard.svelte.ts', async (importOriginal) => ({
 
 vi.mock('#lib/features/operator/tenants/queries.ts', () => ({
 	// the chips read the list's first page: there is no counts query to ask (RW4-M1)
-	companiesList: (getParams: () => { status?: string; q?: string }) => ({
-		query: {},
-		get meta() {
-			return h.counts;
-		},
-		sentinelRef: null,
-		rootRef: null,
-		get items() {
-			// the page reads the list on every change: the params it asks with are the latest
-			h.asked.push(getParams());
-			return h.items;
-		},
-		get state() {
-			return h.items.length === 0 ? 'empty' : 'ready';
-		},
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	})
+	companiesList: (getParams: () => { status?: string; q?: string }) =>
+		fakeInfiniteList({
+			query: {},
+			get meta() {
+				return h.counts;
+			},
+			get items() {
+				// the page reads the list on every change: the params it asks with are the latest
+				h.asked.push(getParams());
+				return h.items;
+			},
+			get state() {
+				return h.items.length === 0 ? 'empty' : 'ready';
+			},
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { P } = await import('#lib/features/auth/permissions.ts');
@@ -93,15 +92,21 @@ import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import CompaniesApp from '#lib/features/operator/tenants/components/CompaniesApp.svelte';
 import { fakeTenant } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
-const company = (slug: string, name: string, status: string, legal = `${name} Pvt Ltd`) =>
+const company = (
+	slug: string,
+	name: string,
+	status: 'pending' | 'active' | 'suspended',
+	legal = `${name} Pvt Ltd`
+) =>
 	fakeTenant(
 		{
 			id: `00000000-0000-4000-8000-${String(slug.length).padStart(12, '0')}`,
 			slug,
 			display_name: name,
 			legal_name: legal,
-			status: status as never
+			status
 		},
 		{ include: [] }
 	);

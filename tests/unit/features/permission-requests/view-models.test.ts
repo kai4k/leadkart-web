@@ -18,7 +18,8 @@ describe('permissionRequestState', () => {
 	});
 
 	it('an unknown state renders raw in a neutral badge', () => {
-		expect(permissionRequestState('expired' as never)).toEqual({
+		// @ts-expect-error a state Go does not send
+		expect(permissionRequestState('expired')).toEqual({
 			label: 'expired',
 			variant: 'neutral'
 		});
@@ -36,7 +37,7 @@ describe('a request as people read it (RW2-I11, M20)', () => {
 			requester_membership_id: 'm1'
 		},
 		{ lenient: true }
-	) as never;
+	);
 
 	it('names the permission by what it allows, not by its key', () => {
 		expect(permissionDescription('crm.leads.read_all')).toBe('View every lead in the tenant');
@@ -56,9 +57,13 @@ describe('a request as people read it (RW2-I11, M20)', () => {
 });
 
 describe("decisionControls (from the server's answer; no client-side rank logic)", () => {
-	const req = (over: Record<string, unknown> = {}) =>
-		({ id: 'r1', state: 'pending', requester_membership_id: 'someone-else', ...over }) as never;
-	const queued = (can_approve: boolean) => ({ id: 'r1', can_approve }) as never;
+	const req = (over: Parameters<typeof fakePermissionRequest>[0] = {}) =>
+		fakePermissionRequest(
+			{ id: 'r1', state: 'pending', requester_membership_id: 'someone-else', ...over },
+			{ lenient: true }
+		);
+	const queued = (can_approve: boolean) =>
+		fakePermissionRequest({ id: 'r1', can_approve }, { lenient: true });
 
 	it('Deny for every pending request the caller did not submit (Go shows the detail only to the requester or someone who may deny); Approve only when the queue says can_approve', () => {
 		expect(decisionControls(req(), 'me', queued(true))).toEqual({

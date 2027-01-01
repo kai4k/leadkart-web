@@ -14,7 +14,7 @@ const fakeApp = (over: Record<string, unknown>) =>
 		created_by_support: false,
 		created_by_membership_id: id(90),
 		...over
-	} as never);
+	});
 const nameOf = (m: string) => (m === id(90) ? 'Asha' : 'someone');
 
 describe('applicationRows', () => {

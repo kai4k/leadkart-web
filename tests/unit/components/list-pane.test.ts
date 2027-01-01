@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import ListPane from '#lib/components/data/ListPane.svelte';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -18,19 +19,18 @@ afterEach(() => {
 
 function render() {
 	target = document.body.appendChild(document.createElement('div'));
-	const list = {
+	const list = fakeInfiniteList({
 		items: [{ id: 'a' }, { id: 'b' }],
 		state: 'ready',
 		hasNextPage: false,
 		isFetchingNextPage: false,
 		truncated: false,
-		sentinelRef: null,
 		query: { error: null, refetch: () => {} }
-	};
+	});
 	component = mount(ListPane, {
 		target,
 		props: {
-			list: list as never,
+			list,
 			app: 'team',
 			title: 'Team',
 			noun: 'members',
