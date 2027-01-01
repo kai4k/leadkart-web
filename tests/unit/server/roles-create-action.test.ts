@@ -27,7 +27,7 @@ const event = (ctx = 'none') => ({
 		body: new URLSearchParams({ name: 'Auditor', hierarchy_level: '5', scope_context: ctx })
 	}),
 	cookies: cookiesFrom({ get: () => 'tok' }),
-	route: { id: '/(app)/settings/roles/new' }
+	route: { id: '/(app)/settings/roles/new' as const }
 });
 
 const run = (ctx?: string) => callWith(actions.default, event(ctx));

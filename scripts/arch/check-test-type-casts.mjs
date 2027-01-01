@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Test type-cast gate: no `as never` or `as any` under tests/. Either one switches the type check off for a fake,
+ * Test type-cast gate: no cast under tests/ whose type holds `never` or `any`. It switches the type check off for a fake,
  * which then drifts from the real shape unnoticed. Build a typed fake (tests/support), or give deliberately invalid
  * input a `// @ts-expect-error <reason>`. There is no allow comment.
  */
@@ -10,13 +10,20 @@ import { parseSource, report, runGate, walk } from './lib/lint-source.mjs';
 
 const OPEN_TYPES = new Set(['TSNeverKeyword', 'TSAnyKeyword']);
 
+/** A function type's own parameters and return are how it is written (`(...a: never[]) => void`), not a hole. */
+function hasOpenType(type) {
+	if (!type || typeof type !== 'object') return false;
+	if (Array.isArray(type)) return type.some(hasOpenType);
+	if (OPEN_TYPES.has(type.type)) return true;
+	if (type.type === 'TSFunctionType' || type.type === 'TSConstructorType') return false;
+	return Object.values(type).some(hasOpenType);
+}
+
 export function testTypeCastViolations(source, rel) {
 	const hits = [];
 	walk(parseSource(source, rel), (node) => {
 		if (node.type !== 'TSAsExpression' && node.type !== 'TSTypeAssertion') return;
-		const type = node.typeAnnotation;
-		const element = type.type === 'TSArrayType' ? type.elementType : type;
-		if (OPEN_TYPES.has(element.type)) hits.push({ rule: 'test-type-cast', start: node.start });
+		if (hasOpenType(node.typeAnnotation)) hits.push({ rule: 'test-type-cast', start: node.start });
 	});
 	return report(source, hits, []);
 }

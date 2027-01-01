@@ -2,7 +2,7 @@
  * Typed fakes for what SvelteKit hands server code: the cookie jar and the request / load event. Each property a
  * test gives is checked against the real type; what it leaves out is not there.
  */
-import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import type { Cookies, RequestEvent, ServerLoadEvent } from '@sveltejs/kit';
 
 const notFaked = (method: string) => (): never => {
 	throw new Error(`cookies.${method} is not faked in this test`);
@@ -35,7 +35,13 @@ export function eventFrom<E = RequestEvent>(parts: NoInfer<EventParts<E>>): E {
 	return parts as E;
 }
 
-/** Calls an action (or a union of actions) with only the parts of its event that it reads. */
-export async function callWith(fn: (event: never) => unknown, parts: object): Promise<unknown> {
-	return await (fn as (event: object) => unknown)(parts);
+/** What a test checks its parts against when the handler it holds has its own event type erased to `never`. */
+type Erased<E> = [E] extends [never] ? RequestEvent & Pick<ServerLoadEvent, 'parent'> : E;
+
+/** Calls an action or load (or a union of them) with only the parts of its event that it reads. */
+export async function callWith<F extends (event: never) => unknown>(
+	fn: F,
+	parts: NoInfer<EventParts<Erased<Parameters<F>[0]>>>
+): Promise<unknown> {
+	return await (fn as unknown as (event: unknown) => unknown)(parts);
 }

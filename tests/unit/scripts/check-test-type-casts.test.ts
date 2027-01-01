@@ -19,3 +19,19 @@ describe('check-test-type-casts', () => {
 		expect(lines("// x as never\nconst s = 'x as never';")).toEqual([]);
 	});
 });
+
+describe('check-test-type-casts: never or any anywhere inside the cast type', () => {
+	it('fails on generics, unions and nested arrays', () => {
+		expect(lines('f(x as Record<string, any>);')).toEqual([1]);
+		expect(lines('f(x as Foo<never>);')).toEqual([1]);
+		expect(lines('f(x as never[][]);')).toEqual([1]);
+		expect(lines('f(x as string | any);')).toEqual([1]);
+		expect(lines('f(x as { a: any });')).toEqual([1]);
+	});
+	it('passes the parameters and return of a function type', () => {
+		expect(lines('f(x as (...args: never[]) => void, y as new (...args: any[]) => T);')).toEqual(
+			[]
+		);
+		expect(lines('f(x as () => never);')).toEqual([]);
+	});
+});

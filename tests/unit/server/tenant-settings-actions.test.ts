@@ -35,7 +35,7 @@ import { actions as security } from '../../../src/routes/(app)/settings/tenant/s
 import { cookiesFrom, callWith } from '../../support/server-event-fakes.ts';
 
 const cookies = cookiesFrom({ get: () => 'token' });
-const route = { id: '/(app)/settings/tenant/profile' };
+const route = { id: '/(app)/settings/tenant/profile' as const };
 // every section form posts the version it was loaded at (`TenantSectionForm`); `withVersion: false` models one that
 // does not
 const form = (fields: Record<string, string>, withVersion = true) => ({
