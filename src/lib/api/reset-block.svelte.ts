@@ -11,6 +11,7 @@ type ResetBlockKind = 'offline' | 'loop' | 'stalled';
 interface ResetRetry {
 	reason: 'context' | 'session' | 'scope';
 	source: 'announcement' | 'refusal';
+	context?: string;
 }
 
 export interface ResetBlock {

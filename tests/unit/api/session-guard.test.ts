@@ -162,6 +162,16 @@ describe('session guard — scope_invalid', () => {
 	});
 });
 
+describe('session guard: the context the dead scope was refused under', () => {
+	it('is handed to the leave, so the loop stop can tell one dead scope from the next', async () => {
+		const { deps, guard } = setup({ pathname: '/operator/scope/members', search: '' });
+		const refusal = new ScopeInvalidError('expired');
+		refusal.sentAs = 'fp-a';
+		guard.handle(refusal);
+		await vi.waitFor(() => expect(deps.leaveScope).toHaveBeenCalledWith('fp-a'));
+	});
+});
+
 describe('session guard: scope errors regardless of HTTP status', () => {
 	it('handles a ScopeInvalidError that arrived as 404 tenant_scope_not_found', async () => {
 		const deps = {
@@ -195,6 +205,12 @@ describe('session guard — scope_changed (another tab changed the context)', ()
 		expect(deps.exitScope).not.toHaveBeenCalled();
 		expect(deps.goto).not.toHaveBeenCalled();
 		expect(deps.clearCache).not.toHaveBeenCalled();
+	});
+
+	it('says which context the refused request was sent with, so the path can tell own from foreign', () => {
+		const { deps, guard } = setup();
+		guard.handle(Object.assign(changed(), { sentAs: 'fp-a' }));
+		expect(deps.foreignChange).toHaveBeenCalledWith('fp-a');
 	});
 
 	it('an exit answered 409 scope_changed is a foreign change (reload), not a failure to leave: no sign-out', async () => {

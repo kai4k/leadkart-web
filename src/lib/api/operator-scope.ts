@@ -73,26 +73,30 @@ export function announceContextChange(reason: 'context' | 'session' = 'context')
 
 /**
  * The fingerprint this tab's own enter / exit is waiting to see committed by the layout, until it
- * does (or `OWN_CHANGE_WINDOW_MS` passes). It is the BFF's own answer to the change, so the commit
- * that follows is recognised by its VALUE: another invalidate superseding the scope one still
- * lands on it (absorbed), and a foreign cookie change landing inside the window lands on a
- * different one (a reset). There is no counter of "own changes in flight" deciding that.
+ * does or somebody else's change resets the tab. It is the BFF's own answer to the change, so the
+ * commit that follows is recognised by its VALUE, however late it comes: another invalidate
+ * superseding the scope one still lands on it (absorbed), and a foreign cookie change lands on a
+ * different one (a reset). There is no clock or count of own changes deciding that.
  */
-let expected: { fingerprint: string; until: number } | undefined;
+let expected: string | undefined;
+/** The fingerprint the layout last committed (`createCommittedContext`). */
+let held: string | undefined;
+/** Own changes whose layout re-run is not over: until then `expected` is the tab's newest context. */
+let refreshing = 0;
 /** Own calls (POST / DELETE) between "sent" and "answered": the answer does not exist yet. */
 let callsInFlight = 0;
 /** A foreign announcement arrived while an own call was in flight: act on it once that has committed. */
 let foreignDuringOwn: ResetReason | null = null;
 
-/** How long a refusal is blamed on this tab's own change after the BFF answered it. */
-const OWN_CHANGE_WINDOW_MS = 5_000;
-
 /**
- * True while this tab's own enter / exit is between its call and the layout commit: a refetch that
- * started then is refused by OUR change (the page still shows the old fingerprint), not by another tab.
+ * True when this tab's own enter / exit explains the refusal of a request sent with `sentAs`: the
+ * call is still unanswered, or the request carried a fingerprint the tab has since moved away from.
+ * A request refused while carrying the tab's newest fingerprint was refused by somebody else's change.
  */
-function ownScopeChangeInFlight(): boolean {
-	return callsInFlight > 0 || (expected !== undefined && Date.now() < expected.until);
+function ownChangeRefused(sentAs: string | undefined): boolean {
+	// After the re-run only what the layout committed counts: a change it never committed hides nothing.
+	const newest = refreshing > 0 ? expected : held;
+	return callsInFlight > 0 || (sentAs !== undefined && newest !== undefined && sentAs !== newest);
 }
 
 /** Which kind of evidence says the context was changed by somebody else. */
@@ -101,19 +105,19 @@ type ForeignSource = 'announcement' | 'refusal';
 function resetForForeignChange(
 	qc: Pick<QueryClient, 'clear'> | undefined,
 	source: ForeignSource,
-	reason: ResetReason
+	reason: ResetReason,
+	context?: string
 ): boolean {
 	expected = undefined;
-	return hardReset(reason, qc, source);
+	return hardReset(reason, qc, source, context);
 }
 
 /**
  * The context was changed by someone else (another tab, a sign-in or sign-out elsewhere, a cookie
  * change nothing announced): hard reset this tab (`hard-reset.ts`: `replace`, the reason left for
  * the next page to show, never offline, never in a loop of refusals). Returns true when THIS call
- * started the reset, false when it was not needed or not possible: the tab's own change is between
- * its call and its commit (a refetch that started then is refused by OUR change, not by another
- * tab), the reset is already under way, or a block banner took over. An announcement that arrives
+ * started the reset, false when it was not needed or not possible: the tab's own change explains the
+ * refusal (`ownChangeRefused`, from `sentAs`, the fingerprint the refused request carried), the reset is already under way, or a block banner took over. An announcement that arrives
  * while an own call is in flight is not lost: the reset runs once that call has settled.
  *
  * `qc` is cleared first when the caller has one; the reload drops the in-memory cache either way.
@@ -123,21 +127,22 @@ function resetForForeignChange(
 export function scopeChangedElsewhere(
 	qc?: Pick<QueryClient, 'clear'>,
 	source: ForeignSource = 'refusal',
-	reason: ResetReason = 'context'
+	reason: ResetReason = 'context',
+	sentAs?: string
 ): boolean {
-	if (source === 'announcement' ? callsInFlight > 0 : ownScopeChangeInFlight()) {
+	if (source === 'announcement' ? callsInFlight > 0 : ownChangeRefused(sentAs)) {
 		if (source === 'announcement') foreignDuringOwn = reason;
 		return false;
 	}
-	return resetForForeignChange(qc, source, reason);
+	return resetForForeignChange(qc, source, reason, sentAs);
 }
 
 /**
  * What the (app) layout last committed as the tab's context. `observe` takes the fingerprint of
  * every commit: the first is remembered; the same one is nothing; the one this tab's own enter /
- * exit was told to expect is absorbed while its window is open (the in-place flow); ANY other value is somebody else's
+ * exit was told to expect is absorbed (the in-place flow); ANY other value is somebody else's
  * change (the layout clearing the cookie on lost permission, a sign-in elsewhere, a foreign enter
- * landing inside our own window) and hard-resets the tab, reported as moved. Cookie changes
+ * landing before our own has committed) and hard-resets the tab, reported as moved. Cookie changes
  * nothing announced re-run the layout in place through a capabilities refresh or any navigation;
  * without this check the page would re-bind under mounted forms and no refusal would ever come
  * (the fingerprint now matches).
@@ -151,22 +156,16 @@ export function createCommittedContext(qc: Pick<QueryClient, 'clear'>): {
 		observe(fingerprint) {
 			if (!seen) {
 				seen = true;
-				committed = fingerprint;
+				committed = held = fingerprint;
 				return false;
 			}
-			// Only inside the window: an expectation nothing committed in time must not absorb a
-			// foreign move to exactly that value later.
-			if (
-				fingerprint !== undefined &&
-				fingerprint === expected?.fingerprint &&
-				Date.now() < expected.until
-			) {
+			if (fingerprint !== undefined && fingerprint === expected) {
 				expected = undefined;
-				committed = fingerprint;
+				committed = held = fingerprint;
 				return false;
 			}
 			if (fingerprint === committed) return false;
-			resetForForeignChange(qc, 'refusal', 'context');
+			resetForForeignChange(qc, 'refusal', 'context', committed);
 			return true;
 		}
 	};
@@ -185,13 +184,17 @@ export async function changeScopeContext(
 	callsInFlight++;
 	try {
 		try {
-			const fingerprint = await change();
-			expected = { fingerprint, until: Date.now() + OWN_CHANGE_WINDOW_MS };
+			expected = await change();
 		} finally {
 			callsInFlight--;
 		}
 		qc.removeQueries({ type: 'inactive' });
-		await refreshTenantContext();
+		refreshing++;
+		try {
+			await refreshTenantContext();
+		} finally {
+			refreshing--;
+		}
 		void qc.resetQueries();
 		announceContextChange();
 	} finally {

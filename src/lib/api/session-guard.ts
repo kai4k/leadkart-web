@@ -42,9 +42,9 @@ export interface SessionGuardDeps {
 	 * kept for after the load). False when the navigation did not start (declined, or blocked behind
 	 * a banner): the guard must not then swallow every later session error for the tab's life.
 	 */
-	leaveScope: () => boolean;
+	leaveScope: (sentAs: string | undefined) => boolean;
 	/** The context was changed by someone else: hard reset this tab (declined while an own change is in flight). */
-	foreignChange: () => void;
+	foreignChange: (sentAs: string | undefined) => void;
 	location: () => { pathname: string; search: string };
 }
 
@@ -98,13 +98,13 @@ export function createSessionGuard(deps: SessionGuardDeps): SessionGuard {
 						// The page never follows the new "no context" in place, so no form of it can submit into
 						// the home tenant before the navigation lands. `redirecting` stays set: the page is
 						// leaving, a straggling 409 must not start a second exit.
-						if (!deps.leaveScope()) redirecting = false;
+						if (!deps.leaveScope(error.sentAs)) redirecting = false;
 					},
 					(failure: unknown) => {
 						// The exit itself was refused because another tab moved the context meanwhile: a valid
 						// session in a new context, not a failure to leave. Reset; never sign out for it.
 						if (failure instanceof ScopeChangedError) {
-							deps.foreignChange();
+							deps.foreignChange(failure.sentAs);
 							redirecting = false;
 							return;
 						}
@@ -116,7 +116,7 @@ export function createSessionGuard(deps: SessionGuardDeps): SessionGuard {
 				return true;
 			}
 			if (error instanceof ScopeChangedError) {
-				deps.foreignChange();
+				deps.foreignChange(error.sentAs);
 				return true;
 			}
 			return false;
