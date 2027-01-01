@@ -43,6 +43,8 @@ export function unreadCountQuery(getEnabled: () => boolean) {
 			return count;
 		},
 		enabled: getEnabled(),
+		// the bell reads `isStale` only from its navigation callback, which property tracking would never see change
+		notifyOnChangeProps: 'all',
 		refetchInterval: POLL_MS,
 		// a hidden tab asks nothing: it reads once when shown again (the focus refetch of the app's defaults)
 		refetchIntervalInBackground: false

@@ -46,7 +46,7 @@ jobs:
       - name: Restore Vitest module cache
         uses: actions/cache@v6
         with:
-          path: node_modules/.experimental-vitest-cache
+          path: node_modules/.vitest-cache
           key: vitest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '*.config.*') }}-${{ github.sha }}
           restore-keys: vitest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '*.config.*') }}-
       - name: Select the affected test files (pull requests)
@@ -71,7 +71,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: vitest-blob-${{ matrix.shard }}
-          path: .vitest-reports/
+          path: .vitest/blob/
           # upload-artifact skips dot-directories unless told otherwise.
           include-hidden-files: true
           retention-days: 1
@@ -90,7 +90,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: vitest-blob-*
-          path: .vitest-reports/
+          path: .vitest/blob/
           merge-multiple: true
       - name: Merge reports + enforce coverage thresholds
         run: npx vitest run --merge-reports --coverage

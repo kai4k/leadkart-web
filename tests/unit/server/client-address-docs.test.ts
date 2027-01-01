@@ -28,7 +28,7 @@ const runtime = readFileSync(
 
 describe('adapter-node reads the hop XFF_DEPTH places from the right', () => {
 	it('the handler source says so (the line the docs quote)', () => {
-		expect(handler).toContain("const xff_depth = parseInt(env('XFF_DEPTH', '1'));");
+		expect(handler).toContain("const xff_depth = env('XFF_DEPTH') ?? 1;");
 		expect(handler).toMatch(/forwardedAddress\(\{[^;]*depth: xff_depth/);
 		expect(runtime).toContain('addresses[addresses.length - depth]');
 		expect(runtime).toContain('depth > addresses.length'); // too large errors only when the client sent fewer

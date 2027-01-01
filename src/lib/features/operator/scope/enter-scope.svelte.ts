@@ -24,7 +24,7 @@ import { enterScopeMutation } from './queries';
 import { isOwnCompany, type EnterScopeTarget, type ScopeLanding } from './view-models';
 
 /** The reason dialog's subject: the company, and where its entry lands. */
-export interface PendingEntry {
+interface PendingEntry {
 	company: EnterScopeTarget;
 	landing: ScopeLanding;
 }

@@ -19,7 +19,7 @@ test-results
 playwright-report
 playwright
 .lighthouseci
-.vitest-reports
+.vitest
 .eslintcache
 size-report.json
 size-report.md

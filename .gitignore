@@ -27,7 +27,7 @@ coverage
 .lighthouseci
 size-report.json
 size-report.md
-.vitest-reports
+.vitest
 
 # Linter caches — local + CI both write to these. Persisted in CI via
 # the actions/cache step in .github/workflows/ci.yml so subsequent runs
