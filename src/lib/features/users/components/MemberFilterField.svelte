@@ -16,7 +16,8 @@
 
 	/** `purpose`: whose members Go lets this person pick (a lead's by default). */
 	type Props = MemberFieldProps & { purpose?: 'lead' | 'task' };
-	let { label, multiple, value, onValueChange, onName, purpose = 'lead' }: Props = $props();
+	let { label, multiple, max, value, onValueChange, onName, purpose = 'lead' }: Props = $props();
+	const full = $derived(max !== undefined && value.length >= max);
 
 	// the purpose is fixed by the list that renders the field
 	const picker = createMemberPicker(untrack(() => purpose));
@@ -43,6 +44,8 @@
 <Combobox
 	{label}
 	placeholder="Type a name"
+	disabled={full}
+	hint={full ? `At most ${max} are filtered at once: remove one to pick another.` : undefined}
 	options={picker.options}
 	value={single}
 	selectedLabel={single ? names.data?.get(single)?.display_name : undefined}

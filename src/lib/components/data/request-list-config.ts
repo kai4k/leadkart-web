@@ -65,7 +65,7 @@ export const requesterField = (component: Component<MemberFieldProps>): FilterBa
 	key: 'requester',
 	label: 'Requester',
 	type: 'member',
-	member: { component, multiple: true }
+	member: { component, multiple: true, max: MAX_REQUESTERS }
 });
 
 /** What Go is asked: its default order and an empty filter are left out, so the plain queue is one cache entry. */
@@ -76,7 +76,7 @@ export function requestListParams(
 ): RequestListParams {
 	return {
 		...(sort && sort !== OLDEST ? { sort } : {}),
-		...(requester?.length ? { requester: requester.slice(0, MAX_REQUESTERS) } : {}),
+		...(requester?.length ? { requester } : {}),
 		...(filters.created_from ? { created_from: filters.created_from } : {}),
 		...(filters.created_to ? { created_to: filters.created_to } : {})
 	};
