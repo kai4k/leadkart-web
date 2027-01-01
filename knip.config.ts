@@ -67,7 +67,7 @@ const config: KnipConfig = {
 		// postcss — peer of stylelint declaration-strict-value plugin, resolved by stylelint itself
 		'postcss',
 		// OpenAPI generators — spawned via npx from scripts/openapi-codegen.mjs
-		'openapi-typescript',
+		'openapi-typesafe',
 		'openapi-zod-client',
 		// Lighthouse CI — its CLI is spawned by path from tests/lhci/lighthouse.spec.ts (`require.resolve`)
 		'@lhci/cli'

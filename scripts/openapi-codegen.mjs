@@ -123,7 +123,7 @@ if (update) {
 	}
 }
 
-runPackageBin('openapi-typescript', [SNAPSHOT, '-o', `${OUT}/openapi-types.ts`]);
+runPackageBin('openapi-typesafe', [SNAPSHOT, '-o', `${OUT}/openapi-types.ts`]);
 runPackageBin('openapi-zod-client', [SNAPSHOT, '-o', `${OUT}/openapi-zod.ts`, '--export-schemas']);
 const strip = run(process.execPath, ['scripts/strip-zodios.mjs', `${OUT}/openapi-zod.ts`], {
 	stdio: 'inherit',
