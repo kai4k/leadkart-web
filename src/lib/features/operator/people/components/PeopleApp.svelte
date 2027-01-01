@@ -84,7 +84,7 @@
 							maxlength: SEARCH_MAX
 						}}
 					/>
-					{#if people.items.length >= PERSON_SEARCH_LIMIT}
+					{#if people.items.length === PERSON_SEARCH_LIMIT}
 						<Alert variant="info">
 							{$_('pages.platformUsers.searchCut', { values: { count: PERSON_SEARCH_LIMIT } })}
 						</Alert>

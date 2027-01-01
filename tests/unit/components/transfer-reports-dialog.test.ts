@@ -22,7 +22,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 			createQuery: (options: () => { queryKey: readonly unknown[] }) => ({
 				get data() {
 					const key = options().queryKey;
-					if (key.includes('search')) return h.directory;
+					if (key.includes('search')) return { items: h.directory, has_more: false };
 					return key[3] && 'reports_to' in (key[3] as object) ? h.reports : undefined;
 				},
 				isPending: false,

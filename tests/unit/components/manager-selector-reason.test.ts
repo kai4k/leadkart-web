@@ -19,7 +19,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 		{
 			createQuery: () => ({
 				get data() {
-					return h.directory;
+					return { items: h.directory, has_more: false };
 				},
 				isFetching: false,
 				isError: false
