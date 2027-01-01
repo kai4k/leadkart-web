@@ -85,6 +85,12 @@ describe('gateway', () => {
 		expect(page.items).toHaveLength(1);
 	});
 
+	it('the list refuses an applied sort the contract does not name', async () => {
+		const f = vi.fn().mockResolvedValue(json({ items: [], has_more: false, sort: 'carrier:asc' }));
+		vi.stubGlobal('fetch', f);
+		await expect(listConsignmentNotes({})).rejects.toThrow();
+	});
+
 	it.each([
 		['dispatch', () => markDispatched(U(1), 'DKT-9001', 'c1'), { docket_number: 'DKT-9001' }],
 		['in-transit', () => markInTransit(U(1), 'c1'), {}],
