@@ -162,7 +162,7 @@ describe('the postal address (postaladdress_test.go)', () => {
 		expect(checkAddress(address({ city: e.repeat(41) }))).toEqual({ city: 'too_long' }); // 82 bytes
 		expect(checkAddress(address({ city: e.repeat(40) }))).toEqual({}); // 80 bytes
 	});
-	const BLANK = { street: '', city: '', district: '', state: '', state_code: '', pincode: '' };
+	const BLANK = address(Object.fromEntries(Object.keys(FORM_ADDRESS).map((part) => [part, ''])));
 	it('an address with all six parts blank is "not declared": Go clears it', () => {
 		expect(checkAddress(address(BLANK))).toEqual({});
 	});
