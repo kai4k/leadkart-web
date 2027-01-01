@@ -392,7 +392,6 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 				}
 			]);
 
-			await page.clock.install();
 			await submit(page);
 
 			// the Split desk's suspension screen takes the form's place: what is true, nothing deleted, who can fix it

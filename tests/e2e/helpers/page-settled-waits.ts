@@ -34,10 +34,15 @@ export async function requestsAnswered(page: Page): Promise<void> {
 	} while (open.size > 0);
 }
 
-/** The page is hydrated and every fetch it made has been answered: what its first screen shows has landed. */
+/**
+ * The page is loaded (its images and stylesheets) and hydrated, its fonts are in and every fetch it made has been
+ * answered: what its first screen shows has landed.
+ */
 export async function pageSettled(page: Page): Promise<void> {
+	await page.waitForLoadState('load');
 	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
 	await requestsAnswered(page);
+	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 /**
