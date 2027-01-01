@@ -9,7 +9,13 @@ const announce = vi.hoisted(() => vi.fn());
 vi.mock('$app/state', () => ({ page: { data: {} } }));
 vi.mock('#lib/features/auth/api.ts', () => ({ logout: logoutRequest }));
 vi.mock('#lib/api/operator-scope.ts', () => ({ announceContextChange: announce }));
-vi.mock('#lib/api/query-client.ts', () => ({ clearUserBrowserState: vi.fn() }));
+const drop = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('#lib/api/query-client.ts', () => ({ clearUserBrowserState: drop }));
+vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: toastError } }));
+vi.mock('svelte-i18n', async () => ({
+	_: (await import('svelte/store')).readable((key: string) => key)
+}));
 
 import { session } from '#lib/features/auth/stores/session.svelte.ts';
 
@@ -30,7 +36,15 @@ describe('session.logout', () => {
 
 	it('does not announce when the sign-out call failed (the session is still there)', async () => {
 		logoutRequest.mockRejectedValueOnce(new Error('offline'));
-		await expect(session.logout()).rejects.toThrow('offline');
+		await session.logout();
 		expect(announce).not.toHaveBeenCalled();
+	});
+
+	it('says so and stays when the sign-out failed, dropping nothing', async () => {
+		logoutRequest.mockRejectedValueOnce(new Error('offline'));
+		await session.logout();
+		expect(toastError).toHaveBeenCalledWith('shell.userMenu.signOutFailed');
+		expect(drop).not.toHaveBeenCalled();
+		expect(location.href).toBe('/home');
 	});
 });

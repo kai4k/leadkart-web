@@ -13,6 +13,8 @@ const endHeldImpersonation = vi.hoisted(() =>
 	})
 );
 vi.mock('#lib/server/go-fetch.ts', () => ({ goAuthFetch, endHeldImpersonation }));
+const log = vi.hoisted(() => vi.fn());
+vi.mock('#lib/server/log.ts', () => ({ log }));
 
 import { POST } from '../../../src/routes/auth/logout/+server.ts';
 
@@ -51,6 +53,7 @@ function call(opts: { header?: string; field?: string | null; cookie?: string; j
 
 beforeEach(() => {
 	goAuthFetch.mockClear();
+	log.mockClear();
 	endHeldImpersonation.mockClear();
 	order.length = 0;
 	goAuthFetch.mockImplementation(() => {
@@ -73,6 +76,14 @@ describe('POST /auth/logout', () => {
 		expect(resp.status).toBe(200);
 		expect(await resp.json()).toEqual({ ok: true });
 		expect(cookies.has(CSRF_COOKIE)).toBe(false);
+	});
+
+	it('logs a revoke Go refused, and still signs out locally', async () => {
+		goAuthFetch.mockResolvedValueOnce(new Response(null, { status: 429 }));
+		const { result, cookies } = call({ header: 'tok', json: true });
+		expect((await result).status).toBe(200);
+		expect(cookies.has(REFRESH_COOKIE)).toBe(false);
+		expect(log).toHaveBeenCalledWith('warn', 'sign-out revoke refused', { status: 429 });
 	});
 
 	it('no JavaScript: a form field equal to the cookie, with no header, signs out and sends the browser to /signin', async () => {

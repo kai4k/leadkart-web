@@ -19,4 +19,9 @@ describe('logout() (what the error page sign-out calls with JavaScript)', () => 
 		expect(init.method).toBe('POST');
 		expect((init.headers as Record<string, string>)['x-csrf-token']).toBe('tok+1');
 	});
+
+	it('rejects when the BFF refused: its cookies, and so the session, are still there', async () => {
+		vi.stubGlobal('fetch', () => Promise.resolve(new Response(null, { status: 403 })));
+		await expect(logout()).rejects.toMatchObject({ status: 403 });
+	});
 });

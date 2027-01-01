@@ -423,7 +423,8 @@
 			"account": "Account & Security",
 			"switchCompany": "Switch company",
 			"lookAndFeel": "Look and feel…",
-			"signOut": "Sign out"
+			"signOut": "Sign out",
+			"signOutFailed": "Could not sign out. You are still signed in."
 		},
 		"tenantContext": {
 			"region": "Tenant context",

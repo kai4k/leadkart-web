@@ -75,12 +75,12 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 		await expect(enterScope({ ...req, slug: 'nope' })).rejects.toBeInstanceOf(Error);
 	});
 
-	it('logout leaves even when the request fails', async () => {
+	it('logout stays when the request fails: the session is still there', async () => {
 		const loc = { href: '/home' };
 		vi.stubGlobal('window', { location: loc });
 		logoutRequest.mockRejectedValueOnce(new Error('offline'));
-		await expect(session.logout()).rejects.toThrow('offline');
-		expect(loc.href).toBe('/signin');
+		await session.logout();
+		expect(loc.href).toBe('/home');
 	});
 
 	it('logout redirects on success', async () => {
