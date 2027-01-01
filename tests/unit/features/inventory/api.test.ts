@@ -202,19 +202,18 @@ describe('batches and stock movements', () => {
 		expect((err as ConflictError).code).toBe('already_exists');
 	});
 
-	it('write-off and quarantine are movement types on the batch, not routes of their own', async () => {
+	it('holding back and releasing are movement types on the batch, not routes of their own', async () => {
 		const f = answer(
 			fake(LogMovementResponse, {
 				movement_id: U(70),
-				quantity_on_hand_after: 1220,
-				warnings: []
+				quantity_on_hand_after: 1220
 			}),
 			201
 		);
 		const out = await logMovement(
 			U(50),
 			{
-				type: 'return_to_maker',
+				type: 'quarantine',
 				quantity: 20,
 				reason: 'Water damage'
 			},
@@ -222,7 +221,7 @@ describe('batches and stock movements', () => {
 		);
 		expect(initOf(f).method).toBe('POST');
 		expect(urlOf(f)).toBe(`/api/v1/inventory/batches/${U(50)}/movements`);
-		expect(bodyOf(f)).toEqual({ type: 'return_to_maker', quantity: 20, reason: 'Water damage' });
+		expect(bodyOf(f)).toEqual({ type: 'quarantine', quantity: 20, reason: 'Water damage' });
 		expect(out.quantity_on_hand_after).toBe(1220);
 	});
 

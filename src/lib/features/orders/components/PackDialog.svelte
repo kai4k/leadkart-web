@@ -9,6 +9,7 @@
 	import { packOrderMutation } from '../queries';
 	import { packOrderSchema } from '../schemas';
 	import { packBody } from '../view-models';
+	import PickAnotherBatch from './PickAnotherBatch.svelte';
 
 	type Props = { orderId: string; open: boolean; onOpenChange: (open: boolean) => void };
 	let { orderId, open = $bindable(false), onOpenChange }: Props = $props();
@@ -34,6 +35,7 @@
 	}}
 >
 	{#snippet fields(form)}
+		<PickAnotherBatch {orderId} error={mutation.error} onPicked={() => onOpenChange(false)} />
 		<TextField
 			label="Carrier"
 			name="carrier_name"

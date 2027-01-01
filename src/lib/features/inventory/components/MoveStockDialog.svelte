@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
-	 * Change the stock of one batch: stock in or out, correct the count up or down, hold some back, release it, write it off, or return it to the
-	 * maker, or move it to the right batch. A write-off, a count correction and a batch move are only asked for here: a second person approves them in Approvals.
+	 * Change the stock of one batch: stock in or out, correct the count up or down, hold some back, release it, write it off,
+	 * or move it to the right batch. Only holding back and releasing are saved here; the rest is asked for, and a second
+	 * person approves it in Approvals.
 	 * Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
 	 * offered follow what the batch holds; Go still decides (409 when the batch changed under the screen).
 	 */
@@ -162,7 +163,7 @@
 				bind:value={form.values.source_reference}
 				error={form.errors.source_reference}
 				maxlength={200}
-				hint="A GRN or challan number. Optional."
+				hint="Optional."
 			/>
 		{/if}
 	{/snippet}

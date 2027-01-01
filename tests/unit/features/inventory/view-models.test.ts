@@ -274,7 +274,7 @@ describe('moving stock', () => {
 		expect(types()).toEqual(['inbound', 'outbound', 'adjustment', 'quarantine', 'rebatch']);
 	});
 
-	it('only stock set apart may be released, written off or returned to the maker', () => {
+	it('only stock set apart may be released or written off', () => {
 		expect(types({ quantity_quarantined: 150 })).toEqual([
 			'inbound',
 			'outbound',
@@ -282,17 +282,15 @@ describe('moving stock', () => {
 			'quarantine',
 			'release_quarantine',
 			'write_off',
-			'return_to_maker',
 			'rebatch'
 		]);
 	});
 
-	it('an expired batch takes no stock in or out and releases none (Go: batch_expired); it can still be set apart, written off or returned', () => {
+	it('an expired batch takes no stock in or out and releases none (Go: batch_expired); it can still be set apart or written off', () => {
 		expect(types({ past_printed_expiry: true, quantity_quarantined: 10 })).toEqual([
 			'adjustment',
 			'quarantine',
 			'write_off',
-			'return_to_maker',
 			'rebatch'
 		]);
 		expect(types({ quantity_available: 0, quantity_on_hand: 0 })).toEqual([
@@ -312,24 +310,41 @@ describe('moving stock', () => {
 	it('the movement body is Go: type, positive quantity, reason; a blank reference is absent', () => {
 		expect(
 			logMovementBody({
-				type: 'return_to_maker',
+				type: 'quarantine',
 				quantity: 20,
 				reason: 'Water damage',
 				source_reference: ''
 			})
-		).toEqual({ type: 'return_to_maker', quantity: 20, reason: 'Water damage' });
+		).toEqual({ type: 'quarantine', quantity: 20, reason: 'Water damage' });
 		expect(
-			logMovementBody({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' })
-		).toEqual({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' });
+			logMovementBody({
+				type: 'release_quarantine',
+				quantity: 5,
+				reason: 'Checked',
+				source_reference: 'QC-8'
+			})
+		).toEqual({
+			type: 'release_quarantine',
+			quantity: 5,
+			reason: 'Checked',
+			source_reference: 'QC-8'
+		});
 	});
 
-	it('a write-off and an adjustment are asked for; only an adjustment says its direction', () => {
-		expect(['write_off', 'adjustment', 'inbound', 'quarantine'].map(needsApproval)).toEqual([
-			true,
-			true,
-			false,
-			false
-		]);
+	it('whatever changes the count is asked for; only an adjustment says its direction', () => {
+		expect(
+			['inbound', 'outbound', 'write_off', 'adjustment', 'quarantine', 'release_quarantine'].map(
+				needsApproval
+			)
+		).toEqual([true, true, true, true, false, false]);
+		expect(
+			stockChangeBody('b1', 'inbound', {
+				type: 'inbound',
+				quantity: 5,
+				reason: 'Found in the rack',
+				source_reference: ''
+			})
+		).toEqual({ batch_id: 'b1', type: 'inbound', quantity: 5, reason: 'Found in the rack' });
 		const form = { quantity: 3, reason: 'Count', source_reference: 'GRN-88' };
 		expect(
 			stockChangeBody('b1', 'adjustment', { ...form, type: 'adjustment', direction: 'down' })

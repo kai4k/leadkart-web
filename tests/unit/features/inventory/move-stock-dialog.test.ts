@@ -85,7 +85,13 @@ describe('a stock change Go refuses for a missing field', () => {
 	});
 });
 
-describe('a write-off needs a second person', () => {
+describe('a change of the count needs a second person', () => {
+	it('stock in is asked for, not saved', () => {
+		render({});
+		expect(document.body.textContent).toContain('Ask for approval');
+		expect(document.body.textContent).not.toContain('Save change');
+	});
+
 	it('the button asks for approval, and no reference is taken', () => {
 		// expired, all of it held: writing it off is the first thing offered
 		render({

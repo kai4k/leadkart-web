@@ -97,6 +97,7 @@
 	import OrderSettlement from './OrderSettlement.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
+	import PickAnotherBatch from './PickAnotherBatch.svelte';
 
 	// the cancel dialog, fetched when first opened
 	const loadCancelOrderDialog = () => import('./CancelOrderDialog.svelte');
@@ -428,6 +429,9 @@
 			{:else if makeInvoice.error}
 				<Alert variant="destructive" data-testid="invoice-failure">
 					{describeError(makeInvoice.error)}
+					{#if canManage}
+						<PickAnotherBatch orderId={order.id} error={makeInvoice.error} />
+					{/if}
 				</Alert>
 			{/if}
 			{#if order.credit_warnings?.length}
