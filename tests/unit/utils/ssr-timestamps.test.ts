@@ -4,7 +4,8 @@ import { currentYear } from '#lib/utils/format.ts';
 /**
  * SSR renders on a UTC server, the browser in the viewer's zone. Anything the server renders from
  * the clock must read the same on both, or hydration keeps the server's text (a wrong date) and
- * warns about a mismatch. `currentYear` is zone-free (UTC), so it must not move with TZ.
+ * warns about a mismatch. `currentYear` is India's year on both,
+ * so it must not move with TZ.
  */
 const ORIGINAL_TZ = process.env.TZ;
 afterEach(() => {
@@ -15,7 +16,7 @@ afterEach(() => {
 // 20:00 UTC on New Year's Eve is already 01:30 on 1 January in India.
 const BOUNDARY = new Date('2026-12-31T20:00:00Z');
 
-describe('currentYear (the footer copyright year)', () => {
+describe('currentYear (the business year: footer, leave, holidays)', () => {
 	it('the local year really differs between a UTC server and an IST browser at the boundary', () => {
 		process.env.TZ = 'UTC';
 		const server = BOUNDARY.getFullYear();
@@ -28,12 +29,12 @@ describe('currentYear (the footer copyright year)', () => {
 		'is the same under TZ=%s',
 		(tz) => {
 			process.env.TZ = tz;
-			expect(currentYear(BOUNDARY)).toBe(2026);
+			expect(currentYear(BOUNDARY)).toBe(2027);
 		}
 	);
 
-	it('rolls over at midnight UTC', () => {
-		expect(currentYear(new Date('2026-12-31T23:59:59Z'))).toBe(2026);
-		expect(currentYear(new Date('2027-01-01T00:00:00Z'))).toBe(2027);
+	it('rolls over at midnight in India', () => {
+		expect(currentYear(new Date('2026-12-31T18:29:59Z'))).toBe(2026);
+		expect(currentYear(new Date('2026-12-31T18:30:00Z'))).toBe(2027);
 	});
 });
