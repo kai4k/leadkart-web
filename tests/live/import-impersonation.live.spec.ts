@@ -15,6 +15,7 @@ import {
 import { COMPANY, confirmItsYou, hydrated, scopeFingerprint } from './flows.ts';
 import { importWorkbook, logLine, rowOf, workbookFile } from './import-flows.ts';
 import { inOwnContext } from './session.ts';
+import { pageSettled, trackRequests } from '../e2e/helpers/page-settled-waits.ts';
 
 /**
  * LeadKart support imports a company's workbook inside an impersonation session (ADR 0081; Go BFF_API_CHANGES 5q
@@ -133,9 +134,11 @@ test.afterAll(async ({ browser, baseURL }) => {
 			browser,
 			{ baseURL, storageState: sessionState(test.info().file), extraHTTPHeaders: ownClient() },
 			async (context) => {
+				trackRequests(context);
 				const page = await context.newPage();
 				await page.goto('/operator/tenants');
-				await hydrated(page);
+				// the banner shows once the sessions are read
+				await pageSettled(page);
 				await endImpersonation(page);
 			}
 		)
