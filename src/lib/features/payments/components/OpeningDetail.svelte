@@ -16,6 +16,7 @@
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import {
 		loadApplyCreditSheet,
 		loadCreditApplications,
@@ -117,12 +118,26 @@
 			{#if r.credit_notes.length > 0}
 				<section class="stack stack-tight" data-testid="opening-credit-notes">
 					<h3 class="h6">Credit notes</h3>
-					<DescriptionList
-						items={r.credit_notes.map((n) => ({
-							label: n.number_display,
-							value: `${formatMoney(n.amount_paise)} · ${formatDate(n.issued_at)} · ${n.reason}`
-						}))}
-					/>
+					{#each r.credit_notes as n (n.id)}
+						<DescriptionList
+							items={[
+								{
+									label: n.number_display,
+									value: `${formatMoney(n.amount_paise)} · ${formatDate(n.issued_at)} · ${n.reason}`
+								}
+							]}
+						/>
+						<LazyComponent
+							load={loadDocumentActions}
+							props={{
+								source: { kind: 'credit-note' as const, id: n.id },
+								title: 'Credit note',
+								number: n.number_display,
+								recipientPhone: r.customer_phone_e164,
+								canShare: true
+							}}
+						/>
+					{/each}
 				</section>
 			{/if}
 

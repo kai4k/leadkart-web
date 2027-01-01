@@ -178,6 +178,43 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		expect(probe().earmarkOrderId).toBeUndefined();
 	});
 
+	it('a credit note issued against it can be printed', async () => {
+		state.opening = owed({
+			credit_notes: [
+				{
+					id: U(9),
+					number_display: 'CN-9',
+					amount_paise: 5_000,
+					reason: 'expired stock',
+					issued_at: '2026-12-01T10:00:00Z',
+					taxable_value_paise: 4_464,
+					cgst_paise: 268,
+					sgst_paise: 268,
+					igst_paise: 0,
+					round_off_paise: 0,
+					kind: 'credit_note',
+					lines: [
+						{
+							line: 0,
+							hsn_code: '3004',
+							gst_rate_bps: 500,
+							taxable_value_paise: 4_464,
+							cgst_paise: 268,
+							sgst_paise: 268,
+							igst_paise: 0,
+							product_id: U(10),
+							returns: []
+						}
+					]
+				}
+			]
+		});
+		render(OpeningDetail);
+		await until(() =>
+			expect(button('Print')?.getAttribute('href')).toContain(`credit-note/${U(9)}`)
+		);
+	});
+
 	it('says the credit applied to it and what it applied to other bills, never a list of payments', () => {
 		state.opening = owed({ applied_in_paise: 20_000, applied_out_paise: 0 });
 		render(OpeningDetail);
