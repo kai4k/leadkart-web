@@ -1,5 +1,11 @@
 import { goApi, LIVE_SCOPE_REASON } from './api.ts';
-import { COMPANY, SECOND_COMPANY, ensureCompany, ensureSellingDetails } from './live-company.ts';
+import {
+	COMPANY,
+	SECOND_COMPANY,
+	ensureCompany,
+	ensureDrugLicence,
+	ensureSellingDetails
+} from './live-company.ts';
 import { runId } from './diagnostics.ts';
 import { enrolRoster, signInToGo, signOutOfGo, type Connect } from './enrolment.ts';
 import { liveCredentials, STAFF_ENV } from './people.ts';
@@ -51,8 +57,9 @@ export default async function globalSetup(): Promise<void> {
 	try {
 		// the company every spec acts in: a fresh Go database has none
 		const companyId = await ensureCompany(connect(admin.access), COMPANY);
-		// dispatch.live.spec.ts sells from it: a quotation needs the company's GSTIN and state, which a new company lacks
+		// the specs sell from it: a quotation needs its GSTIN and state, an invoice its drug licence; a new company has none
 		await ensureSellingDetails(connect(admin.access), companyId);
+		await ensureDrugLicence(connect(admin.access), companyId);
 		await ensureCompany(connect(admin.access), SECOND_COMPANY);
 		// the roster goes into the environment the workers and the teardown inherit, as it grows (passwords included:
 		// they live in this process tree, never in a file the suite writes or a line it logs; the one place a trace can
