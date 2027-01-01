@@ -186,6 +186,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	const ACCOUNT = [
 		'/settings/account',
 		'/settings/account/activity',
+		'/settings/account/notifications',
 		'/settings/account/profile',
 		'/settings/account/security',
 		'/settings/account/sessions'
