@@ -155,6 +155,10 @@
 		</div>
 	{/if}
 
+	{#if kind !== null && hasMore}
+		<p class="caption text-muted-foreground px-1">{$_('notifications.filter.loadedOnly')}</p>
+	{/if}
+
 	<div bind:this={rootRef} class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
 		{#if phase === 'pending'}
 			<LoadingState label={$_('notifications.loading')} class="stack-tight p-2">

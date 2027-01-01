@@ -94,7 +94,7 @@ export function membershipSearchQuery(
 	});
 }
 
-/** Members of `status` whose name, email, designation or department holds `q` (Go's directory search, one page of 20). */
+/** Members of `status` whose name, email, designation or department holds `q` (Go's directory search: one page of 20, `has_more` when there are more). */
 export function directorySearchQuery(
 	getQuery: () => string,
 	getStatus: () => UserStatusFilter = () => 'active'
@@ -105,8 +105,8 @@ export function directorySearchQuery(
 		return {
 			// under `list(status)`: a status change re-reads it with the rest
 			queryKey: [...usersKeys.list(status), 'search', q] as const,
-			queryFn: async ({ signal }: { signal: AbortSignal }) =>
-				(await api.listUsersPage({ page_size: DIRECTORY_HITS }, signal, status, { q })).items,
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				api.listUsersPage({ page_size: DIRECTORY_HITS }, signal, status, { q }),
 			enabled: searchReady(q),
 			staleTime: 30_000
 		};

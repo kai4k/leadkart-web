@@ -14,7 +14,7 @@
 	import { Users } from '#lib/icons/index.ts';
 	import { createPaneSelection, type ListSearch } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { limitSearchBytes } from '../api';
+	import { limitSearchBytes, PERSON_SEARCH_LIMIT } from '../api';
 	import { personsList } from '../queries';
 	import { SEARCH_MAX, searchReady } from '#lib/utils/search-text.ts';
 	import { PERSON_PANE, personDisplayName } from '../view-models';
@@ -84,6 +84,11 @@
 							maxlength: SEARCH_MAX
 						}}
 					/>
+					{#if people.items.length >= PERSON_SEARCH_LIMIT}
+						<Alert variant="info">
+							{$_('pages.platformUsers.searchCut', { values: { count: PERSON_SEARCH_LIMIT } })}
+						</Alert>
+					{/if}
 					{#if partial && people.items.length > 0}
 						<Alert variant="warning" title={$_('pages.platformUsers.searchSlow.title')}>
 							{$_('pages.platformUsers.searchSlow.description')}

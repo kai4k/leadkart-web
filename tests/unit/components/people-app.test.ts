@@ -130,6 +130,16 @@ describe('PeopleApp views (SectionNav, from nav.ts)', () => {
 });
 
 describe('PeopleApp', () => {
+	it('says a search that returned its most people may have left some out', () => {
+		const note = 'Only the first 20 matches are listed';
+		h.items = Array.from({ length: 19 }, (_, i) => hit(i));
+		open({}, 'person');
+		expect(document.body.textContent).not.toContain(note);
+		h.items = Array.from({ length: 20 }, (_, i) => hit(i));
+		open({}, 'person');
+		expect(document.body.textContent).toContain(note);
+	});
+
 	it('asks nothing until there is a search: it says to search', () => {
 		open();
 		expect(rowTitles()).toEqual([]);

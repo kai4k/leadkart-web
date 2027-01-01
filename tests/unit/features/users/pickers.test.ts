@@ -116,7 +116,11 @@ describe('createDirectoryPicker', () => {
 	it('shows a member who left as "(left)" and keeps only what the form may offer', () => {
 		const stayer = fakeMember({ status: 'active', first_name: 'Asha', last_name: 'Rao' });
 		const leaver = fakeMember({ status: 'left', first_name: 'Ravi', last_name: 'Kumar' });
-		h.result = { data: [stayer, leaver], isFetching: false, isError: false };
+		h.result = {
+			data: { items: [stayer, leaver], has_more: false },
+			isFetching: false,
+			isError: false
+		};
 
 		const everyone = createDirectoryPicker();
 		expect(everyone.options.map((o) => o.value)).toEqual([
@@ -129,5 +133,14 @@ describe('createDirectoryPicker', () => {
 		const onlyStayers = createDirectoryPicker(() => ({ keep: (m) => m.status === 'active' }));
 		expect(onlyStayers.options.map((o) => o.value)).toEqual([stayer.membership_id]);
 		expect(onlyStayers.hits).toEqual([stayer]);
+	});
+
+	it('says when more members match than the search returned, even when none it returned may be offered', () => {
+		const leaver = fakeMember({ status: 'left' });
+		h.result = { data: { items: [leaver], has_more: true }, isFetching: false, isError: false };
+		const picker = createDirectoryPicker(() => ({ keep: (m) => m.status === 'active' }));
+		expect(picker.options).toEqual([
+			{ value: '', label: 'More people match: type more of the name', disabled: true }
+		]);
 	});
 });

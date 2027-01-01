@@ -40,9 +40,12 @@ export type PersonSearchResult = { persons: SearchPersonHit[]; has_partial: bool
  * Persons whose email or name match `q` — `GET /v1/search?include=persons` (2-100 characters, up to 20 hits).
  * `has_partial` travels with the hits: an empty list from a search that timed out is NOT "no one matches".
  */
+/** The most people one search returns; Go does not say whether more matched. */
+export const PERSON_SEARCH_LIMIT = 20;
+
 export async function searchPersons(q: string, signal?: AbortSignal): Promise<PersonSearchResult> {
 	const res = await omniSearch(
-		{ q: limitSearchBytes(q.trim()), include: 'persons', limit: 20 },
+		{ q: limitSearchBytes(q.trim()), include: 'persons', limit: PERSON_SEARCH_LIMIT },
 		signal
 	);
 	return { persons: res.persons, has_partial: res.has_partial };
