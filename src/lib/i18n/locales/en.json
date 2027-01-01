@@ -1018,6 +1018,7 @@
 			"pickCheque": "Tick at least one cheque.",
 			"pickCompany": "Tick at least one company.",
 			"allocationOver": "The lines add up to more than the cheque.",
+			"duesNotRead": "Wait until what the customer owes has loaded.",
 			"chequeSetRunsOut": "The numbers would run past 999999. Use fewer cheques or a lower first number.",
 			"invalidDate": "That date is not allowed. A cheque step cannot be dated after today.",
 			"bounceChargeNeedsOrder": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",

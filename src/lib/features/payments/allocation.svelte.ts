@@ -6,6 +6,7 @@
  * what each owes.
  */
 import { untrack } from 'svelte';
+import type { QueryLike } from '#lib/components/feedback/index.ts';
 import { fillInOrder } from '#lib/utils/oldest-bill-first.ts';
 import type { AllocationLine, AllocationTarget } from './view-models';
 
@@ -85,5 +86,27 @@ export function createAllocation(o: {
 			edited = false;
 			lines = [];
 		}
+	};
+}
+
+/** Several reads as one: pending or failed when any of them is, so a failed read is never taken for an empty one. */
+export function readsOf(...queries: QueryLike<unknown>[]): QueryLike<true> {
+	return {
+		get isPending() {
+			return queries.some((q) => q.isPending);
+		},
+		get isError() {
+			return queries.some((q) => q.isError);
+		},
+		get error() {
+			return queries.find((q) => q.isError)?.error ?? null;
+		},
+		get data() {
+			return queries.every((q) => q.data !== undefined) ? true : undefined;
+		},
+		get isFetching() {
+			return queries.some((q) => q.isFetching);
+		},
+		refetch: () => queries.forEach((q) => q.refetch?.())
 	};
 }

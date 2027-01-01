@@ -23,7 +23,8 @@
 	import type { ChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
-	import { createAllocation } from '../allocation.svelte.ts';
+	import { createAllocation, readsOf } from '../allocation.svelte.ts';
+	import { showsData } from '#lib/components/feedback/index.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import {
 		customerChequesQuery,
@@ -74,7 +75,7 @@
 		})
 	);
 	const allocation = createAllocation({ targets: () => targets, amount: () => cheque_paise });
-	const reading = $derived(dues.isPending || tokens.isPending || others.isPending);
+	const read = readsOf(dues, tokens, others);
 
 	function reset() {
 		leadId = '';
@@ -130,6 +131,9 @@
 				}
 				await recordSet.mutateAsync({ req: { ...shared, cheques } });
 				return;
+			}
+			if (!showsData(read)) {
+				throw new ValidationError({ allocations: 'form.errors.duesNotRead' }, 422);
 			}
 			if (allocation.over) {
 				throw new ValidationError({ amount_rupees: 'form.errors.allocationOver' }, 422);
@@ -279,7 +283,7 @@
 				</p>
 			</section>
 		{:else if leadId}
-			<AllocationLines {allocation} total_paise={cheque_paise} {reading} />
+			<AllocationLines {allocation} total_paise={cheque_paise} {read} errors={form.errors} />
 		{/if}
 
 		<TextareaField

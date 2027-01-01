@@ -15,6 +15,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';
 	import { onField } from '#lib/api/on-field.ts';
+	import { QueryState } from '#lib/components/feedback/index.ts';
 	import {
 		bounceChequeMutation,
 		complaintChequeMutation,
@@ -144,19 +145,31 @@
 			}
 			error={form.errors.customer_charge_rupees}
 		/>
-		<Select
-			label="Order that owes the charge"
-			name="charged_order_id"
-			bind:value={
-				() => form.values.charged_order_id ?? '', (v) => (form.values.charged_order_id = v)
-			}
-			options={chargeOrders}
-			placeholder={pays ? 'The first invoiced order' : 'Pick an order, or set the charge to 0'}
-			hint={pays
-				? 'Re-allocating the cheque later never moves the charge.'
-				: 'This cheque pays no order: name the order that owes the charge, or waive it with 0.'}
-			error={form.errors.charged_order_id}
-		/>
+		{#snippet chargedOrder()}
+			<Select
+				label="Order that owes the charge"
+				name="charged_order_id"
+				bind:value={
+					() => form.values.charged_order_id ?? '', (v) => (form.values.charged_order_id = v)
+				}
+				options={chargeOrders}
+				placeholder={pays ? 'The first invoiced order' : 'Pick an order, or set the charge to 0'}
+				hint={pays
+					? 'Re-allocating the cheque later never moves the charge.'
+					: 'This cheque pays no order: name the order that owes the charge, or waive it with 0.'}
+				error={form.errors.charged_order_id}
+			/>
+		{/snippet}
+		{#if pays}
+			{@render chargedOrder()}
+		{:else}
+			<!-- not when it pays orders: a disabled read stays pending -->
+			<QueryState query={dues} noun="this customer's open invoices">
+				{#snippet children()}
+					{@render chargedOrder()}
+				{/snippet}
+			</QueryState>
+		{/if}
 	{/snippet}
 </FormDialog>
 

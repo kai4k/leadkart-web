@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
 	tokens: undefined as unknown[] | undefined,
 	others: undefined as unknown[] | undefined,
 	toDeposit: undefined as unknown,
+	readError: null as unknown,
 	accounts: [] as unknown[],
 	accountsOk: true
 }));
@@ -36,7 +37,13 @@ const list = vi.hoisted(() => (key: 'dues' | 'tokens' | 'others') => (getLead: (
 			return h[key];
 		},
 		get isPending() {
-			return h[key] === undefined && getLead() !== '';
+			return h[key] === undefined && h.readError === null && getLead() !== '';
+		},
+		get isError() {
+			return h.readError !== null;
+		},
+		get error() {
+			return h.readError;
 		}
 	};
 });
@@ -85,7 +92,7 @@ vi.mock('#lib/components/form/index.ts', async (importOriginal) => ({
 	Combobox: (await import('../../stubs/ComboboxStub.svelte')).default
 }));
 
-import { ApiError } from '#lib/api/api-errors.ts';
+import { ApiError, NetworkError } from '#lib/api/api-errors.ts';
 import ChequeAllocateSheet from '#lib/features/payments/components/ChequeAllocateSheet.svelte';
 import RecordChequeSheet from '#lib/features/payments/components/RecordChequeSheet.svelte';
 import SlipChequesSheet from '#lib/features/payments/components/SlipChequesSheet.svelte';
@@ -188,7 +195,9 @@ describe('log a cheque', () => {
 		expect(el<HTMLInputElement>('input[name="amount_rupees"]').value).toBe('1000');
 		expect(h.leads.at(-1)!()).toBe(CUSTOMER);
 		const lines = [
-			...document.querySelectorAll<HTMLInputElement>('[data-testid="allocations"] input')
+			...document.querySelectorAll<HTMLInputElement>(
+				'[data-testid="allocations"] input:not([type=hidden])'
+			)
 		];
 		expect(lines.map((i) => i.name)).toEqual([`allocation-${INV2}`, `allocation-${INV1}`]);
 		// first in first out from the named invoice: 80,000 of INV-2 and what is left on INV-1
@@ -611,5 +620,73 @@ describe('change the cheques of a draft slip', () => {
 		submit('slip-cheques-form');
 		await vi.waitFor(() => expect(text()).toContain('Tick at least one cheque.'));
 		expect(m.setCheques.mutateAsync).not.toHaveBeenCalled();
+	});
+});
+
+describe('a failed read of what the customer owes', () => {
+	beforeEach(() => {
+		h.dues = undefined;
+		h.readError = new NetworkError(new Error('offline'));
+	});
+	afterEach(() => {
+		h.readError = null;
+	});
+
+	it('is said, never shown as nothing owed', () => {
+		component = mount(RecordChequeSheet, {
+			target,
+			props: {
+				open: true,
+				onOpenChange: vi.fn(),
+				prefill: {
+					customer_lead_id: CUSTOMER,
+					customer_name: 'Sharma Medicos',
+					order_id: INV2,
+					amount_paise: 100_000
+				}
+			}
+		});
+		flushSync();
+		expect(text()).toContain("Couldn't load what this customer owes");
+		expect(text()).not.toContain('Nothing is owed');
+	});
+
+	it('logging one cheque for the customer sends nothing', async () => {
+		component = mount(RecordChequeSheet, {
+			target,
+			props: {
+				open: true,
+				onOpenChange: vi.fn(),
+				prefill: { customer_lead_id: CUSTOMER, customer_name: 'Sharma Medicos' }
+			}
+		});
+		flushSync();
+		type('input[name="number"]', '004521');
+		type('input[aria-label="Cheque date"]', '2026-12-10');
+		type('input[name="drawee_bank"]', 'HDFC Bank');
+		type('input[name="drawer_name"]', 'Sharma Medicos');
+		typeNumber('input[name="amount_rupees"]', '1000');
+		submit('record-cheque-form');
+		await vi.waitFor(() =>
+			expect(text()).toContain('Wait until what the customer owes has loaded.')
+		);
+		expect(m.record.mutateAsync).not.toHaveBeenCalled();
+	});
+
+	it('changing what a cheque pays sends nothing', async () => {
+		component = mount(ChequeAllocateSheet, {
+			target,
+			props: {
+				cheque: fakeCheque({ id: CHEQUE, customer_lead_id: CUSTOMER, state: 'in_hand' }),
+				open: true,
+				onOpenChange: vi.fn()
+			}
+		});
+		flushSync();
+		submit('cheque-allocate-form');
+		await vi.waitFor(() =>
+			expect(text()).toContain('Wait until what the customer owes has loaded.')
+		);
+		expect(m.allocate.mutateAsync).not.toHaveBeenCalled();
 	});
 });
