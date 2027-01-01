@@ -47,9 +47,8 @@ test.describe('PUBLIC_SITE_URL at start-up and in the SSR link-preview tags', ()
 	for (const value of MALFORMED)
 		test(`a malformed value stops the server and names the variable: ${value}`, async () => {
 			run = spawnServer(value);
-			const timeout = new Promise((r) => setTimeout(r, 15000, 'timeout'));
-			const code = await Promise.race([run.exited, timeout]);
-			expect(code, `the server did not exit:\n${run.output()}`).not.toBe('timeout');
+			// the test's own timeout bounds the wait
+			const code = await run.exited;
 			expect(code).not.toBe(0);
 			expect(run.output()).toContain('PUBLIC_SITE_URL must be a bare origin');
 			expect(run.output()).not.toContain('Listening on');

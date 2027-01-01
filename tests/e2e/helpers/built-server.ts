@@ -8,6 +8,7 @@
 import { expect } from '@playwright/test';
 import {
 	BUILT_SERVER,
+	listeningPort,
 	portBound,
 	spawnNodeServer,
 	stopServer,
@@ -27,23 +28,6 @@ export async function stopBuiltServer(run: BuiltServer): Promise<void> {
 	expect(await portBound(run.port), `port ${run.port} is free after the server stopped`).toBe(
 		false
 	);
-}
-
-/** The port the child says it holds (server.ts's own line); fails with the child's output if it dies first. */
-function listeningPort(run: BuiltServer): Promise<number> {
-	return new Promise((resolve, reject) => {
-		const look = () => {
-			const said = /Listening on http:\/\/\S+:(\d+)/.exec(run.output());
-			if (!said) return;
-			run.child.stdout?.off('data', look);
-			resolve(Number(said[1]));
-		};
-		run.child.stdout?.on('data', look);
-		look();
-		void run.exited.then((code) =>
-			reject(new Error(`server exited early (code ${code}):\n${run.output()}`))
-		);
-	});
 }
 
 /** Waits until the child listens (setting `run.port`) and /signin answers on that port. */

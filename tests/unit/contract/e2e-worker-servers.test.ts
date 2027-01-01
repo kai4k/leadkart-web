@@ -13,10 +13,10 @@ import {
 } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+	listeningPort,
 	portBound,
 	quiet,
 	spawnNodeServer,
@@ -29,15 +29,12 @@ import { workerPorts } from '../../e2e/helpers/worker-ports.ts';
 const ROOT = process.cwd();
 const MOCK = join(ROOT, 'tests/e2e/mock-server/mock-go-api-server.mjs');
 
-function freePort(): Promise<number> {
-	return new Promise((resolve, reject) => {
-		const srv = createServer();
-		srv.once('error', reject);
-		srv.listen(0, '127.0.0.1', () => {
-			const { port } = srv.address() as { port: number };
-			srv.close(() => resolve(port));
-		});
-	});
+/** A mock server on a port it picks itself: a port chosen here could be taken before the child binds it. */
+async function startMock(): Promise<ChildServer> {
+	const run = spawnNodeServer(MOCK, 0, { MOCK_PORT: '0' });
+	run.port = await listeningPort(run);
+	await waitUntilUp(run, `http://localhost:${run.port}/_mock/calls`);
+	return run;
 }
 
 /** Polls `check` every 100 ms until it holds or `ms` passes. */
@@ -84,24 +81,20 @@ describe('workerPorts: each worker has its own pair, away from the shared ones',
 
 describe('a worker server never outlives its stop or its parent', () => {
 	it('stopServer ends the server and frees its port', async () => {
-		const port = await freePort();
-		const run = spawnNodeServer(MOCK, port, { MOCK_PORT: String(port) });
-		await waitUntilUp(run, `http://localhost:${port}/_mock/calls`);
+		const run = await startMock();
 		await stopServer(run);
 		expect(run.hasExited()).toBe(true);
-		expect(await portBound(port)).toBe(false);
+		expect(await portBound(run.port)).toBe(false);
 	});
 
 	it('a server whose parent dies without stopping it exits by itself (a hung worker killed mid-test)', async () => {
-		const port = await freePort();
 		// A stand-in worker: starts the mock through the harness, reports, then waits to be killed.
 		const parentScript = [
-			`const { spawnNodeServer, waitUntilUp } = await import(${JSON.stringify(
+			`const { listeningPort, spawnNodeServer } = await import(${JSON.stringify(
 				new URL('../../e2e/helpers/child-process.ts', import.meta.url).href
 			)});`,
-			`const run = spawnNodeServer(${JSON.stringify(MOCK)}, ${port}, { MOCK_PORT: '${port}' });`,
-			`await waitUntilUp(run, 'http://localhost:${port}/_mock/calls');`,
-			`console.log('up ' + run.child.pid);`,
+			`const run = spawnNodeServer(${JSON.stringify(MOCK)}, 0, { MOCK_PORT: '0' });`,
+			`console.log('up ' + (await listeningPort(run)));`,
 			`setInterval(() => {}, 1000);`
 		].join('\n');
 		const parent = spawn(process.execPath, ['--input-type=module', '-e', parentScript], {
@@ -111,7 +104,9 @@ describe('a worker server never outlives its stop or its parent', () => {
 		parent.stdout.on('data', (d) => (out += d));
 		parent.stderr.on('data', (d) => (out += d));
 		try {
-			expect(await eventually(() => Promise.resolve(out.includes('up ')), 15_000), out).toBe(true);
+			const said = () => /up (\d+)/.exec(out);
+			expect(await eventually(() => Promise.resolve(said() !== null), 15_000), out).toBe(true);
+			const port = Number(said()![1]);
 			expect(await portBound(port)).toBe(true);
 			parent.kill('SIGKILL'); // no teardown runs: only the watchdog can end the server
 			expect(await eventually(async () => !(await portBound(port)), 10_000)).toBe(true);
@@ -153,7 +148,7 @@ describe('a test’s traffic is over when the BFF says so (bff-quiet.mjs)', () =
 		`http.createServer(async (req, res) => {`,
 		`  if (req.url !== '/up') await server.respond(new Request('http://bff' + req.url));`,
 		`  res.end();`,
-		`}).listen(Number(process.env.PORT));`
+		`}).listen(0, function () { console.log('listening on http://localhost:' + this.address().port); });`
 	].join('\n');
 
 	/** Runs `check` against a stand-in BFF whose upstream calls are held until it answers them. */
@@ -175,13 +170,13 @@ describe('a test’s traffic is over when the BFF says so (bff-quiet.mjs)', () =
 		const kit = join(dir, 'kit.mjs');
 		writeFileSync(kit, KIT(`http://127.0.0.1:${upstreamPort}/`, release));
 		writeFileSync(join(dir, 'relay.mjs'), RELAY);
-		const port = await freePort();
 		const run = spawnNodeServer(
 			join(dir, 'relay.mjs'),
-			port,
+			0,
 			{},
 			{ kitServer: pathToFileURL(kit).href }
 		);
+		const port = await listeningPort(run);
 		// a connection of its own, closed with its answer: a kept-alive one would hold the server busy by itself
 		const up = () =>
 			new Promise<boolean>((done) => {
