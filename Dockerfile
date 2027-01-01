@@ -33,7 +33,7 @@
 # ===========================================================================
 # Stage 1: build
 # ===========================================================================
-FROM cgr.dev/chainguard/node:latest-dev@sha256:255182a84ef9436c5083228a99df458d1bebe2c3985c00300cc74eddbedd74e9 AS build
+FROM cgr.dev/chainguard/node:latest-dev@sha256:1dabfb70488837d4b6af93409bce6df9940e005de74e4796a174dc8f69f048c9 AS build
 # The -dev image runs as uid 65532 like the runtime; the build writes /src and npm's cache: root, in this stage only.
 USER root
 WORKDIR /src
@@ -53,7 +53,7 @@ RUN npm run build && find build -name '*.map' -delete && npm prune --omit=dev --
 # ===========================================================================
 # Stage 2: runtime
 # ===========================================================================
-FROM cgr.dev/chainguard/node:latest@sha256:b3e762686e816478cc19f169a1dbe37af93d06a3665ae4605ba2530d6bad01f3 AS runtime
+FROM cgr.dev/chainguard/node:latest@sha256:c1308166ed3a91b2186b811aefe303719373a1f6a769a21bb2c3856baa131a84 AS runtime
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="leadkart-web"
