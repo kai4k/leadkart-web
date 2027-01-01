@@ -8,6 +8,8 @@ import {
 } from '#lib/features/company-settings/api.ts';
 import { ConflictError } from '#lib/api/api-errors.ts';
 import { settingsFixture } from './company-settings-fixtures.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import { BankAccountDto } from '#lib/api/generated/contract/schema/BankAccountDto.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -79,18 +81,7 @@ describe('company settings gateway', () => {
 	});
 
 	it('lists every bank account, following the cursor', async () => {
-		const account = (id: string) => ({
-			id,
-			name: 'HDFC',
-			bank: 'HDFC Bank',
-			branch: '',
-			ifsc: 'HDFC0001234',
-			account_number_masked: 'XXXX6789',
-			label: 'HDFC',
-			created_at: '2026-01-01T00:00:00Z',
-			updated_at: '2026-01-01T00:00:00Z',
-			active: true
-		});
+		const account = (id: string) => fake(BankAccountDto, { id });
 		const fetchMock = vi
 			.fn()
 			.mockResolvedValueOnce(
