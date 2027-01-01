@@ -28,10 +28,10 @@ export const audienceText = (s: Pick<SchemeRow, 'applies_to' | 'customer_count'>
 		: `${s.customer_count} ${s.customer_count === 1 ? 'customer' : 'customers'}`;
 
 /** The edit: Go fixes the product, quantities and start date after create. An empty `valid_to` removes the end. */
-export const toUpdateRequest = (v: SchemeForm, expected_version: number): UpdateSchemeRequest => ({
+export const toUpdateRequest = (v: SchemeForm): UpdateSchemeRequest => ({
 	name: v.name,
 	valid_to: v.valid_to ?? '',
 	applies_to: v.applies_to,
 	...(v.applies_to === 'customers' && { customer_lead_ids: v.customers.map((c) => c.lead_id) }),
-	expected_version
+	expected_version: v.version
 });

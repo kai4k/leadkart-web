@@ -24,6 +24,8 @@ const minutes = (max: number) =>
 		.refine((v) => Number(v) <= max, 'form.tooLong');
 
 export const rulesFormSchema = z.object({
+	// the version the fields were seeded from: Go refuses the save (409) when the rules moved on
+	version: z.number(),
 	work_start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'form.required'),
 	late_grace_minutes: minutes(1439),
 	half_day_min_minutes: minutes(1439),

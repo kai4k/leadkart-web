@@ -1,7 +1,7 @@
 /**
  * The targets cache wiring: a board and a history are keyed by what they read and wait for their key; a save writes
  * the board it answers and re-reads only what the answer does not cover (the quarter holding the month, the history
- * of the members saved, the Home); a quarter spread checks each month at the version its own board holds; a 409
+ * of the members saved, the Home); a quarter spread checks each month at the version the sheet showed; a 409
  * re-reads the month boards so the next try has the new versions.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -181,15 +181,12 @@ describe('the grid save', () => {
 
 describe('the quarter spread', () => {
 	const months = ['2026-11', '2026-12'];
-	const run = (vars = { membershipId: M, totalPaise: 1_000_001, months }) =>
+	const run = (vars = { membershipId: M, totalPaise: 1_000_001, months, versions: [4, 9] }) =>
 		(spreadQuarterMutation('Spread') as unknown as MutationObserver<unknown, Error, never>).mutate(
 			vars as never
 		);
 
-	it('splits evenly (the remainder in the last month) and sends each month at its own version', async () => {
-		gw.getBoard.mockImplementation((month: string) =>
-			Promise.resolve(board(month, month, month === '2026-11' ? 4 : 9))
-		);
+	it('splits evenly (the remainder in the last month) and sends each month at the version the sheet showed', async () => {
 		gw.saveMonths.mockResolvedValue(board('2026-11', '2026-12'));
 		await run();
 		expect(gw.saveMonths).toHaveBeenCalledWith({
@@ -204,14 +201,12 @@ describe('the quarter spread', () => {
 		expect(invalidated).toContainEqual(['home']);
 		expect(invalidated).toContainEqual(['targets', 'board', '2026-11', '2026-11']);
 		expect(invalidated).toContainEqual(['targets', 'board', '2026-12', '2026-12']);
+		expect(gw.getBoard).not.toHaveBeenCalled();
 	});
 
-	it('a month the member has no plan in is checked at version 0', async () => {
-		gw.getBoard.mockImplementation((month: string) =>
-			Promise.resolve({ ...board(month, month), nodes: [] })
-		);
+	it('a 204 writes nothing and re-reads the span and the quarter', async () => {
 		gw.saveMonths.mockResolvedValue(null);
-		await run({ membershipId: M, totalPaise: 100, months: ['2026-12'] });
+		await run({ membershipId: M, totalPaise: 100, months: ['2026-12'], versions: [0] });
 		expect(gw.saveMonths).toHaveBeenCalledWith({
 			plans: [{ period: '2026-12', membership_id: M, value_paise: 100, expected_version: 0 }]
 		});
@@ -221,7 +216,6 @@ describe('the quarter spread', () => {
 	});
 
 	it('a 409 saves nothing and re-reads each month board', async () => {
-		gw.getBoard.mockImplementation((month: string) => Promise.resolve(board(month, month, 1)));
 		gw.saveMonths.mockRejectedValue(new ConflictError('stale'));
 		await run().catch(() => undefined);
 		expect(invalidated).toEqual([

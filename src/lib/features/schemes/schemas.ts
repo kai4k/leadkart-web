@@ -44,7 +44,9 @@ export const schemeFormSchema = z
 			.array(z.object({ lead_id: z.string(), name: z.string() }))
 			.max(SCHEME_CUSTOMERS_MAX, 'form.required'),
 		valid_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'form.required'),
-		valid_to: z.string().optional()
+		valid_to: z.string().optional(),
+		// the version the fields were seeded from (an edit): Go refuses the save (409) when the scheme moved on
+		version: z.number()
 	})
 	.refine((v) => !v.valid_to || v.valid_to >= v.valid_from, {
 		path: ['valid_to'],

@@ -2576,6 +2576,7 @@
 			"member": "Member",
 			"total": "Quarter target",
 			"saved": "Quarter spread over its months",
+			"current": "{month} now: {value}",
 			"conflict": "A target in one of these months changed since you opened this page. Nothing was saved; the months are reloaded, so spread again."
 		},
 		"lines": {
@@ -2589,6 +2590,7 @@
 		},
 		"errors": {
 			"chooseMember": "Choose a member",
+			"monthsNotRead": "The months are not loaded yet. Try again.",
 			"enterTotal": "Enter the quarter target",
 			"boxesMin": "Boxes must be at least 1",
 			"linesMax": "At most 200 products"

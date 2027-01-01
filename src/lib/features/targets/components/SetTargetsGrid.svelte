@@ -61,12 +61,18 @@
 	let edits = $state<Record<string, number | null>>({});
 	let lineEdits = $state<Record<string, LineEdit[]>>({});
 	let reason = $state('');
+	// each edited row keeps the version and target it started from: the save is checked against what was on screen then,
+	// not against a later re-read
+	let bases = $state.raw<Record<string, Pick<TargetNode, 'version' | 'target_paise'>>>({});
+	function holdBase({ membership_id, version, target_paise }: TargetNode) {
+		if (!(membership_id in bases)) bases = { ...bases, [membership_id]: { version, target_paise } };
+	}
 	const valueOf = (node: TargetNode) =>
 		node.membership_id in edits ? (edits[node.membership_id] ?? null) : node.target_paise;
 	const linesOf = (node: TargetNode) => lineEdits[node.membership_id] ?? nodeLines(node);
 	const plans = $derived(
 		changedPlans(
-			rows,
+			rows.map((n) => ({ ...n, ...bases[n.membership_id] })),
 			new Map(Object.entries(edits).map(([id, paise]) => [id, paise ?? null])),
 			new Map(Object.entries(lineEdits))
 		)
@@ -75,7 +81,9 @@
 
 	function copyLastMonth() {
 		// only the members who had a target last month; nobody else is touched (never cleared)
-		edits = { ...edits, ...copiedFromLastMonth(rows, lastTarget) };
+		const copied = copiedFromLastMonth(rows, lastTarget);
+		rows.filter((n) => n.membership_id in copied).forEach(holdBase);
+		edits = { ...edits, ...copied };
 	}
 
 	// switching month throws the unsaved edits away: ask first
@@ -90,18 +98,34 @@
 		edits = {};
 		lineEdits = {};
 		reason = '';
+		bases = {};
 		save.reset();
 		discard.close();
 	}
+	/** `now` without the entries that are still what was sent: what was typed since stays. */
+	const unsent = <T,>(now: Record<string, T>, sent: Record<string, T>) =>
+		Object.fromEntries(
+			Object.entries(now).filter(([id, value]) => !(id in sent) || sent[id] !== value)
+		);
 	function submit() {
-		// the answer is the month's board, so the fields show what is stored again
+		const period = chosen;
+		const sent = { edits: { ...edits }, lines: { ...lineEdits } };
+		// the answer is the month's board, so the saved fields show what is stored again
 		save.mutate(
-			{ period: chosen, body: { plans, ...(past ? { reason: reason.trim() } : {}) } },
+			{ period, body: { plans, ...(past ? { reason: reason.trim() } : {}) } },
 			{
 				onSuccess: () => {
-					edits = {};
-					lineEdits = {};
-					reason = '';
+					if (chosen !== period) return;
+					edits = unsent(edits, sent.edits);
+					lineEdits = unsent(lineEdits, sent.lines);
+					bases = Object.fromEntries(
+						Object.entries(bases).filter(([id]) => !(id in sent.edits || id in sent.lines))
+					);
+					if (Object.keys(edits).length + Object.keys(lineEdits).length === 0) reason = '';
+				},
+				// the person is told the numbers changed: saving again is their choice, over the new ones
+				onError: (error) => {
+					if (error instanceof ConflictError) bases = {};
 				}
 			}
 		);
@@ -150,7 +174,10 @@
 		label={node.name}
 		value={valueOf(node)}
 		placeholder={$_('targets.set.none')}
-		onChange={(paise) => (edits[node.membership_id] = paise)}
+		onChange={(paise) => {
+			holdBase(node);
+			edits[node.membership_id] = paise;
+		}}
 	/>
 {/snippet}
 
@@ -261,7 +288,11 @@
 		onOpenChange={linesSheet.onOpenChange}
 		member={member.name}
 		lines={linesOf(member)}
-		onApply={(lines) => (lineEdits[member.membership_id] = lines)}
+		onApply={(lines) => {
+			// `member` is the row as it was when the sheet opened
+			holdBase(member);
+			lineEdits[member.membership_id] = lines;
+		}}
 	/>
 {/if}
 

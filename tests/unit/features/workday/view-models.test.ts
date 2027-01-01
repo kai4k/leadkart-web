@@ -17,7 +17,7 @@ describe('workday rules form', () => {
 		});
 		expect(clockOf(5)).toBe('00:05');
 		expect(rulesForm(policy).work_start).toBe('09:30');
-		expect(rulesPatch(3, rulesForm(policy))).toEqual({
+		expect(rulesPatch(rulesForm(policy))).toEqual({
 			expected_version: 3,
 			work_start_minute: 570,
 			late_grace_minutes: 15,

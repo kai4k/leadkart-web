@@ -7,11 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
-const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
+const h = vi.hoisted(() => ({
+	qc: undefined as unknown as QueryClient,
+	boards: {} as Record<string, unknown>
+}));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
-		() => h.qc
+		() => h.qc,
+		{
+			createQuery: (options: () => { queryKey: string[]; enabled: boolean }) => ({
+				get data() {
+					const { queryKey, enabled } = options();
+					return enabled ? h.boards[queryKey[2]!] : undefined;
+				}
+			})
+		}
 	)
 );
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
@@ -33,6 +44,12 @@ import { fake } from '../../../support/fake/vitest.ts';
 
 const M = '00000000-0000-4000-8000-0000000000a1';
 const onOpenChange = vi.fn();
+const board = (month: string, version: number) =>
+	fake(targetsBoardSchema, {
+		from: month,
+		to: month,
+		nodes: [{ ...fake(targetsBoardSchema).nodes[0]!, membership_id: M, version }]
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -40,9 +57,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	h.qc = createQueryClient();
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
-	gw.getBoard.mockImplementation((month: string) =>
-		Promise.resolve(fake(targetsBoardSchema, { from: month, to: month, nodes: [] }))
-	);
+	h.boards = { '2026-11': board('2026-11', 4), '2026-12': board('2026-12', 9) };
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(SpreadQuarterSheet as never, {
 		target,
@@ -119,6 +134,22 @@ describe('submitting', () => {
 		expect(plans.map((p) => p.period)).toEqual(['2026-11', '2026-12']);
 		expect(plans.every((p) => p.membership_id === M)).toBe(true);
 		expect(plans.map((p) => p.value_paise)).toEqual([500_000, 500_000]);
+		expect(plans).toMatchObject([{ expected_version: 4 }, { expected_version: 9 }]);
+	});
+
+	it('shows what each month holds now for the chosen member', () => {
+		choose(M);
+		expect(document.body.textContent).toContain('November now: ₹');
+		expect(document.body.textContent).toContain('December now: ₹');
+	});
+
+	it('sends nothing while a month is still unread', async () => {
+		delete h.boards['2026-12'];
+		choose(M);
+		typeTotal('5000');
+		submit();
+		await vi.waitFor(() => expect(document.body.textContent).toContain('not loaded yet'));
+		expect(gw.saveMonths).not.toHaveBeenCalled();
 	});
 
 	it('a total that is not whole rupees is refused as typed, never rounded', async () => {
