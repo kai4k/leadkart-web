@@ -286,6 +286,23 @@ describe("parseWorkbook, cells read as values (the workbook kinds: the CLI's rea
 		});
 	});
 
+	it('takes the header from the first row that reads, not a broken cell above it', () => {
+		const ws = utils.aoa_to_sheet([[], ['Name'], ['Asha']]);
+		ws['A1'] = { t: 'e', v: 23, w: '#REF!' };
+		ws['!ref'] = 'A1:A3';
+		const broken = utils.aoa_to_sheet([[]]);
+		broken['A1'] = { t: 'e', v: 23, w: '#REF!' };
+		broken['!ref'] = 'A1';
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, broken, 'Notes');
+		utils.book_append_sheet(wb, ws, 'Suppliers');
+		expect(parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }), 'values')).toMatchObject({
+			sheet: 'Suppliers',
+			headers: ['Name'],
+			rows: [['Asha']]
+		});
+	});
+
 	it('a CSV reads as written in either mode', () => {
 		const csv = text('Date,Rate\r\n31/12/2025,"1,234.50"\r\n');
 		expect(parseWorkbook(csv, 'values')).toMatchObject({ rows: [['31/12/2025', '1,234.50']] });

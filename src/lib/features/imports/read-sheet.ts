@@ -225,8 +225,10 @@ export function parseWorkbook(
 	const date1904 = Boolean(wb.Workbook?.WBProps?.date1904);
 	for (const sheet of wb.SheetNames) {
 		const all = rowsOf(wb.Sheets[sheet], cells, date1904);
-		if (all.length === 0) continue;
-		const [header, ...rows] = all;
+		// unreadable cells above the header are no header: it is the first row that reads
+		const top = all.findIndex((row) => !isBlank(row.cells));
+		if (top < 0) continue;
+		const [header, ...rows] = all.slice(top);
 		if (rows.length > MAX_FILE_ROWS) return 'too_many_rows';
 		const width = Math.max(...all.map((row) => row.cells.findLastIndex((cell) => cell !== '') + 1));
 		const pad = (row: SheetRow) => Array.from({ length: width }, (_, i) => row.cells[i] ?? '');

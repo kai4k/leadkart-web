@@ -30,7 +30,8 @@ const stored = (cell: CellObject | undefined): string =>
 /** What a warning says of how `cell` was stored, if anything. */
 function markOf(cell: CellObject | undefined): CellMark | undefined {
 	if (!cell) return undefined;
-	if (cell.f && stored(cell) === '') return 'formula';
+	// a formula that computes to empty text has a value and reads as blank, as Go reads it
+	if (cell.f && cell.v === undefined) return 'formula';
 	if (cell.t === 'e') return { error: cell.w ?? stored(cell) };
 	if (cell.t === 'n') return cell.z && isDateFormat(String(cell.z)) ? 'date' : 'number';
 	if (cell.t === 'd') return 'date';
