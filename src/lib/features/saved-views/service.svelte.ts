@@ -5,6 +5,7 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { ResolvedPathname } from '$app/types';
+import { toast } from 'svelte-sonner';
 import type { ListLayout } from '#lib/components/data/index.ts';
 import { savedViewMutations, savedViewsQuery } from './queries';
 import type { SavedView, SavedViewVisibility, ViewTarget } from './schemas';
@@ -50,8 +51,13 @@ export function createSavedViews(getSource: () => ViewSource): SavedViews {
 
 	function apply(view: SavedView): void {
 		const { list, layout } = getSource();
-		const plan = applyPlan(view.payload, target(), page.url.searchParams);
+		// still picked, so it can be renamed or removed; the list keeps what it shows
 		currentId = view.id;
+		if (!view.payload) {
+			toast.error(`"${view.name}" can't be opened here. Your filters are unchanged.`);
+			return;
+		}
+		const plan = applyPlan(view.payload, target(), page.url.searchParams);
 		list.search.value = '';
 		list.page?.clearAll();
 		list.page?.setMany(plan.page);
@@ -71,7 +77,9 @@ export function createSavedViews(getSource: () => ViewSource): SavedViews {
 		if (defaulted || !views) return;
 		defaulted = true;
 		const chosen = views.find((v) => v.is_default);
-		if (chosen && isBareUrl(page.url.searchParams) && !getSource().list.page?.hasActive) {
+		// a default that arrives late never wipes what the person has searched or filtered by since
+		const { list } = getSource();
+		if (chosen && isBareUrl(page.url.searchParams) && !list.search.value && !list.page?.hasActive) {
 			apply(chosen);
 		}
 	});

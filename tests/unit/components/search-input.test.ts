@@ -120,6 +120,30 @@ describe('SearchInput', () => {
 		expect(input().value).toBe('zen');
 	});
 
+	it('a search the page changes drops the pause still pending for the old text', () => {
+		const onSearch = vi.fn();
+		const props = render({ onSearch, value: 'acme' });
+		type('acme co');
+		props.value = '';
+		flushSync();
+		vi.advanceTimersByTime(1000);
+		expect(input().value).toBe('');
+		expect(onSearch).not.toHaveBeenCalled();
+	});
+
+	it('the echo of an earlier send does not take back what was typed since', () => {
+		const onSearch = vi.fn();
+		const props = render({ onSearch });
+		type('ac');
+		vi.advanceTimersByTime(300);
+		type('acme');
+		props.value = 'ac';
+		flushSync();
+		expect(input().value).toBe('acme');
+		vi.advanceTimersByTime(300);
+		expect(onSearch).toHaveBeenLastCalledWith('acme');
+	});
+
 	it('honours debounceMs', () => {
 		const onSearch = vi.fn();
 		render({ onSearch, debounceMs: 50 });

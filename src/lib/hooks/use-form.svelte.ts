@@ -8,19 +8,18 @@
  * A failed submit (client validation or a server `ValidationError`) moves focus to the first invalid
  * field (`focusFirstInvalid`); a form-level failure stays a `role="alert"` banner.
  *
- * Svelte canon: a factory closing over `$state` and returning an
- * object whose `values` / `errors` / `bannerError` / `isSubmitting`
- * fields are reactive (proxied `$state`), and whose `submit` /
- * `reset` / `validateField` / `clearErrors` are plain functions.
- * No classes, no `this`.
- *
  * Usage:
  *   const form = useForm(mySchema, { field1: '', field2: 0 });
  *   // In template: bind:value={form.values.field1}
  *   //              error={form.errors.field1}
  *   // On submit:   form.submit(e, async (values) => mutation.mutate(values))
  */
-import { describeError, refusesFields, type DescribeErrorOptions } from '#lib/api/api-errors.ts';
+import {
+	describeError,
+	isApiError,
+	refusesFields,
+	type DescribeErrorOptions
+} from '#lib/api/api-errors.ts';
 import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 import { clientProblems, recheck, serverProblems } from '#lib/hooks/unshown-banner.ts';
 import type { z } from 'zod';
@@ -36,12 +35,8 @@ export type FieldErrors = Record<string, string | undefined>;
  *
  * validateOn:
  *   'submit' (default) — validation only fires on submit attempt.
- *   'blur'            — field-level validation fires on blur, BUT
- *                        only AFTER the first submit attempt. Before
- *                        that, blur is silent so the user isn't
- *                        ambushed by red errors on empty fields they
- *                        haven't tried to save yet (canon UX per
- *                        NN/g Forms research + Stripe / GitHub).
+ *   'blur'            — field-level validation also fires on blur, but only after the first submit
+ *                        attempt, so nobody meets red errors on fields they haven't tried to save.
  */
 export type FormOpts = {
 	validateOn?: 'submit' | 'blur';
@@ -73,6 +68,8 @@ export interface Form<TSchema extends AnyObjectSchema> {
 	values: z.input<TSchema>;
 	errors: FieldErrors;
 	bannerError: string | null;
+	/** The API code of the refusal the banner is about; null for a client check's line or no line. */
+	readonly bannerCode: string | null;
 	isSubmitting: boolean;
 	/** True once the user has attempted to submit. Gate for blur-validation. */
 	submitAttempted: boolean;
@@ -96,6 +93,7 @@ export function useForm<TSchema extends AnyObjectSchema>(
 	let values: z.input<TSchema> = $state({ ...initial } as any);
 	let errors: FieldErrors = $state({});
 	let bannerError: string | null = $state(null);
+	let bannerCode: string | null = $state(null);
 	let isSubmitting = $state(false);
 	let submitAttempted = $state(false);
 
@@ -119,6 +117,7 @@ export function useForm<TSchema extends AnyObjectSchema>(
 		values = { ...(next ?? initial) };
 		errors = {};
 		bannerError = null;
+		bannerCode = null;
 		isSubmitting = false;
 		submitAttempted = false;
 	}
@@ -126,6 +125,7 @@ export function useForm<TSchema extends AnyObjectSchema>(
 	function clearErrors(): void {
 		errors = {};
 		bannerError = null;
+		bannerCode = null;
 	}
 
 	/** The schema's first message per field (and per line of a list, `line-errors.ts`) right now. */
@@ -181,6 +181,7 @@ export function useForm<TSchema extends AnyObjectSchema>(
 			await submitFn(result.data as z.output<TSchema>, current);
 		} catch (err) {
 			if (!current() || opts.says?.(err)) return;
+			bannerCode = (isApiError(err) && err.code) || null;
 			if (refusesFields(err)) {
 				// the API names a refused field with a code (`too_long`, `invalid_characters`, a conflict's `mobile_taken`):
 				// the field shows its message; a field this form does not render has nowhere to show it, so the banner says
@@ -222,6 +223,10 @@ export function useForm<TSchema extends AnyObjectSchema>(
 		},
 		set bannerError(v) {
 			bannerError = v;
+			bannerCode = null;
+		},
+		get bannerCode() {
+			return bannerCode;
 		},
 		get isSubmitting() {
 			return isSubmitting;

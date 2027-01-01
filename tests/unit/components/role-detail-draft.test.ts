@@ -9,7 +9,8 @@ import type { QueryClient } from '@tanstack/svelte-query';
 type Role = ReturnType<typeof role>;
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown as QueryClient,
-	store: undefined as unknown as { role: Role }
+	store: undefined as unknown as { role: Role },
+	listFails: false
 }));
 function role(over: Partial<Record<string, unknown>> = {}) {
 	// short ids ('r1') are what the assertions read: not held to Go's UUIDs; a root role's null parent is Go's answer, the input type is the optional string
@@ -27,12 +28,15 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 				const key = opts().queryKey;
 				return {
 					get data() {
+						if (key[1] === 'list' && h.listFails) return undefined;
 						return key[1] === 'list'
 							? { roles: [role({ id: 'r9', name: 'Zonal head', hierarchy_level: 3 })] }
 							: h.store.role;
 					},
 					isPending: false,
-					isError: false,
+					get isError() {
+						return key[1] === 'list' && h.listFails;
+					},
 					error: null
 				};
 			}
@@ -65,6 +69,7 @@ let component: ReturnType<typeof mount> | undefined;
 
 beforeEach(() => {
 	h.qc = createQueryClient();
+	h.listFails = false;
 	h.store = reactiveProps({ role: role() });
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(RoleDetail, { target, props: { roleId: 'r1' } });
@@ -89,6 +94,17 @@ function type(value: string) {
 	nameField().dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 }
+
+describe('RoleDetail parent picker', () => {
+	it('says the roles could not be read instead of offering none', () => {
+		unmount(component!);
+		h.listFails = true;
+		component = mount(RoleDetail, { target, props: { roleId: 'r1' } });
+		flushSync();
+		expect(document.body.textContent).toContain('load roles');
+		expect(parent()).toBeNull();
+	});
+});
 
 describe('RoleDetail drafts', () => {
 	it('a refetch with the same role keeps an unsaved parent and an unsaved name', () => {

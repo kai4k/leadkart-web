@@ -10,8 +10,8 @@ import {
 	type SavedViewVisibility
 } from './schemas';
 
-/** A payload this web does not understand (a later version) applies nothing rather than failing the list. */
-const payload = savedViewPayloadSchema.catch({ v: 1, layout: 'list' });
+/** A payload this web does not understand (a later version) is unreadable, never an empty view, and fails no list. */
+const payload = savedViewPayloadSchema.nullable().catch(null);
 
 export async function listSavedViews(listKey: string): Promise<SavedView[]> {
 	const query = { list_key: listKey };

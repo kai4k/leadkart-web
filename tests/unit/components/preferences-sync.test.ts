@@ -197,4 +197,35 @@ describe('PreferencesSync', () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(prefs.mode).toBe('dark');
 	});
+
+	it('a look that could not be read is read again before a change is saved over it', async () => {
+		fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 500 })));
+		const prefs = render();
+		await settle();
+		expect(puts()).toHaveLength(0);
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await settle();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(prefs.palette).toBe('ocean');
+		expect(prefs.mode).toBe('auto');
+		expect(puts()).toHaveLength(1);
+		expect(JSON.parse(String((puts()[0]![1] as RequestInit).body))).toMatchObject({
+			mode: 'auto',
+			palette: 'ocean',
+			density: 'compact'
+		});
+	});
+
+	it('while the saved look stays unreadable nothing is written over it', async () => {
+		fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 500 })));
+		const prefs = render();
+		await settle();
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await settle();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(prefs.mode).toBe('auto');
+		expect(puts()).toHaveLength(0);
+	});
 });
