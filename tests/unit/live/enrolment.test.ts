@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api, ApiAnswer, Method } from '../../live/api.ts';
 import {
 	enrolRoster,
+	enrolStaff,
 	ensureStaffRole,
 	mfaSecretFor,
 	retireRoster,
@@ -515,6 +516,19 @@ describe("the global teardown switches off the run's people", () => {
 		const go = fakeGo();
 		await retireRoster(go.connect, ADMIN, {}, noSleep);
 		expect(go.calls).toEqual([]);
+	});
+
+	it('a created user answer without membership_id is refused: Go names it that, nothing else', async () => {
+		const posted: string[] = [];
+		const admin: Api = (method, path) => {
+			posted.push(`${method} ${path}`);
+			return Promise.resolve({ status: 201, body: { id: 'u-1' } });
+		};
+		const unused: Connect = () => admin;
+		await expect(enrolStaff(unused, admin, 'k', 'role-1', noSleep)).rejects.toThrow(
+			/membership_id/
+		);
+		expect(posted).toEqual(['POST /api/v1/users']);
 	});
 
 	it('a switch-off route Go no longer has fails the teardown loudly, never a silent warning', async () => {

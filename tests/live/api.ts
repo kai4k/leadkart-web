@@ -118,8 +118,12 @@ export async function answered(
 		break;
 	}
 	const code = asRecord(last?.body).error;
-	throw new Error(
-		`${method} ${path} answered ${last?.status ?? 'nothing'}${typeof code === 'string' ? ` ${code}` : ''}`
+	const refusal = typeof code === 'string' ? code : undefined;
+	throw Object.assign(
+		new Error(
+			`${method} ${path} answered ${last?.status ?? 'nothing'}${refusal ? ` ${refusal}` : ''}`
+		),
+		{ status: last?.status, code: refusal }
 	);
 }
 
