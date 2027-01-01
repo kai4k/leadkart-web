@@ -1,6 +1,7 @@
 import { expect, test } from './helpers/test';
 import { listMockCalls, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { pageSettled } from './helpers/page-settled-waits';
 
 /**
  * Final review D-M11: a path no page owns that looks like a file (`/apple-touch-icon-precomposed.png`, a source map,
@@ -18,8 +19,7 @@ test.describe('Probe paths', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await page.goto('/home');
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		const before = (await listMockCalls()).length;
 
 		for (const path of [

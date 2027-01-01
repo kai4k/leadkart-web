@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { LAYOUT_UNIT } from './shell';
 import { FIT_SCREENS, SHORT_SCREENS } from './screen-sizes';
+import { pageSettled, animationsEnded } from './page-settled-waits';
 
 // the samples (owner rule, 2026-12-10: the floor is 1280 x 768) live with no fixtures beside them, for the configs
 export { FIT_SCREENS, SHORT_SCREENS } from './screen-sizes';
@@ -41,28 +42,13 @@ const readScreen = (page: Page) =>
  *
  * A page is shortest while it loads (a skeleton, an empty list), so a check that passes on the first sample that fits
  * would pass on the earliest frame, before the content that makes it tall has landed. So: `content` is what the
- * page must show (a detail, a list row: the caller names it, the helper waits for it), the network is idle, and the
- * screen's height and element count stay unchanged across two samples taken 200 ms apart.
+ * page must show (a detail, a list row: the caller names it, the helper waits for it), every fetch has been answered
+ * and what it brought has finished coming in.
  */
 async function settledScreen(page: Page, content: Locator): Promise<Overflow> {
 	await expect(content.first(), 'the content the page must show').toBeAttached();
-	await page.waitForLoadState('networkidle');
-	let last = await readScreen(page);
-	await expect
-		.poll(
-			async () => {
-				await page.waitForTimeout(200);
-				const now = await readScreen(page);
-				const same = now.height === last.height && now.elements === last.elements;
-				last = now;
-				return same;
-			},
-			{
-				message: 'the page settles (height and element count unchanged for 200 ms)',
-				timeout: 15_000
-			}
-		)
-		.toBe(true);
+	await pageSettled(page);
+	await animationsEnded(page);
 	return readScreen(page);
 }
 

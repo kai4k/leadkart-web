@@ -9,6 +9,7 @@ import { settingsFixture } from '../unit/features/company-settings/company-setti
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { appOrigin } from './helpers/worker-ports';
 import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
+import { pageSettled } from './helpers/page-settled-waits';
 
 /**
  * Operator-side tenant management e2e.
@@ -436,10 +437,9 @@ test.describe('Operator scope flow', () => {
 		// The page must show the context the cookie names (its fingerprint is in the page data). The reloaded page
 		// reads its list on the server (src/lib/api/first-screen.ts); let it hydrate before probing.
 		await page.reload();
-		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
 		// A client navigation just after the list response re-fires the page's own calls; let it finish, or an expiring
 		// cookie meets it and the page navigates away under the probe (Firefox: "NetworkError when attempting to fetch").
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		expect(await probe()).toBe(200);
 		expect((await listMockCalls()).at(-1)?.['x-tenant-id']).toBe(ACME.id);
 
@@ -518,8 +518,7 @@ test.describe('Operator scope flow', () => {
 		// Let the signed-in page finish its own requests first: a request of the OPEN page that
 		// meets the forged cookie is (rightly) answered by the scope guard with a hard navigation to
 		// /operator/tenants, which would abort the goto below.
-		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		const forgedId = '99999999-9999-4999-8999-999999999999';
 		await context.addCookies([
 			{

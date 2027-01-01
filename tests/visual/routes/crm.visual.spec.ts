@@ -2,6 +2,7 @@ import { test } from '../../e2e/helpers/servers';
 import { signInForVisual } from '../fixtures/auth';
 import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression — CRM surfaces (leads / orders / inventory).
@@ -43,7 +44,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/leads');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `crm-leads-empty`, vp.name);
 		});
@@ -62,7 +63,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/orders');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `crm-orders-empty`, vp.name);
 		});
@@ -81,7 +82,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/inventory');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `crm-inventory-empty`, vp.name);
 		});

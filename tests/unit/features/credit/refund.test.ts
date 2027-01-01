@@ -28,7 +28,7 @@ import {
 	typeInto,
 	world
 } from '../purchase/purchase-queries-stand-in.ts';
-import { openDialog, until } from '../../helpers/wait.ts';
+import { openDialog, until, drained } from '../../helpers/wait.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const refused = (status: number, body: Record<string, unknown>) =>
@@ -132,11 +132,11 @@ describe('refund sheet', () => {
 		open('receipt');
 		world.rejects.refundAdvance = new Error('lost');
 		await submit(() => expect(world.commandIds.refundAdvance).toHaveLength(1));
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		await submit(() => expect(world.commandIds.refundAdvance).toHaveLength(2));
 		const ids = world.commandIds.refundAdvance!;
 		expect(ids[1]).toBe(ids[0]);
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		amount('100');
 		await submit(() => expect(world.commandIds.refundAdvance).toHaveLength(3));
 		expect(ids[2]).toBe(ids[0]);

@@ -4,6 +4,7 @@ import { fakePlatformStats } from '../../support/fake/playwright';
 import { signInForVisual } from '../fixtures/auth';
 import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression: /home for every Home (the owner's campus, the office's control room, the field rep's route,
@@ -67,7 +68,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/home');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, 'home-staff', vp.name);
 		});
@@ -87,7 +88,7 @@ for (const vp of VIEWPORTS) {
 					]
 				});
 				await page.goto('/home');
-				await page.waitForLoadState('networkidle');
+				await pageSettled(page);
 				await stabilise(page);
 				await expectShots(page, `home-${home.name}`, vp.name);
 			});

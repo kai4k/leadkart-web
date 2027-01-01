@@ -4,6 +4,7 @@ import { ACME, giveScopeReason, openCompany } from './helpers/enter-scope';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { fakeRole } from '../support/fake/playwright';
+import { pageSettled } from './helpers/page-settled-waits';
 
 /**
  * The request budget of a page load. Go rate-limits per signed-in member (10 a second, burst 60), and every call
@@ -43,7 +44,7 @@ const count = (calls: string[], needle: string) => calls.filter((c) => c === nee
 async function loadSettled(page: Page, path: string) {
 	// the harness `goto` waits for hydration
 	await page.goto(path);
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -89,7 +90,7 @@ test.beforeEach(async ({ page }) => {
 	await openCompany(page, 'Acme Pharma');
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
-	// The landing was a client-side navigation, so `networkidle` returns at once: wait for the profile's own
+	// The landing was a client-side navigation, so nothing was waited for: wait for the profile's own
 	// licence read to render, or it is counted against the next load.
 	await expect(page.getByText('No drug licence yet')).toBeVisible();
 });

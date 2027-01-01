@@ -136,8 +136,6 @@ test.afterAll(async ({ browser, baseURL }) => {
 				const page = await context.newPage();
 				await page.goto('/operator/tenants');
 				await hydrated(page);
-				// the banner shows once the sessions are read
-				await page.waitForLoadState('networkidle');
 				await endImpersonation(page);
 			}
 		)

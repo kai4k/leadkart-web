@@ -1,6 +1,7 @@
 import { expect, test } from './helpers/test';
 import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { resetMock } from './helpers/mock';
+import { requestsAnswered } from './helpers/page-settled-waits';
 
 /**
  * Server-side rendering must never share one user's data with another.
@@ -61,19 +62,23 @@ test.describe('SSR isolation between users', () => {
 				capabilityFetches.push(r.url());
 			}
 		});
+		// the background refresh is held until the identity has been read: only the server-rendered data can show it
+		let release!: () => void;
+		const held = new Promise<void>((done) => (release = done));
+		await tab.route('**/api/v1/auth/me/capabilities', async (route) => {
+			await held;
+			await route.continue();
+		});
 		await tab.goto('/home');
 		await expect(tab.locator('html[data-hydrated="true"]')).toHaveCount(1);
 		// The browser cache seeds from the SSR capabilities, so the identity is
 		// there at once — never the em-dash placeholder of an empty query.
-		await expect(tab.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible({
-			timeout: 100
-		});
+		await expect(tab.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
 		// the shell's identity is the user menu's name (the email lives inside the closed menu since the Pebble shell)
-		await expect(tab.getByRole('button', { name: 'User menu' })).toContainText('Bob', {
-			timeout: 100
-		});
+		await expect(tab.getByRole('button', { name: 'User menu' })).toContainText('Bob');
 		// At most the one deliberate background refresh (initialDataUpdatedAt: 0), shared by every observer.
-		await tab.waitForLoadState('networkidle');
+		release();
+		await requestsAnswered(tab);
 		expect(capabilityFetches.length).toBeLessThanOrEqual(1);
 	});
 });

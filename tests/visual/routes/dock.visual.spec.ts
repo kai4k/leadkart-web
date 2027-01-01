@@ -7,6 +7,7 @@ import { registerMocks } from '../../e2e/helpers/mock';
 import { tabBarMore } from '../../e2e/helpers/shell';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from '../../e2e/helpers/fake-jwt';
 import { giveScopeReason, openCompany } from '../../e2e/helpers/enter-scope';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression: the navigation chrome of the Pebble World shell (successor of nav.visual.spec.ts, whose
@@ -42,8 +43,7 @@ async function open(page: Page, prefs: Partial<Preferences>, width: number, heig
 	});
 	await setPreferencesCookie(page, prefs);
 	await page.goto('/settings/users');
-	await page.waitForLoadState('networkidle');
-	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+	await pageSettled(page);
 }
 
 async function shoot(page: Page, name: string) {
@@ -134,7 +134,7 @@ test.describe('@visual dock', () => {
 		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		await expect(page.getByRole('region', { name: 'Tenant context' })).toBeVisible();
 		await shoot(page, 'dock-tenant-context-banner');
 	});

@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { pageSettled } from './helpers/page-settled-waits';
 
 /**
  * The legal pages (production lane Task 8): `/privacy`, `/terms`, `/grievance` in the `(public)` group. Anyone reads
@@ -40,7 +41,7 @@ test.describe('legal pages', () => {
 
 	test('legal pages keep the signed-in session', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		const before = (await listMockCalls()).length;
 		const readsBefore = new Set(
 			(await listMockCalls()).filter((c) => c.method === 'GET').map((c) => c.path)
@@ -56,7 +57,7 @@ test.describe('legal pages', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(/\/home$/);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 
 		// the session is whole (no sign-in, no sign-out) and Home's cached reads were not asked again
 		const after = (await listMockCalls()).slice(before);

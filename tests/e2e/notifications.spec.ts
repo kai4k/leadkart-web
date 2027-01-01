@@ -4,7 +4,7 @@ import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { tabBarMore } from './helpers/shell';
-import { animationsEnded } from './helpers/page-settled-waits';
+import { animationsEnded, pageSettled, requestsAnswered } from './helpers/page-settled-waits';
 import { effectivePermissions } from '../support/go-personas';
 import { LEAD, LEAD_OWNER_NAMES } from './helpers/materials';
 import {
@@ -62,7 +62,7 @@ async function signedIn(
 		effective_permissions: effective
 	});
 	// the sign-in's own landing has read the count (0): that read must not use up a fixture meant for the next load
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page);
 	await registerMocks(mocks);
 	await page.goto('/home');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
@@ -383,7 +383,7 @@ for (const screen of [...FIT_SCREENS, ...SHORT_SCREENS]) {
 			inboxPage(many, { nextCursor: 'c2' }),
 			inboxPage(older, { cursor: 'c2', nextCursor: 'c3' })
 		]);
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		// the Home behind is measured at its final height: its cards' own reads have landed (a skeleton is another
 		// height) and they have risen into place (a card still moving adds to the scroll height)
 		await expect(page.locator('[data-widget] [data-slot="skeleton"]')).toHaveCount(0);
@@ -391,7 +391,7 @@ for (const screen of [...FIT_SCREENS, ...SHORT_SCREENS]) {
 		const before = await screenOverflow(page);
 		await bell(page).click();
 		await expect(inbox(page).getByRole('listitem').first()).toBeVisible();
-		await page.waitForLoadState('networkidle');
+		await requestsAnswered(page);
 		// the overlay's own box is measured where it rests: its slide-in has ended (a loaded runner is slower than a pause)
 		await animationsEnded(page);
 		// the overlay floats: the page behind it is exactly as tall as it was (and never scrolls sideways)

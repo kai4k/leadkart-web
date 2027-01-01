@@ -8,6 +8,7 @@ import {
 	type Preferences
 } from '../../../src/lib/features/preferences/schema';
 import { appOrigin } from '../../e2e/helpers/worker-ports';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Stability fixtures for visual regression.
@@ -85,8 +86,7 @@ export async function waitForFonts(page: Page): Promise<void> {
  * Order matters:
  *   1. fonts first — animation freeze can't help if fonts haven't loaded
  *   2. then freeze — locks in the now-stable layout
- *   3. then optional `await page.waitForLoadState('networkidle')` —
- *      called by the test if the route does data-fetching
+ * The test waits for the page's data first (`pageSettled`).
  */
 export async function stabilise(page: Page): Promise<void> {
 	await waitForFonts(page);
@@ -172,7 +172,7 @@ export async function expectShots(page: Page, name: string, viewport: string): P
 	if (viewport !== 'desktop') return;
 	await setPreferencesCookie(page, { mode: 'dark' });
 	await page.reload();
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page);
 	await stabilise(page);
 	await expect(page).toHaveScreenshot(`${name}-dark-${viewport}.png`, {
 		fullPage: true,
