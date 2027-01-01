@@ -58,6 +58,7 @@ vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 
+import { ValidationError } from '#lib/api/api-errors.ts';
 import ConsignmentNoteDetail from '#lib/features/dispatch/components/ConsignmentNoteDetail.svelte';
 import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
 
@@ -103,6 +104,20 @@ describe('ConsignmentNoteDetail', () => {
 			id: 'n1',
 			body: expect.objectContaining({ number: '123456789012', vehicle_number: 'KA01AB1234' })
 		});
+	});
+
+	it('says why an e-way bill dated ahead or run out is refused', async () => {
+		h.record.mockRejectedValueOnce(new ValidationError({}, 422, 'the e-way bill has expired'));
+		render({
+			status: 'dispatched',
+			eway_bill: { number: '123456789012', date: '2026-01-01', valid_until: '2026-01-03' }
+		});
+		button('Change e-way bill')!.click();
+		await until(() => Boolean(button('Save')));
+		button('Save')!.click();
+		await until(() =>
+			expect(document.body.textContent).toContain('dated in the future or already run out')
+		);
 	});
 
 	it('marks a dispatched note in transit', async () => {
