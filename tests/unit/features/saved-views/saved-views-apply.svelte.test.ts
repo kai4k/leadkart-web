@@ -17,13 +17,11 @@ vi.mock('#lib/features/saved-views/queries.ts', () => ({
 import { createSavedViews } from '#lib/features/saved-views/service.svelte.ts';
 import type { ViewSource } from '#lib/features/saved-views/saved-view-source.ts';
 import type { SavedView } from '#lib/features/saved-views/schemas.ts';
+import { SavedViewDto } from '#lib/api/generated/contract/saved-views.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 const view = (payload: SavedView['payload'], is_default = false): SavedView => ({
-	id: 'v1',
-	name: 'Mine',
-	visibility: 'private',
-	mine: true,
-	is_default,
+	...fake(SavedViewDto, { id: 'v1', name: 'Mine', visibility: 'private', mine: true, is_default }),
 	payload
 });
 
