@@ -7,11 +7,11 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { batchName, listBatches } from '#lib/features/inventory/index.ts';
+	import { batchName, listBatchRegister } from '#lib/features/inventory/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
-	import { formatDate } from '#lib/utils/format.ts';
+	import { formatDate, plural } from '#lib/utils/format.ts';
 	import { purchaseKeys } from '../queries';
 	import ItemAdder from './ItemAdder.svelte';
 
@@ -33,13 +33,14 @@
 	let product = $state<{ id: string; name: string; hsn?: string; gstRateBps?: number } | null>(
 		null
 	);
+	// Go narrows to the held-back batches, so none is lost behind a page of the others
 	const batches = createQuery(() => ({
 		queryKey: [...purchaseKeys.all, 'batches-of', product?.id ?? ''],
-		queryFn: async ({ signal }) =>
-			product ? (await listBatches(product.id, { page_size: 100 }, signal)).items : [],
+		queryFn: ({ signal }) =>
+			listBatchRegister({ product_id: product?.id, status: 'quarantined', page_size: 200 }, signal),
 		enabled: product !== null
 	}));
-	const held = $derived((batches.data ?? []).filter((b) => b.quantity_quarantined > 0));
+	const held = $derived(batches.data?.items ?? []);
 
 	function choose(batchId: string) {
 		const b = held.find((x) => x.id === batchId);
@@ -78,6 +79,12 @@
 					}))}
 					bind:value={() => '', choose}
 				/>
+				{#if batches.data?.has_more}
+					<Alert variant="info">
+						Only the first {plural(held.length, 'batch is', 'batches are')} listed: this medicine has
+						more held back.
+					</Alert>
+				{/if}
 				{#if held.length === 0}
 					<Alert variant="info">
 						Only units held back in Stock can be sent back to the supplier.

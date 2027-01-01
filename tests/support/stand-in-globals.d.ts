@@ -7,6 +7,7 @@ declare global {
 	var __receipt: unknown;
 	var __receiptError: unknown;
 	var __batches: unknown;
+	var __batchReads: unknown[];
 	var __batchesPending: boolean | undefined;
 	var __batchesError: unknown;
 	var __products: Array<{ id: string; name: string }> | undefined;
