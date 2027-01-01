@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	cursorQuery,
 	fetchAllPages,
+	fetchEveryPage,
 	MAX_PAGE_SIZE,
 	nextCursor,
 	nextPage,
@@ -161,5 +162,26 @@ describe('fetchAllPages', () => {
 			name: 'AbortError'
 		});
 		expect(fetchPage).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('fetchEveryPage', () => {
+	it('reads past any page count, so a list a person picks from has no silent cap', async () => {
+		let n = 0;
+		const items = await fetchEveryPage(() => {
+			n += 1;
+			return Promise.resolve({
+				items: [n],
+				has_more: n < 60,
+				next_cursor: n < 60 ? `c${n}` : undefined
+			});
+		});
+		expect(items).toHaveLength(60);
+	});
+
+	it('refuses to answer part of a list when a cursor repeats', async () => {
+		await expect(
+			fetchEveryPage(() => Promise.resolve({ items: [1], has_more: true, next_cursor: 'same' }))
+		).rejects.toMatchObject({ code: 'pagination_repeated' });
 	});
 });

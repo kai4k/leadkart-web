@@ -242,12 +242,14 @@ describe('what a form offers from one supplier', () => {
 		);
 	});
 
-	it('stops at twenty pages: a supplier with more is a warning sign, not a form', async () => {
-		gw.listBills.mockImplementation(() => Promise.resolve(page([0], 'more')));
+	it('reads past twenty pages: a bill left off the list could never be paid from the form', async () => {
+		let n = 0;
+		gw.listBills.mockImplementation(() => {
+			n += 1;
+			return Promise.resolve(page([n], n < 25 ? `c${n}` : undefined));
+		});
 		billsOfSupplierQuery(() => 's1');
-		const got = (await lastQuery().queryFn({ signal })) as unknown[];
-		expect(gw.listBills).toHaveBeenCalledTimes(20);
-		expect(got).toHaveLength(20);
+		expect(await lastQuery().queryFn({ signal })).toHaveLength(25);
 	});
 
 	it('asks nothing until a supplier is chosen, or while the form says not to', () => {

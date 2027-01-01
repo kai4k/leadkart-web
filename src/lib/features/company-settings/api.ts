@@ -6,6 +6,7 @@
  * Inside a company an operator reads through the scope header the BFF adds (the same call); Go refuses
  * the write there (`tenant_scope_read_only`).
  */
+import { cursorQuery, fetchEveryPage, MAX_PAGE_SIZE, toPage } from '#lib/api/pagination.ts';
 import { api, type CreatedId, type LoadTransport } from '#lib/api/bff-client.ts';
 import { FileCreated } from '#lib/api/generated/contract/documents.ts';
 import { seg } from '#lib/utils/path-segment.ts';
@@ -51,14 +52,23 @@ export function patchCompanySettings(body: PatchCompanySettings): Promise<Compan
 
 const BANK_PATH = '/v1/company/bank-accounts';
 
-/** A company has a handful of accounts: the first hundred, newest first. */
-export async function listBankAccounts(
+/** Every account, newest first: a deposit slip can be paid into any of them. */
+export function listBankAccounts(
 	signal?: AbortSignal,
 	via?: LoadTransport
 ): Promise<BankAccount[]> {
-	return (
-		await api.get(BANK_PATH, listBankAccountsSchema, { query: { page_size: 100 }, signal, via })
-	).items;
+	return fetchEveryPage(
+		async (cursor) =>
+			toPage(
+				await api.get(BANK_PATH, listBankAccountsSchema, {
+					query: cursorQuery({ cursor, page_size: MAX_PAGE_SIZE }),
+					signal,
+					via
+				}),
+				'items'
+			),
+		{ signal }
+	);
 }
 
 export const addBankAccount = (body: BankAccountBody): Promise<BankAccount | CreatedId | null> =>
