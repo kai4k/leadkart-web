@@ -5,7 +5,7 @@
  * Two violations fixed across src/lib/features/**\/queries.ts:
  *
  *   1. `enabled: !!variable` → `enabled: Boolean(variable)`
- *      ESLint canon: no-implicit-coercion bans the `!!` idiom for
+ *      Lint canon: no-implicit-coercion bans the `!!` idiom for
  *      explicit-intent boolean conversion. TanStack's docs use `!!`
  *      but our linting prefers the explicit form; both are functionally
  *      identical for the enabled flag (empty string is rejected by both).
@@ -14,7 +14,7 @@
  *      `qc.refetchQueries(...)` / `qc.removeQueries(...)` calls →
  *      prefix with `void` operator.
  *
- *      ESLint canon: no-floating-promises accepts `void <promise>` as
+ *      Lint canon: no-floating-promises accepts `void <promise>` as
  *      explicit intent to fire-and-forget. The MORE canonical TanStack
  *      pattern (return the promise so the mutation awaits it) is a
  *      separate UX-aware refactor — `void` is the behaviour-preserving

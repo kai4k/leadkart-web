@@ -28,7 +28,7 @@ module.exports = {
 					'(^|/)\\.[^/]+\\.(js|cjs|mjs|ts|json)$',
 					'\\.d\\.ts$',
 					'(^|/)tsconfig\\.json$',
-					'(^|/)(babel|webpack|vite|vitest|playwright|svelte|eslint|stylelint)\\.config\\.[^/]+$',
+					'(^|/)(babel|webpack|vite|vitest|playwright|svelte|stylelint)\\.config\\.[^/]+$',
 					'src/app\\.(d\\.ts|html|css)$',
 					'src/env\\.ts$',
 					'src/(hooks|service-worker)\\.(client|server)\\.ts$',

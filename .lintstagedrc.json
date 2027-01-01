@@ -1,5 +1,5 @@
 {
-	"*.{ts,js,mjs,cjs,svelte}": ["prettier --write", "eslint --fix --no-warn-ignored"],
+	"*.{ts,js,mjs,cjs,svelte}": ["prettier --write", "oxlint --fix --no-error-on-unmatched-pattern"],
 	"*.{css,svelte}": ["stylelint --fix --allow-empty-input"],
 	"*.{json,jsonc,md,yml,yaml,html}": ["prettier --write"]
 }

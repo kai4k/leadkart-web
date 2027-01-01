@@ -12,7 +12,7 @@ export function oneShot<T>(value: T): OneShot<T> {
 	let held: { value: T } | null = { value };
 	return {
 		take() {
-			// eslint-disable-next-line no-restricted-syntax -- a programming error, never an API failure
+			// lint-allow throw-new-error -- a programming error, never an API failure
 			if (!held) throw new Error('A one-shot value was read twice.');
 			const { value: out } = held;
 			held = null;

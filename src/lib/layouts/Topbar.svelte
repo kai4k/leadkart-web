@@ -120,6 +120,7 @@
 				</span>
 			{:else}
 				<!-- page crumbs follow: the app is a step back, not the current page -->
+				<!-- lint-allow navigation-without-resolve -- appHref and the page resolved these -->
 				<a
 					href={appHref(app, session.capabilities, session.inTenantContext)}
 					class="{crumbItem} text-primary-text hover:bg-primary-soft gap-1.5"
@@ -132,7 +133,7 @@
 				<span data-crumb-text class="{crumbText} inline-flex items-center gap-0.5">
 					<Icon icon={ChevronRight} size="sm" class="text-muted-foreground rtl:rotate-180" />
 					{#if crumb.href && i < shell.crumbs.length - 1}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolved it when it set the crumb -->
+						<!-- lint-allow navigation-without-resolve -- appHref and the page resolved these -->
 						<a href={crumb.href} class="{crumbItem} text-primary-text hover:bg-primary-soft">
 							{crumb.label}
 						</a>

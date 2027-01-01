@@ -77,7 +77,7 @@ bottom-right`, `richColors`, `closeButton`, token classes only; icons via `#lib/
   server's HTML and reads out the toasts posted before the toaster arrived (fix round 1, M12).
 - Normaliser rewrites worth knowing: `bg-black/10` overlays are `bg-black/50` (the one allowed scrim);
   `ring-foreground/10` is `ring-border`; the dropdown's destructive hover is `bg-destructive-soft`.
-- Duplicate imports from one module are merged (eslint `no-duplicate-imports`).
+- Duplicate imports from one module are merged (lint `no-duplicate-imports`).
 
 ## Not generated (LeadKart composites, plan L16)
 
@@ -186,7 +186,7 @@ dark switch thumb `bg-foreground` (2.4:1 on the gray dark `input` track), and re
 rounded-lg px-2.5 py-1`, both branches.
 - `textarea/textarea.svelte`: `rounded-md px-4 py-2`; `field-sizing-content` removed (it ignores `rows`).
 - `field/field.svelte`: no `role="group"` (a nameless group on every field is noise; RadioGroup is
-  its own group). `field-separator.svelte`: `Boolean(children)` (eslint no-implicit-coercion).
+  its own group). `field-separator.svelte`: `Boolean(children)` (lint no-implicit-coercion).
 - `field/field-title.svelte`: no `leading-snug`. The generated string put it before `text-sm`, so
   tailwind-merge dropped it and the title took `text-sm`'s own line height. Once
   prettier-plugin-tailwindcss 0.8 sorted it after `text-sm`, it won and moved the catalogue by 2 px.

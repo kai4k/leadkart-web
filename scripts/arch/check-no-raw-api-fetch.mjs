@@ -37,7 +37,8 @@
 import { readFileSync, globSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { parseTs } from './lib/parse-ts.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -94,24 +95,22 @@ function namesApi(text) {
 	);
 }
 
-function scriptKindOf(file) {
-	if (/\.[mc]?ts$/.test(file)) return ts.ScriptKind.TS;
-	return ts.ScriptKind.JS;
-}
-
 /**
  * The violations (`{ line, what }`) in one piece of script. `line0` offsets a `<script>` block in a
  * `.svelte` file. `urlOnly` ({ urls }) holds the file to its exact literal URLs.
  */
-function scan(code, kind, line0 = 0, urlOnly = undefined) {
-	const sf = ts.createSourceFile('x', code, ts.ScriptTarget.Latest, true, kind);
+function scan(code, line0 = 0, urlOnly = undefined) {
+	// `.js` is read as TypeScript too: as JavaScript, the parser turns JSDoc comments into nodes.
+	const sf = parseTs('x.ts', code);
 	const out = [];
 	const add = (node, what) => {
 		const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1 + line0;
 		out.push({ line, what });
 	};
 	const firstUrl = (call) =>
-		call.arguments[0] && ts.isStringLiteralLike(call.arguments[0]) ? call.arguments[0].text : null;
+		call.arguments[0] && ts.isStringLiteralLikeNode(call.arguments[0])
+			? call.arguments[0].text
+			: null;
 	/** In a URL-only file: is this `fetch` reference one of the permitted shapes? */
 	const permittedFetch = (n) => {
 		const parent = n.parent;
@@ -120,7 +119,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 		}
 		if (ts.isTypeQueryNode(parent)) return true; // `typeof fetch`
 		return (
-			ts.isParameter(parent) &&
+			ts.isParameterDeclaration(parent) &&
 			parent.initializer === n &&
 			ts.isIdentifier(parent.name) &&
 			parent.name.text === 'fetchFn'
@@ -135,7 +134,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 		if (
 			(ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) &&
 			n.moduleSpecifier &&
-			ts.isStringLiteralLike(n.moduleSpecifier) &&
+			ts.isStringLiteralLikeNode(n.moduleSpecifier) &&
 			isHttpLibrary(n.moduleSpecifier.text)
 		) {
 			add(n, `an import of the HTTP client library \`${n.moduleSpecifier.text}\``);
@@ -143,7 +142,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 		if (
 			ts.isCallExpression(n) &&
 			n.arguments[0] &&
-			ts.isStringLiteralLike(n.arguments[0]) &&
+			ts.isStringLiteralLikeNode(n.arguments[0]) &&
 			isHttpLibrary(n.arguments[0].text) &&
 			(n.expression.kind === ts.SyntaxKind.ImportKeyword ||
 				(ts.isIdentifier(n.expression) && n.expression.text === 'require'))
@@ -157,7 +156,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 			['Reflect', 'Object'].includes(n.expression.expression.text)
 		) {
 			for (const a of n.arguments) {
-				if (ts.isStringLiteralLike(a) && isNetworkName(a.text)) {
+				if (ts.isStringLiteralLikeNode(a) && isNetworkName(a.text)) {
 					add(
 						a,
 						`\`${n.expression.expression.text}.${n.expression.name.text}\` naming '${a.text}'`
@@ -168,7 +167,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 		if (
 			ts.isBindingElement(n) &&
 			n.propertyName &&
-			ts.isStringLiteralLike(n.propertyName) &&
+			ts.isStringLiteralLikeNode(n.propertyName) &&
 			isNetworkName(n.propertyName.text)
 		) {
 			add(n.propertyName, `'${n.propertyName.text}' destructured`);
@@ -176,7 +175,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 		if (
 			(ts.isPropertyAssignment(n) || ts.isMethodDeclaration(n) || ts.isPropertyDeclaration(n)) &&
 			n.name &&
-			ts.isStringLiteralLike(n.name) &&
+			ts.isStringLiteralLikeNode(n.name) &&
 			isNetworkName(n.name.text)
 		) {
 			add(n.name, `'${n.name.text}' as a property key`);
@@ -187,7 +186,7 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 				(ts.isPropertyAccessExpression(parent) && parent.name === n) ||
 				(ts.isPropertyAssignment(parent) && parent.name === n) ||
 				(ts.isMethodDeclaration(parent) && parent.name === n) ||
-				(ts.isPropertySignature(parent) && parent.name === n) ||
+				(ts.isPropertySignatureDeclaration(parent) && parent.name === n) ||
 				(ts.isBindingElement(parent) && parent.propertyName === n) ||
 				ts.isTypeReferenceNode(parent) ||
 				ts.isImportSpecifier(parent) ||
@@ -207,18 +206,21 @@ function scan(code, kind, line0 = 0, urlOnly = undefined) {
 			) {
 				add(n, `\`${n.text}\` (another network transport)`);
 			}
-		} else if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression)) {
+		} else if (
+			ts.isElementAccessExpression(n) &&
+			ts.isStringLiteralLikeNode(n.argumentExpression)
+		) {
 			const key = n.argumentExpression.text;
 			if (isNetworkName(key)) add(n, `\`['${key}']\``);
 		} else if (
-			ts.isStringLiteralLike(n) ||
+			ts.isStringLiteralLikeNode(n) ||
 			ts.isTemplateHead(n) ||
 			ts.isTemplateMiddle(n) ||
 			ts.isTemplateTail(n)
 		) {
 			if (namesApi(n.text)) add(n, `an /api path written as a string (\`${n.text.slice(0, 24)}\`)`);
 		}
-		ts.forEachChild(n, visit);
+		n.forEachChild(visit);
 	};
 	visit(sf);
 	return out;
@@ -282,10 +284,10 @@ export function findViolations(rel, src) {
 	const key = rel.replaceAll('\\', '/');
 	const urlOnly = Object.hasOwn(URL_ONLY_FILES, key) ? URL_ONLY_FILES[key] : undefined;
 	if (!rel.endsWith('.svelte') && !rel.endsWith('.html')) {
-		return scan(src, scriptKindOf(rel), 0, urlOnly);
+		return scan(src, 0, urlOnly);
 	}
 	const { blocks, markup } = splitSvelte(src);
-	const out = blocks.flatMap((b) => scan(b.code, ts.ScriptKind.TS, b.line0));
+	const out = blocks.flatMap((b) => scan(b.code, b.line0));
 	// Markup: `<form action="/api/x">`, `<a href={`/api/${x}`}>`, `<img src="api/v1/x">`.
 	const noHtmlComments = markup.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
 	noHtmlComments.split('\n').forEach((line, i) => {
@@ -301,7 +303,7 @@ export function findViolations(rel, src) {
 	// Every markup expression is code: `{#await fetch(url)}`, `onclick={() => navigator.sendBeacon(u)}`,
 	// a block spread over several lines.
 	for (const e of markupExpressions(noHtmlComments)) {
-		for (const v of scan(e.code, ts.ScriptKind.TS, e.line0)) {
+		for (const v of scan(e.code, e.line0)) {
 			if (!out.some((o) => o.line === v.line && o.what === v.what)) out.push(v);
 		}
 	}

@@ -14,7 +14,7 @@
 	</p>
 {:else}
 	<ol class="stack">
-		<!-- eslint-disable-next-line svelte/require-each-key -- a saved set is redrawn whole -->
+		<!-- lint-allow require-each-key -- a saved set is redrawn whole -->
 		{#each current.rules as rule, i}
 			<li>
 				<Card.Root padding="md">

@@ -190,6 +190,18 @@ describe('check-no-raw-api-fetch: what it leaves alone', () => {
 		expect(flagged(svelte('', '<!-- <a href="/api/x">x</a> -->'), 'src/lib/X.svelte')).toBe(false);
 	});
 
+	it('a JSDoc comment in a plain .js file is a comment too; the code it annotates is not', () => {
+		for (const src of [
+			`/** @type {typeof fetch} */\nlet f;`,
+			`/** @typedef {'/api/x'} T */`,
+			`/** @param {'/api/x'} a */\nfunction g(a) {}`,
+			`/** @import { x } from 'axios' */`
+		]) {
+			expect(flagged(src, 'src/lib/x.js'), src).toBe(false);
+		}
+		expect(flagged(`const f = /** @type {any} */ (fetch);`, 'src/lib/x.js')).toBe(true);
+	});
+
 	it('a method named fetch (event.fetch, refetch) is not the global fetch', () => {
 		expect(flagged(`await event.fetch(a);\nquery.refetch();\nconst o = { fetch: 1 };`)).toBe(false);
 	});

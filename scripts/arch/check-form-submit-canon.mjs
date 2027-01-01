@@ -13,7 +13,7 @@
  *     mobile" pattern that every other form ships with.
  *   - Real bug: ChangeEmailForm's submit button stretched full-width
  *     while ChangePasswordForm's didn't, because the former wasn't
- *     wrapped. ESLint can't catch this; arch gates can.
+ *     wrapped. A lint rule can't catch this; arch gates can.
  *
  * The canonical wrapper is `.form-footer` (defined in src/styles/layout.css).
  * Pre-existing forms using the inline `flex flex-col gap-2 sm:flex-row

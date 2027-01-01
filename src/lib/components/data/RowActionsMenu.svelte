@@ -47,9 +47,8 @@
 			{#if action.href && !action.disabled}
 				<Dropdown.Item variant={action.variant ?? 'default'}>
 					{#snippet child({ props })}
-						<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
+						<!-- lint-allow navigation-without-resolve -- the caller passes a resolved path -->
 						<a {...props} href={action.href}>{@render body(action)}</a>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{/snippet}
 				</Dropdown.Item>
 			{:else}

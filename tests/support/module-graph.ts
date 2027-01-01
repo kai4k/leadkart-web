@@ -15,7 +15,8 @@
 import { readFileSync, statSync } from 'node:fs';
 import { posix } from 'node:path';
 import { parse as parseSvelte } from 'svelte/compiler';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { parseTs } from '../../scripts/arch/lib/parse-ts.mjs';
 
 /** One name an import takes: `imported` is `default`, `*` (a namespace, a star re-export, a dynamic import) or a name. */
 export interface Binding {
@@ -37,7 +38,7 @@ const ALL: Binding = { imported: '*', local: '*' };
 
 function importsOfTs(source: string, file: string): ModuleImport[] {
 	const found: ModuleImport[] = [];
-	const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+	const sf = parseTs(file, source, ts.ScriptKind.TS);
 	const visit = (node: ts.Node): void => {
 		if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
 			const clause = node.importClause;
@@ -53,7 +54,7 @@ function importsOfTs(source: string, file: string): ModuleImport[] {
 			found.push({
 				spec: node.moduleSpecifier.text,
 				kind: 'import',
-				typeOnly: clause?.isTypeOnly ?? false,
+				typeOnly: clause?.phaseModifier === ts.SyntaxKind.TypeKeyword,
 				bindings
 			});
 		} else if (
@@ -80,7 +81,7 @@ function importsOfTs(source: string, file: string): ModuleImport[] {
 			ts.isCallExpression(node) &&
 			node.expression.kind === ts.SyntaxKind.ImportKeyword &&
 			node.arguments[0] &&
-			ts.isStringLiteralLike(node.arguments[0])
+			ts.isStringLiteralLikeNode(node.arguments[0])
 		) {
 			found.push({
 				spec: node.arguments[0].text,
@@ -89,7 +90,7 @@ function importsOfTs(source: string, file: string): ModuleImport[] {
 				bindings: [ALL]
 			});
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(sf);
 	return found;
@@ -166,7 +167,7 @@ export function importsOf(source: string, file: string): ModuleImport[] {
 /** The value names a TypeScript module exports (declarations, `export { … }`, `export … from`), not its types. */
 export function exportsOf(source: string, file: string): Set<string> {
 	const names = new Set<string>();
-	const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+	const sf = parseTs(file, source, ts.ScriptKind.TS);
 	for (const st of sf.statements) {
 		if (ts.isExportDeclaration(st)) {
 			if (st.isTypeOnly) continue;
@@ -180,9 +181,9 @@ export function exportsOf(source: string, file: string): Set<string> {
 			names.add('default');
 			continue;
 		}
-		const exported = ts
-			.getModifiers(st as ts.HasModifiers)
-			?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+		const exported = (st as { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers?.some(
+			(m) => m.kind === ts.SyntaxKind.ExportKeyword
+		);
 		if (!exported) continue;
 		if (ts.isVariableStatement(st))
 			for (const d of st.declarationList.declarations) {

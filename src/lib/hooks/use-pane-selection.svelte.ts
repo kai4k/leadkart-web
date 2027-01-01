@@ -102,7 +102,7 @@ export async function gotoPaneEntry(
 	if (!confirmLeave()) return false;
 	onGo?.();
 	// not-a-guard: the record was offered by a read the caller may already make
-	await goto(path, { state: paneEntryState(key, id) });
+	await goto(path, { state: paneEntryState(key, id) }); // lint-allow navigation-without-resolve -- paths come from the pane owner, already resolved
 	return true;
 }
 
@@ -163,6 +163,7 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 			next === undefined
 				? rest
 				: { ...rest, pane: { key, ...(pathPane ? {} : { id: next }), ...pane } };
+		// lint-allow navigation-without-resolve -- paths come from the pane owner, already resolved
 		void goto(withoutDetailParams(pathPane ? pathPane.path(next) : here()), {
 			state,
 			replace,

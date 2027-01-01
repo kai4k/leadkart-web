@@ -1,8 +1,8 @@
 /**
  * The generated contract is ~330 schemas; a page uses a few. A `z.object(...)` call is not known to be free of side
  * effects, so without a marker the bundler keeps every schema whether a route reads it or not.
- * `scripts/strip-zodios.mjs` marks each schema's initialiser `/*#__PURE__*\/`, so an unused one (and the schemas only
- * it names) tree-shakes. `scripts/split-contract.mjs` then gives each schema a module of its own
+ * `scripts/openapi/generate-zod.mjs` marks every call `/*#__PURE__*\/`, so an unused schema (and the schemas only
+ * it names) tree-shakes. It gives each schema a module of its own
  * (`contract/schema/<Name>.ts`), and each OpenAPI tag a module that only re-exports the schemas its operations reach
  * (`contract/<tag>.ts`): a bundler places a whole module in one chunk, so a module of many schemas put every one of
  * them wherever any one was read. This pins the committed output (`openapi:check` pins it to the scripts and the spec
@@ -10,7 +10,6 @@
  */
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { markPureCalls } from '../../../scripts/openapi/mark-pure.mjs';
 import { createModuleGraph, importsOf, type ModuleGraph } from '../../support/module-graph.ts';
 
 type Files = Readonly<Record<string, string>>;
@@ -31,9 +30,11 @@ const initialisers = Object.entries(schemaModules).flatMap(([file, source]) =>
 		init: m[2]!
 	}))
 );
-const bag = [
-	...(/^export const schemas = \{([^}]*)\}/m.exec(whole)?.[1] ?? '').matchAll(/\w+/g)
-].map((m) => m[0]);
+const exported = [...(/^export \{([^}]*)\}/m.exec(whole)?.[1] ?? '').matchAll(/\w+/g)].map(
+	(m) => m[0]
+);
+/** The start of a call chain (`z.string(`, `Other.optional(`) with no mark before it. */
+const UNMARKED = /(?<!\/\*#__PURE__\*\/\s*|[\w$.]|\.\s+)\b(?:z|[A-Z]\w*)\s*\.\s*\w+\(/;
 
 /** `file: spec` for each import of a schema module that is neither `{ z }` from zod nor `{ N }` from `./N`. */
 export function strayImports(modules: Files): string[] {
@@ -77,20 +78,19 @@ describe('the generated contract tree-shakes', () => {
 
 	it('marks every nested call too: no call inside a schema keeps what it names', () => {
 		const unmarked = Object.entries(schemaModules)
-			.filter(([, source]) => markPureCalls(source) !== source)
+			.filter(([, source]) => UNMARKED.test(source.replace(/^\/\*\*[\s\S]*?\*\//, '')))
 			.map(([file]) => file);
 		expect(unmarked).toEqual([]);
 	});
 
-	it('marks nothing that is not a schema (the endpoints table and the schemas bag stay plain)', () => {
-		expect(whole).toMatch(/^export const schemas = \{/m);
+	it('declares no schema in the whole-contract module: only the endpoints table, which stays plain', () => {
 		expect(whole).toMatch(/^export const endpoints: readonly GeneratedEndpoint\[\] = \[/m);
-		expect(whole).not.toMatch(/^export const (?!schemas = |endpoints: )/m);
+		expect(whole).not.toMatch(/^export const (?!endpoints: )/m);
 	});
 
-	it('declares each schema of the bag once, alone in a module named after it', () => {
+	it('exports each schema once, declared, alone in a module named after it', () => {
 		const declared = initialisers.map(({ name }) => name);
-		expect([...declared].sort()).toEqual([...bag].sort());
+		expect([...declared].sort()).toEqual([...exported].sort());
 		const misplaced = initialisers.filter(({ file, name }) => !file.endsWith(`/schema/${name}.ts`));
 		expect(misplaced).toEqual([]);
 		expect(initialisers.length).toBe(Object.keys(schemaModules).length);

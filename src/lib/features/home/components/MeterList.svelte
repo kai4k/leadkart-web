@@ -40,7 +40,7 @@
 		{@const link = drillOf(m.drill)}
 		<li class="flex items-center gap-3" style:--app-accent={FILL[m.tone ?? 'neutral']}>
 			{#if link}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- drillLink resolves the path -->
+				<!-- lint-allow navigation-without-resolve -- drillLink resolves the path -->
 				<a
 					href={link.href}
 					onclick={handOver(link)}
@@ -48,7 +48,6 @@
 				>
 					{@render bar(m)}
 				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{:else}
 				{@render bar(m)}
 			{/if}

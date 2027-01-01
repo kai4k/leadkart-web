@@ -17,7 +17,6 @@
  */
 module.exports = {
 	extends: ['stylelint-config-standard'],
-	customSyntax: 'postcss-html',
 	ignoreFiles: [
 		'src/lib/components/svelte-bits/**',
 		'src/lib/api/generated/**',
@@ -35,7 +34,7 @@ module.exports = {
 	overrides: [
 		{
 			files: ['**/*.svelte'],
-			customSyntax: 'postcss-html'
+			customSyntax: './scripts/arch/lib/stylelint-svelte-syntax.mjs'
 		},
 		{
 			files: ['**/*.css'],

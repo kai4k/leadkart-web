@@ -10,15 +10,247 @@
 		"style": "off",
 		"nursery": "off"
 	},
+	"options": {
+		"typeAware": true,
+		"reportUnusedDisableDirectives": "error",
+		"respectEslintDisableDirectives": false
+	},
+	"env": {
+		"builtin": true,
+		"browser": true,
+		"node": true
+	},
 	"rules": {
+		"typescript/no-base-to-string": "off",
+		"typescript/no-duplicate-type-constituents": "off",
+		"typescript/no-meaningless-void-operator": "off",
+		"typescript/no-misused-spread": "off",
+		"typescript/no-redundant-type-constituents": "off",
+		"typescript/no-useless-default-assignment": "off",
+		"typescript/require-array-sort-compare": "off",
+		"typescript/restrict-template-expressions": "off",
+		"typescript/unbound-method": "off",
+		"for-direction": "error",
+		"no-async-promise-executor": "error",
+		"no-case-declarations": "error",
+		"no-compare-neg-zero": "error",
+		"no-cond-assign": "error",
+		"no-constant-binary-expression": "error",
+		"no-constant-condition": "error",
+		"no-control-regex": "error",
+		"no-debugger": "error",
+		"no-delete-var": "error",
+		"no-dupe-else-if": "error",
+		"no-duplicate-case": "error",
+		"no-empty": "error",
+		"no-empty-character-class": "error",
+		"no-empty-pattern": "error",
+		"no-empty-static-block": "error",
+		"no-ex-assign": "error",
+		"no-extra-boolean-cast": "error",
+		"no-fallthrough": "error",
+		"no-global-assign": "error",
+		"no-invalid-regexp": "error",
+		"no-irregular-whitespace": "error",
+		"no-loss-of-precision": "error",
+		"no-misleading-character-class": "error",
+		"no-nonoctal-decimal-escape": "error",
+		"no-prototype-builtins": "error",
+		"no-regex-spaces": "error",
+		"no-self-assign": "error",
+		"no-shadow-restricted-names": "error",
+		"no-sparse-arrays": "error",
+		"no-unassigned-vars": "error",
+		"no-unsafe-finally": "error",
+		"no-unsafe-optional-chaining": "error",
+		"no-unused-labels": "error",
+		"no-unused-private-class-members": "error",
+		"no-useless-assignment": "error",
+		"no-useless-backreference": "error",
+		"no-useless-catch": "error",
+		"no-useless-escape": "error",
+		"preserve-caught-error": "error",
+		"require-yield": "error",
+		"use-isnan": "error",
+		"valid-typeof": "error",
+		"no-var": "error",
+		"prefer-const": "error",
+		"prefer-rest-params": "error",
+		"prefer-spread": "error",
+		"typescript/ban-ts-comment": [
+			"error",
+			{
+				"ts-expect-error": "allow-with-description",
+				"ts-ignore": true,
+				"ts-nocheck": true,
+				"ts-check": false,
+				"minimumDescriptionLength": 10
+			}
+		],
+		"typescript/no-array-constructor": "error",
+		"typescript/no-duplicate-enum-values": "error",
+		"typescript/no-empty-object-type": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/no-extra-non-null-assertion": "error",
+		"typescript/no-misused-new": "error",
+		"typescript/no-namespace": "error",
+		"typescript/no-non-null-asserted-optional-chain": "error",
+		"typescript/no-require-imports": "error",
+		"typescript/no-this-alias": "error",
+		"typescript/no-unnecessary-type-constraint": "error",
+		"typescript/no-unsafe-declaration-merging": "error",
+		"typescript/no-unsafe-function-type": "error",
+		"typescript/no-wrapper-object-types": "error",
+		"typescript/prefer-as-const": "error",
+		"typescript/prefer-namespace-keyword": "error",
+		"typescript/triple-slash-reference": "error",
+		"typescript/no-non-null-assertion": "error",
+		"typescript/no-import-type-side-effects": "error",
+		"typescript/no-inferrable-types": "error",
+		"typescript/require-await": "error",
+		"typescript/no-floating-promises": "error",
+		"typescript/no-misused-promises": "error",
+		"typescript/await-thenable": "error",
+		"typescript/use-unknown-in-catch-callback-variable": "error",
+		"typescript/consistent-type-imports": [
+			"error",
+			{
+				"prefer": "type-imports",
+				"fixStyle": "separate-type-imports"
+			}
+		],
+		"no-unused-expressions": "error",
+		"no-unused-vars": [
+			"error",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_",
+				"caughtErrorsIgnorePattern": "^_",
+				"destructuredArrayIgnorePattern": "^_"
+			}
+		],
+		"require-await": "off",
+		"no-console": [
+			"error",
+			{
+				"allow": ["warn", "error"]
+			}
+		],
+		"no-duplicate-imports": "error",
+		"no-alert": "error",
+		"no-throw-literal": "error",
+		"no-implicit-coercion": "error",
 		"no-eval": "error",
 		"no-implied-eval": "error",
 		"no-new-func": "error",
 		"no-script-url": "error",
-		"no-debugger": "error",
-		"no-alert": "error"
+		"no-useless-rename": "error",
+		"no-useless-concat": "error",
+		"prefer-template": "error",
+		"typescript/return-await": ["error", "in-try-catch"],
+		"no-param-reassign": [
+			"error",
+			{
+				"props": false
+			}
+		],
+		"no-restricted-globals": [
+			"error",
+			{
+				"name": "process",
+				"message": "Use $app/env/public — process.env reads break SSR + tree-shaking."
+			}
+		],
+		"no-restricted-imports": [
+			"error",
+			{
+				"paths": [
+					{
+						"name": "$app/environment",
+						"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+					},
+					{
+						"name": "$service-worker",
+						"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+					},
+					{
+						"name": "$app/stores",
+						"message": "$app/stores is deprecated since SvelteKit 2.59+ — use $app/state (page/navigating/updated) instead. CLAUDE.md banned-list."
+					},
+					{
+						"name": "svelte/store",
+						"importNames": ["writable", "readable", "derived"],
+						"message": "writable/readable/derived from svelte/store are forbidden in new code — use a factory function returning getters over $state (CLAUDE.md rule 4)."
+					},
+					{
+						"name": "svelte",
+						"importNames": ["createEventDispatcher"],
+						"message": "createEventDispatcher is forbidden — use callback props (Svelte 5 native event-as-callback pattern)."
+					},
+					{
+						"name": "remixicon",
+						"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+					},
+					{
+						"name": "boxicons",
+						"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+					},
+					{
+						"name": "line-awesome",
+						"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+					},
+					{
+						"name": "react-icons",
+						"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+					},
+					{
+						"name": "@iconify/svelte",
+						"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+					},
+					{
+						"name": "moment",
+						"message": "moment is forbidden (large + immutable-API smell) — use @internationalized/date or native Intl."
+					},
+					{
+						"name": "lodash",
+						"message": "Import from lodash-es subpaths only (lodash-es/foo) for tree-shaking — full barrel banned."
+					}
+				],
+				"patterns": [
+					{
+						"group": [
+							"\\#lib/features/*/*/*",
+							"!\\#lib/features/operator/*/index.ts",
+							"!\\#lib/features/operator/*/*-screens.ts"
+						],
+						"message": "Deep imports into feature internals are forbidden — import from the feature barrel (#lib/features/<name>/index.ts) only."
+					}
+				]
+			}
+		],
+		"object-shorthand": ["error", "always"],
+		"eqeqeq": [
+			"error",
+			"always",
+			{
+				"null": "ignore"
+			}
+		]
 	},
 	"overrides": [
+		{
+			"files": ["**/*.svelte"],
+			"rules": {
+				"prefer-const": "off",
+				"no-useless-assignment": "off",
+				"typescript/no-floating-promises": "off",
+				"typescript/no-misused-promises": "off",
+				"typescript/require-await": "off",
+				"typescript/await-thenable": "off",
+				"typescript/use-unknown-in-catch-callback-variable": "off",
+				"typescript/consistent-type-imports": "off"
+			}
+		},
 		{
 			"files": ["src/**/*.{ts,svelte}"],
 			"rules": {
@@ -26,14 +258,307 @@
 			}
 		},
 		{
-			"files": [
-				"scripts/**/*.{mjs,js,cjs,ts}",
-				"tests/**/*.{ts,js}",
-				"**/*.config.{ts,js,mjs,cjs}",
-				".*.{cjs,mjs,js}"
-			],
+			"files": ["tests/**/*.{ts,js,mjs}", "**/*.test.{ts,js}", "**/*.spec.{ts,js}"],
+			"rules": {
+				"no-console": "off",
+				"no-restricted-globals": "off",
+				"no-implicit-coercion": "off",
+				"typescript/no-explicit-any": "off",
+				"typescript/no-non-null-assertion": "off",
+				"typescript/no-floating-promises": "off"
+			}
+		},
+		{
+			"files": ["tests/unit/**/*.{ts,js}"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "$app/environment",
+								"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+							},
+							{
+								"name": "$service-worker",
+								"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+							},
+							{
+								"name": "$app/stores",
+								"message": "$app/stores is deprecated since SvelteKit 2.59+ — use $app/state (page/navigating/updated) instead. CLAUDE.md banned-list."
+							},
+							{
+								"name": "svelte/store",
+								"importNames": ["writable", "readable", "derived"],
+								"message": "writable/readable/derived from svelte/store are forbidden in new code — use a factory function returning getters over $state (CLAUDE.md rule 4)."
+							},
+							{
+								"name": "svelte",
+								"importNames": ["createEventDispatcher"],
+								"message": "createEventDispatcher is forbidden — use callback props (Svelte 5 native event-as-callback pattern)."
+							},
+							{
+								"name": "remixicon",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "boxicons",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "line-awesome",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "react-icons",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "@iconify/svelte",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "moment",
+								"message": "moment is forbidden (large + immutable-API smell) — use @internationalized/date or native Intl."
+							},
+							{
+								"name": "lodash",
+								"message": "Import from lodash-es subpaths only (lodash-es/foo) for tree-shaking — full barrel banned."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["*.config.{ts,js,mjs,cjs}", ".*.{cjs,mjs,js}", "scripts/**/*.{ts,js,mjs,cjs}"],
+			"rules": {
+				"no-console": "off",
+				"no-restricted-imports": "off",
+				"no-restricted-globals": "off",
+				"no-implicit-coercion": "off",
+				"typescript/no-floating-promises": "off",
+				"typescript/no-misused-promises": "off",
+				"typescript/require-await": "off",
+				"typescript/await-thenable": "off",
+				"typescript/use-unknown-in-catch-callback-variable": "off",
+				"typescript/consistent-type-imports": "off",
+				"typescript/no-import-type-side-effects": "off",
+				"typescript/no-explicit-any": "off",
+				"typescript/no-non-null-assertion": "off"
+			}
+		},
+		{
+			"files": ["server.ts"],
 			"rules": {
 				"no-console": "off"
+			}
+		},
+		{
+			"files": ["src/**/*.{ts,svelte}"],
+			"excludeFiles": ["src/lib/icons/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "$app/environment",
+								"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+							},
+							{
+								"name": "$service-worker",
+								"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+							},
+							{
+								"name": "$app/stores",
+								"message": "$app/stores is deprecated since SvelteKit 2.59+ — use $app/state (page/navigating/updated) instead. CLAUDE.md banned-list."
+							},
+							{
+								"name": "svelte/store",
+								"importNames": ["writable", "readable", "derived"],
+								"message": "writable/readable/derived from svelte/store are forbidden in new code — use a factory function returning getters over $state (CLAUDE.md rule 4)."
+							},
+							{
+								"name": "svelte",
+								"importNames": ["createEventDispatcher"],
+								"message": "createEventDispatcher is forbidden — use callback props (Svelte 5 native event-as-callback pattern)."
+							},
+							{
+								"name": "remixicon",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "boxicons",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "line-awesome",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "react-icons",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "@iconify/svelte",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "moment",
+								"message": "moment is forbidden (large + immutable-API smell) — use @internationalized/date or native Intl."
+							},
+							{
+								"name": "lodash",
+								"message": "Import from lodash-es subpaths only (lodash-es/foo) for tree-shaking — full barrel banned."
+							},
+							{
+								"name": "@lucide/svelte",
+								"message": "Import icons from '#lib/icons/index.ts' (the registry) instead. Add new icons to src/lib/icons/index.ts."
+							}
+						],
+						"patterns": [
+							{
+								"group": [
+									"\\#lib/features/*/*/*",
+									"!\\#lib/features/operator/*/index.ts",
+									"!\\#lib/features/operator/*/*-screens.ts"
+								],
+								"message": "Deep imports into feature internals are forbidden — import from the feature barrel (#lib/features/<name>/index.ts) only."
+							},
+							{
+								"regex": "(^|/)generated/(openapi-zod|contract/schema/)",
+								"message": "Import a generated schema from its tag module (#lib/api/generated/contract/<tag>.ts), not the whole contract or a schema module."
+							},
+							{
+								"regex": "(^|/)generated(/index(\\.ts)?)?$",
+								"allowTypeImports": true,
+								"message": "Import a generated schema from its tag module (#lib/api/generated/contract/<tag>.ts); generated/index.ts is for types only."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"src/lib/components/**/*.{ts,svelte}",
+				"src/lib/layouts/**/*.{ts,svelte}",
+				"src/lib/features/**/components/**/*.{ts,svelte}",
+				"src/routes/**/*.{ts,svelte}"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "$app/environment",
+								"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+							},
+							{
+								"name": "$service-worker",
+								"message": "Removed in SvelteKit 3 — use $app/env / $app/manifest"
+							},
+							{
+								"name": "$app/stores",
+								"message": "$app/stores is deprecated since SvelteKit 2.59+ — use $app/state (page/navigating/updated) instead. CLAUDE.md banned-list."
+							},
+							{
+								"name": "svelte/store",
+								"importNames": ["writable", "readable", "derived"],
+								"message": "writable/readable/derived from svelte/store are forbidden in new code — use a factory function returning getters over $state (CLAUDE.md rule 4)."
+							},
+							{
+								"name": "svelte",
+								"importNames": ["createEventDispatcher"],
+								"message": "createEventDispatcher is forbidden — use callback props (Svelte 5 native event-as-callback pattern)."
+							},
+							{
+								"name": "remixicon",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "boxicons",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "line-awesome",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "react-icons",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "@iconify/svelte",
+								"message": "Only @lucide/svelte (via #lib/icons/index.ts) is permitted — CLAUDE.md rule 5."
+							},
+							{
+								"name": "moment",
+								"message": "moment is forbidden (large + immutable-API smell) — use @internationalized/date or native Intl."
+							},
+							{
+								"name": "lodash",
+								"message": "Import from lodash-es subpaths only (lodash-es/foo) for tree-shaking — full barrel banned."
+							},
+							{
+								"name": "@lucide/svelte",
+								"message": "Import icons from '#lib/icons/index.ts' (the registry) instead. Add new icons to src/lib/icons/index.ts."
+							}
+						],
+						"patterns": [
+							{
+								"group": [
+									"\\#lib/features/*/*/*",
+									"!\\#lib/features/operator/*/index.ts",
+									"!\\#lib/features/operator/*/*-screens.ts"
+								],
+								"message": "Deep imports into feature internals are forbidden — import from the feature barrel (#lib/features/<name>/index.ts) only."
+							},
+							{
+								"regex": "(^|/)generated/(openapi-zod|contract/schema/)",
+								"message": "Import a generated schema from its tag module (#lib/api/generated/contract/<tag>.ts), not the whole contract or a schema module."
+							},
+							{
+								"regex": "(^|/)generated(/index(\\.ts)?)?$",
+								"allowTypeImports": true,
+								"message": "Import a generated schema from its tag module (#lib/api/generated/contract/<tag>.ts); generated/index.ts is for types only."
+							},
+							{
+								"group": ["\\#lib/api/bff-client*"],
+								"message": "Components must not import #lib/api/bff-client directly. Use a feature gateway in #lib/features/<name>/api.ts (CLAUDE.md layering rule 1)."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["src/**/*.{ts,svelte}"],
+			"excludeFiles": [
+				"src/lib/api/**",
+				"src/lib/features/*/api.ts",
+				"src/lib/features/*/*/api.ts",
+				"src/lib/features/auth/stores/session.svelte.ts",
+				"src/routes/**/+server.ts",
+				"src/routes/**/+page.server.ts",
+				"src/routes/**/+layout.server.ts",
+				"src/routes/**/+page.ts",
+				"src/routes/**/+layout.ts",
+				"src/hooks.server.ts",
+				"src/hooks.client.ts",
+				"src/service-worker/index.ts",
+				"src/lib/server/**"
+			],
+			"rules": {
+				"no-restricted-globals": [
+					"error",
+					{
+						"name": "fetch",
+						"message": "Direct fetch() is forbidden outside #lib/api/bff-client + feature gateways + BFF route handlers. Go through a feature gateway (src/lib/features/<name>/api.ts) — CLAUDE.md rule 6."
+					}
+				]
 			}
 		}
 	],
@@ -49,7 +574,6 @@
 		"**/*.stories.ts",
 		"**/*.stories.svelte",
 		".storybook",
-		"tests/e2e/mock-server",
-		"**/*.svelte.ts"
+		"tests/e2e/mock-server"
 	]
 }

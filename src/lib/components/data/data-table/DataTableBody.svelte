@@ -58,7 +58,6 @@
 	let focusInside = $state(false);
 	let lastIndex = 0;
 	// a plain lookup of the rendered rows' elements: nothing renders from it, so it must not be reactive
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const refs = new Map<string, HTMLElement>();
 
 	const indexById = $derived(new Map(rows.map((row, i) => [getRowId(row), i])));
@@ -434,14 +433,13 @@
 				)}
 			>
 				{#if rowHref && col.id === primaryId}
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
+					<!-- lint-allow navigation-without-resolve -- the caller passes a resolved path -->
 					<a
 						href={rowHref(row)}
 						class="text-primary-text focus-visible:ring-ring block w-fit max-w-full rounded font-medium outline-none hover:underline focus-visible:ring-2"
 					>
 						{@render content(col, row)}
 					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{:else}
 					{@render content(col, row)}
 				{/if}

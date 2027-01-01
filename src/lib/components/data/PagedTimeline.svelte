@@ -12,7 +12,7 @@
 	type Props = {
 		list: InfiniteList<T>;
 		toEntry: (row: T) => TimelineEntry;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the icon registry's component type, as EmptyState takes it
+		// oxlint-disable-next-line typescript/no-explicit-any -- the icon registry's component type, as EmptyState takes it
 		icon: any;
 		/** Plural noun for the error line ("this lead's history"). */
 		noun: string;

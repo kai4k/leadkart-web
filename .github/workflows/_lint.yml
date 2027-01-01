@@ -1,15 +1,9 @@
 name: _lint
 # Reusable workflow — full lint pipeline. Called by ci.yml.
 #
-# Contains 7 sub-steps (prettier+eslint, stylelint, dep-cruiser, arch:check,
-# knip, contract freshness, openapi:check) running serially within a single job. ESLint with typescript-eslint
-# dominates the wall-clock (~3 min cold, ~30s warm), so parallelising the
-# sub-steps via matrix would just add setup overhead without saving time.
-#
-# Cache layers:
-#   - node_modules (via composite setup action; shared across jobs)
-#   - .eslintcache + .stylelintcache (per-file content cache, persisted
-#     across runs via actions/cache — invalidates when ruleset changes)
+# Contains 7 sub-steps (prettier+oxlint, stylelint, dep-cruiser, arch:check,
+# knip, contract freshness, openapi:check) running serially within a single job, so parallelising them via a matrix
+# would mostly add setup overhead. node_modules is cached by the composite setup action.
 
 on:
   workflow_call:
@@ -18,34 +12,13 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 25 # a run with no lint cache takes well over 10 minutes
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
 
-      - name: Restore ESLint + Stylelint cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            .eslintcache
-            .stylelintcache
-          # Primary key includes the ruleset hash so a config change
-          # invalidates cleanly. restore-keys allow partial fallback
-          # (still saves time even on partial mismatch).
-          key: lint-${{ runner.os }}-${{ hashFiles('eslint.config.js', '.stylelintrc.cjs') }}-${{ github.sha }}
-          restore-keys: |
-            lint-${{ runner.os }}-${{ hashFiles('eslint.config.js', '.stylelintrc.cjs') }}-
-            lint-${{ runner.os }}-
-
-      - name: Prettier + ESLint
-        # NODE_OPTIONS heap bump prevents GC thrash on the 7GB runner
-        # during typescript-eslint's TS-program load.
-        # package.json pins --concurrency=off: each ESLint worker builds its own
-        # full TS project (~2.2 GB RSS), so workers do not fit a 7 GB runner.
-        # Cold is ~3 GB single-threaded and over 10 min; the .eslintcache makes warm runs seconds.
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Prettier + oxlint
         run: npm run lint
 
       - name: Stylelint (design-token discipline)

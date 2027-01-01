@@ -5,6 +5,6 @@
 npx lint-staged
 
 # Cheap arch gate — runs in ~100ms, catches token/structure drift
-# before it lands. The expensive gates (dep-cruiser, knip, eslint
-# with type info) run only in CI.
+# before it lands. The expensive gates (dep-cruiser, knip, the
+# full type-aware lint) run only in CI.
 node scripts/arch/run-all.mjs

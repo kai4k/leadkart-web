@@ -4,17 +4,17 @@ LeadKart SaaS web frontend — Svelte 5 + SvelteKit + Tailwind 4, served by an a
 
 ## Stack
 
-| Concern    | Choice                                                                                    |
-| ---------- | ----------------------------------------------------------------------------------------- |
-| Framework  | SvelteKit (adapter-node BFF: SSR first paint, client-side routing after)                  |
-| Components | Svelte 5 (runes — `$state`, `$props`, `$derived`)                                         |
-| Styling    | Tailwind 4 (`@tailwindcss/vite` plugin, CSS-first `@theme`)                               |
-| Build      | Vite 6                                                                                    |
-| TypeScript | 5+                                                                                        |
-| Icons      | lucide-svelte                                                                             |
-| i18n       | svelte-i18n (en + hi seed)                                                                |
-| Testing    | Vitest (unit) + Playwright (e2e) + @testing-library/svelte                                |
-| Linting    | eslint v9 flat config + prettier 3 + prettier-plugin-svelte + prettier-plugin-tailwindcss |
+| Concern    | Choice                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------- |
+| Framework  | SvelteKit (adapter-node BFF: SSR first paint, client-side routing after)                |
+| Components | Svelte 5 (runes — `$state`, `$props`, `$derived`)                                       |
+| Styling    | Tailwind 4 (`@tailwindcss/vite` plugin, CSS-first `@theme`)                             |
+| Build      | Vite 6                                                                                  |
+| TypeScript | 5+                                                                                      |
+| Icons      | lucide-svelte                                                                           |
+| i18n       | svelte-i18n (en + hi seed)                                                              |
+| Testing    | Vitest (unit) + Playwright (e2e) + @testing-library/svelte                              |
+| Linting    | oxlint (type-aware) + prettier 3 + prettier-plugin-svelte + prettier-plugin-tailwindcss |
 
 ## Project layout (industry-canonical, feature-first)
 
@@ -49,7 +49,7 @@ Sources for the layout: SvelteKit "Project Structure" docs, Geoff Rich blog, sha
 npm install
 npm run dev          # http://localhost:5173 — the BFF calls Go at GO_API_URL (.env.local)
 npm run check        # svelte-check + tsc
-npm run lint         # prettier --check + eslint
+npm run lint         # prettier --check + oxlint
 npm run test         # vitest
 npm run test:e2e     # playwright (requires `npm run build` first)
 ```

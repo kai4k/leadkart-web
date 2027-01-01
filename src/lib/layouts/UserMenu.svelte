@@ -57,6 +57,7 @@
 		<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation -->
 		<Dropdown.Item {variant}>
 			{#snippet child({ props })}
+				<!-- lint-allow navigation-without-resolve -- the account entry resolves its own href -->
 				<a {...props} href={entry.href()}>
 					<Icon icon={entry.icon} size="sm" />
 					{$_(entry.labelKey)}

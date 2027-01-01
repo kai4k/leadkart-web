@@ -27,7 +27,6 @@
 				: [row.source, row.target];
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- documentHref returns a resolved path -->
 <ul class="m-0 flex list-none flex-col p-0">
 	{#each rows as row (row.id)}
 		<li
@@ -62,4 +61,3 @@
 		</li>
 	{/each}
 </ul>
-<!-- eslint-enable svelte/no-navigation-without-resolve -->

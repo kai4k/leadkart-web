@@ -27,7 +27,7 @@
 	 * the structural guarantee.
 	 */
 	type Props = {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		icon: any;
 		size?: IconSize;
 		class?: string;

@@ -6,11 +6,10 @@
 	let { href, label }: Props = $props();
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
+<!-- lint-allow navigation-without-resolve -- the caller passes a resolved path -->
 <a
 	{href}
 	class="text-primary-text focus-visible:ring-ring inline-flex items-center gap-1 rounded text-sm outline-none hover:underline focus-visible:ring-2"
 >
 	<Icon icon={ArrowLeft} size="sm" class="rtl:rotate-180" />{label}
 </a>
-<!-- eslint-enable svelte/no-navigation-without-resolve -->

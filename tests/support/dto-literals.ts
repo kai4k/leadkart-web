@@ -5,7 +5,9 @@
  * The guard test (`tests/unit/contract/dto-literals.test.ts`) fails on any; the tests build their records with the
  * generator in `tests/support/fake` and override only what they assert.
  */
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+
+import { parseTs } from '../../scripts/arch/lib/parse-ts.mjs';
 import { z } from 'zod';
 import * as contract from '../../src/lib/api/generated/openapi-zod.ts';
 
@@ -99,7 +101,7 @@ export interface DtoLiteral {
 }
 
 export function findDtoLiterals(file: string, source: string): DtoLiteral[] {
-	const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+	const sf = parseTs(file, source);
 	const found: DtoLiteral[] = [];
 	const visit = (node: ts.Node): void => {
 		if (ts.isObjectLiteralExpression(node) && !inFactoryOrExpectation(node)) {
@@ -117,7 +119,7 @@ export function findDtoLiterals(file: string, source: string): DtoLiteral[] {
 					dto: shape.name
 				});
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(sf);
 	return found;

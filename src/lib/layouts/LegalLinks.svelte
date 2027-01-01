@@ -30,6 +30,7 @@
 	<ul class={cn('flex flex-wrap items-center gap-x-4 gap-y-1', justify[align])}>
 		{#each links as link (link.href)}
 			<li>
+				<!-- lint-allow navigation-without-resolve -- the links are built with resolve() -->
 				<a
 					href={link.href}
 					class="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"

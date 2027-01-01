@@ -271,7 +271,7 @@ export async function POST(event: RequestEvent): Promise<Response> {
 	return changed(event.cookies);
 }
 
-// eslint-disable-next-line @typescript-eslint/require-await -- SvelteKit handler signature is async by contract
+// oxlint-disable-next-line typescript/require-await -- SvelteKit handler signature is async by contract
 export async function DELETE(event: RequestEvent): Promise<Response> {
 	const { cookies, request } = event;
 	// An ended session is reported as one, before CSRF (the rejected refresh deleted lk_csrf too).

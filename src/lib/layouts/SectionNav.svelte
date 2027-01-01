@@ -36,7 +36,7 @@
 		label: string;
 		count?: number;
 		/** a lucide icon component */
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		icon?: any;
 	};
 	let { items, label }: { items: Item[]; label: string } = $props();
@@ -56,7 +56,6 @@
 		cn(segmentedItem, link, active ? segmentedItemOn : 'hover:bg-muted');
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs come from the nav config or the section layout, already resolved -->
 {#snippet entry(item: Item, wraps: boolean)}
 	{#if item.icon}<Icon icon={item.icon} size="xs" />{/if}
 	<span class={wraps ? 'min-w-0' : '@min-pane-3/app-frame:whitespace-normal whitespace-nowrap'}>
@@ -93,6 +92,7 @@
 					{#each items as item (item.href)}
 						{@const active = item === current}
 						<li class="min-w-0">
+							<!-- lint-allow navigation-without-resolve -- hrefs come from the nav config or the section layout, already resolved -->
 							<a
 								href={item.href}
 								aria-current={active ? 'page' : undefined}
@@ -132,6 +132,7 @@
 				{#each items as item (item.href)}
 					{@const active = item === current}
 					<li class="@min-pane-3/app-frame:grow-0 shrink-0 grow">
+						<!-- lint-allow navigation-without-resolve -- hrefs come from the nav config or the section layout, already resolved -->
 						<a
 							href={item.href}
 							aria-current={active ? 'page' : undefined}
@@ -151,4 +152,3 @@
 		/>
 	</div>
 </nav>
-<!-- eslint-enable svelte/no-navigation-without-resolve -->

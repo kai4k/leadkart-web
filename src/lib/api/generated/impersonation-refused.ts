@@ -2,7 +2,7 @@
  * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
  *
  * The operations of leadkart-go/api/openapi.yaml by name, and those it marks `x-impersonation-refused`.
- * Written by scripts/split-contract.mjs.
+ * Written by scripts/openapi/generate-zod.mjs.
  */
 export type Operation =
 	| 'POST /v1/auth/login'

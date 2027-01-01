@@ -76,7 +76,7 @@
 					{#each group.creates as c (c.href)}
 						<Dropdown.Item>
 							{#snippet child({ props })}
-								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the catalogue's own resolved href -->
+								<!-- lint-allow navigation-without-resolve -- the catalogue's own resolved href -->
 								<a {...props} href={c.href} onclick={(e) => onEntry(e, props.onclick, c.href)}>
 									<AppPebble app={c.app} icon={APP_ICONS[c.app]} size="xs" />
 									{c.label}

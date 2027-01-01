@@ -83,7 +83,7 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
 
 export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 	// every test's browser is its own client for Go's per-address rate limit
-	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function uses from its first parameter
+	// oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function uses from its first parameter
 	extraHTTPHeaders: async ({}, use) => {
 		await use(ownClient());
 	},
@@ -132,7 +132,7 @@ export function watchPage(page: Page): Diagnostics {
  * own `beforeAll`, which may already need the session.
  */
 export function ownSessionFor(specFile: string): void {
-	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a hook uses from its first parameter
+	// oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a hook uses from its first parameter
 	test.beforeAll(async ({}, testInfo) => {
 		await mintOwnSession(specFile, testInfo.project.use.baseURL!);
 	});

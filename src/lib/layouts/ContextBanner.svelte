@@ -19,7 +19,7 @@
 	type Props = {
 		tone: ContextBannerTone;
 		/** a lucide icon component */
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		icon: any;
 		/** the accessible name of the region */
 		label: string;

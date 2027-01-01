@@ -89,7 +89,7 @@
 			{#each group.cards as { route, about } (route)}
 				{@const Icon = NAV_ICONS[route]}
 				<li>
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- nav.ts hrefs are resolved paths -->
+					<!-- lint-allow navigation-without-resolve -- nav.ts hrefs are resolved paths -->
 					<a href={NAV_ROUTES[route].href} class="block h-full">
 						<Card.Root padding="md" class="h-full">
 							<Card.Header>
@@ -99,7 +99,6 @@
 							</Card.Header>
 						</Card.Root>
 					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</li>
 			{/each}
 		</ul>

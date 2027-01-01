@@ -94,6 +94,7 @@
 			{#if actions.twinId}
 				<Alert variant="tray" tone="warning">
 					The same row is already open in the inbox.
+					<!-- lint-allow navigation-without-resolve -- INBOX_PATHS resolves it -->
 					<a
 						class="text-primary-text underline"
 						href={INBOX_PATHS[KIND_APP[row.kind]](actions.twinId)}

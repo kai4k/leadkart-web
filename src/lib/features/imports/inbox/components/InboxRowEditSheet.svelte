@@ -143,7 +143,7 @@
 			<Alert variant="tray" tone="warning" data-testid="import-row-twin">
 				The same row is already open in the inbox.
 				<!-- the refused edit cannot land, so the sheet closes before the leave guard would hold the link -->
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- INBOX_PATHS resolves it -->
+				<!-- lint-allow navigation-without-resolve -- INBOX_PATHS resolves it -->
 				<a class="text-primary-text underline" href={twinHref} onclick={() => (open = false)}>
 					Open that row
 				</a>

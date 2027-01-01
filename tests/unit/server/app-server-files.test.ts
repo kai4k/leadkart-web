@@ -747,7 +747,9 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// computed from the file with a scratch sha256 script (CRLF normalised).
 	// Review (2026-12-19, PL-WebB review M6), re-read in full: STEP_UP_FRESH_MS is 4.5 minutes (a margin under Go 5 for
 	// the two clocks) and its comments say so. No call, cookie, import or callee changed.
-	'api/operator/scope/+server.ts': 'f02eb42eb9d698bd006ee788',
+	// Review (2027-01-01, lint tool swap to oxlint), re-read in full: one lint directive comment on DELETE renamed. No call,
+	// cookie, import or callee changed. Hash computed from the file with a scratch sha256 command (CRLF normalised).
+	'api/operator/scope/+server.ts': 'e73c208800481187d5196c48',
 	// New (2026-12-19, production lane web Task 6): POST only. In order: sessionEnded (401), assertCsrf (403), the access
 	// cookie (503 while a renewal is pending, else 401), body.code a non-empty string (400), then stepUp: 204 with the new
 	// access cookie, or Go's refusal as JSON (an outage through upstreamJsonError). The code is never logged and never in

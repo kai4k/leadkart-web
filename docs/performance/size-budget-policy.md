@@ -12,11 +12,11 @@ Bytes are a leading indicator; user-centric timings are the outcome. So sizes ar
 | Size per area            | `npm run size:report` writes `size-report.json` and `.md`: `shared`, each dock app's own route chunks, the sign-in pages, the bulk import (wizard, then each kind), the import worker and the total CSS (`scripts/size/areas.mjs`) | `build` job                                                          |
 | Size diff per PR         | Each area against the base branch (`main`): base, PR, Δ kB, Δ % in one sticky comment; an area above +5% or +10 kB (or a new one) is marked `grew`                                                                                 | `size` job (`.github/workflows/_size.yml`, `scripts/size-diff.mjs`)  |
 
-None of these fails a build or a PR for size: `size:critical` exits non-zero only when the build is missing or a key route no longer matches its route, and the size diff fails nothing. main's CI saves each commit's report in the Actions cache; a PR restores its base commit's report, and builds the base itself on a miss. The key routes are one list, `scripts/size/key-routes.mjs`, which `size:critical` and Lighthouse CI both read.
+None of these fails a build or a PR for size: `size:critical` exits non-zero only when the build is missing or a key route no longer matches its route, and the size diff fails nothing. main's CI saves each commit's report in the Actions cache; a PR restores its base commit's report, and builds the base itself on a miss. The key routes are one list, `scripts/size/key-routes.mjs`, which `size:critical` and the Lighthouse test both read.
 
 ## What is gated
 
-Lighthouse CI (`lighthouse` job, `npm run test:lhci`, `lighthouserc.cjs`, `tests/lhci/`) is the user-facing performance gate, unchanged: the same key routes, mobile and desktop presets, median of 3 runs. LCP above 2500 ms or CLS above 0.1 fails on both presets; TBT above 200 ms warns (the lab proxy for INP).
+Lighthouse (`lighthouse` job, `npm run test:lighthouse`, limits in `scripts/size/lighthouse-budgets.mjs`, `tests/lighthouse/`) is the user-facing performance gate, unchanged: the same key routes, mobile and desktop presets, median of 3 runs. LCP above 2500 ms or CLS above 0.1 fails on both presets; TBT above 200 ms warns (the lab proxy for INP).
 
 The measure must not lose a piece of the path. `criticalPath` throws when an entry or any node of a key route is missing from the manifest. `tests/unit/scripts/size-areas.test.ts` holds that moving an import from the root layout into a group layout does not lower the measure, and that lazy chunks stay out.
 
@@ -54,7 +54,7 @@ The size reports count JavaScript and CSS only. The document itself matters as m
 about 200 KB raw (the world scene's SVG and the rendered first screen; the inlined data is about 7 KB). adapter-node
 compresses only its precompressed assets and nothing in front of the BFF compresses, so the production entry
 `server.ts` puts the build's handler behind `compression` (brotli or gzip from 1 KB; an answer already encoded or
-marked `no-transform` passes as it was). Lighthouse CI and every browser suite run `server.ts`, so the lab measures
+marked `no-transform` passes as it was). The Lighthouse test and every browser suite run `server.ts`, so the lab measures
 what production sends. Final review I-5 (lhci, median of 3, mobile): /home LCP 2310 → 1410 ms, its document 202,942 →
 24,015 B; /leads/all 1860 → 1410 ms (130,855 → 16,644 B); /signin 1560 → 1260 ms. `first-screen-ssr.spec.ts` holds
 that Home goes out as brotli and as gzip.

@@ -36,7 +36,7 @@
 		toggling?: (row: R) => boolean;
 		/** The section's own actions on a row, before its switch (a bank account's Change). */
 		actions?: Snippet<[R]>;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- EmptyState's own icon type
+		// oxlint-disable-next-line typescript/no-explicit-any -- EmptyState's own icon type
 		empty: (data: D) => { icon: any; title: string; description: string };
 		emptyAction?: Snippet<[D]>;
 		'data-testid'?: string;

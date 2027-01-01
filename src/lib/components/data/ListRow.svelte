@@ -127,8 +127,8 @@
 			/>
 		</span>
 	{/if}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
 	{#if href}
+		<!-- lint-allow navigation-without-resolve -- the caller passes a resolved path -->
 		<a
 			{href}
 			{onclick}
@@ -159,6 +159,5 @@
 	{:else}
 		<div class={body}>{@render content()}</div>
 	{/if}
-	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{#if trailing}<span data-part="trailing" class="shrink-0 pe-2">{@render trailing()}</span>{/if}
 </div>

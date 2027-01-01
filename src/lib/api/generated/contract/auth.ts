@@ -2,13 +2,13 @@
  * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
  *
  * Every schema the `auth` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.
- * Split from openapi-zod.ts by scripts/split-contract.mjs.
+ * Written by scripts/openapi/generate-zod.mjs.
  */
-export { LoginRequest } from './schema/LoginRequest';
-export { LoginResponse } from './schema/LoginResponse';
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { CaptchaChallenge } from './schema/CaptchaChallenge';
+export { LoginRequest } from './schema/LoginRequest';
+export { LoginResponse } from './schema/LoginResponse';
 export { CompanyChoiceListRequest } from './schema/CompanyChoiceListRequest';
 export { CompanyChoiceListResponse } from './schema/CompanyChoiceListResponse';
 export { CompanyChoiceRequest } from './schema/CompanyChoiceRequest';

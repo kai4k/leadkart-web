@@ -3,8 +3,8 @@
  * Svelte-5 runes purity gate (arch tests #14-22).
  *
  * Catches legacy Svelte-4 patterns that the Svelte plugin doesn't always
- * surface as errors. Combined with eslint-plugin-svelte (already error-level
- * on no-reactive-reassign / button-has-type / etc.), this script scans for:
+ * surface as errors. Alongside check-svelte-template-rules
+ * (button-has-type and the other template rules), this script scans for:
  *
  *   - `export let foo` outside <script context="module">  → use $props()
  *   - `$:` reactive blocks                                 → use $derived / $effect
