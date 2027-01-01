@@ -100,14 +100,24 @@ describe('createFocusReturn', () => {
 		expect(document.activeElement).not.toBe(a);
 	});
 
-	it('ignores a click older than a second (a shortcut opened it)', async () => {
+	it('returns to the clicked control however long the surface took to open', async () => {
 		const { a, surface } = setup();
 		const fr = await closeTo();
 		click(a);
 		const now = performance.now();
-		const spy = vi.spyOn(performance, 'now').mockReturnValue(now + 1500);
+		const spy = vi.spyOn(performance, 'now').mockReturnValue(now + 60_000); // it read first
 		fire(fr.open(), surface);
 		spy.mockRestore();
+		expect(fire(fr.close(), surface).defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(a);
+	});
+
+	it('forgets the click once a key is pressed: a shortcut opened it', async () => {
+		const { a, surface } = setup();
+		const fr = await closeTo();
+		click(a);
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+		fire(fr.open(), surface);
 		expect(fire(fr.close(), surface).defaultPrevented).toBe(false);
 	});
 

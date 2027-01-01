@@ -11,25 +11,24 @@
  * `onOpenAutoFocus` / `onCloseAutoFocus` runs first and `preventDefault()` on it keeps the default out.
  */
 
-/** A click older than this is not what opened the surface (a shortcut opens with no click). */
-const RECENT_MS = 1000;
-
 // `[tabindex="-1"]` is a programmatic focus target (`main#main-content`), never a control that opens something
 const INVOKER =
 	'button, a[href], summary, [role="button"], [role="menuitem"], [tabindex]:not([tabindex="-1"])';
 
-let lastClick: { el: HTMLElement; at: number } | null = null;
+// what the person did last: a key pressed after a click means a later surface was not opened by that click
+// (a shortcut), while Enter or Space on a button is followed by its own click
+let lastClicked: HTMLElement | null = null;
 
 if (typeof document !== 'undefined') {
 	document.addEventListener(
 		'click',
 		(event) => {
 			const target = event.target;
-			const el = target instanceof Element ? target.closest<HTMLElement>(INVOKER) : null;
-			lastClick = el ? { el, at: performance.now() } : null;
+			lastClicked = target instanceof Element ? target.closest<HTMLElement>(INVOKER) : null;
 		},
 		true
 	);
+	document.addEventListener('keydown', () => (lastClicked = null), true);
 }
 
 type FocusHook = (event: Event) => void;
@@ -49,9 +48,7 @@ export function createFocusReturn(): FocusReturn {
 			// click in WebKit, so focus is on the body, or, in a nested overlay, on a field of the surface below).
 			// A just-mounted surface cannot hold the earlier click, and bits-ui passes an undispatched event
 			// (no target), so the event is never consulted.
-			const clicked =
-				lastClick && performance.now() - lastClick.at < RECENT_MS ? lastClick.el : null;
-			invoker = clicked && clicked !== document.activeElement ? clicked : null;
+			invoker = lastClicked !== document.activeElement ? lastClicked : null;
 			callerHandler?.(event);
 		},
 		close: (callerHandler) => (event) => {
