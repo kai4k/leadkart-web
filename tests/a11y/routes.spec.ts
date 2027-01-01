@@ -2984,7 +2984,8 @@ function defineRoutes() {
 						body: {
 							items: [],
 							has_more: false,
-							...(section === 'payments' ? { sort: 'date:desc' } : {})
+							...(section === 'payments' ? { sort: 'date:desc' } : {}),
+							...(section === 'reorder' ? { truncated: false } : {})
 						}
 					},
 					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))

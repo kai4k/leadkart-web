@@ -770,7 +770,7 @@ test.describe('Reorder suggestions and money on account', () => {
 				method: 'GET',
 				path: `${P}/reorder-suggestions`,
 				status: 200,
-				body: { items: [suggestion] }
+				body: { items: [suggestion], truncated: false }
 			},
 			supplierOptions,
 			{
