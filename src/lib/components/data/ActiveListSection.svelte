@@ -8,7 +8,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import QueryState, { type QueryLike } from '#lib/components/feedback/QueryState.svelte';
-	import { Button, EmptyState, StatusPill } from '#lib/components/ui/index.ts';
+	import { Alert, Button, EmptyState, StatusPill } from '#lib/components/ui/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import ListRow from './ListRow.svelte';
 	import {
@@ -26,6 +26,8 @@
 		/** What is read, as it reads in a sentence ("GST rates"). */
 		noun: string;
 		rows: (data: D) => R[];
+		/** Go answered only part of the list: the section says so. */
+		cut?: (data: D) => boolean;
 		/** May add and switch: the add action, the row actions and each switch show only then. */
 		manage: boolean;
 		addLabel: string;
@@ -47,6 +49,7 @@
 		query,
 		noun,
 		rows,
+		cut,
 		manage,
 		addLabel,
 		addDisabled = false,
@@ -105,6 +108,12 @@
 					{#snippet action()}{@render emptyAction?.(data)}{/snippet}
 				</EmptyState>
 			{/each}
+			{#if cut?.(data)}
+				<Alert variant="tray" tone="info">
+					Only the first {rows(data).length}
+					{noun} are listed: there are more.
+				</Alert>
+			{/if}
 		{/snippet}
 	</QueryState>
 </section>

@@ -236,6 +236,12 @@ describe('a preview', () => {
 });
 
 describe('leave types', () => {
+	it('says the list was cut when Go has more', async () => {
+		h.reads['/v1/people/leave-types'] = { items: [casual], has_more: true };
+		show(LeaveTypesPanel);
+		await shown('[data-testid="leave-types"]', 'there are more');
+	});
+
 	it('saves an edited type', async () => {
 		h.permissions = [P.peopleConfigure];
 		show(LeaveTypesPanel);

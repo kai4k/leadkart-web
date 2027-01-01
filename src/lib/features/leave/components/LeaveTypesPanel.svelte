@@ -40,6 +40,7 @@
 	query={list}
 	noun="leave types"
 	rows={(data) => data.items.map((t) => ({ ...t, title: t.name, sub: typeSummary(t) }))}
+	cut={(data) => data.has_more}
 	manage={canManage}
 	addLabel="Add leave type"
 	onAdd={() => (editing = { type: null })}
