@@ -238,8 +238,10 @@ function answerOf(fixture, requestBody) {
 }
 
 const port = Number(process.env.MOCK_PORT);
-if (!Number.isInteger(port) || port <= 0)
+if (!process.env.MOCK_PORT || !Number.isInteger(port) || port < 0)
 	throw new Error('MOCK_PORT is required (the harness passes each worker its own)');
 server.listen(port, () => {
-	console.log(`[mock-go] listening on http://localhost:${port}`);
+	// the port it holds, not the one asked for: 0 takes any free one
+	const held = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+	console.log(`[mock-go] listening on http://localhost:${held}`);
 });

@@ -127,6 +127,23 @@ export async function waitForFreePort(port: number, ms = 10_000): Promise<void> 
 		);
 }
 
+/** The port the child says it holds (its "listening on" line); fails with the child's output if it dies first. */
+export function listeningPort(run: ChildServer): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const look = () => {
+			const said = /listening on http:\/\/\S+:(\d+)/i.exec(run.output());
+			if (!said) return;
+			run.child.stdout?.off('data', look);
+			resolve(Number(said[1]));
+		};
+		run.child.stdout?.on('data', look);
+		look();
+		void run.exited.then((code) =>
+			reject(new Error(`server exited early (code ${code}):\n${run.output()}`))
+		);
+	});
+}
+
 /** Waits until `url` answers 2xx; fails with the server's output if it dies first or does not come up. */
 export async function waitUntilUp(run: ChildServer, url: string, ms = 30_000): Promise<void> {
 	for (const end = Date.now() + ms; Date.now() < end;) {
