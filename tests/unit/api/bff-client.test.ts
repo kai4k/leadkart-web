@@ -307,3 +307,25 @@ describe('a write that carries a command id', () => {
 		}
 	});
 });
+
+describe('the context a request was sent with', () => {
+	it('a scope_changed refusal carries it, whatever the page holds by then', async () => {
+		pageData.data = { scopeContext: 'fp-sent' };
+		fetchMock.mockImplementation(() => {
+			pageData.data = { scopeContext: 'fp-later' };
+			return Promise.resolve(json(409, { error: 'scope_changed' }));
+		});
+		await expect(api.get('/v1/x', z.unknown())).rejects.toMatchObject({ sentAs: 'fp-sent' });
+	});
+
+	it('an answer the BFF passed is the sign the reload loop stop waits for', async () => {
+		const accept = vi.spyOn(await import('#lib/api/hard-reset.ts'), 'contextAccepted');
+		pageData.data = { scopeContext: 'fp-a' };
+		fetchMock.mockResolvedValue(json(409, { error: 'scope_changed' }));
+		await expect(api.get('/v1/x', z.unknown())).rejects.toBeInstanceOf(ScopeChangedError);
+		expect(accept).not.toHaveBeenCalled();
+		fetchMock.mockResolvedValue(json(200, {}));
+		await api.get('/v1/x', z.unknown());
+		expect(accept).toHaveBeenCalledTimes(1);
+	});
+});

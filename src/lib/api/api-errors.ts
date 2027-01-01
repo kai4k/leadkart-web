@@ -801,6 +801,8 @@ export class ScopeInvalidError extends ApiError {
 export class ScopeChangedError extends ApiError {
 	declare readonly status: 409;
 	readonly detail: string | undefined;
+	/** The context fingerprint the refused request was sent with (set by the API client). */
+	sentAs: string | undefined;
 
 	constructor(detail?: string, traceId?: string) {
 		super(409, traceId, SCOPE_CHANGED_CODE);

@@ -197,6 +197,12 @@ describe('session guard — scope_changed (another tab changed the context)', ()
 		expect(deps.clearCache).not.toHaveBeenCalled();
 	});
 
+	it('says which context the refused request was sent with, so the path can tell own from foreign', () => {
+		const { deps, guard } = setup();
+		guard.handle(Object.assign(changed(), { sentAs: 'fp-a' }));
+		expect(deps.foreignChange).toHaveBeenCalledWith('fp-a');
+	});
+
 	it('an exit answered 409 scope_changed is a foreign change (reload), not a failure to leave: no sign-out', async () => {
 		const { deps, guard } = setup({ pathname: '/operator/scope/members', search: '' });
 		deps.exitScope.mockRejectedValue(changed());

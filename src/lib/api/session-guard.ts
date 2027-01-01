@@ -44,7 +44,7 @@ export interface SessionGuardDeps {
 	 */
 	leaveScope: () => boolean;
 	/** The context was changed by someone else: hard reset this tab (declined while an own change is in flight). */
-	foreignChange: () => void;
+	foreignChange: (sentAs: string | undefined) => void;
 	location: () => { pathname: string; search: string };
 }
 
@@ -104,7 +104,7 @@ export function createSessionGuard(deps: SessionGuardDeps): SessionGuard {
 						// The exit itself was refused because another tab moved the context meanwhile: a valid
 						// session in a new context, not a failure to leave. Reset; never sign out for it.
 						if (failure instanceof ScopeChangedError) {
-							deps.foreignChange();
+							deps.foreignChange(failure.sentAs);
 							redirecting = false;
 							return;
 						}
@@ -116,7 +116,7 @@ export function createSessionGuard(deps: SessionGuardDeps): SessionGuard {
 				return true;
 			}
 			if (error instanceof ScopeChangedError) {
-				deps.foreignChange();
+				deps.foreignChange(error.sentAs);
 				return true;
 			}
 			return false;
