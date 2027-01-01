@@ -26,15 +26,25 @@ describe('import-specifiers', () => {
 		// a dynamic import written with a template literal
 		['const m = await import(`bits-ui`);', 'bits-ui']
 	])('reads %j', (src, specifier) => {
-		expect(importSpecifiers(src).map((i) => i.specifier)).toEqual([specifier]);
+		expect(
+			importSpecifiers(src, src.startsWith('<') ? 'A.svelte' : 'a.ts').map((i) => i.specifier)
+		).toEqual([specifier]);
 	});
 
 	it('ignores comments and text that only mentions a package', () => {
 		expect(importSpecifiers("// import x from 'bits-ui'")).toEqual([]);
 		expect(importSpecifiers("/* import x from 'bits-ui' */")).toEqual([]);
-		expect(importSpecifiers("<!-- import x from 'bits-ui' -->")).toEqual([]);
+		expect(importSpecifiers("<!-- import x from 'bits-ui' -->", 'A.svelte')).toEqual([]);
 		expect(importSpecifiers('const s = "import x from \'bits-ui\'";')).toEqual([]);
 		expect(importSpecifiers("const note = 'bits-ui';")).toEqual([]);
+	});
+
+	it.each([
+		['a.ts', "const glob = 'src/**';\nimport x from 'bits-ui';\n/** doc */"],
+		['a.ts', "const open = '<!--';\nimport x from 'bits-ui';\nconst close = '-->';"],
+		['A.svelte', "<script>\n\tconst g = '/*';\n\timport x from 'bits-ui';\n\t/* c */\n</script>"]
+	])('is not blinded by comment marks inside a string: %s %j', (file, src) => {
+		expect(importSpecifiers(src, file).map((i) => i.specifier)).toEqual(['bits-ui']);
 	});
 
 	it('reports the line of the import', () => {

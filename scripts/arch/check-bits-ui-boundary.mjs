@@ -30,7 +30,9 @@ export const EXEMPT_FILES = {
 export function findViolations(rel, src) {
 	const path = rel.replaceAll('\\', '/');
 	if (path.startsWith(ALLOWED_DIR) || path in EXEMPT_FILES) return [];
-	return importSpecifiers(src).filter((i) => isPackage(i.specifier, 'bits-ui'));
+	return importSpecifiers(src, path)
+		.filter((i) => isPackage(i.specifier, 'bits-ui'))
+		.map(({ line, specifier }) => ({ line, specifier }));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
