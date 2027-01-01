@@ -60,6 +60,7 @@
 	validateOn="blur"
 	errorLines={{
 		403: "You don't have permission to record this e-way bill.",
+		422: 'This e-way bill is refused. Check its number, and that it is not dated in the future or already run out.',
 		404: "This consignment note isn't in your view any more."
 	}}
 >

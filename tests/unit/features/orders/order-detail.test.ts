@@ -42,7 +42,9 @@ const q = vi.hoisted(() => ({
 	writeOffs: undefined as unknown,
 	paymentsEnabled: [] as boolean[],
 	/** what the invoice's generation last failed with */
-	invoiceError: null as unknown
+	invoiceError: null as unknown,
+	/** what packing last failed with */
+	packError: null as unknown
 }));
 // the three Try again mutations: what each was asked, and under which command id
 const retries = vi.hoisted(() => {
@@ -80,7 +82,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	retryStockReleaseMutation: () => retries.stock,
 	retryStockReservationMutation: () => retries.reserve,
 	retryOrderCancellationMutation: () => retries.cancel,
-	packOrderMutation: mutation,
+	packOrderMutation: () => ({ ...mutation(), error: q.packError }),
 	mintCreditNoteMutation: mutation
 }));
 
@@ -151,6 +153,7 @@ beforeEach(() => {
 	q.writeOffs = ready([]);
 	q.paymentsEnabled = [];
 	q.invoiceError = null;
+	q.packError = null;
 	receipts.items = [];
 	for (const r of [retries.token, retries.stock, retries.reserve, retries.cancel, retries.confirm])
 		r.mutateAsync.mockClear();
@@ -797,5 +800,43 @@ describe('the stock of an order', () => {
 		q.order = ready(withStock({ state: 'held' }));
 		render();
 		expect(tray()).toBeNull();
+	});
+});
+
+describe('stock inside the no-sale window', () => {
+	const refused = () =>
+		ApiError.fromResponse(new Response(null, { status: 409 }), { error: 'order_stock_expired' });
+	const another = () =>
+		[...document.body.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Pick another batch'
+		);
+	const picked = () =>
+		vi.waitFor(() =>
+			expect(retries.reserve.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				commandId: expect.any(String)
+			})
+		);
+
+	it('a refused invoice offers another batch', async () => {
+		held.set.add(P.ordersOrdersManage);
+		q.order = ready(order('packed'));
+		q.invoiceError = refused();
+		render();
+		another()!.click();
+		await picked();
+	});
+
+	it('a refused pack offers another batch', async () => {
+		held.set.add(P.ordersOrdersManage);
+		q.order = ready(fakeOrder({ ...order('confirmed'), stock_state: 'held' }));
+		q.packError = refused();
+		render();
+		[...document.body.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === 'Pack order')!
+			.click();
+		flushSync();
+		another()!.click();
+		await picked();
 	});
 });

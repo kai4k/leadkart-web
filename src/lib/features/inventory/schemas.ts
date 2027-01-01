@@ -303,7 +303,6 @@ const LOGGABLE_MOVEMENTS = [
 	'quarantine',
 	'release_quarantine',
 	'write_off',
-	'return_to_maker',
 	// not a movement: a request to move units to the right batch (Go writes rebatch_out and rebatch_in)
 	'rebatch'
 ] as const satisfies readonly (MovementType | 'rebatch')[];
