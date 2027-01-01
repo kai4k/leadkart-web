@@ -215,6 +215,7 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		const batch = {
 			batch_id: 'b1',
 			batch_number: 'AB12',
+			manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
 			expiry_month: '2027-10',
 			mrp_paise: 15_000,
 			quantity: 6
