@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SavedViewsMenu from '#lib/features/saved-views/components/SavedViewsMenu.svelte';
+import { SavedViewDto } from '#lib/api/generated/contract/saved-views.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 const h = vi.hoisted(() => ({ view: {} as Record<string, unknown>, toggleAlerts: vi.fn() }));
 vi.mock('#lib/features/auth/index.ts', () => ({ session: { capabilities: {} } }));
@@ -21,7 +23,7 @@ const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="menu
 const item = (text: string) => items().find((i) => i.textContent?.trim() === text);
 
 async function open(alertable: boolean, view: { alerts: boolean; mine?: boolean }) {
-	h.view = { id: 'v', name: 'Surat', mine: true, is_default: false, payload: {}, ...view };
+	h.view = fake(SavedViewDto, { name: 'Surat', mine: true, is_default: false, ...view });
 	const config = { key: 'k', fields: [], saved: alertable ? { alerts: true } : {} };
 	const list = { config, sort: { spec: { options: [] } }, filters: { filters: {} } };
 	component = mount(SavedViewsMenu as never, { target: document.body, props: { list } });

@@ -31,7 +31,7 @@ export function savedViewMutations(getListKey: () => string) {
 		alerts: createResourceMutation({
 			fn: (v: { id: string; alerts: boolean }) => api.updateSavedView(v.id, { alerts: v.alerts }),
 			invalidate,
-			successToast: (_, v) => (v.alerts ? 'Alerts turned on' : 'Alerts turned off')
+			successToast: (v) => (v.alerts ? 'Alerts turned on' : 'Alerts turned off')
 		}),
 		remove: createResourceMutation({
 			fn: api.archiveSavedView,
