@@ -7,6 +7,7 @@
 	 * twice in a financial year.
 	 */
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import { describeError } from '#lib/api/api-errors.ts';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { onField, onFieldNames } from '#lib/api/on-field.ts';
 	import {
@@ -17,7 +18,9 @@
 		TextField
 	} from '#lib/components/form/index.ts';
 	import Switch from '#lib/components/form/Switch.svelte';
+	import { QueryState } from '#lib/components/feedback/index.ts';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
+	import { toast } from '#lib/components/ui/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';
@@ -145,27 +148,34 @@
 		/>
 		<Switch label="Claim the GST as input tax credit" bind:checked={form.values.itc_eligible} />
 		{#if form.values.supplier_id && !receipt}
-			<Select
-				label="Add goods received"
-				placeholder={(receipts.data ?? []).length
-					? 'Choose a receipt to bill'
-					: 'Nothing is waiting to be billed'}
-				options={(receipts.data ?? []).map((r) => ({
-					value: r.id,
-					label: `${r.number} · their ref ${r.supplier_ref}`
-				}))}
-				bind:value={
-					() => '',
-					(id) => {
-						if (!id || form.values.lines.some((l) => l.grn_id === id)) return;
-						// checked again when the receipt arrives: picking it twice quickly must not bill it twice
-						void linesOf(id).then((lines) => {
-							if (form.values.lines.some((l) => l.grn_id === id)) return;
-							form.values.lines = [...form.values.lines, ...lines];
-						});
-					}
-				}
-			/>
+			<QueryState query={receipts} noun="goods waiting to be billed">
+				{#snippet children(waiting)}
+					<Select
+						label="Add goods received"
+						placeholder={waiting.length
+							? 'Choose a receipt to bill'
+							: 'Nothing is waiting to be billed'}
+						options={waiting.map((r) => ({
+							value: r.id,
+							label: `${r.number} · their ref ${r.supplier_ref}`
+						}))}
+						bind:value={
+							() => '',
+							(id) => {
+								if (!id || form.values.lines.some((l) => l.grn_id === id)) return;
+								// checked again when the receipt arrives: picking it twice quickly must not bill it twice
+								void linesOf(id).then(
+									(lines) => {
+										if (form.values.lines.some((l) => l.grn_id === id)) return;
+										form.values.lines = [...form.values.lines, ...lines];
+									},
+									(e: unknown) => toast.error(describeError(e))
+								);
+							}
+						}
+					/>
+				{/snippet}
+			</QueryState>
 		{/if}
 		<BillAmounts bind:values={form.values} errors={form.errors} />
 	{/snippet}
