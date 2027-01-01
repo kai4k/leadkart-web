@@ -26,6 +26,20 @@ describe("go-personas: Go's effective_permissions rules", () => {
 		}
 	});
 
+	it('decides every claims vector Go publishes the way Go does', () => {
+		expect(catalog.decisions.length).toBeGreaterThan(0);
+		for (const d of catalog.decisions) {
+			const got = effectivePermissions({
+				permissions: d.permission,
+				isSuperUser: d.is_super_user,
+				isPlatform: d.is_platform,
+				isImpersonation: d.impersonation,
+				rank: d.rank
+			});
+			expect(got, d.name).toEqual([...d.effective_permissions].sort());
+		}
+	});
+
 	it('a super user satisfies EVERY catalogue name (not just the platform-reserved ones)', () => {
 		expect(SUPER_USER.effective_permissions).toEqual([...ALL_PERMISSIONS].sort());
 		expect(SUPER_USER.effective_permissions).toContain(P.crmLeadsRead);
