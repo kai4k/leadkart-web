@@ -180,8 +180,9 @@ export async function findRoleLink(page: Page, name: string): Promise<Locator | 
 	const list = page.getByTestId('roles-list');
 	await expect(list.getByRole('heading', { name: 'Roles' })).toBeVisible();
 	await expect(list.getByRole('link', { name: /Company Owner/ })).toBeVisible();
-	// the next page is asked for by the list's last call: wait for it before reading
-	await page.waitForLoadState('networkidle');
+	// no next page is on its way: the "Load more" button is busy while one is
+	const loaded = () => expect(list.locator('button[aria-busy="true"]')).toHaveCount(0);
+	await loaded();
 	const title = page.locator('[data-part="title"]').filter({ hasText: exactText(name) });
 	for (;;) {
 		const link = list.getByRole('link').filter({ has: title });
@@ -189,7 +190,7 @@ export async function findRoleLink(page: Page, name: string): Promise<Locator | 
 		const more = list.getByRole('button', { name: 'Load more' });
 		if (!(await more.isVisible())) return null;
 		await more.click();
-		await page.waitForLoadState('networkidle');
+		await loaded();
 	}
 }
 

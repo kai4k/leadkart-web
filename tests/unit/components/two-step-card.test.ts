@@ -45,6 +45,7 @@ import { ApiError } from '#lib/api/api-errors.ts';
 import { formatDate } from '#lib/utils/format.ts';
 import TwoStepCard from '#lib/features/auth/components/TwoStepCard.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
+import { drained } from '../helpers/wait.ts';
 
 const CONFIRMED = '2026-11-02T09:30:00Z';
 const codes = Array.from({ length: 10 }, (_, i) => `aaaaa-bbbb${'234567abcd'[i]}`);
@@ -173,8 +174,7 @@ describe('TwoStepCard', () => {
 		fill('code', '654321');
 		submit();
 		await vi.waitFor(() => expect(auth.confirmAuthenticator).toHaveBeenCalled());
-		await new Promise((r) => setTimeout(r, 0));
-		flushSync();
+		await drained();
 		expect(field('step_up_code')).not.toBeNull();
 		expect(document.querySelector('[role="alert"]')).toBeNull();
 	});

@@ -1,6 +1,7 @@
 import { expect, test } from '../../e2e/helpers/servers';
 import { signInForVisual } from './auth';
 import { freezeAnimations } from './stability';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * The visual fixtures' own guarantees.
@@ -26,7 +27,7 @@ test.describe('the visual fixtures', () => {
 	test('the freeze stylesheet loads on a signed-in page', async ({ page }) => {
 		await signInForVisual(page, { tier: 'tenant-admin' });
 		await page.goto('/settings/users');
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		await freezeAnimations(page);
 		expect(
 			await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)

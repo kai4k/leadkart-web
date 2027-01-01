@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectClean, signedInAsOwnPerson, test } from './live-spec-actions.ts';
 import { APPS } from './dock.ts';
 import { dockApps, dockNav, hydrated } from './flows.ts';
+import { requestsAnswered } from '../e2e/helpers/page-settled-waits';
 
 /**
  * Every app in the Super Admin's dock, opened for real against Go: a heading, no page error, no console error, no 5xx,
@@ -93,7 +94,7 @@ for (const app of APPS) {
 		await hydrated(page);
 		await dockNav(page).locator(`a[data-app="${app.key}"]`).click();
 		await expect(page.getByRole('heading', { level: 1, name: app.h1 })).toBeVisible();
-		await page.waitForLoadState('networkidle');
+		await requestsAnswered(page);
 		expectClean(diag, { allow4xx: app.gaps ?? [] });
 		// exactly the known 4xx: a new one is a regression, a missing one means the gap closed
 		expect(sorted(diag.api4xx)).toEqual(sorted(app.gaps ?? []));
@@ -108,7 +109,7 @@ for (const app of APPS) {
 			await page.goto(app.href);
 			await hydrated(page);
 			await expect(page.getByRole('heading', { level: 1, name: app.h1 })).toBeVisible();
-			await page.waitForLoadState('networkidle');
+			await requestsAnswered(page);
 			expectClean(diag);
 		});
 	}
@@ -123,7 +124,7 @@ test('Orders > Quotations: opens with its own heading, no page or console error,
 	await page.goto(QUOTATIONS.href);
 	await hydrated(page);
 	await expect(page.getByRole('heading', { level: 1, name: QUOTATIONS.h1 })).toBeVisible();
-	await page.waitForLoadState('networkidle');
+	await requestsAnswered(page);
 	expectClean(diag);
 	expect(diag.api4xx).toEqual([]);
 });
@@ -139,7 +140,7 @@ test('Orders: a word that is not an order kind is the app 404 page, and no order
 	const response = await page.goto(NOT_A_KIND);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-	await page.waitForLoadState('networkidle');
+	await requestsAnswered(page);
 	expect(apiCalls.filter((url) => url.includes('not-a-kind'))).toEqual([]);
 	expectClean(diag);
 	expect(diag.api4xx).toEqual([]);

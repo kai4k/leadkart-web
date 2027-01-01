@@ -4,6 +4,7 @@ import { memberReads } from './helpers/member-reads';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { setPrefs } from './helpers/materials';
+import { animationsEnded } from './helpers/page-settled-waits';
 
 /**
  * Shell corrections, asserted on the built app's computed styles and DOM (not on the tokens):
@@ -145,7 +146,7 @@ test.describe('c. the Add member sheet close button', () => {
 		const close = page
 			.locator('[data-slot="sheet-content"]')
 			.getByRole('button', { name: 'Close' });
-		await page.waitForTimeout(500); // the slide-in
+		await animationsEnded(page); // the slide-in
 		const [h, c] = await Promise.all([header.boundingBox(), close.boundingBox()]);
 		expect(c!.width).toBeGreaterThanOrEqual(24);
 		expect(c!.height).toBeGreaterThanOrEqual(24);

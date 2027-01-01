@@ -15,6 +15,7 @@ import {
 	TEST_MEMBERSHIP_ID,
 	TEST_PERSON_ID
 } from './helpers/fake-jwt';
+import { requestsAnswered } from './helpers/page-settled-waits';
 
 /**
  * Auth invariants beyond the happy path (ADR 0053):
@@ -391,6 +392,7 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 				}
 			]);
 
+			await page.clock.install();
 			await submit(page);
 
 			// the Split desk's suspension screen takes the form's place: what is true, nothing deleted, who can fix it
@@ -404,7 +406,9 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 			// the one way on is back to sign-in; the page never retries on its own
 			await page.getByRole('button', { name: 'Back to sign in' }).click();
 			await expect(page.getByRole('button', { name: /^sign in$/i })).toBeEnabled();
-			await page.waitForTimeout(1500);
+			// a retry timer of up to a minute would fire now
+			await page.clock.runFor(60_000);
+			await requestsAnswered(page);
 			expect(await loginCalls()).toHaveLength(1);
 			await expectCookiesGone(context, ['lk_access', 'lk_refresh']);
 		});

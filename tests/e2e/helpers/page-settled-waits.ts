@@ -14,6 +14,13 @@ export function trackRequests(context: BrowserContext): void {
 	context.on('requestfailed', (r) => open.delete(r));
 }
 
+/** Two frames painted: what a change just made has rendered. */
+export async function framesPainted(page: Page): Promise<void> {
+	await page.evaluate(
+		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+	);
+}
+
 /** Every fetch the page made has been answered, and two painted frames later it has made no further one. */
 export async function requestsAnswered(page: Page): Promise<void> {
 	const open = unanswered.get(page.context());
@@ -23,10 +30,14 @@ export async function requestsAnswered(page: Page): Promise<void> {
 		);
 	do {
 		await expect.poll(() => [...open].map((r) => r.url())).toEqual([]);
-		await page.evaluate(
-			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-		);
+		await framesPainted(page);
 	} while (open.size > 0);
+}
+
+/** The page is hydrated and every fetch it made has been answered: what its first screen shows has landed. */
+export async function pageSettled(page: Page): Promise<void> {
+	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+	await requestsAnswered(page);
 }
 
 /**

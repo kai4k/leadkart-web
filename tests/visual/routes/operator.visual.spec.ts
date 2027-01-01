@@ -3,6 +3,7 @@ import { signInForVisual } from '../fixtures/auth';
 import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
 import { fakeTenantDto } from '../../e2e/helpers/fake-jwt';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression — operator-tier surfaces.
@@ -69,7 +70,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/operator/tenants');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `operator-tenants`, vp.name);
 		});
@@ -81,7 +82,7 @@ for (const vp of VIEWPORTS) {
 				permissions: ['platform.users.view']
 			});
 			await page.goto('/operator/persons');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `operator-persons-empty`, vp.name);
 		});
