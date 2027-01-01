@@ -14,10 +14,9 @@ import {
 } from '#lib/features/account-recovery/schemas.ts';
 import {
 	cursorQuery,
-	fetchAllPages,
+	fetchEveryPage,
 	MAX_PAGE_SIZE,
 	toPage,
-	type AllPages,
 	type CursorParams,
 	type Page
 } from '#lib/api/pagination.ts';
@@ -60,7 +59,8 @@ export interface UserStatusCounts {
 	inactive: number;
 	left: number;
 }
-export interface UsersRead extends AllPages<UserDto> {
+export interface UsersRead {
+	items: UserDto[];
 	/** From the first page; absent when Go did not send it. */
 	counts?: UserStatusCounts;
 }
@@ -113,7 +113,7 @@ export async function listUsersPage(
 
 /**
  * Every member with `status`, following next_cursor, and the
- * first page's counts for the status chips. `truncated` = the page cap stopped the read.
+ * first page's counts for the status chips.
  */
 export async function listAllUsers(
 	status: UserStatusFilter = 'active',
@@ -122,7 +122,7 @@ export async function listAllUsers(
 	via?: LoadTransport
 ): Promise<UsersRead> {
 	let counts: UserStatusCounts | undefined;
-	const all = await fetchAllPages(
+	const items = await fetchEveryPage(
 		async (cursor) => {
 			const read = await readUsersPage(
 				{ cursor, page_size: MAX_PAGE_SIZE },
@@ -136,7 +136,7 @@ export async function listAllUsers(
 		},
 		{ signal }
 	);
-	return { ...all, counts };
+	return { items, counts };
 }
 
 export function getUser(membershipId: string, signal?: AbortSignal): Promise<UserDto> {

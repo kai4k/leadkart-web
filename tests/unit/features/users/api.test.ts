@@ -133,10 +133,23 @@ describe('users gateway', () => {
 			.mockResolvedValueOnce(json({ users: [user(2)], has_more: false }));
 		vi.stubGlobal('fetch', fetchMock);
 		const all = await listAllUsers();
-		expect(all.truncated).toBe(false);
 		expect(all.items.map((u) => u.membership_id)).toEqual([uuid(1), uuid(2)]);
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users?page_size=200');
 		expect(fetchMock.mock.calls[1]![0]).toBe('/api/v1/users?cursor=n1&page_size=200');
+	});
+
+	it('listAllUsers has no page cap: a report left out would never be moved off a leaver', async () => {
+		let n = 0;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => {
+				n += 1;
+				return Promise.resolve(
+					json({ users: [user(n)], has_more: n < 60, next_cursor: n < 60 ? `n${n}` : undefined })
+				);
+			})
+		);
+		expect((await listAllUsers()).items).toHaveLength(60);
 	});
 
 	it('listAllUsers asks Go for the status the page shows, and returns the status counts of the first page', async () => {
