@@ -225,7 +225,7 @@ export function failForm<
 }
 
 /** The kept-form failure for an outage `callGoForAction` reported. */
-export function failOutage<V extends object>(
+export function failOutage<V extends object = Record<never, never>>(
 	call: { status: number; key: string },
 	values?: V,
 	extra?: object
@@ -234,7 +234,11 @@ export function failOutage<V extends object>(
 }
 
 /** A Go answer no code of ours explains: its status class's banner key (rate limit, forbidden, ...). */
-export function failFromStatus<V extends object>(resp: Response, values?: V, extra?: object) {
+export function failFromStatus<V extends object = Record<never, never>>(
+	resp: Response,
+	values?: V,
+	extra?: object
+) {
 	return failForm(goErrorStatus(resp), { values, formErrorKey: goFailureKey(resp.status) }, extra);
 }
 
