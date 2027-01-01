@@ -131,7 +131,7 @@ describe('PeopleApp views (SectionNav, from nav.ts)', () => {
 
 describe('PeopleApp', () => {
 	it('says a search that returned its most people may have left some out', () => {
-		const note = 'Only the first 20 matches are listed';
+		const note = 'A search lists at most 20 people';
 		h.items = Array.from({ length: 19 }, (_, i) => hit(i));
 		open({}, 'person');
 		expect(document.body.textContent).not.toContain(note);

@@ -11,7 +11,8 @@
 	import { Select } from '#lib/components/form/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
-	import { formatDate, plural } from '#lib/utils/format.ts';
+	import { fetchEveryPage, MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
+	import { formatDate } from '#lib/utils/format.ts';
 	import { purchaseKeys } from '../queries';
 	import ItemAdder from './ItemAdder.svelte';
 
@@ -33,14 +34,21 @@
 	let product = $state<{ id: string; name: string; hsn?: string; gstRateBps?: number } | null>(
 		null
 	);
-	// Go narrows to the held-back batches, so none is lost behind a page of the others
+	// every page: Go walks its batch index under a budget, so a page can be short or empty with more to come
 	const batches = createQuery(() => ({
 		queryKey: [...purchaseKeys.all, 'batches-of', product?.id ?? ''],
 		queryFn: ({ signal }) =>
-			listBatchRegister({ product_id: product?.id, status: 'quarantined', page_size: 200 }, signal),
+			fetchEveryPage(
+				(cursor) =>
+					listBatchRegister(
+						{ product_id: product?.id, status: 'quarantined', cursor, page_size: MAX_PAGE_SIZE },
+						signal
+					),
+				{ signal }
+			),
 		enabled: product !== null
 	}));
-	const held = $derived(batches.data?.items ?? []);
+	const held = $derived(batches.data ?? []);
 
 	function choose(batchId: string) {
 		const b = held.find((x) => x.id === batchId);
@@ -79,12 +87,6 @@
 					}))}
 					bind:value={() => '', choose}
 				/>
-				{#if batches.data?.has_more}
-					<Alert variant="info">
-						Only the first {plural(held.length, 'batch is', 'batches are')} listed: this medicine has
-						more held back.
-					</Alert>
-				{/if}
 				{#if held.length === 0}
 					<Alert variant="info">
 						Only units held back in Stock can be sent back to the supplier.

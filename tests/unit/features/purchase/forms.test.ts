@@ -39,7 +39,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 		get data() {
 			const o = options();
 			if (o.enabled && o.queryKey.includes('batches-of'))
-				void o.queryFn({ signal: new AbortController().signal });
+				globalThis.__batchRead ??= o.queryFn({ signal: new AbortController().signal });
 			return globalThis.__batches;
 		},
 		get isPending() {
@@ -89,7 +89,7 @@ vi.mock('#lib/features/inventory/index.ts', async (importOriginal) => ({
 	},
 	listBatchRegister: (params: unknown) => {
 		globalThis.__batchReads.push(params);
-		return Promise.resolve({ items: [], has_more: false });
+		return Promise.resolve(globalThis.__registerPages.shift() ?? { items: [], has_more: false });
 	}
 }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -170,8 +170,10 @@ beforeAll(() => {
 beforeEach(() => {
 	resetWorld();
 	g.__held = world.held;
-	g.__batches = { items: [], has_more: false };
+	g.__batches = [];
 	g.__batchReads = [];
+	g.__batchRead = undefined;
+	g.__registerPages = [];
 	g.__batchesPending = false;
 	g.__batchesError = undefined;
 	g.__receiptError = undefined;
@@ -1063,10 +1065,7 @@ describe('return to supplier form', () => {
 
 	it('a stock return takes a medicine from a batch with units held back, and sends only its product, batch and quantity (Go stamps the rest)', async () => {
 		const BATCH = '00000000-0000-4000-8000-0000000000e1';
-		g.__batches = {
-			items: [fakeBatch({ id: BATCH, batch_number: 'B-77', quantity_quarantined: 6 })],
-			has_more: false
-		};
+		g.__batches = [fakeBatch({ id: BATCH, batch_number: 'B-77', quantity_quarantined: 6 })];
 		const b = bill();
 		const { onCreated } = open(DebitNoteFormSheet, { bill: b });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
@@ -1095,10 +1094,7 @@ describe('return to supplier form', () => {
 
 	it('more than the batch holds back cannot be returned', async () => {
 		const BATCH = '00000000-0000-4000-8000-0000000000e1';
-		g.__batches = {
-			items: [fakeBatch({ id: BATCH, batch_number: 'B-77', quantity_quarantined: 3 })],
-			has_more: false
-		};
+		g.__batches = [fakeBatch({ id: BATCH, batch_number: 'B-77', quantity_quarantined: 3 })];
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
@@ -1134,21 +1130,22 @@ describe('return to supplier form', () => {
 		expect(document.body.textContent).not.toContain('Only units held back');
 	});
 
-	it('says when the medicine has more held-back batches than the list shows', async () => {
-		g.__batches = {
-			items: [fakeBatch({ batch_number: 'B-1', quantity_quarantined: 1 })],
-			has_more: true
-		};
+	// Go walks its batch index under a budget, so a page of the held-back batches can be empty with more to come
+	it('a held-back batch past an empty first page is still offered', async () => {
+		g.__registerPages = [
+			{ items: [], has_more: true, next_cursor: 'p2' },
+			{ items: [fakeBatch({ batch_number: 'B-9', quantity_quarantined: 2 })], has_more: false }
+		];
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
-		await until(() =>
-			expect(document.body.textContent).toContain('Only the first 1 batch is listed')
-		);
+		await until(() => expect(g.__batchRead).toBeDefined());
+		await expect(g.__batchRead).resolves.toMatchObject([{ batch_number: 'B-9' }]);
+		expect(g.__batchReads[1]).toMatchObject({ cursor: 'p2' });
 	});
 
 	it('a medicine with nothing held back says where to hold units back', async () => {
-		g.__batches = { items: [], has_more: false };
+		g.__batches = [];
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
