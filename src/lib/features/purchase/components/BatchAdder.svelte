@@ -9,6 +9,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import { batchName, listBatches } from '#lib/features/inventory/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
+	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { purchaseKeys } from '../queries';
@@ -65,32 +66,33 @@
 			(product = { id: item.id, name: item.label, hsn: item.hsn, gstRateBps: item.gstRateBps })}
 	/>
 	{#if product}
-		<Select
-			label="Batch of {product.name}"
-			placeholder={batches.isPending
-				? 'Loading batches…'
-				: held.length
-					? 'Choose a batch'
-					: 'No units are held back'}
-			options={held.map((b) => ({
-				value: b.id,
-				label: `${batchName(b)} · exp ${formatDate(b.expiry_date)} · ${b.quantity_quarantined} held back`
-			}))}
-			bind:value={() => '', choose}
-		/>
-		{#if !batches.isPending && held.length === 0}
-			<Alert variant="info">
-				Only units held back in Stock can be sent back to the supplier.
-				<a
-					class="underline"
-					href={resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', {
-						view: 'medicines',
-						id: product.id
-					})}
-				>
-					Hold the units back in Stock
-				</a>, then return them here.
-			</Alert>
-		{/if}
+		{@const picked = product}
+		<QueryState query={batches} noun="batches held back">
+			{#snippet children()}
+				<Select
+					label="Batch of {picked.name}"
+					placeholder={held.length ? 'Choose a batch' : 'No units are held back'}
+					options={held.map((b) => ({
+						value: b.id,
+						label: `${batchName(b)} · exp ${formatDate(b.expiry_date)} · ${b.quantity_quarantined} held back`
+					}))}
+					bind:value={() => '', choose}
+				/>
+				{#if held.length === 0}
+					<Alert variant="info">
+						Only units held back in Stock can be sent back to the supplier.
+						<a
+							class="underline"
+							href={resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', {
+								view: 'medicines',
+								id: picked.id
+							})}
+						>
+							Hold the units back in Stock
+						</a>, then return them here.
+					</Alert>
+				{/if}
+			{/snippet}
+		</QueryState>
 	{/if}
 </div>
