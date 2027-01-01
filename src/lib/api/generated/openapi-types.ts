@@ -11341,7 +11341,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description Another pending request already exists for this (membership, permission) tuple */
+				/** @description Another pending request already exists for this (membership, permission) tuple, or the requester is no longer an active member (`permission_request_requester_inactive`) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -65064,9 +65064,9 @@ export interface paths {
 		/**
 		 * What to order
 		 * @description Products under their reorder level counting sellable stock (the Inventory low-stock rule) and
-		 *     packing material at or under its reorder level, less what is on order and not yet received, with
+		 *     packing material under its reorder level, both counting what is on order and not yet received, with
 		 *     the quantity that takes each back to its level and its last supplier, rate and date. The lowest
-		 *     stock first, at most 100 of each kind. Gate `purchase.orders.read`.
+		 *     stock first, at most 100 of each kind (`truncated` says there were more). Gate `purchase.orders.read`.
 		 */
 		get: {
 			parameters: {
@@ -65148,6 +65148,8 @@ export interface paths {
 					};
 					content: {
 						'application/json': {
+							/** @description More items of a kind need ordering than the answer lists. */
+							truncated: boolean;
 							items: {
 								/** @enum {string} */
 								kind: 'product' | 'material';

@@ -2865,6 +2865,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		path: '/api/v1/purchase/reorder-suggestions',
 		response: /*#__PURE__*/ z
 			.object({
+				truncated: /*#__PURE__*/ z.boolean(),
 				items: /*#__PURE__*/ z.array(
 					/*#__PURE__*/ z
 						.object({
