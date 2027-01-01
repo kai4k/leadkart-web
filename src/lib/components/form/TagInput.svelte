@@ -263,7 +263,7 @@
 				onfocus={() => (focused = true)}
 				onblur={() => {
 					flush();
-					setTimeout(() => (focused = false), 150);
+					focused = false;
 				}}
 				onkeydown={onKeyDown}
 			/>
@@ -274,6 +274,7 @@
 				id={listboxId}
 				role="listbox"
 				aria-label={label}
+				onmousedown={(e) => e.preventDefault()}
 				class="bg-popover text-popover-foreground ring-border absolute inset-x-0 top-full z-(--z-dropdown) mt-1 max-h-60 overflow-auto rounded-md p-1 shadow-md ring-1"
 			>
 				{#each filteredSuggestions as suggestion, i (suggestion)}
@@ -286,10 +287,7 @@
 							'item-highlight cursor-pointer rounded-sm px-3 py-1.5 text-sm',
 							i === highlightIndex ? 'bg-muted text-foreground' : 'hover:bg-muted'
 						)}
-						onmousedown={(e) => {
-							e.preventDefault();
-							commitTag(suggestion);
-						}}
+						onmousedown={() => commitTag(suggestion)}
 						onmouseenter={() => (highlightIndex = i)}
 					>
 						{suggestion}

@@ -4,6 +4,7 @@
 	let {
 		label,
 		initial = [],
+		suggestions = [],
 		placeholder,
 		hint,
 		error,
@@ -12,6 +13,7 @@
 	}: {
 		label: string;
 		initial?: string[];
+		suggestions?: string[];
 		placeholder?: string;
 		hint?: string;
 		error?: string | null;
@@ -30,6 +32,7 @@
 	{hint}
 	{error}
 	{disabled}
+	{suggestions}
 	bind:value
 	validateTag={validate ? (t) => (t.includes(' ') ? 'No spaces' : null) : undefined}
 />

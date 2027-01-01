@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import TagInputHost from '../stubs/TagInputHost.svelte';
 
@@ -121,5 +121,37 @@ describe('TagInput', () => {
 		const input = render({ error: 'Too few', hint: 'Add some' });
 		expect(input.getAttribute('aria-invalid')).toBe('true');
 		expect(input.getAttribute('aria-describedby')!.split(' ')).toHaveLength(2);
+	});
+});
+
+describe('TagInput suggestions and focus', () => {
+	const list = () => target.querySelector('[role="listbox"]');
+	const open = () => {
+		const input = render({ suggestions: ['urgent'] });
+		input.focus();
+		typeText(input, 'urg');
+		expect(list()).not.toBeNull();
+		return input;
+	};
+
+	it('stays open for a field that is focused again at once', () => {
+		vi.useFakeTimers();
+		// refused text stays in the field over a blur, so its suggestions are there to show again
+		const input = render({ suggestions: ['two words more'], validate: true });
+		input.focus();
+		typeText(input, 'two words');
+		input.blur();
+		input.focus();
+		vi.runAllTimers();
+		flushSync();
+		expect(list()).not.toBeNull();
+		vi.useRealTimers();
+	});
+
+	it('a press anywhere on the list (its scrollbar too) keeps focus in the field', () => {
+		open();
+		const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+		list()!.dispatchEvent(press);
+		expect(press.defaultPrevented).toBe(true);
 	});
 });
