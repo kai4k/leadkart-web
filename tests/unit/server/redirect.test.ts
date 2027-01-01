@@ -23,7 +23,7 @@ describe('safeRedirectPath', () => {
 		['backslash (browsers read /\\ as //)', '/\\evil.com'],
 		['tab inside the slashes', '/\t/evil.com'],
 		['absolute URL', 'https://evil.com/x'],
-		// eslint-disable-next-line no-script-url -- the attack string is the test input
+		// oxlint-disable-next-line no-script-url -- the attack string is the test input
 		['javascript scheme', 'javascript:alert(1)'],
 		['no leading slash', 'leads'],
 		['newline', '/leads\nSet-Cookie: x=1'],

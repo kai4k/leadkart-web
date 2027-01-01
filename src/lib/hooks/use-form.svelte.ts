@@ -25,7 +25,7 @@ import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 import { clientProblems, recheck, serverProblems } from '#lib/hooks/unshown-banner.ts';
 import type { z } from 'zod';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- z.ZodObject's generic args are intentionally any-typed at the call-site of useForm
+// oxlint-disable-next-line typescript/no-explicit-any -- z.ZodObject's generic args are intentionally any-typed at the call-site of useForm
 type AnyObjectSchema = z.ZodObject<any, any>;
 
 /** Field-level validation errors — keyed by field name. */
@@ -92,7 +92,7 @@ export function useForm<TSchema extends AnyObjectSchema>(
 	initial: z.input<TSchema>,
 	opts: FormOpts
 ): Form<TSchema> {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	// oxlint-disable-next-line typescript/no-explicit-any
 	let values: z.input<TSchema> = $state({ ...initial } as any);
 	let errors: FieldErrors = $state({});
 	let bannerError: string | null = $state(null);

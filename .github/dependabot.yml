@@ -39,17 +39,14 @@ updates:
           - 'patch'
       tooling:
         patterns:
-          - 'eslint'
-          - 'eslint-*'
-          - '@eslint/*'
+          - 'oxlint'
+          - 'oxlint-*'
           - 'prettier'
           - 'prettier-*'
           - 'typescript'
-          - 'typescript-eslint'
           - 'husky'
           - 'lint-staged'
           - '@types/*'
-          - 'globals'
         update-types:
           - 'minor'
           - 'patch'
@@ -66,7 +63,7 @@ updates:
           - 'patch'
       bundle-perf:
         patterns:
-          - '@lhci/*'
+          - 'lighthouse'
         update-types:
           - 'minor'
           - 'patch'

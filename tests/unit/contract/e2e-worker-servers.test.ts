@@ -249,7 +249,7 @@ describe('a test’s traffic is over when the BFF says so (bff-quiet.mjs)', () =
 });
 
 describe('every browser spec runs against its own worker’s servers', () => {
-	const sources = ['tests/e2e', 'tests/a11y', 'tests/visual', 'tests/lhci'].flatMap((dir) =>
+	const sources = ['tests/e2e', 'tests/a11y', 'tests/visual', 'tests/lighthouse'].flatMap((dir) =>
 		(readdirSync(join(ROOT, dir), { recursive: true }) as string[])
 			.filter((f) => /[.]ts$/.test(f))
 			.map((f) => relative(ROOT, join(ROOT, dir, f)).replaceAll('\\', '/'))

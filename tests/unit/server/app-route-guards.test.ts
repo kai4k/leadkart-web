@@ -93,16 +93,24 @@ describe('the (app) route tree', () => {
 		const comment = join(dir, 'comment', '+layout.server.ts');
 		const stub = join(dir, 'stub', '+layout.server.ts');
 		const real = join(dir, 'real', '+layout.server.ts');
+		const cast = join(dir, 'cast', '+layout.server.ts');
+		const unexported = join(dir, 'unexported', '+layout.server.ts');
 		const local = createAnalysis([], {
 			[comment]:
 				'// export const load = guardAppRoute;\nexport const load = async () => ({ note: "guardAppRoute" });',
 			[stub]: 'const guardAppRoute = async () => {};\nexport const load = guardAppRoute;',
 			[real]:
-				"import { guardAppRoute } from '#lib/server/guards.ts';\nexport const load = guardAppRoute;"
+				"import { guardAppRoute } from '#lib/server/guards.ts';\nexport const load = guardAppRoute;",
+			[cast]:
+				"import { guardAppRoute } from '#lib/server/guards.ts';\nexport const load = <typeof guardAppRoute>guardAppRoute;",
+			[unexported]:
+				"import { guardAppRoute } from '#lib/server/guards.ts';\nconst load = guardAppRoute;"
 		});
 		expect(local.isSharedGuard(comment)).toBe(false);
 		expect(local.isSharedGuard(stub)).toBe(false);
 		expect(local.isSharedGuard(real)).toBe(true);
+		expect(local.isSharedGuard(cast)).toBe(true);
+		expect(local.isSharedGuard(unexported)).toBe(false);
 	});
 
 	it('pinned exceptions name real pages and are really unguarded', () => {

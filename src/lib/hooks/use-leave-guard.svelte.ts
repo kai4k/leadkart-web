@@ -55,7 +55,7 @@ export function confirmLeave(message?: string): boolean {
 	const dirty = guards.filter((g) => g.isDirty());
 	if (dirty.length === 0) return true;
 	const own = dirty.find((g) => g.message !== undefined)?.message;
-	// eslint-disable-next-line no-alert -- the platform's own blocking question is the contract of a leave guard
+	// oxlint-disable-next-line no-alert -- the platform's own blocking question is the contract of a leave guard
 	return confirm(message ?? own ?? get(_)('form.leaveGuard'));
 }
 
@@ -76,7 +76,7 @@ export function useLeaveGuard(isDirty: () => boolean, message?: string): void {
 		// about and never cancelled, and neither is any navigation into the (auth) group.
 		if (navigation.type !== 'link' && navigation.type !== 'popstate') return;
 		if (navigation.to?.route.id?.startsWith('/(auth)')) return;
-		// eslint-disable-next-line no-alert -- the platform's own blocking question is the contract of a leave guard
+		// oxlint-disable-next-line no-alert -- the platform's own blocking question is the contract of a leave guard
 		if (!confirm(message ?? get(_)('form.leaveGuard'))) navigation.cancel();
 	});
 

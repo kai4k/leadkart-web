@@ -89,8 +89,8 @@
 	const classes = $derived(cn(buttonVariants({ variant, size }), className));
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- a generic link button: the caller passes a resolved href -->
 {#if href}
+	<!-- lint-allow navigation-without-resolve -- a generic link button: the caller passes a resolved href -->
 	<a
 		bind:this={ref}
 		data-slot="button"
@@ -122,4 +122,3 @@
 		{@render children?.()}
 	</button>
 {/if}
-<!-- eslint-enable svelte/no-navigation-without-resolve -->

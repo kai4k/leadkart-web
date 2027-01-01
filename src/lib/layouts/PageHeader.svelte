@@ -65,7 +65,6 @@
 	}
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs are nav-config paths or resolved by the caller -->
 <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-page-heading>
 	<div class="min-w-0">
 		{#if trail.length > 0}
@@ -80,6 +79,7 @@
 							class:text-muted-foreground={!last}
 						>
 							{#if crumb.href && !last}
+								<!-- lint-allow navigation-without-resolve -- hrefs are nav-config paths or resolved by the caller -->
 								<a
 									href={crumb.href}
 									class="hover:text-foreground focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
@@ -118,4 +118,3 @@
 		{@render actions?.()}
 	</div>
 </div>
-<!-- eslint-enable svelte/no-navigation-without-resolve -->

@@ -56,7 +56,7 @@ const config: KnipConfig = {
 		'tests/e2e/helpers/**/*.ts'
 	],
 	ignore: ['src/lib/api/generated/**'],
-	// Kit 3 virtual modules ($app/*) have no file on disk. ($service-worker is removed in Kit 3 and banned by eslint.)
+	// Kit 3 virtual modules ($app/*) have no file on disk. ($service-worker is removed in Kit 3 and banned by oxlint.)
 	// Both Playwright configs are read by the plugin: their testDirs, globalSetup / globalTeardown and web servers are
 	// the entries of the e2e, a11y, visual and live suites. (The live config no longer throws without LK_LIVE_*.)
 	playwright: { config: ['playwright.config.ts', 'playwright.live.config.ts'] },
@@ -64,13 +64,10 @@ const config: KnipConfig = {
 	ignoreDependencies: [
 		// Tailwind 4 — consumed via `@import 'tailwindcss'` in app.css
 		'tailwindcss',
-		// postcss — peer of stylelint declaration-strict-value plugin, resolved by stylelint itself
-		'postcss',
 		// OpenAPI generators — spawned via npx from scripts/openapi-codegen.mjs
 		'openapi-typesafe',
-		'openapi-zod-client',
-		// Lighthouse CI — its CLI is spawned by path from tests/lhci/lighthouse.spec.ts (`require.resolve`)
-		'@lhci/cli'
+		// TypeScript loads it from tsconfig.svelte-check.json (contentMappers), which knip does not read
+		'@sveltejs/ts-content-mapper'
 	]
 };
 

@@ -58,6 +58,11 @@ export const LOAD_OK: Offender[] = toList({
 	'a destructured parent result': loadSrc(
 		"const { x } = await parent(); await goFetch(cookies, '/v1/x');"
 	),
+	'a hole in an array pattern of the event': loadSrc(
+		'await parent();',
+		'',
+		'{ parent, params: [, second] }'
+	),
 	'a plain const parent result': loadSrc(
 		"const p = await parent(); await goFetch(cookies, '/v1/x');"
 	),

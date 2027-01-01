@@ -144,7 +144,7 @@ export const test = base.extend<{
 	// `noUnregisteredCalls` depends on it, so the check below still sees the test's own fixtures and calls
 	// and the final reset runs after it.
 	freshMock: [
-		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
+		// oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
 		async ({}, use) => {
 			await withFreshMock(use);
 		},

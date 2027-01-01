@@ -11,9 +11,10 @@
 /.github/                              @kai4k
 /.husky/                               @kai4k
 /.lintstagedrc.json                    @kai4k
-/eslint.config.js                      @kai4k
+/.oxlintrc.json                        @kai4k
 /playwright.config.ts                  @kai4k
 /tsconfig.json                         @kai4k
+/tsconfig.svelte-check.json            @kai4k
 /vite.config.ts                        @kai4k
 /vitest.config.ts                      @kai4k
 

@@ -4,7 +4,7 @@
 	import { cn } from '#lib/utils/cn.ts';
 
 	type Props = {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		icon?: any;
 		title: string;
 		description?: string;

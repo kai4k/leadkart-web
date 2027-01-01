@@ -43,7 +43,7 @@
 		/** One line under the value saying what it counts. */
 		hint?: string;
 		delta?: { value: number; period: string };
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		// oxlint-disable-next-line typescript/no-explicit-any
 		icon?: any;
 		loading?: boolean;
 		accent?: StatCardAccent;

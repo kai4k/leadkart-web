@@ -137,7 +137,7 @@ export function createQueryClient(): QueryClient {
 	const rateLimitDelay = createRateLimitGate();
 	const sessionGuard = createSessionGuard({
 		// Targets are internal constants plus an encoded `next`; resolve() takes route ids, not query strings.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		// lint-allow navigation-without-resolve -- internal constants plus an encoded `next`; resolve() takes route ids, not query strings
 		goto: (url) => goto(url),
 		clearCache: () => clearUserBrowserState(),
 		notify: (message) => toast.error(message),

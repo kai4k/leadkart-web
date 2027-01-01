@@ -4,9 +4,6 @@
 		"sourceMap": true,
 		"strict": true
 	},
-	"contentMappers": [
-		{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*", "tests/**/*"] }
-	],
 	"include": [
 		"src/**/*.ts",
 		"src/**/*.js",

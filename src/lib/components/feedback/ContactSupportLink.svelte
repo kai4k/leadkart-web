@@ -30,7 +30,7 @@
 </script>
 
 {#if channel}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -- an external chat (wa.me), not an app route -->
+	<!-- lint-allow navigation-without-resolve -- an external chat (wa.me), not an app route -->
 	<a
 		bind:this={trigger}
 		href={waMeLink(supportMessage(reference), channel.whatsapp)}

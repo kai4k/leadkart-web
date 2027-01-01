@@ -8,7 +8,7 @@
  *      `$lib/components/ui/` -> `#lib/components/ui/` (`index.js` -> `index.ts`)
  *   2. icons: `import XIcon from '@lucide/svelte/icons/x'` -> `import { X as XIcon } from
  *      '#lib/icons/index.ts'`; FAILS, listing the names, when the registry lacks one
- *   3. several named imports from one module become one statement (eslint no-duplicate-imports)
+ *   3. several named imports from one module become one statement (lint: no-duplicate-imports)
  *   4. physical -> logical utilities (`ml-` -> `ms-`, `left-` -> `start-`, `border-l` -> `border-s`,
  *      `rounded-l` -> `rounded-s`, `text-left` -> `text-start`, …), variant prefixes kept;
  *      animation names (`slide-in-from-left-*`) and centring (`left-1/2`) are left alone

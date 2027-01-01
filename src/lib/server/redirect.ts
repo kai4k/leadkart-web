@@ -12,7 +12,7 @@
  * A target must also be a page: `/api/...`, `/auth/...`, the `/_app/...` assets, the `/<page>/__data.json`
  * data of a page and `/service-worker.js` are refused (see `isPage`).
  */
-// eslint-disable-next-line no-control-regex -- control characters are exactly what this guard rejects
+// oxlint-disable-next-line no-control-regex -- control characters are exactly what this guard rejects
 const UNSAFE_CHARS = /[\\\u0000-\u001f\u007f]/;
 
 export function safeRedirectPath(

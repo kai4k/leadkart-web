@@ -19,7 +19,7 @@ import { ROW_WIDGET_KEYS } from './row-widgets.ts';
 import type { CardKey, WidgetSlot } from './home-layout.ts';
 import type { HomePeriod } from './home-date-period.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each component types its own data; the key picks it
+// oxlint-disable-next-line typescript/no-explicit-any -- each component types its own data; the key picks it
 type Card = Component<{ slot: WidgetSlot; data: any; period?: HomePeriod }>;
 
 const SHARED: Partial<Record<CardKey, Card>> = {

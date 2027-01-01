@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `npm run size:critical` (after `npm run build`): the first load of the key routes, REPORT ONLY
- * (docs/performance/size-budget-policy.md; owner 2026-12-17: no byte caps). For each key route (scripts/size/key-routes.mjs: the routes Lighthouse CI
+ * (docs/performance/size-budget-policy.md; owner 2026-12-17: no byte caps). For each key route (scripts/size/key-routes.mjs: the routes Lighthouse
  * loads) it sums the gzip size of everything needed to show its first page (scripts/size/areas.mjs `criticalPath`):
  *   - JS: Kit's start entry and the client it loads at once, the app entry, every layout on the route and the page
  *     node, each with its static imports (the list Kit modulepreloads). Lazy chunks are not in it.

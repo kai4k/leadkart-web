@@ -107,6 +107,7 @@
 </script>
 
 {#snippet tab(app: App)}
+	<!-- lint-allow navigation-without-resolve -- nav config paths, typed ResolvedPathname -->
 	<a
 		href={href(app)}
 		data-app={app.key}
@@ -188,6 +189,7 @@
 					<ul class="stack stack-tight">
 						{#each layout.more as app (app.key)}
 							<li>
+								<!-- lint-allow navigation-without-resolve -- nav config paths, typed ResolvedPathname -->
 								<a
 									href={href(app)}
 									data-app={app.key}
@@ -211,6 +213,7 @@
 					{/if}
 					{#each visibleAccountEntries(caps ?? null) as entry (entry.key)}
 						{#if isLinkEntry(entry)}
+							<!-- lint-allow navigation-without-resolve -- nav config paths, typed ResolvedPathname -->
 							<a
 								href={entry.href()}
 								onclick={() => (moreOpen = false)}

@@ -109,7 +109,7 @@ export const test = base.extend<
 		{ auto: true }
 	],
 	workerServers: [
-		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
+		// oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
 		async ({}, use) => {
 			if (!existsSync(BUILT_HANDLER))
 				throw new Error(

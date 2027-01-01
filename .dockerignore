@@ -20,7 +20,6 @@ playwright-report
 playwright
 .lighthouseci
 .vitest
-.eslintcache
 size-report.json
 size-report.md
 docs

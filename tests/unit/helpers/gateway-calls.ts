@@ -5,28 +5,35 @@
  */
 import { globSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import {
+	API,
+	isStringLiteralType,
+	isUnionType,
+	SymbolFlags,
+	type Symbol as TsSymbol,
+	type Type
+} from 'typescript/sync';
 
 export type Call = { file: string; line: number; method: string; path: string };
 
 const HOLE = '{}';
 
 export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
-	const config = ts.getParsedCommandLineOfConfigFile(
-		'tsconfig.json',
-		{},
-		{
-			...ts.sys,
-			onUnRecoverableConfigFileDiagnostic: (d) => {
-				throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-			}
-		}
-	)!;
-	const program = ts.createProgram(config.fileNames, config.options);
-	const checker = program.getTypeChecker();
-	const sources = program.getSourceFiles().filter((f) => {
-		const name = relative(process.cwd(), f.fileName).replaceAll('\\', '/');
-		return name.startsWith('src/') && !name.endsWith('.test.ts');
+	const api = new API();
+	const config = api.parseConfigFile('tsconfig.json');
+	if (config.errors.length) throw new Error(config.errors.map((e) => e.text).join('\n'));
+	// The checker reads `.ts` only; components are read as text below.
+	const program = api.createProgram(
+		config.fileNames.filter((f) => !f.endsWith('.svelte')),
+		config.options
+	);
+	const { checker } = program.getProject();
+	const sources = program.getSourceFileNames().flatMap((fileName) => {
+		const name = relative(process.cwd(), fileName).replaceAll('\\', '/');
+		return name.startsWith('src/') && !name.endsWith('.test.ts')
+			? [program.getSourceFile(fileName)!]
+			: [];
 	});
 
 	const where = (node: ts.Node) => {
@@ -36,24 +43,30 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 			line: sf.getLineAndCharacterOfPosition(node.getStart()).line + 1
 		};
 	};
+	// Filled in one request below: a round trip per identifier is slow.
+	const located = new Map<ts.Node, TsSymbol | undefined>();
 	const symbolAt = (node: ts.Node) => {
 		const symbol = ts.isShorthandPropertyAssignment(node.parent)
 			? checker.getShorthandAssignmentValueSymbol(node.parent)
-			: checker.getSymbolAtLocation(node);
-		return symbol && symbol.flags & ts.SymbolFlags.Alias
-			? checker.getAliasedSymbol(symbol)
-			: symbol;
+			: located.has(node)
+				? located.get(node)
+				: checker.getSymbolAtLocation(node);
+		return symbol && symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 	};
 	const nameOf = (e: ts.Expression) => (ts.isPropertyAccessExpression(e) ? e.name : e);
-	const declarationOf = (e: ts.Expression) => symbolAt(nameOf(e))?.declarations?.[0];
+	const declarationOf = (e: ts.Expression) => symbolAt(nameOf(e))?.declarations[0]?.resolve();
 
 	const callsOf = new Map<ts.Declaration, ts.CallExpression[]>();
 	const every: ts.Node[] = [];
 	const walk = (node: ts.Node) => {
 		every.push(node);
-		ts.forEachChild(node, walk);
+		node.forEachChild(walk);
 	};
 	sources.forEach(walk);
+	const identifiers = every.filter(ts.isIdentifier);
+	checker
+		.getSymbolAtLocation(identifiers)
+		.forEach((symbol, i) => located.set(identifiers[i]!, symbol));
 	for (const node of every) {
 		if (!ts.isCallExpression(node)) continue;
 		const target = declarationOf(node.expression);
@@ -65,7 +78,7 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		(file) => [file, readFileSync(file, 'utf8')] as const
 	);
 	const namedByComponent = (d: ts.Declaration) => {
-		const name = (d as ts.NamedDeclaration).name?.getText();
+		const name = (d as { name?: ts.Node }).name?.getText();
 		const imported = new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from`);
 		return !!name && components.some(([, text]) => imported.test(text));
 	};
@@ -79,8 +92,8 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		if (ts.isImportSpecifier(node.parent) || ts.isExportSpecifier(node.parent)) continue;
 		// `typeof f` reads the type, it hands nothing on
 		if (ts.isTypeQueryNode(node.parent)) continue;
-		const d = symbolAt(node)?.declarations?.[0];
-		if (d && (d as ts.NamedDeclaration).name !== node) asValue.add(d);
+		const d = symbolAt(node)?.declarations[0]?.resolve();
+		if (d && (d as { name?: ts.Node }).name !== node) asValue.add(d);
 	}
 
 	/** The function a declaration names: itself, or the arrow or function it is bound to. */
@@ -99,7 +112,7 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		const found: ts.Expression[] = [];
 		const visit = (node: ts.Node) => {
 			if (ts.isReturnStatement(node) && node.expression) found.push(node.expression);
-			else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
+			else if (!ts.isFunctionLike(node)) node.forEachChild(visit);
 		};
 		visit(fn.body);
 		return found;
@@ -115,25 +128,27 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		if (ts.isElementAccessExpression(e) && ts.isIdentifier(e.argumentExpression)) {
 			const d = declarationOf(e.argumentExpression);
 			const type = checker.getTypeAtLocation(e.argumentExpression);
-			if (d && !picked.has(d) && type.isUnion() && type.types.every((t) => t.isStringLiteral()))
-				return [d, type.types.map((t) => (t as ts.StringLiteralType).value)];
+			if (d && !picked.has(d) && type && isUnionType(type)) {
+				const types = type.getTypes();
+				if (types.every(isStringLiteralType)) return [d, types.map((t) => t.value)];
+			}
 		}
-		return ts.forEachChild(e, (child) => openKey(child, picked));
+		return e.forEachChild((child) => openKey(child, picked));
 	}
 	/** The expression's type with each picked key put in. */
-	function typeOf(e: ts.Expression, picked: Picked): ts.Type {
+	function typeOf(e: ts.Expression, picked: Picked): Type {
 		const member = (object: ts.Expression, name: string) => {
-			const symbol = typeOf(object, picked).getProperty(name);
+			const symbol = checker.getPropertyOfType(typeOf(object, picked), name);
 			return symbol && checker.getTypeOfSymbolAtLocation(symbol, e);
 		};
 		if (ts.isElementAccessExpression(e) && ts.isIdentifier(e.argumentExpression)) {
 			const d = declarationOf(e.argumentExpression);
 			const key = d && picked.get(d);
-			if (key !== undefined) return member(e.expression, key) ?? checker.getTypeAtLocation(e);
+			if (key !== undefined) return member(e.expression, key) ?? checker.getTypeAtLocation(e)!;
 		}
 		if (ts.isPropertyAccessExpression(e))
-			return member(e.expression, e.name.text) ?? checker.getTypeAtLocation(e);
-		return checker.getTypeAtLocation(e);
+			return member(e.expression, e.name.text) ?? checker.getTypeAtLocation(e)!;
+		return checker.getTypeAtLocation(e)!;
 	}
 
 	/** The object literals an expression can be: written in place, a constant, or what a function returns. */
@@ -162,7 +177,7 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		if (key)
 			return oneOf(key[1].flatMap((k) => values(e, env, seen, new Map(picked).set(key[0], k))));
 		const go = (x: ts.Expression) => values(x, env, seen, picked);
-		if (ts.isStringLiteralLike(e)) return [e.text];
+		if (ts.isStringLiteralLikeNode(e)) return [e.text];
 		if (ts.isTemplateExpression(e))
 			return e.templateSpans.reduce(
 				(acc, span) => concat(concat(acc, go(span.expression)), [span.literal.text]),
@@ -180,9 +195,8 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 			return concat(go(e.left), go(e.right));
 
 		const type = typeOf(e, picked);
-		const members = type.isUnion() ? type.types : [type];
-		if (members.every((t) => t.isStringLiteral()))
-			return members.map((t) => (t as ts.StringLiteralType).value);
+		const members = isUnionType(type) ? type.getTypes() : [type];
+		if (members.every(isStringLiteralType)) return members.map((t) => t.value);
 
 		if (ts.isCallExpression(e)) {
 			const fn = functionOf(declarationOf(e.expression));
@@ -215,13 +229,13 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		if (bound) return values(bound, new Map(), next);
 		if ((ts.isVariableDeclaration(d) || ts.isPropertyAssignment(d)) && d.initializer)
 			return values(d.initializer, env, next);
-		if (ts.isParameter(d) && ts.isFunctionLike(d.parent)) {
+		if (ts.isParameterDeclaration(d) && ts.isFunctionLike(d.parent)) {
 			// a wrapper: whatever its callers pass
 			const fn = d.parent;
 			const owner = (
 				ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) ? fn.parent : fn
 			) as ts.Declaration;
-			const index = fn.parameters.indexOf(d);
+			const index = (fn.parameters as ts.NodeArray<ts.ParameterDeclaration>).indexOf(d);
 			// handed on as a value or named by a component, it also gets paths no call here shows: a hole for those
 			return oneOf(
 				(asValue.has(owner) || namedByComponent(owner) ? [HOLE] : []).concat(
@@ -238,7 +252,7 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 	// The two doors to Go: the methods of bff-client.ts's `api`, and the server's goFetch / goAuthFetch.
 	const clientMethod = (node: ts.Node) => {
 		if (!ts.isPropertyAccessExpression(node)) return undefined;
-		const d = symbolAt(node.name)?.declarations?.[0];
+		const d = symbolAt(node.name)?.declarations[0]?.resolve();
 		const object = d?.parent?.parent;
 		return d &&
 			object &&
@@ -278,7 +292,7 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 		const methods = client
 			? [client === 'createResource' ? 'POST' : /^[a-z]+/.exec(client)![0].toUpperCase()]
 			: methodOption(node, server === 'goAuthFetch' ? 'POST' : 'GET');
-		const parameters = checker.getResolvedSignature(node)!.parameters;
+		const parameters = checker.getResolvedSignature(node)!.getParameters();
 		const at = client ? 0 : parameters.findIndex((p) => p.name === 'path');
 		const argument = node.arguments[at];
 		if (!argument) {
@@ -294,5 +308,6 @@ export function gatewayCalls(): { calls: Call[]; unresolved: string[] } {
 	for (const [file, text] of components)
 		if (/import\s*\{[^}]*\bapi\b[^}]*\}\s*from\s*['"][^'"]*api\/client/.test(text))
 			unresolved.push(`${file}: a component imports the client's api`);
+	api.close();
 	return { calls, unresolved };
 }

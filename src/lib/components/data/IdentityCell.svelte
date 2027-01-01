@@ -34,14 +34,13 @@
 	{/if}
 	<div class="min-w-0">
 		{#if href}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
+			<!-- lint-allow navigation-without-resolve -- the caller passes a resolved path -->
 			<a
 				{href}
 				class="text-primary-text focus-visible:ring-ring block truncate rounded font-medium outline-none hover:underline focus-visible:ring-2"
 			>
 				{name}
 			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{:else}
 			<p class="truncate font-medium">{name}</p>
 		{/if}

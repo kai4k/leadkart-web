@@ -143,7 +143,7 @@
 			// the second key is the chord's: nothing nearer acts on it
 			if (e.key.length === 1) e.preventDefault();
 			// not-a-guard: the chord opens an app already in the dock; the landing page is picked, not refused
-			if (app) void goto(href(app));
+			if (app) void goto(href(app)); // lint-allow navigation-without-resolve -- href() returns ResolvedPathname
 			return;
 		}
 		if (e.key === 'g' && !e.shiftKey) chordAt = Date.now();
@@ -189,6 +189,7 @@
 							class="bg-border mx-2 my-1 flex-[0_0_var(--border-thin)] self-stretch"
 						></span>
 					{/if}
+					<!-- lint-allow navigation-without-resolve -- href() returns ResolvedPathname -->
 					<a
 						href={href(app)}
 						data-app={app.key}

@@ -33,7 +33,7 @@
 	async function startCount() {
 		const made = await start.mutateAsync(undefined).catch(() => null);
 		// not-a-guard: opens the count just started
-		if (made) await goto(openPath(made.id));
+		if (made) await goto(openPath(made.id)); // lint-allow navigation-without-resolve -- openPath resolves it
 	}
 </script>
 

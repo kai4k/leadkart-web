@@ -4,7 +4,7 @@ import type { ListLayoutState } from '#lib/hooks/use-list-layout.svelte.ts';
 
 export interface ViewSource {
 	// the filter types differ per list; the menu reads them by the keys the config declares
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	// oxlint-disable-next-line typescript/no-explicit-any
 	list: ListState<any, any>;
 	layout?: ListLayoutState;
 }

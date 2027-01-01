@@ -52,7 +52,7 @@
 	let creating = $state(false);
 
 	function openCreated(schemeId: string): void {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- openPath resolves it
+		// lint-allow navigation-without-resolve -- openPath resolves it
 		void goto(openPath(schemeId)); // not-a-guard: opens the scheme just created
 	}
 </script>

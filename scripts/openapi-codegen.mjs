@@ -124,22 +124,12 @@ if (update) {
 }
 
 runPackageBin('openapi-typesafe', [SNAPSHOT, '-o', `${OUT}/openapi-types.ts`]);
-runPackageBin('openapi-zod-client', [SNAPSHOT, '-o', `${OUT}/openapi-zod.ts`, '--export-schemas']);
-const strip = run(process.execPath, ['scripts/strip-zodios.mjs', `${OUT}/openapi-zod.ts`], {
+// one module per schema and a re-export module per tag (contract/), so a page loads only the schemas it reads
+const zod = run(process.execPath, ['scripts/openapi/generate-zod.mjs', SNAPSHOT], {
 	stdio: 'inherit',
 	encoding: undefined
 });
-if (strip.status !== 0) fail('strip-zodios failed');
-// one module per schema and a re-export module per tag (contract/), so a page loads only the schemas it reads
-const split = run(
-	process.execPath,
-	['scripts/split-contract.mjs', `${OUT}/openapi-zod.ts`, SNAPSHOT],
-	{
-		stdio: 'inherit',
-		encoding: undefined
-	}
-);
-if (split.status !== 0) fail('split-contract failed');
+if (zod.status !== 0) fail('generate-zod failed');
 
 // Deterministic: no timestamps.
 writeFileSync(SOURCE_FILE, `${JSON.stringify(source, null, '\t')}\n`);

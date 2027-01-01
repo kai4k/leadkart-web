@@ -23,7 +23,7 @@
 		empty: {
 			title: string;
 			description: string;
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the icon registry's component type, as EmptyState takes it
+			// oxlint-disable-next-line typescript/no-explicit-any -- the icon registry's component type, as EmptyState takes it
 			icon?: any;
 			/** a list narrowed by filters that matches nothing: the way out, clearing every one of them */
 			clear?: () => void;

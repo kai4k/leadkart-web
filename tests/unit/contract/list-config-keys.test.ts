@@ -10,9 +10,10 @@
  */
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { parseTs } from '../../../scripts/arch/lib/parse-ts.mjs';
 
 type Doc = {
 	'x-web-only-lists'?: unknown;
@@ -54,7 +55,7 @@ function resolveImport(specifier: string, from: string, read: ReadSource): strin
 
 function sourceOf(path: string, read: ReadSource): ts.SourceFile | undefined {
 	const text = read(path);
-	return text === undefined ? undefined : ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+	return text === undefined ? undefined : parseTs(path, text);
 }
 
 function unwrap(expr: ts.Expression): ts.Expression {
@@ -63,7 +64,7 @@ function unwrap(expr: ts.Expression): ts.Expression {
 		ts.isParenthesizedExpression(e) ||
 		ts.isAsExpression(e) ||
 		ts.isSatisfiesExpression(e) ||
-		ts.isTypeAssertionExpression(e)
+		ts.isTypeAssertion(e)
 	) {
 		e = e.expression;
 	}
@@ -141,20 +142,20 @@ export function listConfigKeys(file: string, read: ReadSource = readRepo): Found
 		if (ts.isObjectLiteralExpression(node)) {
 			const props = new Map<string, ts.ObjectLiteralElementLike>();
 			for (const p of node.properties) {
-				if (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)))
-					props.set(p.name.text, p);
+				const { name } = p as { name?: ts.PropertyName };
+				if (name && (ts.isIdentifier(name) || ts.isStringLiteral(name))) props.set(name.text, p);
 			}
 			if (LIST_CONFIG_PROPS.every((k) => props.has(k))) {
 				const keyProp = props.get('key')!;
 				const key = ts.isPropertyAssignment(keyProp)
 					? stringOf(keyProp.initializer, file, read, new Set())
 					: ts.isShorthandPropertyAssignment(keyProp)
-						? constOf(keyProp.name.text, file, read, new Set())
+						? constOf((keyProp.name as ts.Identifier).text, file, read, new Set())
 						: undefined;
 				found.push({ file, key: key ?? null });
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(sf);
 	return found;

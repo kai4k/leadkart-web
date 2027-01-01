@@ -73,7 +73,16 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { serverFS } from 'typescript/fs';
+import {
+	API,
+	ModuleKind,
+	ModuleResolutionKind,
+	ScriptTarget,
+	SymbolFlags,
+	type Symbol as TsSymbol
+} from 'typescript/sync';
 
 const ROOT = resolve(import.meta.dirname, '../..')
 	.split('\\')
@@ -186,7 +195,6 @@ export interface ActionReport {
 }
 
 export interface Analysis {
-	program: ts.Program;
 	/** Null when the file has no `load`. */
 	loadProblems(file: string): string[] | null;
 	/** Null when the file has no `actions`. `errors` are problems of the object itself. */
@@ -230,7 +238,7 @@ const unwrap = (n: ts.Node): ts.Node => {
 			ts.isAsExpression(cur) ||
 			ts.isSatisfiesExpression(cur) ||
 			ts.isNonNullExpression(cur) ||
-			ts.isTypeAssertionExpression(cur)
+			ts.isTypeAssertion(cur)
 		)
 			cur = cur.expression;
 		else return cur;
@@ -275,9 +283,11 @@ function firstRun(node: ts.Node, allowed: ReadonlySet<ts.Node> = new Set()): Run
 			}
 		}
 		if (ts.isClassDeclaration(n) || ts.isClassExpression(n)) {
-			for (const h of n.heritageClauses ?? []) for (const t of h.types) visit(t.expression);
+			for (const h of n.heritageClauses ?? [])
+				for (const t of h.types) visit('expression' in t ? t.expression : t);
 			for (const m of n.members) {
-				if (m.name && ts.isComputedPropertyName(m.name)) visit(m.name);
+				const { name } = m as { name?: ts.PropertyName };
+				if (name && ts.isComputedPropertyName(name)) visit(name);
 				if (ts.isClassStaticBlockDeclaration(m)) visit(m.body);
 				else if (
 					ts.isPropertyDeclaration(m) &&
@@ -288,7 +298,7 @@ function firstRun(node: ts.Node, allowed: ReadonlySet<ts.Node> = new Set()): Run
 			}
 			return;
 		}
-		ts.forEachChild(n, visit);
+		n.forEachChild(visit);
 	};
 	visit(node);
 	return found;
@@ -302,43 +312,46 @@ const short = (n: ts.Node | undefined): string =>
  * synthetic offenders). Module resolution is the repository's own: package `imports` (`#lib/*`).
  */
 export function createAnalysis(files: string[], overlay: Record<string, string> = {}): Analysis {
-	const options: ts.CompilerOptions = {
-		target: ts.ScriptTarget.ESNext,
-		module: ts.ModuleKind.ESNext,
-		moduleResolution: ts.ModuleResolutionKind.Bundler,
+	const options = {
+		target: ScriptTarget.ESNext,
+		module: ModuleKind.ESNext,
+		moduleResolution: ModuleResolutionKind.Bundler,
 		allowImportingTsExtensions: true,
 		noEmit: true,
 		strict: true,
 		skipLibCheck: true,
-		types: ['node'],
-		baseUrl: ROOT
+		types: ['node']
 	};
 	const ov = new Map(Object.entries(overlay).map(([k, v]) => [norm(k), v]));
-	const host = ts.createCompilerHost(options, true);
-	const { fileExists, readFile, getSourceFile, directoryExists } = host;
-	host.fileExists = (f) => ov.has(norm(f)) || fileExists(f);
-	host.readFile = (f) => ov.get(norm(f)) ?? readFile(f);
 	const overlayDirs = new Set([...ov.keys()].map((k) => k.slice(0, k.lastIndexOf('/'))));
-	host.directoryExists = (d) => overlayDirs.has(norm(d)) || (directoryExists?.(d) ?? false);
-	host.getSourceFile = (f, lang, ...rest) => {
-		const text = ov.get(norm(f));
-		return text === undefined
-			? getSourceFile(f, lang, ...rest)
-			: ts.createSourceFile(f, text, lang, true);
-	};
-	const helperFile = `${ROOT}/${PINNED_ACTION_HELPER.split('#')[0]}`;
-	const program = ts.createProgram({
-		rootNames: [...new Set([...files.map(norm), ...ov.keys(), helperFile])],
-		options,
-		host
+	// One compiler process per analysis: each sees only its own overlay, and it lives as long as the
+	// analysis is queried (it ends with this process).
+	const api = new API({
+		cwd: ROOT,
+		fs: {
+			fileExists: (f) => ov.has(norm(f)) || serverFS.useOS,
+			readFile: (f) => ov.get(norm(f)) ?? serverFS.useOS,
+			directoryExists: (d) => overlayDirs.has(norm(d)) || serverFS.useOS,
+			getAccessibleEntries: serverFS.useOS,
+			realpath: serverFS.useOS,
+			stat: serverFS.useOS,
+			writeFile: serverFS.useOS,
+			removeFile: serverFS.useOS
+		}
 	});
-	const checker = program.getTypeChecker();
+	const helperFile = `${ROOT}/${PINNED_ACTION_HELPER.split('#')[0]}`;
+	const program = api.createProgram(
+		[...new Set([...files.map(norm), ...ov.keys(), helperFile])],
+		options
+	);
+	const { checker } = program.getProject();
+	const resolver = api.createModuleResolver(options);
 
 	/* ---------------------------------- resolution ---------------------------------- */
 
-	function symbolOf(node: ts.Node): ts.Symbol | undefined {
+	function symbolOf(node: ts.Node): TsSymbol | undefined {
 		let sym = checker.getSymbolAtLocation(node);
-		if (sym && sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
+		if (sym && sym.flags & SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
 		return sym;
 	}
 
@@ -347,7 +360,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		const e = unwrap(expr);
 		const target = ts.isPropertyAccessExpression(e) ? e.name : e;
 		const sym = symbolOf(target);
-		const d = sym?.valueDeclaration ?? sym?.declarations?.[0];
+		const d = (sym?.valueDeclaration ?? sym?.declarations[0])?.resolve();
 		if (!d) return undefined;
 		if (ts.isVariableDeclaration(d) && d.initializer && depth < 8) {
 			const init = unwrap(d.initializer);
@@ -358,7 +371,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		return d;
 	}
 	const nameOf = (d: ts.Declaration): string => {
-		const n = (d as ts.NamedDeclaration).name;
+		const n = (d as { name?: ts.Node }).name;
 		return n && ts.isIdentifier(n) ? n.text : '';
 	};
 	const idOf = (d: ts.Declaration): string => `${rel(d.getSourceFile().fileName)}#${nameOf(d)}`;
@@ -375,7 +388,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		const e = unwrap(node);
 		if (!ts.isIdentifier(e)) return undefined;
 		const sym = checker.getSymbolAtLocation(e);
-		return sym?.valueDeclaration ?? sym?.declarations?.[0];
+		return (sym?.valueDeclaration ?? sym?.declarations[0])?.resolve();
 	}
 
 	/** Is `e` the first parameter of `fn` itself (an identifier-named parameter)? */
@@ -392,6 +405,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		const k = d.propertyName ?? d.name;
 		return (
 			!d.initializer &&
+			!!k &&
 			ts.isIdentifier(k) &&
 			k.text === key &&
 			ts.isObjectBindingPattern(d.parent) &&
@@ -406,8 +420,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 	/** The initialiser / function of `export const name` or `export function name`, declared IN this file. */
 	function exportedHere(sf: ts.SourceFile, name: string): Exported {
 		const hasModifier = (s: ts.Node) =>
-			ts.canHaveModifiers(s) &&
-			ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+			ts.canHaveModifiers(s) && s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 		const localInit = (id: string): Exported => {
 			for (const s of sf.statements) {
 				if (ts.isFunctionDeclaration(s) && s.name?.text === id && s.body) return { node: s };
@@ -484,7 +497,8 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		const inPattern = (name: ts.BindingName): string | null => {
 			if (ts.isIdentifier(name)) return null;
 			for (const el of name.elements) {
-				if (ts.isOmittedExpression(el)) continue;
+				// TypeScript 7 parses an array hole as a binding element with no name
+				if (ts.isOmittedExpression(el) || !el.name) continue;
 				if (el.initializer) return `a default in the event pattern (${short(el)})`;
 				if (el.propertyName && ts.isComputedPropertyName(el.propertyName)) {
 					return `a computed key in the event pattern (${short(el)})`;
@@ -592,7 +606,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 	/** Does the expression resolve to a member of the P / ACTION tables (or a table made only of them)? */
 	function permissionOk(expr: ts.Node, depth = 0): boolean {
 		const e = unwrap(expr);
-		if (ts.isStringLiteralLike(e)) return false;
+		if (ts.isStringLiteralLikeNode(e)) return false;
 		if (ts.isArrayLiteralExpression(e))
 			return e.elements.length > 0 && e.elements.every((x) => permissionOk(x, depth));
 		if (ts.isElementAccessExpression(e)) {
@@ -741,7 +755,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		if (v.parameters.length > 0) {
 			return `an arrow function with parameters (${short(v)}): their defaults run when it is called; ${shapes}`;
 		}
-		if (ts.getModifiers(v)?.length) return `an async arrow function (${short(v)}); ${shapes}`;
+		if (v.modifiers?.length) return `an async arrow function (${short(v)}); ${shapes}`;
 		let body: ts.Node = v.body;
 		if (ts.isBlock(body)) {
 			const only = body.statements.length === 1 ? body.statements[0] : undefined;
@@ -1092,7 +1106,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 			else if (ts.isCallExpression(n) && ASSIGNMENT_CALLEES.test(n.expression.getText())) {
 				if (n.arguments[0]) flag(n.arguments[0], n.expression.getText());
 			}
-			ts.forEachChild(n, visit);
+			n.forEachChild(visit);
 		};
 		visit(sf);
 		return problems;
@@ -1115,11 +1129,11 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 			}
 		}
 		const visit = (n: ts.Node): void => {
-			const decorators = ts.canHaveDecorators(n) ? ts.getDecorators(n) : undefined;
+			const decorators = ts.canHaveDecorators(n) ? n.modifiers?.filter(ts.isDecorator) : undefined;
 			if (decorators && decorators.length > 0) {
 				problems.push(`a decorator (${short(decorators[0])}) runs code when its class is defined`);
 			}
-			ts.forEachChild(n, visit);
+			n.forEachChild(visit);
 		};
 		visit(sf);
 		return problems;
@@ -1184,10 +1198,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 	}
 
 	const VALUE_FLAGS =
-		ts.SymbolFlags.Function |
-		ts.SymbolFlags.Variable |
-		ts.SymbolFlags.Class |
-		ts.SymbolFlags.RegularEnum;
+		SymbolFlags.Function | SymbolFlags.Variable | SymbolFlags.Class | SymbolFlags.RegularEnum;
 
 	function serverCallees(file: string): string[] {
 		const sf = sourceFileOf(file);
@@ -1197,8 +1208,8 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 			if (ts.isTypeNode(n) || ts.isImportDeclaration(n)) return;
 			if (ts.isIdentifier(n)) {
 				let sym = checker.getSymbolAtLocation(n);
-				if (sym && sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
-				const d = sym?.valueDeclaration;
+				if (sym && sym.flags & SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
+				const d = sym?.valueDeclaration?.resolve();
 				if (
 					sym &&
 					d &&
@@ -1209,7 +1220,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 					found.add(`${rel(d.getSourceFile().fileName)}#${sym.name}`);
 				}
 			}
-			ts.forEachChild(n, visit);
+			n.forEachChild(visit);
 		};
 		visit(sf);
 		return [...found].sort();
@@ -1227,8 +1238,8 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		const problems: string[] = [];
 		const used = new Set<string>();
 		const resolved = (spec: string): string | undefined => {
-			const r = ts.resolveModuleName(spec, sf.fileName, options, host).resolvedModule
-				?.resolvedFileName;
+			const dir = sf.fileName.slice(0, sf.fileName.lastIndexOf('/'));
+			const r = resolver.resolveModuleName(spec, dir).resolvedModule?.resolvedFileName;
 			return r ? norm(r) : undefined;
 		};
 		const classify = (spec: string): 'server' | 'local' | 'external' => {
@@ -1252,7 +1263,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 			}
 		};
 		const specifierOf = (e: ts.Expression | undefined): string | undefined =>
-			e && ts.isStringLiteralLike(e) ? e.text : undefined;
+			e && ts.isStringLiteralLikeNode(e) ? e.text : undefined;
 
 		for (const s of sf.statements) {
 			if (ts.isImportDeclaration(s)) {
@@ -1262,7 +1273,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 				const named = clause?.namedBindings;
 				const typeOnly =
 					!!clause &&
-					(clause.isTypeOnly ||
+					(clause.phaseModifier === ts.SyntaxKind.TypeKeyword ||
 						(!clause.name &&
 							!!named &&
 							ts.isNamedImports(named) &&
@@ -1326,7 +1337,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 					problems.push(`\`require(...)\` (${short(n)}) loads a module the pin cannot name`);
 				}
 			}
-			ts.forEachChild(n, visit);
+			n.forEachChild(visit);
 		};
 		visit(sf);
 		for (const key of allowedLocalImports) {
@@ -1338,7 +1349,6 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 	}
 
 	return {
-		program,
 		pinnedFileProblems,
 		loadProblems,
 		actionReports,
