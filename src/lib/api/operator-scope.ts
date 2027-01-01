@@ -81,6 +81,8 @@ export function announceContextChange(reason: 'context' | 'session' = 'context')
 let expected: string | undefined;
 /** The fingerprint the layout last committed (`createCommittedContext`). */
 let held: string | undefined;
+/** Own changes whose layout re-run is not over: until then `expected` is the tab's newest context. */
+let refreshing = 0;
 /** Own calls (POST / DELETE) between "sent" and "answered": the answer does not exist yet. */
 let callsInFlight = 0;
 /** A foreign announcement arrived while an own call was in flight: act on it once that has committed. */
@@ -92,7 +94,8 @@ let foreignDuringOwn: ResetReason | null = null;
  * A request refused while carrying the tab's newest fingerprint was refused by somebody else's change.
  */
 function ownChangeRefused(sentAs: string | undefined): boolean {
-	const newest = expected ?? held;
+	// After the re-run only what the layout committed counts: a change it never committed hides nothing.
+	const newest = refreshing > 0 ? expected : held;
 	return callsInFlight > 0 || (sentAs !== undefined && newest !== undefined && sentAs !== newest);
 }
 
@@ -186,7 +189,12 @@ export async function changeScopeContext(
 			callsInFlight--;
 		}
 		qc.removeQueries({ type: 'inactive' });
-		await refreshTenantContext();
+		refreshing++;
+		try {
+			await refreshTenantContext();
+		} finally {
+			refreshing--;
+		}
 		void qc.resetQueries();
 		announceContextChange();
 	} finally {

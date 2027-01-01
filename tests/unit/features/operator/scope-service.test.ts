@@ -299,11 +299,16 @@ describe('a refusal this tab did not cause', () => {
 			during = scope.scopeChangedElsewhere(client as never, 'refusal');
 			return Promise.resolve({ scope_context: 'fp-none' });
 		});
+		nav.invalidate.mockImplementation(() => {
+			// between the answer and the layout's commit: a refetch sent with the old context is OUR change's
+			expect(scope.scopeChangedElsewhere(client as never, 'refusal', 'context', 'fp-a')).toBe(
+				false
+			);
+			return Promise.resolve();
+		});
 		await scope.leaveTenantContext(client as never);
 		expect(during).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
-		// Still between the answer and the layout's commit: a refetch sent with the old context is OUR change's.
-		expect(scope.scopeChangedElsewhere(client as never, 'refusal', 'context', 'fp-a')).toBe(false);
 		// ... once the layout has committed the expected fingerprint the same refusal IS foreign again.
 		expect(watch.observe('fp-none')).toBe(false);
 		expect(scope.scopeChangedElsewhere(client as never, 'refusal', 'context', 'fp-none')).toBe(
@@ -584,11 +589,30 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-a' });
 		nav.invalidate.mockResolvedValue(undefined);
-		scope.createCommittedContext(qc() as never).observe('fp-none');
+		const watch = scope.createCommittedContext(qc() as never);
+		watch.observe('fp-none');
 		await scope.leaveTenantContext(qc() as never);
+		watch.observe('fp-a');
 		// sent before this tab's change: stale by our own doing
 		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-none')).toBe(false);
 		// sent with the context our change produced: somebody else moved it since
 		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-a')).toBe(true);
+	});
+
+	it('once the re-run is over, a change that never committed does not swallow later refusals', async () => {
+		const { scope } = await tab();
+		del.mockResolvedValue({ scope_context: 'fp-a' });
+		nav.invalidate.mockResolvedValue(undefined);
+		scope.createCommittedContext(qc() as never).observe('fp-none');
+		await scope.leaveTenantContext(qc() as never);
+		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-none')).toBe(true);
+	});
+
+	it('a reset declined while offline keeps its context for the retry', async () => {
+		const { scope } = await tab();
+		const { resetBlock } = await import('#lib/api/reset-block.svelte.ts');
+		vi.stubGlobal('navigator', { onLine: false });
+		scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-a');
+		expect(resetBlock.retry.context).toBe('fp-a');
 	});
 });

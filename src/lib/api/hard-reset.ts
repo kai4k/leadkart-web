@@ -200,11 +200,11 @@ export function navigateHard(
 ): boolean {
 	if (reloading) return false;
 	if (source === 'refusal' && reloadDidNotHelp(context)) {
-		resetBlock.show('loop', { reason, source });
+		resetBlock.show('loop', { reason, source, context });
 		return false;
 	}
 	if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-		resetBlock.show('offline', { reason, source });
+		resetBlock.show('offline', { reason, source, context });
 		return false;
 	}
 	reloading = true;

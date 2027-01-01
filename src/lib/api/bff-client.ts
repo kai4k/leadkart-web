@@ -309,7 +309,9 @@ async function send(
 	// security review 2026-12-10 M2).
 	if (!via && response.headers.has(SESSION_RENEWED_HEADER)) void refreshCapabilities();
 	// An accepted request is the proof the reload loop stop asks for (`hard-reset.ts`).
-	if (!via && response.ok && typeof context === 'string') contextAccepted();
+	// The call that ends a context says nothing about the page that follows it.
+	if (!via && response.ok && typeof context === 'string' && path !== '/operator/scope')
+		contextAccepted();
 	if (blob !== undefined)
 		return {
 			blob,
@@ -321,7 +323,7 @@ async function send(
 			via ? loadResponseHead(response) : response,
 			(data ?? null) as ApiErrorBody | null
 		);
-		if (error instanceof ScopeChangedError) error.sentAs = context as string | undefined;
+		error.sentAs = context as string | undefined;
 		const mayBeWritten = response.status >= 500 && !NOT_WRITTEN_CODES.has(error.code ?? '');
 		throw mayBeWritten ? maybeSaved(error, opts) : error;
 	}

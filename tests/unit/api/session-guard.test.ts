@@ -162,6 +162,16 @@ describe('session guard — scope_invalid', () => {
 	});
 });
 
+describe('session guard: the context the dead scope was refused under', () => {
+	it('is handed to the leave, so the loop stop can tell one dead scope from the next', async () => {
+		const { deps, guard } = setup({ pathname: '/operator/scope/members', search: '' });
+		const refusal = new ScopeInvalidError('expired');
+		refusal.sentAs = 'fp-a';
+		guard.handle(refusal);
+		await vi.waitFor(() => expect(deps.leaveScope).toHaveBeenCalledWith('fp-a'));
+	});
+});
+
 describe('session guard: scope errors regardless of HTTP status', () => {
 	it('handles a ScopeInvalidError that arrived as 404 tenant_scope_not_found', async () => {
 		const deps = {

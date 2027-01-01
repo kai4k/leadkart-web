@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { SCOPE_CONTEXT_FIELD } from '#lib/api/scope-header.ts';
 	import { scopeChangedElsewhere } from '#lib/api/operator-scope.ts';
@@ -29,7 +30,14 @@
 	);
 
 	$effect(() => {
-		if (refusedAs) scopeChangedElsewhere(undefined, 'refusal', refusedAs);
+		// Untracked: a later change of the page's context is no second refusal.
+		if (refusedAs)
+			scopeChangedElsewhere(
+				undefined,
+				'refusal',
+				refusedAs,
+				untrack(() => fingerprint)
+			);
 	});
 </script>
 

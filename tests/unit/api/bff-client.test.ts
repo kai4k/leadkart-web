@@ -318,6 +318,14 @@ describe('the context a request was sent with', () => {
 		await expect(api.get('/v1/x', z.unknown())).rejects.toMatchObject({ sentAs: 'fp-sent' });
 	});
 
+	it('ending the scope is no proof that a reload helped: that answer does not count', async () => {
+		const accept = vi.spyOn(await import('#lib/api/hard-reset.ts'), 'contextAccepted');
+		pageData.data = { scopeContext: 'fp-a' };
+		fetchMock.mockResolvedValue(json(200, {}));
+		await api.deleteJson('/operator/scope', undefined, z.unknown());
+		expect(accept).not.toHaveBeenCalled();
+	});
+
 	it('an answer the BFF passed is the sign the reload loop stop waits for', async () => {
 		const accept = vi.spyOn(await import('#lib/api/hard-reset.ts'), 'contextAccepted');
 		pageData.data = { scopeContext: 'fp-a' };
