@@ -27,3 +27,6 @@ docs
 tests
 Dockerfile
 .dockerignore
+
+# Local code-graph output, never part of the image
+graphify-out
