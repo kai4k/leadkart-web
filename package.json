@@ -92,7 +92,7 @@
 		"svelte-sonner": "^1.2.3",
 		"tailwindcss": "^4.0.0",
 		"tw-animate-css": "^1.5.0",
-		"typescript": "^6.0.3",
+		"typescript": "^7.1.2",
 		"typescript-eslint": "^8.79.0",
 		"virtua": "^0.56.1",
 		"vite": "^8.4.6",
