@@ -492,11 +492,11 @@ describe('NAV_ROUTES', () => {
 	it('canSee agrees with visibleNav', () => {
 		for (const ctx of [false, true])
 			for (const c of [OWNER, SALES_MANAGER, SUPER_USER, OPERATOR_ONE_PERMISSION]) {
-				const listed = new Set(visibleNav(c, ctx).flatMap((s) => s.items.map((i) => i.key)));
+				const listed = new Set<string>(
+					visibleNav(c, ctx).flatMap((s) => s.items.map((i) => i.key))
+				);
 				for (const [key, r] of routes) {
-					expect(canSee(c, r, ctx) && !r.hidden, `${key} ctx=${ctx}`).toBe(
-						listed.has(key as never)
-					);
+					expect(canSee(c, r, ctx) && !r.hidden, `${key} ctx=${ctx}`).toBe(listed.has(key));
 				}
 			}
 	});

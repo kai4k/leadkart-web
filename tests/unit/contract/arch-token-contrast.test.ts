@@ -9,7 +9,8 @@ import {
 	parseRules,
 	propertiesFor,
 	themeFiles,
-	UNGATED_THEME_FILES
+	UNGATED_THEME_FILES,
+	type Pair
 } from '../../../scripts/arch/check-token-contrast.mjs';
 
 // the real gate resolves 24 combinations x every pair and layer: slow on a loaded runner
@@ -20,15 +21,15 @@ const ONE = {
 	palette: ['iris'],
 	mode: ['light']
 };
-const ratioOf = (css: string, p: object, mode = 'light') => {
+const ratioOf = (css: string, p: Pair, mode = 'light') => {
 	const { rules } = parseRules(css, 'fixture.css');
 	const props = propertiesFor(rules, {
 		palette: 'iris',
 		mode
 	});
-	return pairRatio(p as never, props, mode) as number;
+	return pairRatio(p, props, mode) as number;
 };
-const pair = (over: object) => ({ fg: 'fg', bg: 'bg', min: 4.5, label: 'p', ...over });
+const pair = (over: Partial<Pair>): Pair => ({ fg: 'fg', bg: 'bg', min: 4.5, label: 'p', ...over });
 
 describe('check-token-contrast: composites alpha over the real backdrop', () => {
 	const css = `:root { --card: #ffffff; --dark: #000000; --fg: #000000; --bg: #ffffff;
@@ -56,7 +57,7 @@ describe('check-token-contrast: composites alpha over the real backdrop', () => 
 describe('check-token-contrast: never passes vacuously', () => {
 	it('a pair that names a missing variable is a failure', () => {
 		const { problems, checked } = checkCss([['f.css', ':root { --card: #fff; --a: #000; }']], {
-			pairs: [pair({ fg: 'a', bg: 'nope' })] as never,
+			pairs: [pair({ fg: 'a', bg: 'nope' })],
 			axes: ONE
 		});
 		expect(checked).toBe(0);
@@ -65,7 +66,7 @@ describe('check-token-contrast: never passes vacuously', () => {
 	it('a var() that resolves to nothing is a failure', () => {
 		const { problems } = checkCss(
 			[['f.css', ':root { --card: #fff; --a: #000; --b: var(--missing); }']],
-			{ pairs: [pair({ fg: 'a', bg: 'b' })] as never, axes: ONE }
+			{ pairs: [pair({ fg: 'a', bg: 'b' })], axes: ONE }
 		);
 		expect(problems.join('\n')).toContain('--missing is not defined');
 	});
@@ -78,14 +79,14 @@ describe('check-token-contrast: never passes vacuously', () => {
 	});
 	it('a sub-threshold pair is reported', () => {
 		const { problems } = checkCss([['f.css', ':root { --card: #fff; --a: #777; --b: #888; }']], {
-			pairs: [pair({ fg: 'a', bg: 'b' })] as never,
+			pairs: [pair({ fg: 'a', bg: 'b' })],
 			axes: ONE
 		});
 		expect(problems[0]).toMatch(/< 4\.5/);
 	});
 	it('a selector outside :root[data-x] is rejected', () => {
 		const { problems } = checkCss([['f.css', '.x { --a: #000; }']], {
-			pairs: [pair({})] as never,
+			pairs: [pair({})],
 			axes: ONE
 		});
 		expect(problems[0]).toContain('is not :root');
@@ -224,17 +225,17 @@ describe('check-token-contrast: scoped re-declarations (layouts.css)', () => {
 	});
 
 	it('passes when the scoped value keeps the pair legible', () => {
-		const r = checkCss([['layouts.css', SCOPED_OK]], { pairs: [scopedPair] as never, axes: ONE });
+		const r = checkCss([['layouts.css', SCOPED_OK]], { pairs: [scopedPair], axes: ONE });
 		expect(r.problems).toEqual([]);
 		expect(r.checked).toBe(1);
 	});
 
 	it('a scoped re-declaration that breaks a pair fails (the root value alone would pass)', () => {
-		const r = checkCss([['layouts.css', SCOPED_BAD]], { pairs: [scopedPair] as never, axes: ONE });
+		const r = checkCss([['layouts.css', SCOPED_BAD]], { pairs: [scopedPair], axes: ONE });
 		expect(r.problems.join('\n')).toContain('< 4.5');
 		// the same pair without the scope reads the black root value and passes
 		const rootOnly = checkCss([['layouts.css', SCOPED_BAD]], {
-			pairs: [pair({ fg: 'fg', bg: 'band' })] as never,
+			pairs: [pair({ fg: 'fg', bg: 'band' })],
 			axes: ONE
 		});
 		expect(rootOnly.problems).toEqual([]);
@@ -266,7 +267,7 @@ describe('check-token-contrast: primary roles (plan G1)', () => {
 		--fill: #7ccf00; --label-white: #ffffff; --label-dark: #1a2e05;
 		--indicator: #7ccf00; --indicator-fg: #ffffff; --thumb: #ffffff; }`;
 	const run = (p: object) =>
-		checkCss([['f.css', ROLES]], { pairs: [pair(p)] as never, axes: ONE }).problems.join('\n');
+		checkCss([['f.css', ROLES]], { pairs: [pair(p)], axes: ONE }).problems.join('\n');
 
 	it('a vivid lime fill with a white label fails, with the dark label it passes', () => {
 		expect(run({ fg: 'label-white', bg: 'fill' })).toContain('< 4.5');

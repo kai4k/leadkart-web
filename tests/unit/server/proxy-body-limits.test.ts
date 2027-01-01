@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { POST } from '../../../src/routes/api/[...path]/+server.ts';
 import { readOperatorScope, scopeFingerprint } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const KiB = 1024;
 const MiB = 1024 * KiB;
@@ -24,11 +25,11 @@ function newJar() {
 		['lk_refresh', `refresh-body-${refreshSeq}`],
 		['lk_csrf', 'csrf-1']
 	]);
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
 		delete: (n: string) => void store.delete(n)
-	} as never;
+	});
 }
 
 let upstream: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
@@ -64,18 +65,20 @@ function post(path: string, body: BodyInit | null, headers: Record<string, strin
 	const h = new Headers(headers);
 	h.set(SCOPE_CONTEXT_HEADER, scopeFingerprint(readOperatorScope(cookies), cookies));
 	h.set('x-csrf-token', 'csrf-1');
-	return POST({
-		request: new Request(`http://app/api/${path}`, {
-			method: 'POST',
-			headers: h,
-			body,
-			duplex: 'half'
-		} as RequestInit),
-		params: { path },
-		cookies,
-		locals: { correlationId: '9b2c6f0e-3a4d-4e5f-8a6b-7c8d9e0f1a2b' },
-		getClientAddress: () => '203.0.113.9'
-	} as never);
+	return POST(
+		eventFrom({
+			request: new Request(`http://app/api/${path}`, {
+				method: 'POST',
+				headers: h,
+				body,
+				duplex: 'half'
+			} as RequestInit),
+			params: { path },
+			cookies,
+			locals: { correlationId: '9b2c6f0e-3a4d-4e5f-8a6b-7c8d9e0f1a2b' },
+			getClientAddress: () => '203.0.113.9'
+		})
+	);
 }
 
 describe('an upload path', () => {
@@ -170,13 +173,15 @@ describe('an upload is checked before its body and counted while it streams', ()
 		const cookies = newJar();
 		const h = new Headers({ 'content-length': String(30 * MiB) });
 		h.set(SCOPE_CONTEXT_HEADER, scopeFingerprint(readOperatorScope(cookies), cookies));
-		const res = await POST({
-			request: new Request('http://app/api/v1/files', { method: 'POST', headers: h, body: 'x' }),
-			params: { path: 'v1/files' },
-			cookies,
-			locals: {},
-			getClientAddress: () => '203.0.113.9'
-		} as never);
+		const res = await POST(
+			eventFrom({
+				request: new Request('http://app/api/v1/files', { method: 'POST', headers: h, body: 'x' }),
+				params: { path: 'v1/files' },
+				cookies,
+				locals: {},
+				getClientAddress: () => '203.0.113.9'
+			})
+		);
 		expect(res.status).toBe(403);
 		expect(await res.json()).toMatchObject({ error: 'csrf_mismatch' });
 		expect(upstream).not.toHaveBeenCalled();

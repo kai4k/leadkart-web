@@ -1,6 +1,7 @@
 /** The named periods beside a date range's calendar (W1 exports, Task 5). */
+import { fakeUrlFilters } from '../../support/url-filters-fake.ts';
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import { CalendarDate } from '@internationalized/date';
 import FilterBar, {
 	filterAccept,
@@ -11,9 +12,9 @@ import DateRangePicker from '#lib/components/form/DateRangePicker.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
 
-function render(it_: unknown, props: Record<string, unknown>) {
+function render<P extends Record<string, unknown>>(it_: Component<P>, props: Partial<P> = {}) {
 	const target = document.body.appendChild(document.createElement('div'));
-	component = mount(it_ as never, { target, props });
+	component = mount(it_, { target, props: props as P });
 	flushSync();
 }
 const button = (name: string) =>
@@ -87,7 +88,7 @@ describe('period presets on a date range', () => {
 		render(FilterBar, {
 			fields: [field],
 			open: true,
-			urlFilters: { filters: { from: '2026-10-01', to: '2026-10-31' }, setMany }
+			urlFilters: fakeUrlFilters({ filters: { from: '2026-10-01', to: '2026-10-31' }, setMany })
 		});
 		const months = () =>
 			[...document.querySelectorAll('[data-segment="month"]')].map(
@@ -108,16 +109,17 @@ describe('the chips of a date range with its own URL keys', () => {
 		type: 'date-range',
 		urlKeys: { from: 'from', to: 'to' }
 	};
-	const filters = () => ({
-		activeChips: [
-			{ key: 'from', label: 'From', value: '2026-10-01' },
-			{ key: 'to', label: 'To', value: '2026-10-31' }
-		],
-		schema: { from: {}, to: {} },
-		setMany: vi.fn(),
-		clearValue: vi.fn(),
-		clearAll: vi.fn()
-	});
+	const filters = () =>
+		fakeUrlFilters({
+			activeChips: [
+				{ key: 'from', label: 'From', value: '2026-10-01' },
+				{ key: 'to', label: 'To', value: '2026-10-31' }
+			],
+			schema: { from: {}, to: {} },
+			setMany: vi.fn(),
+			clearValue: vi.fn(),
+			clearAll: vi.fn()
+		});
 
 	it('shows one per end and removes it', () => {
 		const urlFilters = filters();

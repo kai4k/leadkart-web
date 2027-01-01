@@ -10,6 +10,7 @@ vi.mock('#lib/server/cookies.ts', () => ({
 }));
 
 import { GET } from '../../../src/routes/open/[...path]/+server.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const id = '11111111-2222-4333-8444-555555555555';
 
@@ -21,12 +22,14 @@ function call(
 	const url = new URL(`https://app.test/open/${path}?${query}`);
 	const headers = new Headers();
 	if (site !== null) headers.set('sec-fetch-site', site);
-	return GET({
-		params: { path },
-		url,
-		request: new Request(url, { headers }),
-		cookies: { get: () => (session ? 'token' : undefined) }
-	} as unknown as Parameters<typeof GET>[0]) as Promise<Response>;
+	return GET(
+		eventFrom<Parameters<typeof GET>[0]>({
+			params: { path },
+			url,
+			request: new Request(url, { headers }),
+			cookies: cookiesFrom({ get: () => (session ? 'token' : undefined) })
+		})
+	) as Promise<Response>;
 }
 
 const image = (type = 'image/png') =>
@@ -124,12 +127,14 @@ describe('GET /open/…', () => {
 		closed.abort();
 		server.goFetch.mockRejectedValue(new DOMException('aborted', 'AbortError'));
 		const url = new URL(`https://app.test/open/files/${id}/content?ctx=c1`);
-		const res = (await GET({
-			params: { path: `files/${id}/content` },
-			url,
-			request: new Request(url, { signal: closed.signal }),
-			cookies: { get: () => 'token' }
-		} as unknown as Parameters<typeof GET>[0])) as Response;
+		const res = (await GET(
+			eventFrom<Parameters<typeof GET>[0]>({
+				params: { path: `files/${id}/content` },
+				url,
+				request: new Request(url, { signal: closed.signal }),
+				cookies: cookiesFrom({ get: () => 'token' })
+			})
+		)) as Response;
 		expect(res.status).toBe(499);
 	});
 });

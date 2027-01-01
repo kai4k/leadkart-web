@@ -3,8 +3,9 @@
  * toggle that says whether it is open, the filter bar (plus any filter of the page's own), and the chips of what is
  * on, including chips of page state (a filter kept out of the URL), each removable, all cleared together.
  */
+import { fakeUrlFilters, fakePageFilters } from '../../support/url-filters-fake.ts';
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import ListToolbar from '#lib/components/data/ListToolbar.svelte';
 import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
 
@@ -20,7 +21,7 @@ const clearAll = vi.fn();
 const clearValue = vi.fn();
 const setMany = vi.fn();
 function urlFilters(chips: Array<{ key: string; label: string; value: string }> = []) {
-	return {
+	return fakeUrlFilters({
 		schema: {
 			stage: { type: 'string', label: 'Stage' },
 			// a URL filter with chips of its own beside the toolbar (Team's status), not in the filter bar
@@ -34,10 +35,10 @@ function urlFilters(chips: Array<{ key: string; label: string; value: string }> 
 		clearFilter: vi.fn(),
 		clearAll,
 		clearValue
-	};
+	});
 }
 
-function render(props: Record<string, unknown> = {}) {
+function render(props: Partial<ComponentProps<typeof ListToolbar>> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(ListToolbar, {
 		target,
@@ -51,7 +52,7 @@ function render(props: Record<string, unknown> = {}) {
 					options: [{ value: 'new', label: 'New' }]
 				}
 			],
-			urlFilters: urlFilters() as never,
+			urlFilters: urlFilters(),
 			...props
 		}
 	});
@@ -95,7 +96,7 @@ describe('ListToolbar', () => {
 			urlFilters: urlFilters([
 				{ key: 'stage', label: 'Stage', value: 'new' },
 				{ key: 'status', label: 'Status', value: 'inactive' }
-			]) as never,
+			]),
 			chips: [{ key: 'owner', label: 'Owner', value: 'Asha Rao', onRemove }]
 		});
 		button(/clear all/i)!.click();
@@ -106,7 +107,7 @@ describe('ListToolbar', () => {
 	});
 
 	it('a URL chip reads the option`s label, never the value the URL holds (a role id, a stage key)', () => {
-		render({ urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]) as never });
+		render({ urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]) });
 		const chip = target.querySelector<HTMLButtonElement>('button[aria-label*="Stage"]')!;
 		expect(chip.closest('span')!.textContent).toContain('New');
 		expect(chip.closest('span')!.textContent).not.toContain('new');
@@ -114,14 +115,14 @@ describe('ListToolbar', () => {
 
 	it('a URL filter the filter bar does not hold (status, with its own chips) gets no chip', () => {
 		render({
-			urlFilters: urlFilters([{ key: 'status', label: 'Status', value: 'inactive' }]) as never
+			urlFilters: urlFilters([{ key: 'status', label: 'Status', value: 'inactive' }])
 		});
 		expect(target.textContent).not.toContain('Status:');
 	});
 
 	it('"Clear all" is the plan\'s copy (A-M10)', () => {
 		render({
-			urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]) as never,
+			urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]),
 			chips: [{ key: 'owner', label: 'Owner', value: 'Asha Rao', onRemove: vi.fn() }]
 		});
 		expect(button(/^Clear all$/)).toBeDefined();
@@ -139,7 +140,13 @@ describe('ListToolbar', () => {
 	});
 
 	it('a list whose only filters are page state (an owner) has its Filters toggle and bar (A-M15)', () => {
-		const pageFilters = { values: {}, chips: [], set: vi.fn(), name: vi.fn(), clearAll: vi.fn() };
+		const pageFilters = fakePageFilters({
+			values: {},
+			chips: [],
+			set: vi.fn(),
+			name: vi.fn(),
+			clearAll: vi.fn()
+		});
 		render({
 			fields: [
 				{

@@ -5,7 +5,7 @@
  * the notes already issued are read: what a line still stands for is never guessed (FWR-I3).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { ValidationError } from '#lib/api/api-errors.ts';
 
 const h = vi.hoisted(() => ({ reject: null as unknown, sent: [] as unknown[] }));
@@ -31,22 +31,26 @@ import { fake, fakeCreditNote, fakeInvoice, fakeOrderLine } from '../../../suppo
 import { until } from '../../helpers/wait.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-type Q = {
+type Q<T> = {
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;
-	data: unknown;
+	data: T | undefined;
 	refetch: () => void;
 };
-const ready = (data: unknown): Q => ({
+const ready = <T>(data: T | undefined): Q<T> => ({
 	isPending: false,
 	isError: false,
 	error: null,
 	data,
 	refetch: vi.fn()
 });
-const pending = (): Q => ({ ...ready(undefined), isPending: true });
-const failed = (): Q => ({ ...ready(undefined), isError: true, error: new Error('offline') });
+const pending = <T>(): Q<T> => ({ ...ready<T>(undefined), isPending: true });
+const failed = <T>(): Q<T> => ({
+	...ready<T>(undefined),
+	isError: true,
+	error: new Error('offline')
+});
 
 let component: ReturnType<typeof mount> | undefined;
 // one line: 10 packs at ₹125, ₹1,250 to credit
@@ -63,8 +67,12 @@ const invoice = () =>
 			})
 		]
 	});
-function render(inv: Q = ready(invoice()), notes: Q = ready([])) {
-	component = mount(CreditNoteSheet as never, {
+type Sheet = ComponentProps<typeof CreditNoteSheet>;
+function render(
+	inv: Q<Sheet['invoice']['data']> = ready(invoice()),
+	notes: Q<Sheet['notes']['data']> = ready([])
+) {
+	component = mount(CreditNoteSheet, {
 		target: document.body.appendChild(document.createElement('div')),
 		props: { orderId: U(10), invoice: inv, notes, open: true, onOpenChange: () => {} }
 	});
@@ -169,7 +177,7 @@ describe('what a line still stands for is known before a line is offered (FWR-I3
 	});
 
 	it('a failed read of the notes says so with a retry, never the full value', () => {
-		const notes = failed();
+		const notes = failed<Sheet['notes']['data']>();
 		render(ready(invoice()), notes);
 		expect(adder()).toBeNull();
 		const retry = [...document.querySelectorAll('button')].find((b) =>

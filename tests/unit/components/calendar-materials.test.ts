@@ -3,8 +3,8 @@
  * the range ends) are a clay pebble in the brand colour, a range runs on the soft brand fill, today is a 3:1 ring, focus is
  * the focus ring; a segment lights with the soft fill; a switch thumb clears its track by at least 1px on every side.
  */
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import CalendarHost from '../stubs/CalendarHost.svelte';
 import ChoiceHost from '../stubs/ChoiceHost.svelte';
 import DateFieldSegment from '#lib/components/ui/date-field/date-field-segment.svelte';
@@ -15,10 +15,10 @@ afterEach(() => {
 	component = undefined;
 	document.body.innerHTML = '';
 });
-function render(C: unknown, props: Record<string, unknown> = {}) {
-	component = mount(C as never, {
+function render<P extends Record<string, unknown>>(C: Component<P>, props: Partial<P> = {}) {
+	component = mount(C, {
 		target: document.body.appendChild(document.createElement('div')),
-		props
+		props: props as P
 	});
 	flushSync();
 }

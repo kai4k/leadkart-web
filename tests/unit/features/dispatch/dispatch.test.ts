@@ -202,22 +202,20 @@ describe('view-model', () => {
 	});
 
 	it("a row is titled by the order and its customer (Go's own fields), then the carrier, docket and load", () => {
-		expect(noteRow(note({ docket_number: 'DKT-1' }) as never)).toMatchObject({
+		expect(noteRow(note({ docket_number: 'DKT-1' }))).toMatchObject({
 			title: 'SO-0412 · Gupta Pharma',
 			sub: 'VRL Logistics · DKT-1 · 3 boxes · 12.5 kg',
 			statusLabel: 'Pending',
 			statusVariant: 'warning'
 		});
-		expect(noteRow(note({ box_count: 1 }) as never).sub).toBe(
+		expect(noteRow(note({ box_count: 1 })).sub).toBe(
 			'VRL Logistics · No docket yet · 1 box · 12.5 kg'
 		);
 	});
 
 	it('a note whose lead is gone is titled by its order alone; one with neither by its carrier', () => {
-		expect(noteTitle(note({ customer_name: '' }) as never)).toBe('SO-0412');
-		expect(noteTitle(note({ customer_name: '', order_number_display: '' }) as never)).toBe(
-			'VRL Logistics'
-		);
+		expect(noteTitle(note({ customer_name: '' }))).toBe('SO-0412');
+		expect(noteTitle(note({ customer_name: '', order_number_display: '' }))).toBe('VRL Logistics');
 	});
 
 	it('the timeline lists only the moments reached, in order', () => {
@@ -228,7 +226,7 @@ describe('view-model', () => {
 				in_transit_at: '2026-11-21T14:00:00Z',
 				delivered_at: '2026-11-23T11:00:00Z'
 			})
-		} as never);
+		});
 		expect(lines.map((l) => l.key)).toEqual([
 			'created',
 			'packed',
@@ -236,7 +234,7 @@ describe('view-model', () => {
 			'in_transit',
 			'delivered'
 		]);
-		expect(stampLines(note() as never).map((l) => l.key)).toEqual(['created', 'packed']);
+		expect(stampLines(note()).map((l) => l.key)).toEqual(['created', 'packed']);
 	});
 });
 
@@ -254,12 +252,8 @@ describe('a withdrawn note and a second packing', () => {
 		expect(withdrawnTray(withdrawn)).toBe(
 			'Withdrawn 10 Dec 2026. Its order went back to its quotation, so it must not leave. Packing the order again opens this note again.'
 		);
-		expect(stampLines(withdrawn as never).map((l) => l.key)).toEqual([
-			'created',
-			'packed',
-			'withdrawn'
-		]);
-		expect(withdrawnTray(note({ status: 'pending' }) as never)).toBeNull();
+		expect(stampLines(withdrawn).map((l) => l.key)).toEqual(['created', 'packed', 'withdrawn']);
+		expect(withdrawnTray(note({ status: 'pending' }))).toBeNull();
 	});
 
 	it('names the second packing from pending_repack, without replacing the first', () => {
@@ -315,7 +309,7 @@ describe('the dispatch saga (X4E-4)', () => {
 		['payment_gate_not_met', /Payment due before dispatch/]
 	])('a failed dispatch says %s in words, and when', (code, words) => {
 		const out = dispatchFailure(
-			note({ status: 'dispatch_failed', dispatch_failure: { code, failed_at: AT } }) as never
+			note({ status: 'dispatch_failed', dispatch_failure: { code, failed_at: AT } })
 		);
 		expect(out?.code).toBe(code);
 		expect(codeCopy(out?.code)).toMatch(words);
@@ -323,25 +317,23 @@ describe('the dispatch saga (X4E-4)', () => {
 	});
 
 	it('has no failure to show on a note that did not fail its dispatch', () => {
-		expect(dispatchFailure(note() as never)).toBeNull();
-		expect(dispatchFailure(note({ status: 'dispatching' }) as never)).toBeNull();
+		expect(dispatchFailure(note())).toBeNull();
+		expect(dispatchFailure(note({ status: 'dispatching' }))).toBeNull();
 	});
 
 	it('a row of a note being dispatched reads Dispatching', () => {
-		expect(noteRow(note({ status: 'dispatching', docket_number: 'DKT-1' }) as never)).toMatchObject(
-			{
-				statusLabel: 'Dispatching',
-				statusVariant: 'info'
-			}
-		);
+		expect(noteRow(note({ status: 'dispatching', docket_number: 'DKT-1' }))).toMatchObject({
+			statusLabel: 'Dispatching',
+			statusVariant: 'info'
+		});
 	});
 
 	it('offers Try again only on a stalled dispatch that holds its docket', () => {
 		const stalled = { status: 'dispatching', stalled: true, docket_number: 'DKT-1' };
-		expect(canRetryDispatch(note(stalled) as never)).toBe(true);
-		expect(canRetryDispatch(note({ ...stalled, stalled: false }) as never)).toBe(false);
-		expect(canRetryDispatch(note({ ...stalled, status: 'dispatch_failed' }) as never)).toBe(false);
-		expect(canRetryDispatch(note({ ...stalled, docket_number: undefined }) as never)).toBe(false);
+		expect(canRetryDispatch(note(stalled))).toBe(true);
+		expect(canRetryDispatch(note({ ...stalled, stalled: false }))).toBe(false);
+		expect(canRetryDispatch(note({ ...stalled, status: 'dispatch_failed' }))).toBe(false);
+		expect(canRetryDispatch(note({ ...stalled, docket_number: undefined }))).toBe(false);
 	});
 });
 

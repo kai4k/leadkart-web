@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
 function role(over: Partial<Record<string, unknown>> = {}) {
 	// short ids ('r1') are what the assertions read: not held to Go's UUIDs; a root role's null parent is Go's answer, the input type is the optional string
 	return fakeRole(
-		{ id: 'r1', name: 'Area lead', hierarchy_level: 5, parent_role_id: null as never, ...over },
+		{ id: 'r1', name: 'Area lead', hierarchy_level: 5, parent_role_id: undefined, ...over },
 		{ lenient: true, include: [] }
 	);
 }

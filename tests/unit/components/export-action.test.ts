@@ -1,9 +1,11 @@
 /** ExportAction (W1 exports, Task 3): a permitted own-company caller's way to take a file out of a list. */
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import { ApiError } from '#lib/api/api-errors.ts';
+import { ImpersonationContextDto } from '#lib/api/generated/contract/capabilities.ts';
 import ExportAction from '#lib/components/data/ExportAction.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
+import { fake } from '../../support/fake/vitest.ts';
 import { caps } from '../../support/go-personas.ts';
 
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn() }));
@@ -14,16 +16,16 @@ vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: save }));
 const access = { kind: 'all', permissions: [P.purchaseJobworkRead] } as const;
 const held = () => caps([P.purchaseJobworkRead]);
 const never = () => new Promise<{ id: string }>(() => {});
-const op = 'POST /v1/purchase/job-work-challans/export'; // one Go refuses a session
-const csv = { key: 'csv', label: 'CSV', format: 'csv', op, request: never };
-const xlsx = { key: 'xlsx', label: 'Excel', format: 'xlsx', op, request: never };
+const op = 'POST /v1/purchase/job-work-challans/export' as const; // one Go refuses a session
+const csv = { key: 'csv', label: 'CSV', format: 'csv' as const, op, request: never };
+const xlsx = { key: 'xlsx', label: 'Excel', format: 'xlsx' as const, op, request: never };
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown> = {}) {
+function render(props: Partial<ComponentProps<typeof ExportAction>> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ExportAction as never, {
+	component = mount(ExportAction, {
 		target,
 		props: { access, caps: held(), inTenantContext: false, files: [csv], ...props }
 	});
@@ -58,8 +60,9 @@ describe('ExportAction', () => {
 	});
 
 	it('renders nothing during an impersonation session', () => {
-		// only its presence matters, so the fixture stays a bare marker on the caller's capabilities
-		render({ caps: { ...held(), impersonation: { session_id: 's' } } });
+		render({
+			caps: { ...held(), impersonation: fake(ImpersonationContextDto, {}) }
+		});
 		expect(button()).toBeNull();
 	});
 

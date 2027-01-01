@@ -24,7 +24,7 @@ function stubWidth(px: number) {
 async function render(props: Record<string, unknown> = {}, width = 1200) {
 	stubWidth(width);
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(AppFrame as never, {
+	component = mount(AppFrame, {
 		target,
 		props: {
 			nav: pane('nav'),

@@ -1,5 +1,5 @@
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import DataTableDensityHost from '../stubs/DataTableDensityHost.svelte';
 import Progress from '#lib/components/ui/progress/Progress.svelte';
 import StepperHost from '../stubs/StonesHost.svelte';
@@ -8,9 +8,12 @@ import KanbanHost from '../stubs/KanbanHost.svelte';
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(Component: unknown, props: Record<string, unknown> = {}) {
+function render<P extends Record<string, unknown>>(
+	Component: Component<P>,
+	props: Partial<P> = {}
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Component as never, { target, props });
+	component = mount(Component, { target, props: props as P });
 	flushSync();
 }
 

@@ -4,9 +4,9 @@
  * only with reports; each footer action by its permission, and no footer at all when none is offered; a direct
  * report opens through `onOpen` (RW3-M10, RW3-M1, RW3-M11).
  */
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	member: undefined as unknown as Record<string, unknown>,
@@ -146,14 +146,14 @@ const handover = createRawSnippet(() => ({ render: () => '<p>handover panels</p>
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let onOpen: ReturnType<typeof vi.fn>;
+let onOpen: ReturnType<typeof vi.fn<(membershipId: string) => void>>;
 
-function open(props: Record<string, unknown> = {}): Promise<void> {
+function open(props: Partial<ComponentProps<typeof MemberDetail>> = {}): Promise<void> {
 	if (component) unmount(component);
-	onOpen = vi.fn();
+	onOpen = vi.fn<(membershipId: string) => void>();
 	component = mount(MemberDetail, {
 		target,
-		props: { id: U(1), onOpen, handover, ...props } as never
+		props: { id: U(1), onOpen, handover, ...props }
 	});
 	flushSync();
 	return Promise.resolve();

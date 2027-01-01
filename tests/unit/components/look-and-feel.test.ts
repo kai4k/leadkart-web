@@ -22,10 +22,13 @@ let prefs: PreferencesStore;
 const writes: Array<Preferences> = [];
 
 async function render(initial: Partial<Preferences> = {}) {
-	prefs = createPreferences({ ...DEFAULT_PREFERENCES, ...initial }, {
-		read: () => null,
-		write: (p: Preferences) => void writes.push(p)
-	} as never);
+	prefs = createPreferences(
+		{ ...DEFAULT_PREFERENCES, ...initial },
+		{
+			read: () => DEFAULT_PREFERENCES,
+			write: (p: Preferences) => void writes.push(p)
+		}
+	);
 	component = mount(LookAndFeelHost, { target, props: { prefs } });
 	flushSync();
 	await tick();

@@ -7,7 +7,7 @@ let component: ReturnType<typeof mount> | undefined;
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Icon as never, { target, props: { icon: Check, ...props } });
+	component = mount(Icon, { target, props: { icon: Check, ...props } });
 	flushSync();
 }
 afterEach(() => {

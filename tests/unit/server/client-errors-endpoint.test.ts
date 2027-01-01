@@ -5,6 +5,7 @@ import {
 	createReportLimiter,
 	rateKey
 } from '../../../src/lib/server/client-errors.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const REFERENCE = '0b6f4c1e-8d2a-4c57-9a43-2f7e1d5b9c10';
 const CORRELATION = '6a1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
@@ -33,18 +34,20 @@ function post(
 	if (opts.origin != null) headers.origin = opts.origin;
 	const at = opts.address ?? nextAddress();
 	return Promise.resolve(
-		POST({
-			request: new Request('http://x/api/client-errors', {
-				method: 'POST',
-				headers,
-				body: opts.raw ?? JSON.stringify(body)
-			}),
-			url: new URL('http://x/api/client-errors'),
-			cookies: { get: () => undefined },
-			getClientAddress: () => at,
-			locals: { correlationId: CORRELATION },
-			route: { id: '/api/client-errors' }
-		} as never)
+		POST(
+			eventFrom({
+				request: new Request('http://x/api/client-errors', {
+					method: 'POST',
+					headers,
+					body: opts.raw ?? JSON.stringify(body)
+				}),
+				url: new URL('http://x/api/client-errors'),
+				cookies: cookiesFrom({ get: () => undefined }),
+				getClientAddress: () => at,
+				locals: { correlationId: CORRELATION },
+				route: { id: '/api/client-errors' }
+			})
+		)
 	);
 }
 

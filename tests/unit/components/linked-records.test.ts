@@ -2,21 +2,21 @@
  * LinkedRecords: the "related" chips of a record. One named `<nav>` holding a list of links; a link with an
  * `app` carries that app's pebble (xs).
  */
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-const items = [
+const items: ComponentProps<typeof LinkedRecords>['items'] = [
 	{ href: '/orders/1042', label: 'Order 1042', app: 'orders' },
 	{ href: '/leads/7', label: 'Lead: Sharma Medical Hall', app: 'leads' },
 	{ href: '/settings/tenant', label: 'Company settings' }
 ];
 
-function render(props: Record<string, unknown> = {}) {
+function render(props: Partial<ComponentProps<typeof LinkedRecords>> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(LinkedRecords as never, {
+	component = mount(LinkedRecords, {
 		target,
 		props: { items, label: 'Related', ...props }
 	});

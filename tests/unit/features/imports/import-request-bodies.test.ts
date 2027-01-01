@@ -126,7 +126,7 @@ describe('assumedKeys', () => {
 		rows[1] = { ...rows[1]!, excluded: true };
 		expect(assumedKeys(kind, rows, rows.slice(3))).toBeUndefined();
 		const { kind: strict } = fakeKind();
-		expect(assumedKeys(strict, rows as never, rows.slice(4) as never)).toBeUndefined();
+		expect(assumedKeys(strict, rows, rows.slice(4))).toBeUndefined();
 	});
 });
 

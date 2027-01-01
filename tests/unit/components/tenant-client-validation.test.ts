@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 async function render(Form: typeof TenantContactForm, form?: Record<string, unknown>) {
-	component = mount(Form, { target, props: { tenant, form } as never });
+	component = mount(Form, { target, props: { tenant, form } });
 	flushSync();
 	await tick();
 }

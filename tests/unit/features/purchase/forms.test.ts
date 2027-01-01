@@ -3,6 +3,7 @@
  * Go's body (paise, ISO dates, blanks left out) for what a person typed. The queries module is a stand-in that records what
  * is sent; the sheets, their fields and the shared pieces they use (line editor, typeahead, payment fields) are real.
  */
+import { type Component, flushSync } from 'svelte';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ConflictError, ValidationError } from '#lib/api/api-errors.ts';
 
@@ -39,42 +40,40 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 			const o = options();
 			if (o.enabled && o.queryKey.includes('batches-of'))
 				void o.queryFn({ signal: new AbortController().signal });
-			return (globalThis as never as { __batches: unknown }).__batches;
+			return globalThis.__batches;
 		},
 		get isPending() {
-			return (globalThis as never as { __batchesPending?: boolean }).__batchesPending ?? false;
+			return globalThis.__batchesPending ?? false;
 		},
 		get isError() {
-			return (globalThis as never as { __batchesError?: unknown }).__batchesError !== undefined;
+			return globalThis.__batchesError !== undefined;
 		},
 		get error() {
-			return (globalThis as never as { __batchesError?: unknown }).__batchesError ?? null;
+			return globalThis.__batchesError ?? null;
 		},
 		refetch: () => Promise.resolve()
 	})
 }));
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	getOrder: () => Promise.resolve((globalThis as never as { __order: unknown }).__order),
+	getOrder: () => Promise.resolve(globalThis.__order),
 	getReceipt: () => {
-		const { __receipt, __receiptError } = globalThis as never as Record<string, unknown>;
+		const { __receipt, __receiptError } = globalThis;
 		return __receiptError ? Promise.reject(__receiptError) : Promise.resolve(__receipt);
 	}
 }));
 vi.mock('#lib/features/purchase/api', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	getOrder: () => Promise.resolve((globalThis as never as { __order: unknown }).__order),
+	getOrder: () => Promise.resolve(globalThis.__order),
 	getReceipt: () => {
-		const { __receipt, __receiptError } = globalThis as never as Record<string, unknown>;
+		const { __receipt, __receiptError } = globalThis;
 		return __receiptError ? Promise.reject(__receiptError) : Promise.resolve(__receipt);
 	}
 }));
 vi.mock('#lib/features/inventory/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	createProductPicker: () => {
-		const products = () =>
-			(globalThis as never as { __products?: Array<{ id: string; name: string }> }).__products ??
-			[];
+		const products = () => globalThis.__products ?? [];
 		return {
 			setQuery: () => {},
 			get options() {
@@ -93,9 +92,8 @@ vi.mock('#lib/features/inventory/index.ts', async (importOriginal) => ({
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	session: {
-		canAny: (...p: string[]) =>
-			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
-		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		canAny: (...p: string[]) => p.some((x) => globalThis.__held.has(x)),
+		can: (x: string) => globalThis.__held.has(x),
 		principal: { membershipId: 'me' }
 	}
 }));
@@ -154,17 +152,8 @@ import {
 	world
 } from './purchase-queries-stand-in.ts';
 import { shown, until, drained } from '../../helpers/wait.ts';
-import { flushSync } from 'svelte';
 
-const g = globalThis as never as {
-	__held: Set<string>;
-	__order: unknown;
-	__receipt: unknown;
-	__batches: unknown;
-	__batchesPending: boolean;
-	__batchesError: unknown;
-	__receiptError: unknown;
-};
+const g = globalThis;
 const SUP = '00000000-0000-4000-8000-0000000000a1';
 const GONE = '00000000-0000-4000-8000-0000000000a9';
 const ITEM = '00000000-0000-4000-8000-0000000000c1';
@@ -195,13 +184,13 @@ beforeEach(() => {
 			is_active: true
 		})
 	];
-	(globalThis as never as { __products: unknown }).__products = [
+	globalThis.__products = [
 		fakeProduct({ id: ITEM, name: 'Cough Syrup 100ml', gst_rate_bps: 1800, hsn_code: '3004' })
 	];
 });
 afterEach(cleanup);
 
-const open = (C: unknown, props: Record<string, unknown> = {}) => {
+const open = (C: Component<never, object, string>, props: Record<string, unknown> = {}) => {
 	const onOpenChange = vi.fn();
 	const onCreated = vi.fn();
 	mountIn(C, { open: true, onOpenChange, onCreated, ...props });
@@ -683,7 +672,8 @@ describe('supplier bill form', () => {
 	});
 
 	it('a refused save leaves no money of its own beside the live totals', async () => {
-		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), {
+		// a variable, not a literal: `computed` is a field of Go's body that ApiErrorBody does not name
+		const body = {
 			error: 'invoice_total_mismatch',
 			computed: {
 				lines_taxable_paise: 270000,
@@ -695,7 +685,8 @@ describe('supplier bill form', () => {
 				round_off_paise: -40,
 				total_paise: 377660
 			}
-		} as never);
+		};
+		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), body);
 		open(BillFormSheet, { receipt: receipt() });
 		expect(document.body.textContent).not.toContain('Taxable value');
 		fill(document, 'invoice_no', 'INV-45');
@@ -753,7 +744,7 @@ describe('supplier bill form', () => {
 		world.rejects.postBill = ApiError.fromResponse(new Response(null, { status: 422 }), {
 			error: 'validation_failed',
 			errors: { tcs_paise: ['tcs_too_high'] }
-		} as never);
+		});
 		open(BillFormSheet, { receipt: receipt() });
 		fill(document, 'invoice_no', 'INV-46');
 		fill(document, 'invoice_total_rupees', '33.60');

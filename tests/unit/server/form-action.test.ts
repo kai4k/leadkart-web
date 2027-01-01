@@ -1,5 +1,5 @@
+import { type Cookies, type RequestEvent, error, redirect } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, redirect } from '@sveltejs/kit';
 
 const loadCapabilities = vi.hoisted(() => vi.fn());
 const readOperatorScope = vi.hoisted(() => vi.fn(() => ({ state: 'none' }) as { state: string }));
@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { P } from '#lib/features/auth/permissions.ts';
 import { caps } from '../../support/go-personas.ts';
 import { upstreamStatus } from '#lib/server/proxy.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 describe('upstreamStatus', () => {
 	it('is 504 for a timeout and 502 for everything else', () => {
@@ -88,7 +89,7 @@ describe('callGoForAction', () => {
 
 /** A cookie jar: signed in by default; `jar({})` has nothing. */
 const jar = (values: Record<string, string> = { lk_access: 'token' }) =>
-	({ get: (n: string) => values[n] }) as never;
+	cookiesFrom({ get: (n: string) => values[n] });
 
 describe('authoriseAction', () => {
 	/** An action on the tenant-settings route (an `own` nav entry) from a page rendered with context `ctx`. */
@@ -96,7 +97,7 @@ describe('authoriseAction', () => {
 		routeId: string | null = '/(app)/settings/tenant/profile',
 		ctx: string | null = 'none'
 	) => ({
-		event: { cookies: jar(), route: { id: routeId } } as never,
+		event: { cookies: jar(), route: { id: routeId as RequestEvent['route']['id'] } },
 		form: new URLSearchParams(ctx === null ? {} : { scope_context: ctx }) as unknown as FormData
 	});
 	const authorise = (permission: string | readonly string[], values: object, where = at()) =>
@@ -146,8 +147,8 @@ describe('authoriseAction', () => {
 				...at(),
 				event: {
 					cookies: jar({ lk_refresh: 'r' }),
-					route: { id: '/(app)/settings/tenant/profile' }
-				} as never
+					route: { id: '/(app)/settings/tenant/profile' as RequestEvent['route']['id'] }
+				}
 			};
 			expect(await authorise(P.identityTenantsUpdate, { a: 1 }, where)).toMatchObject({
 				status: 503,
@@ -160,8 +161,8 @@ describe('authoriseAction', () => {
 				...at(undefined, 'stale-fingerprint'),
 				event: {
 					cookies: jar({ lk_refresh: 'r' }),
-					route: { id: '/(app)/settings/tenant/profile' }
-				} as never
+					route: { id: '/(app)/settings/tenant/profile' as RequestEvent['route']['id'] }
+				}
 			};
 			expect(await authorise(P.identityTenantsUpdate, { a: 1 }, where)).toMatchObject({
 				status: 503,
@@ -171,7 +172,7 @@ describe('authoriseAction', () => {
 		it('a session that is over redirects to sign-in before any context check', async () => {
 			const where = {
 				...at(undefined, 'stale-fingerprint'),
-				event: { cookies: jar({}), route: { id: '/(app)/settings/tenant/profile' } } as never
+				event: { cookies: jar({}), route: { id: '/(app)/settings/tenant/profile' as const } }
 			};
 			await expect(authorise(P.identityTenantsUpdate, {}, where)).rejects.toMatchObject({
 				status: 303,
@@ -182,7 +183,7 @@ describe('authoriseAction', () => {
 		it('neither cookie is a real sign-out', async () => {
 			const where = {
 				...at(),
-				event: { cookies: jar({}), route: { id: '/(app)/settings/tenant/profile' } } as never
+				event: { cookies: jar({}), route: { id: '/(app)/settings/tenant/profile' as const } }
 			};
 			loadCapabilities.mockResolvedValue(null);
 			await expect(authorise(P.identityTenantsUpdate, {}, where)).rejects.toMatchObject({
@@ -343,9 +344,9 @@ describe('zodFieldMessages', () => {
 });
 
 describe('authoriseSelfService: the same session and fingerprint prefix, no permission part', () => {
-	const run = (cookies: object, ctx: string | null, values: object = { a: 1 }) =>
+	const run = (cookies: Cookies, ctx: string | null, values: object = { a: 1 }) =>
 		authoriseSelfService(
-			{ cookies: cookies as never },
+			{ cookies },
 			new URLSearchParams(ctx === null ? {} : { scope_context: ctx }) as unknown as FormData,
 			values
 		);
@@ -394,13 +395,9 @@ describe('refusal values may be a function: built only when the guard refuses', 
 
 	it('authoriseSelfService: not called when the form is current, called once to echo a refusal', async () => {
 		const values = vi.fn(() => ({ typed: 'x' }));
-		expect(
-			await authoriseSelfService({ cookies: jar() as never }, form('none'), values)
-		).toBeNull();
+		expect(await authoriseSelfService({ cookies: jar() }, form('none'), values)).toBeNull();
 		expect(values).not.toHaveBeenCalled();
-		expect(
-			await authoriseSelfService({ cookies: jar() as never }, form('stale'), values)
-		).toMatchObject({
+		expect(await authoriseSelfService({ cookies: jar() }, form('stale'), values)).toMatchObject({
 			status: 409,
 			data: { values: { typed: 'x' } }
 		});
@@ -411,7 +408,7 @@ describe('refusal values may be a function: built only when the guard refuses', 
 		loadCapabilities.mockResolvedValue(caps([P.identityTenantsView]));
 		const values = vi.fn(() => ({ typed: 'y' }));
 		const r = await authoriseAction(
-			{ cookies: jar(), route: { id: '/(app)/settings/tenant/profile' } } as never,
+			{ cookies: jar(), route: { id: '/(app)/settings/tenant/profile' as const } },
 			form('none'),
 			P.identityTenantsUpdate,
 			values

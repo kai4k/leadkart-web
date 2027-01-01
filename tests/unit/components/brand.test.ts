@@ -3,9 +3,10 @@
  * path in currentColor), the app pebble and the large icon (the mark on the brand pebble).
  * None of them is an <img>, none paints a hex or oklch literal.
  */
+import GlyphStub from '../../support/GlyphStub.svelte';
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import AppPebble from '#lib/components/ui/AppPebble.svelte';
 import BrandMark from '#lib/components/ui/BrandMark.svelte';
@@ -14,9 +15,12 @@ import BrandIcon from '#lib/components/ui/BrandIcon.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 const mounted: Array<ReturnType<typeof mount>> = [];
-function render(Component: unknown, props: Record<string, unknown> = {}): HTMLElement {
+function render<P extends Record<string, unknown>>(
+	Component: Component<P>,
+	props: Partial<P> = {}
+): HTMLElement {
 	const target = document.body.appendChild(document.createElement('div'));
-	mounted.push(mount(Component as never, { target, props }));
+	mounted.push(mount(Component, { target, props: props as P }));
 	flushSync();
 	return target;
 }
@@ -46,7 +50,7 @@ describe('BrandMark', () => {
 	});
 
 	it('switches to the small drawing at 32 px and under, the full one above', () => {
-		for (const size of ['sm', 'md']) {
+		for (const size of ['sm', 'md'] as const) {
 			const { svg, l, k } = drawing(render(BrandMark, { size }));
 			expect(svg.getAttribute('viewBox'), size).toBe('3 3 10 10');
 			expect(sha(`${l.getAttribute('d')}|${k.getAttribute('d')}`), size).toBe(SMALL);
@@ -175,12 +179,7 @@ describe('AppPebble', () => {
 	});
 
 	it('draws the glyph icon when one is given, not the mark', () => {
-		const Glyph = (anchor: Comment) => {
-			const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-			el.setAttribute('data-glyph', '');
-			anchor.before(el);
-		};
-		const pebble = render(AppPebble, { app: 'leads', size: 'md', icon: Glyph }).querySelector(
+		const pebble = render(AppPebble, { app: 'leads', size: 'md', icon: GlyphStub }).querySelector(
 			'[data-app-pebble]'
 		)!;
 		expect(pebble.querySelector('[data-glyph]')).not.toBeNull();
@@ -188,7 +187,7 @@ describe('AppPebble', () => {
 	});
 
 	it('has one size per step and no colour literal', () => {
-		for (const size of ['xs', 'sm', 'md', 'lg']) {
+		for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
 			const pebble = render(AppPebble, { size }).querySelector('[data-app-pebble]')!;
 			expect(pebble.getAttribute('data-size')).toBe(size);
 		}

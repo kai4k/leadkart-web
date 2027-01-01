@@ -10,6 +10,7 @@ import { fake, fakeImpersonationSession } from '../../support/fake/vitest.ts';
 import { DELETE, GET, POST } from '../../../src/routes/api/[...path]/+server.ts';
 import { scopeFingerprint, readOperatorScope, setOperatorScope } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const OPERATOR = '00000000-0000-4000-8000-00000000a001';
 const SESSION = '00000000-0000-4000-8000-00000000c001';
@@ -40,11 +41,11 @@ function newJar(extra: Record<string, string> = {}) {
 	]);
 	return {
 		store,
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
 			set: (n: string, v: string) => void store.set(n, v),
 			delete: (n: string) => void store.delete(n)
-		} as never
+		})
 	};
 }
 type Jar = ReturnType<typeof newJar>;
@@ -72,16 +73,18 @@ function call(
 	headers.set(SCOPE_CONTEXT_HEADER, opts.context ?? fp(jar));
 	if (method !== 'GET') headers.set('x-csrf-token', 'csrf-1');
 	const handler = method === 'GET' ? GET : method === 'POST' ? POST : DELETE;
-	return handler({
-		request: new Request(`http://app/api/${path}`, {
-			method,
-			headers,
-			body: method === 'GET' ? undefined : JSON.stringify(opts.body ?? {})
-		}),
-		params: { path },
-		cookies: jar.api,
-		getClientAddress: () => '203.0.113.9'
-	} as never);
+	return handler(
+		eventFrom({
+			request: new Request(`http://app/api/${path}`, {
+				method,
+				headers,
+				body: method === 'GET' ? undefined : JSON.stringify(opts.body ?? {})
+			}),
+			params: { path },
+			cookies: jar.api,
+			getClientAddress: () => '203.0.113.9'
+		})
+	);
 }
 
 const sent = (i = 0) => (upstream.mock.calls[i]![1] as RequestInit).headers as Headers;

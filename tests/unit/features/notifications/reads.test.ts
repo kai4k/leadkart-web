@@ -2,6 +2,7 @@
  * The inbox's reads: the badge is one cheap count that is off for a shell that may not read it, and the list is
  * keyset-paged under the same root as the writes' projection, auto-loading past a page only while it shows a row.
  */
+import { QueryClient } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InfiniteListOptions } from '#lib/hooks/use-infinite-list.svelte.ts';
 
@@ -65,7 +66,7 @@ describe('inboxList', () => {
 		inboxList();
 		const o = h.lists[0]!;
 		expect(o.read().queryKey).toEqual(['notifications', 'list']);
-		await o.read().queryFn({ cursor: 'c3', signal } as never);
+		await o.read().queryFn({ cursor: 'c3', signal, client: new QueryClient() });
 		expect(gw.listNotifications).toHaveBeenCalledWith({ cursor: 'c3' }, signal);
 	});
 

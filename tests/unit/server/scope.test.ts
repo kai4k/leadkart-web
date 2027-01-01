@@ -1,3 +1,4 @@
+import type { Cookies } from '@sveltejs/kit';
 import { createHash, createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config } from '#lib/server/config.ts';
@@ -9,6 +10,7 @@ import {
 	scopeFingerprint,
 	setOperatorScope
 } from '#lib/server/scope.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const PERSON = 'person-aaaa';
 const OTHER_PERSON = 'person-bbbb';
@@ -39,11 +41,11 @@ function jar(initial?: string, person: string | null = PERSON, tenant?: string) 
 		get value() {
 			return store.get('lk_op_tenant');
 		},
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
 			set: (n: string, v: string) => void store.set(n, v),
 			delete: (n: string) => void store.delete(n)
-		} as never
+		})
 	};
 }
 const scope = {
@@ -58,29 +60,29 @@ const valid = (s: typeof scope) => ({ state: 'valid' as const, scope: s, reason:
 describe('operator scope cookie', () => {
 	it('outlives the signed expiry so an expired scope is read as invalid, not none', () => {
 		expect(SCOPE_COOKIE_MAX_AGE_SECONDS).toBeGreaterThan(SCOPE_TTL_SECONDS);
-		let options: { maxAge?: number } = {};
+		let options: Parameters<Cookies['set']>[2];
 		setOperatorScope(
-			{
+			cookiesFrom({
 				get: (n: string) => (n === 'lk_access' ? accessFor(PERSON) : undefined),
-				set: (_n: string, _v: string, o: { maxAge?: number }) => {
+				set: (_n: string, _v: string, o: Parameters<Cookies['set']>[2]) => {
 					options = o;
 				}
-			} as never,
+			}),
 			scope,
 			REASON
 		);
-		expect(options.maxAge).toBe(SCOPE_COOKIE_MAX_AGE_SECONDS);
+		expect(options?.maxAge).toBe(SCOPE_COOKIE_MAX_AGE_SECONDS);
 	});
 
 	it('is httpOnly, SameSite=Strict, path / and Secure exactly when in production (unchanged by the reason)', () => {
-		let options: Record<string, unknown> = {};
+		let options: Parameters<Cookies['set']>[2];
 		setOperatorScope(
-			{
+			cookiesFrom({
 				get: (n: string) => (n === 'lk_access' ? accessFor(PERSON) : undefined),
-				set: (_n: string, _v: string, o: Record<string, unknown>) => {
+				set: (_n: string, _v: string, o: Parameters<Cookies['set']>[2]) => {
 					options = o;
 				}
-			} as never,
+			}),
 			scope,
 			REASON
 		);
@@ -204,7 +206,8 @@ describe('operator scope cookie', () => {
 			['a non-ASCII character (not a header byte)', 'ticket für Acme']
 		])('refuses to sign %s', (_name, reason) => {
 			const j = jar();
-			expect(() => setOperatorScope(j.api, scope, reason as never)).toThrow();
+			// @ts-expect-error one case leaves the reason out on purpose
+			expect(() => setOperatorScope(j.api, scope, reason)).toThrow();
 			expect(j.value).toBeUndefined(); // nothing was written
 		});
 

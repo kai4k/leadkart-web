@@ -1,3 +1,4 @@
+import type { DataTableProps } from '#lib/components/data/data-table/types.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
@@ -110,7 +111,7 @@ async function settle() {
 
 async function render(props: Record<string, unknown> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(DataTable as never, {
+	component = mount(DataTable<Row>, {
 		target,
 		props: {
 			columns: [{ id: 'name', header: 'Name', accessor: (r: Row) => r.name, cell: checkbox }],
@@ -517,7 +518,7 @@ describe('DataTable keyboard in a windowed table', { timeout: 30000 }, () => {
 describe('DataTable data shrinking and cursor paging', () => {
 	it('selection drops ids that are no longer in the data', async () => {
 		const state = createBulkSelection<{ id: string }>();
-		const props = reactiveProps<Record<string, unknown>>({
+		const props = reactiveProps<DataTableProps<Row>>({
 			columns: [{ id: 'name', header: 'Name', accessor: (r: Row) => r.name }],
 			data: ROWS,
 			getRowId: (r: Row) => r.id,
@@ -525,7 +526,7 @@ describe('DataTable data shrinking and cursor paging', () => {
 			selection: { mode: 'multi', state, rowLabel: (r: Row) => `Select ${r.name}` }
 		});
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DataTable as never, { target, props });
+		component = mount(DataTable<Row>, { target, props });
 		flushSync();
 		await settle();
 		target.querySelector<HTMLElement>('[aria-label="Select all 1000 loaded rows"]')!.click();

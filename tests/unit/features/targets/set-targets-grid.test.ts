@@ -73,8 +73,8 @@ const ravi = () =>
 		]
 	});
 const boss = () => node({ membership_id: U(9), name: 'The Owner', can_set: false });
-const boardOf = (nodes: unknown[], mayEditPast = false) =>
-	fake(SalesTargetsResponse, { may_edit_past: mayEditPast, nodes: nodes as never[] });
+const boardOf = (nodes: Array<ReturnType<typeof node>>, mayEditPast = false) =>
+	fake(SalesTargetsResponse, { may_edit_past: mayEditPast, nodes });
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -97,7 +97,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 function open() {
-	component = mount(SetTargetsGrid as never, { target, props: { calendar } });
+	component = mount(SetTargetsGrid, { target, props: { calendar } });
 	flushSync();
 }
 const text = () => document.body.textContent ?? '';

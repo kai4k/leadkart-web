@@ -2,8 +2,8 @@
  * LoadingState: the one loading block (QueryState pending, a lazy page, PagedList, the org tree, the inbox). A status
  * region whose words are real (visually hidden) text, over a skeleton; the caller may set its rhythm and inset.
  */
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import LoadingState from '#lib/components/feedback/LoadingState.svelte';
 
 let target: HTMLElement;
@@ -14,9 +14,9 @@ afterEach(() => {
 	target?.remove();
 });
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof LoadingState>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(LoadingState as never, { target, props: props as never });
+	component = mount(LoadingState, { target, props });
 	flushSync();
 	return target.querySelector('[role="status"]');
 }

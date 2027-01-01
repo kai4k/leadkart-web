@@ -126,11 +126,7 @@ describe('the period switch', () => {
 
 describe('where a Home number leads', () => {
 	const link = (app: string, filters: Record<string, string[]> = {}, members?: string[]) =>
-		drillLink(
-			{ app, filters, ...(members ? { page_state: { members } } : {}) } as never,
-			OWNER,
-			false
-		);
+		drillLink({ app, filters, ...(members ? { page_state: { members } } : {}) }, OWNER, false);
 
 	it('opens each app with its own filters', () => {
 		expect(link('leads', { owner: ['none'] })?.href).toBe('/leads/unassigned');

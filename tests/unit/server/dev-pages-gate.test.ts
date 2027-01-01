@@ -19,8 +19,9 @@ vi.mock('$app/env/private', () => ({
 }));
 
 import { load } from '../../../src/routes/(dev)/+layout.server.ts';
+import { eventFrom } from '../../support/server-event-fakes.ts';
 
-const run = () => (load as (e: never) => unknown)({} as never);
+const run = () => load(eventFrom({}));
 afterEach(() => {
 	env.dev = false;
 	env.NODE_ENV = undefined;

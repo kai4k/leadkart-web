@@ -14,12 +14,10 @@ const h = vi.hoisted(() => ({
 vi.mock('#lib/features/roles/queries.ts', () => ({
 	rolesList: (getStatus: () => string) => {
 		h.asked.push(getStatus());
-		return {
+		return fakeInfiniteList({
 			query: {},
 			// the chips read the list's own first page: the active roles are not read twice (RW3-M3)
 			meta: { active: 4, inactive: 2 },
-			sentinelRef: null,
-			rootRef: null,
 			get items() {
 				return h.items;
 			},
@@ -31,7 +29,7 @@ vi.mock('#lib/features/roles/queries.ts', () => ({
 			isFetchingNextPage: false,
 			hasNextPage: false,
 			truncated: false
-		};
+		});
 	}
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
@@ -64,6 +62,7 @@ import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import RolesApp from '#lib/features/roles/components/RolesApp.svelte';
 import { fakeRole } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const role = (n: number, over: Record<string, unknown> = {}) =>

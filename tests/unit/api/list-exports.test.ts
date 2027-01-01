@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const paged = { q: 'abc', cursor: 'next', page_size: 25 };
 // not every list has a text search: the gateway forwards whatever it is given
-const q = { q: 'abc' } as never;
+const q: Record<string, string> = { q: 'abc' };
 
 describe('the list export gateways', () => {
 	it.each([

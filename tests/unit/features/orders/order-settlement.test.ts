@@ -3,7 +3,7 @@
  * afterwards. A settlement still on its way is the order's wait tray, never drawn here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
 const held = vi.hoisted(() => ({ set: new Set<string>() }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -41,8 +41,8 @@ afterEach(() => {
 	component = undefined;
 	target.remove();
 });
-const show = (c: Record<string, unknown> | undefined) => {
-	component = mount(OrderSettlement as never, {
+const show = (c: ComponentProps<typeof OrderSettlement>['order']['cancellation']) => {
+	component = mount(OrderSettlement, {
 		target,
 		props: { order: { customer_lead_id: LEAD, cancellation: c } }
 	});
@@ -87,6 +87,7 @@ describe('a cancellation that did not move the money', () => {
 describe('a cancellation that failed for a reason the screen has no words for', () => {
 	it('says it could not be done, never that "Go" refused it', () => {
 		// a reason Go may add later is not in the contract yet: the record is Go's, the reason is overwritten after
+		// @ts-expect-error a reason outside the contract, as a newer Go would send
 		const t = show({ ...cancellation({ settlement: 'failed' }), failure_reason: 'a_new_reason' });
 		expect(t).toContain('the money did not move: it could not be done.');
 		expect(t).not.toContain('Go');

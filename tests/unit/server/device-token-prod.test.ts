@@ -7,17 +7,18 @@ vi.mock('#lib/server/config.ts', () => ({
 }));
 
 import { deviceCookieName, setDeviceRef, setDeviceToken } from '#lib/server/device.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const H = '0123456789abcdef';
 const TOKEN = `v1.${'A'.repeat(22)}.1766000000.${'B'.repeat(43)}`;
 type SetCall = [string, string, Record<string, unknown>];
-const jar = () => ({ set: vi.fn(), delete: vi.fn(), get: vi.fn() });
+const jar = () => cookiesFrom({ set: vi.fn(), delete: vi.fn(), get: vi.fn() });
 
 describe('production cookies', () => {
 	it('the device cookie is __Host-lk_device_<h>: Secure, httpOnly, Lax, Path=/, 180 days, no Domain', () => {
 		expect(deviceCookieName(H)).toBe(`__Host-lk_device_${H}`);
 		const cookies = jar();
-		setDeviceToken(cookies as never, H, TOKEN);
+		setDeviceToken(cookies, H, TOKEN);
 		const [name, value, opts] = cookies.set.mock.calls[0] as SetCall;
 		expect([name, value]).toEqual([`__Host-lk_device_${H}`, TOKEN]);
 		expect(opts).toEqual({
@@ -32,7 +33,7 @@ describe('production cookies', () => {
 
 	it('the session ref is __Host-lk_device_ref, Secure, 180 days', () => {
 		const cookies = jar();
-		setDeviceRef(cookies as never, H);
+		setDeviceRef(cookies, H);
 		const [name, , opts] = cookies.set.mock.calls[0] as SetCall;
 		expect(name).toBe('__Host-lk_device_ref');
 		expect(opts).toMatchObject({

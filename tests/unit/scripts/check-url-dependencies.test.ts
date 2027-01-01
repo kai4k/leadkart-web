@@ -93,7 +93,8 @@ describe('check-url-dependencies', () => {
 		};
 		const blank = { lib: { ...entry, why: '   ' } };
 		for (const allow of [missing, blank])
-			expect(run(pkg({ lib: SPEC }), lock(LISTED), allow as never).join('\n')).toMatch(/lib.*why/);
+			// @ts-expect-error entries with no reason, on purpose
+			expect(run(pkg({ lib: SPEC }), lock(LISTED), allow).join('\n')).toMatch(/lib.*why/);
 	});
 
 	it('fails a stale list entry: nothing in package.json or the lock uses it any more', () => {

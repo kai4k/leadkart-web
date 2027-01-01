@@ -17,21 +17,20 @@ vi.mock('#lib/features/imports/index.ts', () => ({
 	pastImportsList: () => ({ items: [] })
 }));
 vi.mock('#lib/features/users/queries.ts', () => ({
-	membersList: () => ({
-		query: {},
-		meta: { active: 1, inactive: 1, left: 0 },
-		sentinelRef: null,
-		rootRef: null,
-		get items() {
-			return h.items;
-		},
-		state: 'ready',
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	}),
+	membersList: () =>
+		fakeInfiniteList({
+			query: {},
+			meta: { active: 1, inactive: 1, left: 0 },
+			get items() {
+				return h.items;
+			},
+			state: 'ready',
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		}),
 	leaverReportsQuery: () => ({ data: [] }),
 	memberNamesQuery: () => ({ data: new Map() }),
 	userDetailQuery: (getId: () => string) => ({
@@ -126,6 +125,7 @@ import { ACTIVATION_LEAVE_GUARD } from '#lib/features/users/view-models-activati
 import TeamApp from '#lib/features/users/components/TeamApp.svelte';
 import { fake, fakeMember } from '../../support/fake/vitest.ts';
 import { ActivateUsersResponse, ActivatedUserDto } from '#lib/api/generated/contract/users.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 /** The activation surfaces load as a lazy chunk: under a full parallel run that can take longer than the default second. */

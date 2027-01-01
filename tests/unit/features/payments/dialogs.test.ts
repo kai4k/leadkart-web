@@ -291,7 +291,7 @@ describe('the cheque steps that need something typed', () => {
 					id: ID,
 					allocations: [
 						{ order_id: ORDER, amount_paise: 1_000, order_number: 'SO-1', invoice_number: 'INV-7' }
-					] as never
+					]
 				})
 			);
 			expect(h.lead.at(-1)!()).toBe('');

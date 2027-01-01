@@ -1,13 +1,13 @@
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import StatusPill from '#lib/components/ui/StatusPill.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof StatusPill>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(StatusPill as never, { target, props });
+	component = mount(StatusPill, { target, props });
 	flushSync();
 }
 afterEach(() => {

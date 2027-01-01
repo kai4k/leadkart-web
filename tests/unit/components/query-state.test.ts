@@ -23,8 +23,8 @@ interface FakeQuery {
 	refetch?: () => unknown;
 }
 
-const content = createRawSnippet<[Lead]>((lead) => ({
-	render: () => `<p data-testid="content">Hello ${lead().name}</p>`
+const content = createRawSnippet<[unknown]>((lead) => ({
+	render: () => `<p data-testid="content">Hello ${(lead() as Lead).name}</p>`
 }));
 const emptySnippet = createRawSnippet(() => ({
 	render: () => '<p data-testid="custom-empty">Nothing</p>'
@@ -39,7 +39,7 @@ let component: ReturnType<typeof mount> | undefined;
 function render(query: FakeQuery, extra: Record<string, unknown> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
 	const props = reactiveProps({ query, noun: 'lead', children: content, ...extra });
-	component = mount(QueryState as never, { target, props });
+	component = mount(QueryState, { target, props });
 	flushSync();
 	return props;
 }

@@ -5,6 +5,7 @@ import { actions as mustChangeActions } from '../../../src/routes/(app)/must-cha
 import { actions as securityActions } from '../../../src/routes/(app)/settings/account/security/+page.server.ts';
 import { clearAuthCookies } from '#lib/server/cookies.ts';
 import { clearOperatorScope } from '#lib/server/scope.ts';
+import { cookiesFrom, eventFrom, callWith } from '../../support/server-event-fakes.ts';
 
 // These tests are about how Go's answers map to form copy. That the form comes from the page of the
 // SAME person and context is the subject of self-service-actions.test.ts, with the real scope code:
@@ -39,13 +40,11 @@ const goError = (status: number, error: string) =>
 
 function jar(values: Record<string, string> = {}) {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: vi.fn((n: string, v: string) => void store.set(n, v)),
-		delete: vi.fn((n: string) => void store.delete(n)),
-		getAll: () => [],
-		serialize: () => ''
-	};
+		delete: vi.fn((n: string) => void store.delete(n))
+	});
 }
 const form = (fields: Record<string, string>) =>
 	new Request('http://x/', {
@@ -53,8 +52,8 @@ const form = (fields: Record<string, string>) =>
 		body: new URLSearchParams({ scope_context: 'page-fingerprint', ...fields })
 	});
 type Fail = { status: number; data: Record<string, unknown> };
-const run = (fn: unknown, event: object) =>
-	(fn as (e: never) => Promise<unknown>)(event as never) as Promise<unknown>;
+const run = async <E>(fn: (event: E) => unknown, event: Parameters<typeof eventFrom<E>>[0]) =>
+	await fn(eventFrom<E>(event));
 const asFail = (r: unknown) => r as Fail;
 const stubFetch = (impl: (url: string, init: RequestInit) => Promise<Response>) => {
 	const fn = vi.fn(impl);
@@ -436,7 +435,7 @@ describe.each([
 	]
 ])('%s action outages', (_name, action, fields, mismatch) => {
 	const submit = (cookies = jar({ lk_access: 'tok' }), body = fields) =>
-		run(action, { request: form(body), cookies, url: new URL('http://x/') });
+		callWith(action, { request: form(body), cookies, url: new URL('http://x/') });
 
 	it('transport failure is a form error, not a 500 page', async () => {
 		stubFetch(() => Promise.reject(new TypeError('fetch failed')));
@@ -488,12 +487,12 @@ describe.each([
 ])('%s: after the 204 the person signs in again', (_name, action, fields) => {
 	const SESSION = { lk_access: 'tok', lk_refresh: 'r', lk_csrf: 'c', lk_mcp: '1' };
 	const submit = (cookies: ReturnType<typeof jar>, url = 'http://x/') =>
-		run(action, { request: form(fields), cookies, url: new URL(url) });
+		callWith(action, { request: form(fields), cookies, url: new URL(url) });
 	/** What sign-out clears (the logout endpoint's two calls), recorded on a jar of its own. */
 	const signOutDeletes = () => {
 		const j = jar(SESSION);
-		clearAuthCookies(j as never);
-		clearOperatorScope(j as never);
+		clearAuthCookies(j);
+		clearOperatorScope(j);
 		return j.delete.mock.calls;
 	};
 
@@ -580,8 +579,8 @@ describe('an action reached with an expired access cookie goes through the hook 
 		const event = {
 			cookies,
 			url: new URL('http://x/settings/account/security'),
-			route: { id: '/(app)/settings/account/security' },
-			locals: {} as Record<string, unknown>,
+			route: { id: '/(app)/settings/account/security' as const },
+			locals: {} as Partial<App.Locals>,
 			request: form({
 				current_password: 'Old.Pass.123!',
 				new_password: NEW_PW,
@@ -589,10 +588,10 @@ describe('an action reached with an expired access cookie goes through the hook 
 			})
 		};
 		const res = await handle({
-			event: event as never,
+			event: eventFrom(event),
 			resolve: async () => {
 				// a changed password ends the session: the action answers with its redirect to sign-in
-				await run(securityActions.changePassword, event).catch(() => undefined);
+				await callWith(securityActions.changePassword, event).catch(() => undefined);
 				return new Response('ok');
 			}
 		});

@@ -25,7 +25,7 @@ type Doc = { status: string };
 type Opts = {
 	queryKey: readonly unknown[];
 	queryFn: (c: { signal: AbortSignal }) => Promise<unknown>;
-	refetchInterval: (q: never) => number | false;
+	refetchInterval: (q: unknown) => number | false;
 	enabled: boolean;
 };
 const signal = new AbortController().signal;
@@ -55,7 +55,7 @@ async function step(o: Opts, status: string) {
 	read.mockResolvedValueOnce({ status });
 	h.qc.setQueryData(key, await o.queryFn({ signal }));
 }
-const poll = (o: Opts) => o.refetchInterval(h.qc.getQueryCache().find({ queryKey: key }) as never);
+const poll = (o: Opts) => o.refetchInterval(h.qc.getQueryCache().find({ queryKey: key }));
 
 describe('createSettlingQuery', () => {
 	it('passes staleTime through, and with poll off never asks again', () => {

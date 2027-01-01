@@ -223,7 +223,7 @@ describe('view model', () => {
 				skipped: [{ lead_id: U(11), code: 'lead_moved' }],
 				remaining: 0
 			}),
-			[lead(11)] as never[]
+			[lead(11)]
 		);
 		expect(s.skipped).toEqual([
 			{ name: 'Lead 11', why: 'Moved to someone else since you picked it.' }
@@ -231,7 +231,7 @@ describe('view model', () => {
 	});
 
 	it('summarises a batch: counts, who was skipped and why, what still waits', () => {
-		const leads = [lead(11), lead(12)] as never[];
+		const leads = [lead(11), lead(12)];
 		const s = bulkAssignSummary(
 			fake(BulkAssignLeadsResponse, {
 				assigned: 1,
@@ -259,7 +259,7 @@ describe('a leaver lead row (RW2-M3)', () => {
 			city: 'Indore',
 			state: 'Madhya Pradesh',
 			pincode: '452001'
-		} as never);
+		});
 		expect(row).toMatchObject({
 			stageLabel: 'Negotiation',
 			stageVariant: 'warning',

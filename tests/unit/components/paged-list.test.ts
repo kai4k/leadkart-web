@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import PagedList from '#lib/components/data/PagedList.svelte';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -19,19 +20,18 @@ const refetch = vi.fn();
 
 function render(state: 'pending' | 'error' | 'empty' | 'ready', items: Row[] = []) {
 	target = document.body.appendChild(document.createElement('div'));
-	const list = {
+	const list = fakeInfiniteList({
 		items,
 		state,
 		hasNextPage: false,
 		isFetchingNextPage: false,
 		truncated: false,
-		sentinelRef: null,
 		query: { error: state === 'error' ? new Error('boom') : null, refetch }
-	};
+	});
 	component = mount(PagedList, {
 		target,
 		props: {
-			list: list as never,
+			list,
 			noun: 'reminders',
 			empty: { title: 'Nothing pending', description: 'No reminder waits.' },
 			rowKey: (r: unknown) => (r as Row).id,

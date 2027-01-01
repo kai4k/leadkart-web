@@ -3,16 +3,16 @@
  * Go's codes. A tray, never an alarm: a gap that stops an action needs attention; gaps that block nothing are a quiet
  * note.
  */
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof MissingFieldsTray>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(MissingFieldsTray as never, { target, props });
+	component = mount(MissingFieldsTray, { target, props });
 	flushSync();
 }
 afterEach(() => {

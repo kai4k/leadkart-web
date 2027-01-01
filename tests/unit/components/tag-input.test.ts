@@ -14,7 +14,7 @@ afterEach(() => {
 
 function render(props: Record<string, unknown> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(TagInputHost, { target, props: { label: 'Tags', ...props } as never });
+	component = mount(TagInputHost, { target, props: { label: 'Tags', ...props } });
 	flushSync();
 	return target.querySelector<HTMLInputElement>('input')!;
 }

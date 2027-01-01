@@ -45,7 +45,7 @@ const lists = vi.hoisted(() => ({
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadList: (kind: Kind, _id: () => string, active: () => boolean = () => true) => {
 		lists.active[kind] = active;
-		return {
+		return fakeInfiniteList({
 			get items() {
 				return lists.items[kind] ?? [];
 			},
@@ -60,9 +60,8 @@ vi.mock('#lib/features/leads/queries.ts', () => ({
 			},
 			isFetchingNextPage: false,
 			truncated: false,
-			sentinelRef: null,
 			query: { error: new Error('boom'), refetch: () => {} }
-		};
+		});
 	},
 	reminderMutation: () => ({ isPending: false, mutate: () => {}, mutateAsync: async () => {} })
 }));
@@ -74,6 +73,7 @@ vi.mock('#lib/features/users/index.ts', () => ({
 import LeadActivity from '#lib/features/leads/components/LeadActivity.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
 import { fakeLeadNote } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

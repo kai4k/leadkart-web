@@ -106,7 +106,7 @@ async function pickAsha() {
 }
 
 async function buyWithAsha() {
-	show(LeadDetail as never, { id: LEAD });
+	show(LeadDetail, { id: LEAD });
 	byTestId('buy-button')!.click();
 	await vi.waitFor(() => expect(byTestId('buy-dialog')).not.toBeNull());
 	await pickAsha();
@@ -132,7 +132,7 @@ describe('the picked member', () => {
 
 	it('is in the body of the cart checkout', async () => {
 		gw.checkout.mockResolvedValue([fake(CheckoutLineDto, { lead_id: LEAD, result: 'requested' })]);
-		show(CartSheet as never, cartProps());
+		show(CartSheet, cartProps());
 		await pickAsha();
 		byTestId('checkout')!.click();
 		await vi.waitFor(() => expect(gw.checkout).toHaveBeenCalledOnce());
@@ -146,7 +146,7 @@ describe('the picked member', () => {
 		gw.checkout.mockResolvedValue([
 			fake(CheckoutLineDto, { lead_id: LEAD, result: 'purchase_pending' })
 		]);
-		show(CartSheet as never, cartProps());
+		show(CartSheet, cartProps());
 		await pickAsha();
 		byTestId('checkout')!.click();
 		await vi.waitFor(() =>

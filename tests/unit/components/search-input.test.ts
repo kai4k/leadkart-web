@@ -1,15 +1,20 @@
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import SearchInput from '#lib/components/data/SearchInput.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render(props: Partial<ComponentProps<typeof SearchInput>>) {
 	target = document.body.appendChild(document.createElement('div'));
-	const reactive = reactiveProps({ value: '', label: 'Search people', ...props });
-	component = mount(SearchInput as never, { target, props: reactive });
+	const reactive = reactiveProps({
+		value: '',
+		label: 'Search people',
+		onSearch: () => {},
+		...props
+	});
+	component = mount(SearchInput, { target, props: reactive });
 	flushSync();
 	return reactive;
 }

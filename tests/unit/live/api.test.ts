@@ -103,24 +103,24 @@ describe('goApi', () => {
 	});
 
 	it("reads Go's Retry-After, and only when Go sent one", async () => {
-		const limited = goApi('http://go', 't', answer(429, '{}', { 'retry-after': '3' }) as never);
+		const limited = goApi('http://go', 't', answer(429, '{}', { 'retry-after': '3' }));
 		expect(await limited('GET', '/x')).toEqual({ status: 429, retryAfterSeconds: 3, body: {} });
-		const plain = goApi('http://go', 't', answer(403, '{"error":"forbidden"}') as never);
+		const plain = goApi('http://go', 't', answer(403, '{"error":"forbidden"}'));
 		expect(await plain('GET', '/x')).toEqual({ status: 403, body: { error: 'forbidden' } });
 	});
 
 	it("reads Go's Retry-After in either form (the browser's twin, liveApi, uses the same reader)", async () => {
 		const at = new Date(Date.now() + 5_000).toUTCString();
-		const dated = goApi('http://go', 't', answer(429, '{}', { 'retry-after': at }) as never);
+		const dated = goApi('http://go', 't', answer(429, '{}', { 'retry-after': at }));
 		expect((await dated('GET', '/x')).retryAfterSeconds).toBeGreaterThanOrEqual(4);
 	});
 
 	it('an empty or non-JSON body is null', async () => {
-		expect(await goApi('http://go', 't', answer(204, '') as never)('POST', '/x', {})).toEqual({
+		expect(await goApi('http://go', 't', answer(204, ''))('POST', '/x', {})).toEqual({
 			status: 204,
 			body: null
 		});
-		expect(await goApi('http://go', 't', answer(502, '<html>') as never)('GET', '/x')).toEqual({
+		expect(await goApi('http://go', 't', answer(502, '<html>'))('GET', '/x')).toEqual({
 			status: 502,
 			body: null
 		});

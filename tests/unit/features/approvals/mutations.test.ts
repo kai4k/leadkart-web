@@ -51,8 +51,7 @@ describe.each([
 	['reject', () => rejectApprovalMutation(), gw.rejectApproval, { id: ID, reason: 'Too thin' }],
 	['withdraw', () => withdrawApprovalMutation(), gw.withdrawApproval, { id: ID }]
 ])('%s', (_name, make, gwFn, vars) => {
-	const run = () =>
-		(make() as unknown as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	const run = () => (make() as unknown as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 	it('the request fills its detail, which is not re-read; the boxes, orders and Home are', async () => {
 		const request = fakeApproval({ id: ID, kind: 'discount', state: 'approved' });
@@ -81,11 +80,11 @@ describe.each([
 
 describe('bulk approve', () => {
 	const run = () =>
-		(bulkApproveMutation() as unknown as MutationObserver<unknown, Error, never>).mutate({
+		(bulkApproveMutation() as unknown as MutationObserver<unknown, Error, unknown>).mutate({
 			ids: [ID],
 			note: '',
 			commandId: 'c1'
-		} as never);
+		});
 
 	it('re-reads the boxes, what is owed, the orders and Home', async () => {
 		gw.bulkApprove.mockResolvedValue(fake(BulkApproveResponse, { approved: 1, skipped: [] }));

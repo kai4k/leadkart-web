@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { ValidationError } from '#lib/api/api-errors.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const h = vi.hoisted(() => ({
 	params: {} as Record<string, (() => unknown) | undefined>,
@@ -27,7 +28,7 @@ vi.mock('$app/navigation', async (importOriginal) => ({
 }));
 const list = (kind: 'orders' | 'quotations') => (getParams: () => unknown) => {
 	h.params[kind] = getParams;
-	return {
+	return fakeInfiniteList({
 		items: [],
 		get state() {
 			return h.error ? 'error' : 'empty';
@@ -44,11 +45,8 @@ const list = (kind: 'orders' | 'quotations') => (getParams: () => unknown) => {
 		},
 		hasNextPage: false,
 		isFetchingNextPage: false,
-		truncated: false,
-		sentinelRef: null,
-		rootRef: null,
-		loadMore: vi.fn()
-	};
+		truncated: false
+	});
 };
 vi.mock('#lib/features/orders/queries.ts', () => ({
 	ordersList: list('orders'),

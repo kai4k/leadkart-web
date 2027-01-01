@@ -3,15 +3,15 @@
  * link-buttons (an `<a>` styled as a button, never a `<button>` inside an `<a>`). It renders no
  * heading of its own beyond the page's single `<h1>`.
  */
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import RouteError, { routeErrorTitleKey } from '#lib/components/feedback/RouteError.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-const render = (props: Record<string, unknown>) => {
-	component = mount(RouteError, { target, props: props as never });
+const render = (props: ComponentProps<typeof RouteError>) => {
+	component = mount(RouteError, { target, props });
 	flushSync();
 };
 
@@ -40,7 +40,11 @@ describe('RouteError', () => {
 	});
 
 	it('429 says to wait, not "Something went wrong" and not a raw "Error 429"', () => {
-		render({ status: 429, error: { message: 'Could not load tenant settings' }, ...base });
+		render({
+			status: 429,
+			error: { status: 429, message: 'Could not load tenant settings' },
+			...base
+		});
 		const text = document.body.textContent ?? '';
 		expect(text).toContain(en.errors.route.rateLimited);
 		expect(text).toContain(en.errors.route.rateLimitedStatus);
@@ -53,23 +57,31 @@ describe('RouteError', () => {
 	});
 
 	it('429 with the wait Go asked for says how long: "Try again in N seconds"', () => {
-		render({ status: 429, error: { message: 'Too many requests', retryAfterSeconds: 7 }, ...base });
+		render({
+			status: 429,
+			error: { status: 429, message: 'Too many requests', retryAfterSeconds: 7 },
+			...base
+		});
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('Too many requests. Try again in 7 seconds.');
 		expect(text).not.toContain(en.errors.route.rateLimited);
 		unmount(component!);
-		render({ status: 429, error: { message: 'Too many requests', retryAfterSeconds: 1 }, ...base });
+		render({
+			status: 429,
+			error: { status: 429, message: 'Too many requests', retryAfterSeconds: 1 },
+			...base
+		});
 		expect(document.body.textContent).toContain('Too many requests. Try again in 1 second.');
 	});
 
 	it('a wait is only ever the copy of a 429', () => {
-		render({ status: 503, error: { message: 'down', retryAfterSeconds: 7 }, ...base });
+		render({ status: 503, error: { status: 503, message: 'down', retryAfterSeconds: 7 }, ...base });
 		expect(document.body.textContent).not.toContain('Try again in');
 		expect(document.body.textContent).toContain(en.errors.route.generic);
 	});
 
 	it('anything else is the generic copy, and a given message is shown', () => {
-		render({ status: 502, error: { message: 'Go is down' }, ...base });
+		render({ status: 502, error: { status: 502, message: 'Go is down' }, ...base });
 		expect(document.body.textContent).toContain(en.errors.route.generic);
 		expect(document.body.textContent).toContain('Go is down');
 	});
@@ -106,7 +118,11 @@ describe('RouteError: the reference support asks for', () => {
 	it('RouteError shows the first 8 characters of the reference', () => {
 		render({
 			status: 500,
-			error: { message: 'Internal Error', reference: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f' },
+			error: {
+				status: 500,
+				message: 'Internal Error',
+				reference: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+			},
 			...base
 		});
 		const ref = document.querySelector('[data-testid="route-error-reference"]');
@@ -121,7 +137,7 @@ describe('RouteError: the reference support asks for', () => {
 	});
 
 	it('no reference line without a reference', () => {
-		render({ status: 500, error: { message: 'Internal Error' }, ...base });
+		render({ status: 500, error: { status: 500, message: 'Internal Error' }, ...base });
 		expect(document.querySelector('[data-testid="route-error-reference"]')).toBeNull();
 	});
 });

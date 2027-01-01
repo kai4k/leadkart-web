@@ -150,8 +150,7 @@ describe.each([
 		'Request withdrawn'
 	]
 ])('%s refused', (_name, make, gwFn, vars, said) => {
-	const run = () =>
-		(make() as unknown as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	const run = () => (make() as unknown as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 	it('re-reads the request and the boxes, and says nothing', async () => {
 		const invalidated: unknown[][] = [];

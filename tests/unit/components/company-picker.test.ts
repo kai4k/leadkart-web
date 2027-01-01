@@ -44,7 +44,7 @@ function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(CompanyPicker, {
 		target,
-		props: { companies: COMPANIES, current: null, mode: 'signin', form: null, ...props } as never
+		props: { companies: COMPANIES, current: null, mode: 'signin', form: null, ...props }
 	});
 	flushSync();
 }

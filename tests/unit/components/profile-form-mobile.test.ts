@@ -33,7 +33,7 @@ afterEach(() => {
 
 function render(profile: UserDto, form?: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ProfileForm, { target, props: { profile, form: form as never } });
+	component = mount(ProfileForm, { target, props: { profile, form } });
 	flushSync();
 	return target.querySelector<HTMLInputElement>('input[name="mobile"]')!;
 }

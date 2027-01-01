@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import PickTableHost from '../stubs/PickTableHost.svelte';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -16,11 +17,9 @@ afterEach(() => {
 });
 
 type Row = { id: string; name: string };
-const list = {
+const list = fakeInfiniteList({
 	query: { error: null, refetch: vi.fn(), fetchNextPage: vi.fn() },
 	meta: undefined,
-	sentinelRef: null,
-	rootRef: null,
 	items: [
 		{ id: 'a', name: 'Asha' },
 		{ id: 'b', name: 'Ravi' }
@@ -31,7 +30,7 @@ const list = {
 	isFetchingNextPage: false,
 	hasNextPage: false,
 	truncated: false
-};
+});
 
 function render(
 	over: {
@@ -42,13 +41,13 @@ function render(
 	} = {}
 ) {
 	const props = {
-		list: list as never,
-		columns: [{ id: 'name', header: 'Name', accessor: (r: Row) => r.name }] as never,
-		getRowId: ((r: Row) => r.id) as never,
+		list,
+		columns: [{ id: 'name', header: 'Name', accessor: (r: Row) => r.name }],
+		getRowId: (r: Row) => r.id,
 		resetKey: 'k1',
 		noun: 'people',
 		caption: 'People',
-		rowLabel: ((r: Row) => r.name) as never,
+		rowLabel: (r: Row) => r.name,
 		empty: createRawSnippet(() => ({ render: () => '<p>none</p>' })),
 		mayAct: true,
 		selectedLabel: (count: number) => `Activate selected (${count})`,
@@ -57,10 +56,10 @@ function render(
 		...over
 	};
 	target = document.body.appendChild(document.createElement('div'));
-	const host = mount(PickTableHost as never, { target, props }) as unknown as {
+	const host = mount(PickTableHost, { target, props }) as unknown as {
 		setKey: (k: string) => void;
 	};
-	component = host as never;
+	component = host;
 	flushSync();
 	return host;
 }

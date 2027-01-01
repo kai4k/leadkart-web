@@ -39,6 +39,7 @@ vi.mock('#lib/features/auth/captcha-solver.ts', async (original) => ({
 
 import { ApiError, RateLimitError } from '#lib/api/api-errors.ts';
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';
+import { signinFormData } from '../../support/signin-form-data.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -128,7 +129,7 @@ describe('SigninForm and the captcha', () => {
 		target.replaceChildren();
 		component = mount(SigninForm, {
 			target,
-			props: { form: { formErrorKey: 'errors.code.captcha_required' } as never }
+			props: { form: signinFormData({ formErrorKey: 'errors.code.captcha_required' }) }
 		});
 		flushSync();
 	};

@@ -42,7 +42,7 @@ beforeEach(() => {
 	h.qc = createQueryClient();
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(CreatePermissionRequestSheet as never, {
+	component = mount(CreatePermissionRequestSheet, {
 		target,
 		props: { open: true, onOpenChange, onCreated }
 	});

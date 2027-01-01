@@ -27,7 +27,7 @@ const urlFilters = {
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ListToolbar, { target, props: props as never });
+	component = mount(ListToolbar, { target, props });
 	flushSync();
 }
 const buttons = () => [...target.querySelectorAll('button')].map((b) => b.textContent?.trim());

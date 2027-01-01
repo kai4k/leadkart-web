@@ -270,7 +270,7 @@ describe('a per-row kind', () => {
 	describe('a kind that lands a row as several imports (a workbook sheet)', () => {
 		/** Five rows: suppliers in two requests (the last ends its import), the same rows then as products, one request. */
 		const plan = (rows: readonly { index: number }[]): PlannedRequest<KeyedRow>[] => {
-			const all = rows as never as PlannedRequest<KeyedRow>['rows'];
+			const all = rows as PlannedRequest<KeyedRow>['rows'];
 			return [
 				{ rows: all.slice(0, 3), leg: 'suppliers', last: false },
 				{ rows: all.slice(3), leg: 'suppliers', last: true },

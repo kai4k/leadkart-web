@@ -133,7 +133,8 @@ describe('fake(): overrides', () => {
 	});
 
 	it('an override Go could not send is refused at once, naming the field', () => {
-		expect(() => fakeLead({ stage: 'won' as never })).toThrow(/stage/);
+		// @ts-expect-error a stage the schema does not allow
+		expect(() => fakeLead({ stage: 'won' })).toThrow(/stage/);
 	});
 });
 

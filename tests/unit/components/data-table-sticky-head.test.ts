@@ -51,7 +51,7 @@ afterEach(() => {
 describe('DataTable sticky header', () => {
 	it("pads the scroller's top by the header's height, and follows the header when it resizes", () => {
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DataTable as never, {
+		component = mount(DataTable<Person>, {
 			target,
 			props: {
 				columns: COLUMNS,

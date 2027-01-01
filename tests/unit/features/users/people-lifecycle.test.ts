@@ -26,8 +26,9 @@ afterEach(() => vi.unstubAllGlobals());
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const member = (n: number, over: Record<string, unknown> = {}) =>
-	fakeMember(
+// the list answer's UserDto has these three as strings, never absent
+const member = (n: number, over: Record<string, unknown> = {}) => ({
+	...fakeMember(
 		{
 			membership_id: U(n),
 			person_id: U(n + 5000),
@@ -39,7 +40,11 @@ const member = (n: number, over: Record<string, unknown> = {}) =>
 			...over
 		},
 		{ include: [] }
-	);
+	),
+	designation: '',
+	department: '',
+	status_message: ''
+});
 const query = (fetchMock: ReturnType<typeof vi.fn>, call = 0) =>
 	new URL(String(fetchMock.mock.calls[call]![0]), 'http://x').searchParams;
 
@@ -78,9 +83,9 @@ describe('stuck reports (the leaver screen)', () => {
 	const c = member(4, { reports_to: U(7) });
 
 	it('the flag is membership of the manager=left answer, not a guess from a roster', () => {
-		const stuck = stuckIdsOf([a, b] as never[]);
-		expect(reportsToLeaverIn(a as never, stuck)).toBe(true);
-		expect(reportsToLeaverIn(c as never, stuck)).toBe(false);
+		const stuck = stuckIdsOf([a, b]);
+		expect(reportsToLeaverIn(a, stuck)).toBe(true);
+		expect(reportsToLeaverIn(c, stuck)).toBe(false);
 	});
 });
 
@@ -90,7 +95,7 @@ describe('memberFilterOptions (the audit "who did it" picker)', () => {
 			member(1),
 			member(2, { status: 'left', first_name: 'Ravi' }),
 			member(3, { status: 'inactive', first_name: 'Sia' })
-		] as never[]);
+		]);
 		expect(opts).toEqual([
 			{ value: U(1), label: 'First1 Last' },
 			{ value: U(2), label: 'Ravi Last (left)' },
@@ -186,7 +191,7 @@ describe('GET /users/{id}/reporting-history', () => {
 				}),
 				change(2, { manager_id: U(2), by_support: true }),
 				change(3, { previous_manager_id: U(2), changed_by: U(4) })
-			] as never[],
+			],
 			names
 		);
 		expect(rows[0]).toMatchObject({

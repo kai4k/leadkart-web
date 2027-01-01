@@ -11,28 +11,28 @@ const h = vi.hoisted(() => ({
 	state: { isPending: false, isError: false, error: null as unknown }
 }));
 vi.mock('#lib/features/users/queries.ts', () => ({
-	reportingHistoryList: () => ({
-		get items() {
-			return (h.history as { items: unknown[] } | undefined)?.items ?? [];
-		},
-		get state() {
-			const n = ((h.history as { items: unknown[] } | undefined)?.items ?? []).length;
-			return h.state.isPending
-				? 'pending'
-				: h.state.isError
-					? 'error'
-					: n === 0
-						? 'empty'
-						: 'ready';
-		},
-		hasNextPage: false,
-		isFetchingNextPage: false,
-		truncated: false,
-		sentinelRef: null,
-		get query() {
-			return { error: h.state.error };
-		}
-	}),
+	reportingHistoryList: () =>
+		fakeInfiniteList({
+			get items() {
+				return (h.history as { items: unknown[] } | undefined)?.items ?? [];
+			},
+			get state() {
+				const n = ((h.history as { items: unknown[] } | undefined)?.items ?? []).length;
+				return h.state.isPending
+					? 'pending'
+					: h.state.isError
+						? 'error'
+						: n === 0
+							? 'empty'
+							: 'ready';
+			},
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			truncated: false,
+			get query() {
+				return { error: h.state.error };
+			}
+		}),
 	memberNamesQuery: () => ({
 		get data() {
 			return h.names;
@@ -42,6 +42,7 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 import ReportingHistory from '#lib/features/users/components/ReportingHistory.svelte';
 import { fake } from '../../support/fake/vitest.ts';
 import { ReportingChangeDto } from '../../../src/lib/api/generated/openapi-zod.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let target: HTMLElement;

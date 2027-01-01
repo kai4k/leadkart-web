@@ -20,12 +20,10 @@ const h = vi.hoisted(() => ({
 vi.mock('#lib/features/users/queries.ts', () => ({
 	membersList: (getParams: () => { status: string; filters: Record<string, unknown> }) => {
 		h.asked.push(getParams());
-		return {
+		return fakeInfiniteList({
 			query: {},
 			// the chips' counts ride the list's first page: there is no counts query (RW3-M3)
 			meta: { active: 3, inactive: 1, left: 0 },
-			sentinelRef: null,
-			rootRef: null,
 			get items() {
 				// the page reads the list on every change: the params it asks with are the latest
 				h.asked.push(getParams());
@@ -39,7 +37,7 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 			isFetchingNextPage: false,
 			hasNextPage: false,
 			truncated: false
-		};
+		});
 	},
 	leaverReportsQuery: () => ({ data: h.stuck }),
 	memberNamesQuery: () => ({ data: new Map() })
@@ -103,6 +101,7 @@ import { ACTION } from '#lib/features/auth/permissions.ts';
 import TeamApp from '#lib/features/users/components/TeamApp.svelte';
 import { ImportLogEntry } from '#lib/api/generated/contract/imports.ts';
 import { fake, fakeMember } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (n: number, over: Record<string, unknown> = {}) =>

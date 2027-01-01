@@ -37,7 +37,8 @@ describe('useForm never refuses silently', () => {
 
 	it('a root-level error (an unknown key of a strict schema) reaches the banner', async () => {
 		const strict = z.object({ name: z.string() }).strict();
-		const { form } = formInRoot(strict, { name: 'Asha', extra: 1 } as never);
+		// @ts-expect-error a value the schema does not name
+		const { form } = formInRoot(strict, { name: 'Asha', extra: 1 });
 		await form.submit(formWith(['name']), vi.fn());
 		expect(form.bannerError).toBe(GENERIC);
 	});

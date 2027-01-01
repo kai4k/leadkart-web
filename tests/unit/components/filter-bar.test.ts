@@ -1,5 +1,5 @@
+import { type ComponentProps, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
 import FilterBar, {
 	filterAccept,
 	type FilterBarField
@@ -76,9 +76,9 @@ const segments = () => [
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(urlFilters: unknown, open = true) {
+function render(urlFilters: ComponentProps<typeof FilterBar>['urlFilters'], open = true) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(FilterBar as never, { target, props: { fields: FIELDS, urlFilters, open } });
+	component = mount(FilterBar, { target, props: { fields: FIELDS, urlFilters, open } });
 	flushSync();
 }
 afterEach(() => {

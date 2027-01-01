@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('createMemberPicker', () => {
 	it("searches a lead's owners by default and a task's when asked", () => {
 		createMemberPicker();
-		createMemberPicker('task' as never);
+		createMemberPicker('task');
 		expect(h.purpose).toEqual(['lead', 'task']);
 	});
 

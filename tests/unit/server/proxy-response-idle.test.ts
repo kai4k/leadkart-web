@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../../../src/routes/api/[...path]/+server.ts';
 import { readOperatorScope, scopeFingerprint } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const accessToken = () =>
@@ -19,21 +20,23 @@ function get(path: string) {
 		['lk_refresh', 'refresh-idle'],
 		['lk_csrf', 'csrf-1']
 	]);
-	const cookies = {
+	const cookies = cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
 		delete: (n: string) => void store.delete(n)
-	} as never;
+	});
 	const headers = new Headers({
 		[SCOPE_CONTEXT_HEADER]: scopeFingerprint(readOperatorScope(cookies), cookies)
 	});
-	return GET({
-		request: new Request(`http://app/api/${path}?secret=1`, { headers }),
-		params: { path },
-		cookies,
-		locals: { correlationId: CORRELATION },
-		getClientAddress: () => '203.0.113.9'
-	} as never);
+	return GET(
+		eventFrom({
+			request: new Request(`http://app/api/${path}?secret=1`, { headers }),
+			params: { path },
+			cookies,
+			locals: { correlationId: CORRELATION },
+			getClientAddress: () => '203.0.113.9'
+		})
+	);
 }
 
 /** Go answers 200 at once; its body is `chunks` chunks, one every `everyMs` (Infinity: sends headers, then stalls). */

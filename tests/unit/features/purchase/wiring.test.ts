@@ -2,9 +2,14 @@
  * The purchase review fixes (BFF 5g) and follow-ups (5i) the web speaks: payment allocations, reorder suggestions, the
  * search, the GST slabs, the bill-line choices of a short note, and the copy of each new code (field and banner).
  */
+import {
+	type ApiErrorBody,
+	ApiError,
+	describeError,
+	ValidationError
+} from '#lib/api/api-errors.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endpoints } from '#lib/api/generated/openapi-zod.ts';
-import { ApiError, describeError, ValidationError } from '#lib/api/api-errors.ts';
 import { onField } from '#lib/api/on-field.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { reorderSuggestions } from '#lib/features/purchase/api.ts';
@@ -30,8 +35,8 @@ afterEach(() => vi.unstubAllGlobals());
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const answer = (status: number, body: unknown) =>
-	ApiError.fromResponse(new Response(null, { status }), body as never);
+const answer = (status: number, body: ApiErrorBody) =>
+	ApiError.fromResponse(new Response(null, { status }), body);
 
 describe('payment refusals said on the allocations', () => {
 	it('says more than the bill owes on the allocations', () => {
@@ -83,7 +88,7 @@ describe('reorder suggestions', () => {
 	it('the schema is the contract: a body made from the generated response parses', () => {
 		const endpoint = endpoints.find((e) => e.path === '/api/v1/purchase/reorder-suggestions');
 		expect(endpoint).toBeDefined();
-		const body = fake(endpoint!.response as never, undefined, { seed: 'reorder-suggestions' });
+		const body = fake(endpoint!.response, undefined, { seed: 'reorder-suggestions' });
 		expect(reorderSchema.safeParse(body).success).toBe(true);
 	});
 
@@ -226,12 +231,14 @@ describe('the copy of the new codes', () => {
 	});
 
 	it('says what the lines come to and the allowance on a bill that does not match its total', () => {
-		const err = answer(422, {
+		// a variable, not a literal: ApiErrorBody does not name the two totals of Go's body
+		const body = {
 			error: 'invoice_total_mismatch',
 			invoice_total_paise: 100000,
 			computed_total_paise: 101500,
 			tolerance_paise: 100
-		});
+		};
+		const err = answer(422, body);
 		expect(err.copyValues).toEqual({ computed: '₹1,015.00', tolerance: '₹1.00' });
 		expect(err.message).toContain('₹1,015.00');
 		expect(err.message).toContain('₹1.00');

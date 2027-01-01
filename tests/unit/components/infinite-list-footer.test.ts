@@ -1,14 +1,14 @@
+import { type ComponentProps, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
 import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
 import { createFakeInfiniteQuery } from './fake-infinite-query.svelte.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 // The footer reads the infinite-list object; this one is a reactive double of it.
 function fakeList(opts: { hasNextPage?: boolean; truncated?: boolean } = {}) {
 	const query = createFakeInfiniteQuery({ hasNextPage: opts.hasNextPage ?? true });
-	const list = {
+	const list = fakeInfiniteList({
 		query,
-		sentinelRef: null as HTMLElement | null,
 		get items() {
 			return [1];
 		},
@@ -19,15 +19,15 @@ function fakeList(opts: { hasNextPage?: boolean; truncated?: boolean } = {}) {
 			return query.isFetchingNextPage;
 		},
 		truncated: opts.truncated ?? false
-	};
+	});
 	return { list, query };
 }
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-function render(list: unknown) {
+function render(list: ComponentProps<typeof InfiniteListFooter>['list']) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(InfiniteListFooter, { target, props: { list: list as never } });
+	component = mount(InfiniteListFooter, { target, props: { list } });
 	flushSync();
 }
 afterEach(() => {

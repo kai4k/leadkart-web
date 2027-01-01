@@ -45,7 +45,7 @@ afterEach(() => {
 function open(p: ReturnType<typeof product>) {
 	component = mount(ProductEditSheet, {
 		target,
-		props: { open: true, onOpenChange: () => {}, product: p as never }
+		props: { open: true, onOpenChange: () => {}, product: p }
 	});
 	flushSync();
 }

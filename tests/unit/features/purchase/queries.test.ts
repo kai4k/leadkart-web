@@ -175,7 +175,14 @@ describe('a section list', () => {
 });
 
 describe('a detail', () => {
-	const details: Array<[string, (g: () => string) => unknown, keyof typeof gw, string]> = [
+	const details: Array<
+		[
+			string,
+			(g: () => string) => unknown,
+			keyof typeof gw,
+			Parameters<typeof purchaseKeys.detail>[0]
+		]
+	> = [
 		['supplier', supplierQuery, 'getSupplier', 'supplier'],
 		['material', materialQuery, 'getMaterial', 'material'],
 		['order', orderQuery, 'getOrder', 'order'],
@@ -192,7 +199,7 @@ describe('a detail', () => {
 			gw[fn]!.mockResolvedValue({ id: 'r1' });
 			make(() => 'r1');
 			const o = lastQuery();
-			expect(o.queryKey).toEqual(purchaseKeys.detail(kind as never, 'r1'));
+			expect(o.queryKey).toEqual(purchaseKeys.detail(kind, 'r1'));
 			expect(o.enabled).toBe(true);
 			expect(await o.queryFn({ signal })).toEqual({ id: 'r1' });
 			expect(gw[fn]).toHaveBeenCalledWith('r1', signal);

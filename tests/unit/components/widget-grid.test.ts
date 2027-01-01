@@ -4,7 +4,7 @@
  * below). A card's `span` is clamped to the columns that exist. jsdom has no layout, so these tests prove the
  * structure and the rules written on it; the measured widths are in tests/e2e/app-frame-reflow.spec.ts.
  */
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { type Component, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
 import * as Card from '#lib/components/ui/card/index.ts';
@@ -13,9 +13,12 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
-function render(Component: unknown, props: Record<string, unknown>) {
+function render<P extends Record<string, unknown>>(
+	Component: Component<P>,
+	props: Partial<P> = {}
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Component as never, { target, props });
+	component = mount(Component, { target, props: props as P });
 	flushSync();
 }
 afterEach(() => {
@@ -104,7 +107,7 @@ describe('Card.Header as the widget header', () => {
 
 	it('an icon alone gives a brand pebble with that glyph', () => {
 		render(Card.Header, {
-			icon: (() => {}) as never,
+			icon: () => {},
 			children: snippet('<h3>T</h3>')
 		});
 		const pebble = header().querySelector<HTMLElement>('[data-app-pebble]')!;

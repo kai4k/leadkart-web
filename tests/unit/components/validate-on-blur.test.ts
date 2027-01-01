@@ -1,5 +1,5 @@
+import { type ComponentProps, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
 
 type SubmitInput = { formElement: HTMLFormElement; cancel: () => void };
 const h = vi.hoisted(() => ({
@@ -91,8 +91,8 @@ describe('validateOn="blur" in FormSurfaceForm', () => {
 });
 
 describe('ActionForm', () => {
-	const mountAction = (result?: unknown) => {
-		component = mount(ActionNumberHost, { target, props: { result: result as never } });
+	const mountAction = (result?: ComponentProps<typeof ActionNumberHost>['result']) => {
+		component = mount(ActionNumberHost, { target, props: { result } });
 		flushSync();
 	};
 	const level = () => target.querySelector<HTMLInputElement>('input[name="level"]')!;

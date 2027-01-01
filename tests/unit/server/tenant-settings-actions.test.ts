@@ -32,30 +32,33 @@ import { actions as statutory } from '../../../src/routes/(app)/settings/tenant/
 import { actions as contact } from '../../../src/routes/(app)/settings/tenant/contact/+page.server.ts';
 import { actions as preferences } from '../../../src/routes/(app)/settings/tenant/preferences/+page.server.ts';
 import { actions as security } from '../../../src/routes/(app)/settings/tenant/security/+page.server.ts';
+import { cookiesFrom, callWith } from '../../support/server-event-fakes.ts';
 
-const cookies = { get: () => 'token' } as never;
+const cookies = cookiesFrom({ get: () => 'token' });
 const route = { id: '/(app)/settings/tenant/profile' };
 // every section form posts the version it was loaded at (`TenantSectionForm`); `withVersion: false` models one that
 // does not
-const form = (fields: Record<string, string>, withVersion = true) =>
-	({
-		request: new Request('http://x/', {
-			method: 'POST',
-			body: new URLSearchParams({
-				scope_context: 'none',
-				...(withVersion ? { expected_version: '0' } : {}),
-				...fields
-			})
-		}),
-		cookies,
-		route
-	}) as never;
-const run = (a: { default?: unknown }, fields: Record<string, string>, withVersion = true) =>
-	(a.default as (e: never) => Promise<unknown>)(form(fields, withVersion));
+const form = (fields: Record<string, string>, withVersion = true) => ({
+	request: new Request('http://x/', {
+		method: 'POST',
+		body: new URLSearchParams({
+			scope_context: 'none',
+			...(withVersion ? { expected_version: '0' } : {}),
+			...fields
+		})
+	}),
+	cookies,
+	route
+});
+const run = (
+	a: { default?: (event: never) => unknown },
+	fields: Record<string, string>,
+	withVersion = true
+) => callWith(a.default!, form(fields, withVersion));
 
 interface SectionCase {
 	name: string;
-	actions: { default?: unknown };
+	actions: { default?: (event: never) => unknown };
 	path: string;
 	permission: string;
 	fields: Record<string, string>;
@@ -181,7 +184,7 @@ describe('the permission per section is what Go requires', () => {
 
 describe('saveTenantSection answers', () => {
 	const call = (payload = { legal_name: 'Acme', display_name: 'A' }) =>
-		saveTenantSection('profile')(form(payload));
+		callWith(saveTenantSection('profile'), form(payload));
 	beforeEach(() => {
 		loadCapabilities.mockResolvedValue(caps([P.identityTenantsUpdate]));
 	});
@@ -420,7 +423,7 @@ describe('what a form loads is the shape its action sends (the 409 rebase compar
 		async (section) => {
 			const { TENANT_SECTIONS } = await import('#lib/features/tenant/tenant-server-gateway.ts');
 			const { tenantSectionValues } = await import('#lib/features/tenant/view-models.ts');
-			const tenant = fakeTenant({ admin_address: { city: 'Pune' } }) as never;
+			const tenant = fakeTenant({ admin_address: { city: 'Pune' } });
 			const loaded = tenantSectionValues(section, tenant);
 			const full = TENANT_SECTIONS[section].full as (b: unknown) => unknown;
 			expect(full(loaded)).toEqual(loaded);

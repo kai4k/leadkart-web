@@ -41,13 +41,12 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	session: {
 		get capabilities() {
 			return {
-				effective_permissions: [...(globalThis as never as { __held: Set<string> }).__held],
+				effective_permissions: [...globalThis.__held],
 				is_super_user: false
 			};
 		},
-		canAny: (...p: string[]) =>
-			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
-		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		canAny: (...p: string[]) => p.some((x) => globalThis.__held.has(x)),
+		can: (x: string) => globalThis.__held.has(x),
 		principal: { membershipId: 'me' }
 	}
 }));
@@ -66,7 +65,7 @@ import { fakePayable, fakePurchasePayment } from '../../../support/fake/vitest.t
 import { cleanup, mountIn, resetWorld, world } from './purchase-queries-stand-in.ts';
 
 const page = kitPage as unknown as { url: URL };
-const g = globalThis as never as { __held: Set<string> };
+const g = globalThis;
 const SUPPLIER = '00000000-0000-4000-8000-0000000000aa';
 
 beforeAll(() => {

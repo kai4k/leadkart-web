@@ -21,7 +21,7 @@ function render(extra: Record<string, unknown> = {}) {
 		...extra
 	});
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(PaymentFields as never, { target, props: props as never });
+	component = mount(PaymentFields, { target, props });
 	flushSync();
 	return props;
 }

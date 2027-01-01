@@ -52,8 +52,7 @@ describe.each([
 	],
 	['cancel', () => cancelPermissionRequestMutation(), gw.cancelPermissionRequest, 'p1']
 ])('%s', (_name, make, gwFn, vars) => {
-	const run = () =>
-		(make() as unknown as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	const run = () => (make() as unknown as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 	it('the request fills its detail, which is not refetched; the lists and the queue are', async () => {
 		const request = { id: 'p1', state: 'approved' };

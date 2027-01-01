@@ -37,6 +37,7 @@ import {
 import { GET, POST } from '../../../src/routes/api/[...path]/+server.ts';
 import { actions as signinActions } from '../../../src/routes/(auth)/signin/+page.server.ts';
 import { scopeFingerprint } from '#lib/server/scope.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const SPOOF = {
 	'X-Forwarded-For': '6.6.6.6',
@@ -65,13 +66,11 @@ afterEach(() => {
 
 const jar = (values: Record<string, string>): Cookies => {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
-		delete: (n: string) => void store.delete(n),
-		getAll: () => [],
-		serialize: () => ''
-	} as unknown as Cookies;
+		delete: (n: string) => void store.delete(n)
+	});
 };
 
 /** Every header of one outgoing Go request, lower-cased; a name sent twice fails the test. */
@@ -222,7 +221,7 @@ describe('the warnings are visible while the misconfiguration lasts', () => {
 
 describe('goFetch (server loads and form actions)', () => {
 	it('sends exactly one x-forwarded-for, the request address; every caller-supplied forwarding header is dropped', async () => {
-		const f = vi.fn((_u: string, _i: RequestInit) => Promise.resolve(new Response('{}')));
+		const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
 		vi.stubGlobal('fetch', f);
 		await goFetch(jar({ lk_access: 'tok' }), '/v1/users', { headers: SPOOF });
 		const sent = sentHeaders(lastInit(f));
@@ -233,7 +232,7 @@ describe('goFetch (server loads and form actions)', () => {
 
 	it('an unusable address sends NO header (and none of the caller)', async () => {
 		addr.read = () => '1.1.1.1, 2.2.2.2';
-		const f = vi.fn((_u: string, _i: RequestInit) => Promise.resolve(new Response('{}')));
+		const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
 		vi.stubGlobal('fetch', f);
 		await goFetch(jar({ lk_access: 'tok' }), '/v1/users', { headers: SPOOF });
 		expect(sentHeaders(lastInit(f))).not.toHaveProperty('x-forwarded-for');
@@ -242,33 +241,33 @@ describe('goFetch (server loads and form actions)', () => {
 
 describe('goAuthFetch (sign-in, forgot, reset, confirm, logout, refresh)', () => {
 	it('sends the request address', async () => {
-		const f = vi.fn((_u: string, _i: RequestInit) => Promise.resolve(new Response('{}')));
-		await goAuthFetch('/v1/auth/login', { body: { email: 'a@b.co' } }, f as never);
+		const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+		await goAuthFetch('/v1/auth/login', { body: { email: 'a@b.co' } }, f);
 		expect(sentHeaders(lastInit(f))['x-forwarded-for']).toBe('203.0.113.7');
 	});
 
 	it('sends nothing for an invalid address', async () => {
 		addr.read = () => 'not-an-ip';
-		const f = vi.fn((_u: string, _i: RequestInit) => Promise.resolve(new Response('{}')));
-		await goAuthFetch('/v1/auth/login', { body: {} }, f as never);
+		const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+		await goAuthFetch('/v1/auth/login', { body: {} }, f);
 		expect(sentHeaders(lastInit(f))).not.toHaveProperty('x-forwarded-for');
 	});
 
 	it('the refresh goes through it: its call carries the address', async () => {
-		const f = vi.fn((_u: string, _i: RequestInit) =>
+		const f = vi.fn<typeof fetch>(() =>
 			Promise.resolve(
 				new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r' }), {
 					headers: { 'content-type': 'application/json' }
 				})
 			)
 		);
-		await refreshTokens('rt-address', f as never);
+		await refreshTokens('rt-address', f);
 		expect(sentHeaders(lastInit(f))['x-forwarded-for']).toBe('203.0.113.7');
 	});
 
 	it('a 429 on refresh is "unavailable" (the session is kept), never "rejected"', async () => {
 		const f = vi.fn(() => Promise.resolve(new Response('{}', { status: 429 })));
-		expect(await refreshTokens('rt-429', f as never)).toEqual({
+		expect(await refreshTokens('rt-429', f)).toEqual({
 			ok: false,
 			reason: 'unavailable'
 		});
@@ -289,20 +288,22 @@ describe('the generic proxy', () => {
 	) => {
 		const cookies = jar({ lk_access: accessFor('p1'), lk_csrf: 'c' });
 		const method = handler === POST ? 'POST' : 'GET';
-		return (handler as (e: never) => Promise<Response>)({
-			request: new Request(`http://app/api/${path}`, {
-				method,
-				headers: {
-					...headers,
-					'x-lk-scope-context': scopeFingerprint({ state: 'none' }, cookies),
-					...(method === 'POST' ? { 'x-csrf-token': 'c' } : {})
-				},
-				body: method === 'POST' ? '{}' : undefined
-			}),
-			params: { path },
-			cookies,
-			getClientAddress: address
-		} as never);
+		return handler(
+			eventFrom({
+				request: new Request(`http://app/api/${path}`, {
+					method,
+					headers: {
+						...headers,
+						'x-lk-scope-context': scopeFingerprint({ state: 'none' }, cookies),
+						...(method === 'POST' ? { 'x-csrf-token': 'c' } : {})
+					},
+					body: method === 'POST' ? '{}' : undefined
+				}),
+				params: { path },
+				cookies,
+				getClientAddress: address
+			})
+		);
 	};
 
 	it.each([
@@ -392,14 +393,16 @@ describe('sign-in answers that must not tell accounts apart', () => {
 					})
 				)
 			);
-			const r = (await (signinActions.default as (e: never) => Promise<unknown>)({
-				request: new Request('http://x/', {
-					method: 'POST',
-					body: new URLSearchParams({ email, password: 'Whatever.123!' })
-				}),
-				cookies: jar({}),
-				url: new URL('http://x/signin')
-			} as never)) as { status: number; data: Record<string, unknown> };
+			const r = (await signinActions.default(
+				eventFrom({
+					request: new Request('http://x/', {
+						method: 'POST',
+						body: new URLSearchParams({ email, password: 'Whatever.123!' })
+					}),
+					cookies: jar({}),
+					url: new URL('http://x/signin')
+				})
+			)) as { status: number; data: Record<string, unknown> };
 			answers.push({ ...r, data: { ...r.data, values: undefined } });
 		}
 		expect(answers[0]).toEqual(answers[1]);

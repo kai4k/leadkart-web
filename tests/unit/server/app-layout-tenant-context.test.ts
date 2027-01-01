@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 const loadCapabilities = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
-const readOperatorScope = vi.hoisted(() => vi.fn(() => ({ state: 'none' }) as { state: string }));
+const readOperatorScope = vi.hoisted(() =>
+	vi.fn(() => ({ state: 'none' }) as { state: string; scope?: object })
+);
 vi.mock('#lib/server/scope.ts', () => ({
 	readOperatorScope,
 	clearOperatorScope: vi.fn(),
@@ -14,21 +16,22 @@ vi.mock('#lib/server/scope.ts', () => ({
 }));
 
 import { load } from '../../../src/routes/(app)/+layout.server.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
-const event = () =>
-	({
-		cookies: {
-			get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
-			set: vi.fn(),
-			delete: vi.fn()
-		},
-		url: new URL('http://x/home'),
-		route: { id: '/(app)/home' },
-		untrack: <T>(fn: () => T): T => fn(),
-		locals: {},
-		depends: vi.fn()
-	}) as never;
-const run = () => (load as unknown as (e: never) => Promise<Record<string, unknown>>)(event());
+const event = () => ({
+	cookies: cookiesFrom({
+		get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
+		set: vi.fn(),
+		delete: vi.fn()
+	}),
+	url: new URL('http://x/home'),
+	route: { id: '/(app)/home' as const },
+	untrack: <T>(fn: () => T): T => fn(),
+	locals: {},
+	depends: vi.fn()
+});
+const run = async () =>
+	(await load(eventFrom(event()))) as Exclude<Awaited<ReturnType<typeof load>>, void>;
 const operator = { person_id: 'p', effective_permissions: ['platform.tenants.view'] };
 
 describe('(app) layout: tenantContext', () => {
@@ -37,7 +40,7 @@ describe('(app) layout: tenantContext', () => {
 		readOperatorScope.mockReturnValueOnce({
 			state: 'valid',
 			scope: { id: 'platform-uuid', slug: 'platform', display_name: 'LeadKart Platform' }
-		} as never);
+		});
 		const data = await run();
 		expect(data.tenantContext).toEqual({ displayName: 'LeadKart Platform', isPlatform: true });
 	});
@@ -47,7 +50,7 @@ describe('(app) layout: tenantContext', () => {
 		readOperatorScope.mockReturnValueOnce({
 			state: 'valid',
 			scope: { id: 'acme-uuid', slug: 'acme', display_name: 'Acme' }
-		} as never);
+		});
 		expect((await run()).tenantContext).toEqual({ displayName: 'Acme', isPlatform: false });
 	});
 
@@ -62,7 +65,7 @@ describe('(app) layout: tenantContext', () => {
 		readOperatorScope.mockReturnValueOnce({
 			state: 'valid',
 			scope: { id: 'the-tenant-uuid', slug: 'secret-slug', display_name: 'Acme' }
-		} as never);
+		});
 		const json = JSON.stringify(await run());
 		expect(json).not.toContain('the-tenant-uuid');
 		expect(json).not.toContain('secret-slug');
@@ -73,7 +76,7 @@ describe('(app) layout: tenantContext', () => {
 		readOperatorScope.mockReturnValueOnce({
 			state: 'valid',
 			scope: { id: 'u', slug: 'acme', display_name: 'Acme' }
-		} as never);
+		});
 		const data = await run();
 		expect(data.inTenantContext).toBe(false);
 		expect(data.tenantContext).toBeNull();

@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const CHANGED = { scope_context: 'fp-new' };
@@ -45,16 +46,23 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 		client.setQueryData(['me', 'capabilities'], { email: 'previous@example.com' });
 		createQueryClient()
 			.getQueryCache()
-			.config.onError?.(expired, { state: { data: undefined } } as never);
+			.config.onError?.(
+				expired,
+				client.getQueryCache().build(client, { queryKey: ['x'] as QueryKey })
+			);
 		expect(client.getQueryData(['me', 'capabilities'])).toBeUndefined();
 	});
 
 	it('session guard: scope_invalid exits the scope', async () => {
 		const replace = vi.fn();
 		vi.stubGlobal('location', { pathname: '/operator/scope/members', search: '', replace });
-		createQueryClient()
+		const client = createQueryClient();
+		client
 			.getQueryCache()
-			.config.onError?.(new ScopeInvalidError('expired'), { state: { data: undefined } } as never);
+			.config.onError?.(
+				new ScopeInvalidError('expired'),
+				client.getQueryCache().build(client, { queryKey: ['x'] as QueryKey })
+			);
 		await vi.waitFor(() =>
 			expect(apiDelete).toHaveBeenCalledWith('/operator/scope', undefined, expect.anything())
 		);

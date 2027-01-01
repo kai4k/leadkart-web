@@ -29,16 +29,18 @@ vi.mock('#lib/features/auth/api.ts', () => ({ fetchLoginChallenge: () => Promise
 vi.mock('#lib/api/operator-scope.ts', () => ({ announceContextChange: vi.fn() }));
 
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';
+import type { SigninFormData } from '../../support/signin-form-data.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let props: { form?: Record<string, unknown> };
+type Props = { form?: SigninFormData; notice?: unknown };
+let props: Props;
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
 	target = document.body.appendChild(document.createElement('div'));
-	props = reactiveProps<{ form?: Record<string, unknown> }>({});
-	component = mount(SigninForm, { target, props: props as never });
+	props = reactiveProps<Props>({});
+	component = mount(SigninForm, { target, props });
 	flushSync();
 });
 afterEach(() => {
@@ -70,11 +72,11 @@ describe('attempts left (A-3)', () => {
 		fieldMessages: {},
 		formErrorKey: 'auth.errors.invalidCredentials'
 	};
-	const remountWith = (form: Record<string, unknown>) => {
+	const remountWith = (form: SigninFormData) => {
 		unmount(component!);
 		target.remove();
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(SigninForm, { target, props: { form } as never });
+		component = mount(SigninForm, { target, props: { form } });
 		flushSync();
 	};
 
@@ -124,11 +126,11 @@ describe('lockout countdown', () => {
 		fieldMessages: {},
 		formErrorKey: 'auth.errors.accountLocked'
 	};
-	const remount = (form: Record<string, unknown>) => {
+	const remount = (form: SigninFormData) => {
 		unmount(component!);
 		target.remove();
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(SigninForm, { target, props: { form } as never });
+		component = mount(SigninForm, { target, props: { form } });
 		flushSync();
 	};
 
@@ -153,6 +155,7 @@ describe('lockout countdown', () => {
 	it.each([undefined, 0, -3, Number.NaN, 'soon'])(
 		'a 423 with no usable seconds (%s) says to try later, with no zero, negative or NaN',
 		(seconds) => {
+			// @ts-expect-error a wait that is not a number must read as unusable
 			remount({ ...LOCKED, retryAfterSeconds: seconds });
 			expect(target.textContent).toContain(en.auth.signin.lockedLater);
 			expect(target.textContent).not.toContain('NaN');
@@ -205,11 +208,11 @@ describe('lockout countdown', () => {
 });
 
 describe('too many requests and a busy service count down like the lockout, in their own words', () => {
-	const remount = (form: Record<string, unknown>) => {
+	const remount = (form: SigninFormData) => {
 		unmount(component!);
 		target.remove();
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(SigninForm, { target, props: { form } as never });
+		component = mount(SigninForm, { target, props: { form } });
 		flushSync();
 	};
 	const failure = (formErrorKey: string, retryAfterSeconds?: number) => ({
@@ -348,8 +351,8 @@ describe('the sign-in notice (why the person is here again)', () => {
 		unmount(component!);
 		target.remove();
 		target = document.body.appendChild(document.createElement('div'));
-		props = reactiveProps<{ form?: Record<string, unknown>; notice?: unknown }>({ notice });
-		component = mount(SigninForm, { target, props: props as never });
+		props = reactiveProps<Props>({ notice });
+		component = mount(SigninForm, { target, props });
 		flushSync();
 	};
 	// the region is always there (a live region inserted with its text is often not announced); what varies is its text

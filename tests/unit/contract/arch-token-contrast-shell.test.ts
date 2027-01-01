@@ -13,7 +13,8 @@ import {
 	checkCss,
 	checkMaterials,
 	layerCorners,
-	pairRatio
+	pairRatio,
+	type Pair
 } from '../../../scripts/arch/check-token-contrast.mjs';
 import {
 	applyContrast,
@@ -124,7 +125,7 @@ describe('fix round D: the five mutants of the material gate, each killed by one
 		const css = base('--ctl: color-mix(in srgb, var(--text) 40%, transparent);');
 		const { results } = checkMaterials(propsFor(css, 'glass'), 'light', 'fx', 'glass', [
 			layer({ text: ['mfg'], onControl: [{ control: 'ctl', text: ['mfg'] }] })
-		] as never) as { results: Result[] };
+		]) as { results: Result[] };
 		const plain = results.find((r) => r.on === 'bar-fill' && r.corner === 'lo')!;
 		const onCtl = results.find((r) => r.on.startsWith('ctl on') && r.corner === 'lo')!;
 		expect(onCtl.ratio).toBeLessThan(plain.ratio - 0.5);
@@ -132,11 +133,7 @@ describe('fix round D: the five mutants of the material gate, each killed by one
 
 	it('M4 the scrim is applied BEFORE the filter (the dim layer sits behind the material)', () => {
 		const props = propsFor(base('--con: 0.6;'), 'glass', 'light');
-		const cs = layerCorners(
-			props as never,
-			'light',
-			layer({ under: 'scrim', contrast: 'con' }) as never
-		) as Corner[];
+		const cs = layerCorners(props, 'light', layer({ under: 'scrim', contrast: 'con' })) as Corner[];
 		// light scrim: black 35% over white = 0.65, then contrast(0.6): (0.65 - 0.5) * 0.6 + 0.5 = 0.59
 		// (scrim after the filter would paint 0.8 * 0.65 = 0.52)
 		expect(cs.find((c) => c.side === 'hi')!.color.r).toBeCloseTo(0.59, 6);
@@ -147,10 +144,10 @@ describe('fix round D: the five mutants of the material gate, each killed by one
 		const props = propsFor(css, 'off', 'light');
 		const { results } = checkMaterials(props, 'light', 'fx', 'off', [
 			layer({ fill: 'clear', text: ['red'] })
-		] as never) as { results: Result[] };
+		]) as { results: Result[] };
 		// red on white is 4.0:1
 		expect(results[0].ratio).toBeCloseTo(4, 0);
-		expect(pairRatio(pair({ fg: 'red', bg: 'clear' }) as never, props, 'light')).toBeCloseTo(4, 0);
+		expect(pairRatio(pair({ fg: 'red', bg: 'clear' }), props, 'light')).toBeCloseTo(4, 0);
 	});
 });
 
@@ -264,14 +261,14 @@ describe('fix round D (GD21): the logo keeps its own colours, with its own floor
 		]) as Array<[string, string]>;
 	const run = (files: Array<[string, string]>) =>
 		checkCss(files, {
-			pairs: (PAIRS as Array<{ note?: string; fg: string }>).filter(
+			pairs: (PAIRS as Array<Pair & { note?: string }>).filter(
 				(p) => /logo/.test(p.note ?? '') || /brand/.test(p.fg)
-			) as never,
-			layers: MATERIAL_LAYERS as never,
+			),
+			layers: MATERIAL_LAYERS,
 			axes: {
 				...AXES,
 				palette: ['iris']
-			} as never
+			}
 		}).problems as string[];
 
 	it('the real tokens pass', () => {

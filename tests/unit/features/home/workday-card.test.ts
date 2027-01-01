@@ -20,8 +20,8 @@ function render(state: 'not_started' | 'working' | 'ended') {
 	card = mount(WorkdayCard, {
 		target: document.body,
 		props: {
-			slot: { key: 'workday', app: 'team' } as never,
-			data: { state, report_mode: 'off', worked_minutes: 0, late: false } as never
+			slot: { key: 'workday', app: 'team' },
+			data: { state, report_mode: 'off', worked_minutes: 0, late: false }
 		}
 	});
 	flushSync();

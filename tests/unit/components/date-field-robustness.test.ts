@@ -30,7 +30,7 @@ function setup(init: HostProps = {}) {
 	vi.clearAllMocks();
 	target = document.body.appendChild(document.createElement('div'));
 	props = reactiveProps<HostProps>({ onValueString, ...init });
-	component = mount(Host as never, { target, props: props as never });
+	component = mount(Host, { target, props });
 	flushSync();
 	segs()[0]!.focus();
 }

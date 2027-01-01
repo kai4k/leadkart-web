@@ -31,16 +31,17 @@ const query = vi.hoisted(() => (data: unknown) => () => ({
 	data,
 	refetch: () => {}
 }));
-const emptyList = vi.hoisted(() => () => ({
-	items: [],
-	state: 'empty',
-	hasNextPage: false,
-	isFetchingNextPage: false,
-	truncated: false,
-	query: { error: null },
-	sentinelRef: null,
-	rootRef: null
-}));
+const emptyList = vi.hoisted(
+	() => () =>
+		fakeInfiniteList({
+			items: [],
+			state: 'empty',
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			truncated: false,
+			query: { error: null }
+		})
+);
 const state = vi.hoisted(() => ({
 	lead: {} as Record<string, unknown>,
 	order: {} as Record<string, unknown>,
@@ -123,6 +124,7 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
 import { fakeLead, fakeOrder, fakeOrderLine } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let target: HTMLElement;
@@ -149,7 +151,7 @@ describe('the lead', () => {
 		fakeLead({ id: U(1), stage, contact_name: 'Mahesh Agarwal', ...over });
 	const render = (l: Record<string, unknown>) => {
 		state.lead = l;
-		component = mount(LeadDetail as never, { target, props: { id: U(1) } });
+		component = mount(LeadDetail, { target, props: { id: U(1) } });
 		flushSync();
 	};
 
@@ -260,7 +262,7 @@ describe('the order', () => {
 		});
 	const render = (st: Parameters<typeof order>[0], advanceDue?: boolean) => {
 		state.order = order(st, advanceDue);
-		component = mount(OrderDetail as never, { target, props: { id: U(10) } });
+		component = mount(OrderDetail, { target, props: { id: U(10) } });
 		flushSync();
 	};
 

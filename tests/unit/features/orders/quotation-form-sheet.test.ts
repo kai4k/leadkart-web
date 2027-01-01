@@ -126,7 +126,7 @@ afterEach(() => {
 });
 
 function render(props: Record<string, unknown> = {}) {
-	component = mount(QuotationFormSheet as never, {
+	component = mount(QuotationFormSheet, {
 		target,
 		props: { open: true, onOpenChange: () => {}, ...props }
 	});

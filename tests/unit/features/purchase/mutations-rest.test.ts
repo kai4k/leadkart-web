@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 
 const run = (make: () => unknown, vars: unknown) =>
-	(make() as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	(make() as MutationObserver<unknown, Error, unknown>).mutate(vars);
 const detail = (kind: string, id: string) => h.qc.getQueryData(['purchase', 'detail', kind, id]);
 
 describe('creates: say the number, re-read what shows it', () => {

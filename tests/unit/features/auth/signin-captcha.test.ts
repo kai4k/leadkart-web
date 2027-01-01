@@ -1,10 +1,13 @@
 /** createSignInCaptcha: when a challenge is fetched, what a submit waits for, and that a failure never blocks it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CaptchaChallenge } from '#lib/api/generated/openapi-zod.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import { createSignInCaptcha } from '#lib/features/auth/signin-captcha.svelte.ts';
 import { ApiError, RateLimitError } from '#lib/api/api-errors.ts';
 import { goCodeKey } from '#lib/api/code-copy.ts';
 
-const challenge = (nonce: string) => ({ parameters: { nonce }, signature: 's' });
+const challenge = (nonce: string) =>
+	fake(CaptchaChallenge, { parameters: { nonce }, signature: 's' });
 const solution = { counter: 1, derivedKey: 'ab', time: 1 };
 const nonceOf = (payload: string | undefined) =>
 	(JSON.parse(atob(payload!)) as { challenge: ReturnType<typeof challenge> }).challenge.parameters
@@ -12,8 +15,8 @@ const nonceOf = (payload: string | undefined) =>
 
 function setup() {
 	let issued = 0;
-	const fetchChallenge = vi.fn(() => Promise.resolve(challenge(`n${++issued}`) as never));
-	const solve = vi.fn(() => Promise.resolve(solution as never));
+	const fetchChallenge = vi.fn(() => Promise.resolve(challenge(`n${++issued}`)));
+	const solve = vi.fn(() => Promise.resolve(solution));
 	return { fetchChallenge, solve, captcha: createSignInCaptcha({ fetchChallenge, solve }) };
 }
 
@@ -52,9 +55,9 @@ describe('createSignInCaptcha', () => {
 	});
 
 	it('says it is waiting only when a submit has to wait', async () => {
-		let solved!: (s: never) => void;
+		let solved!: (s: typeof solution | null) => void;
 		const captcha = createSignInCaptcha({
-			fetchChallenge: () => Promise.resolve(challenge('n') as never),
+			fetchChallenge: () => Promise.resolve(challenge('n')),
 			solve: () => new Promise((resolve) => (solved = resolve))
 		});
 		captcha.prepare();
@@ -64,7 +67,7 @@ describe('createSignInCaptcha', () => {
 		expect(captcha.waiting).toBe(false);
 		await vi.advanceTimersByTimeAsync(400);
 		expect(captcha.waiting).toBe(true);
-		solved(solution as never);
+		solved(solution);
 		expect((await taken).payload).toBeDefined();
 		expect(captcha.waiting).toBe(false);
 	});
@@ -136,8 +139,8 @@ describe('createSignInCaptcha', () => {
 	it('names a solver that finds nothing or breaks as unsolved', async () => {
 		for (const solve of [() => Promise.resolve(null), () => Promise.reject(new Error('worker'))]) {
 			const captcha = createSignInCaptcha({
-				fetchChallenge: () => Promise.resolve(challenge('n') as never),
-				solve: solve as never
+				fetchChallenge: () => Promise.resolve(challenge('n')),
+				solve
 			});
 			await expect(captcha.take()).resolves.toEqual({ problem: { reason: 'unsolved' } });
 		}
@@ -151,7 +154,7 @@ describe('createSignInCaptcha', () => {
 		};
 		let fetched = 0;
 		const captcha = createSignInCaptcha({
-			fetchChallenge: () => Promise.resolve(challenge(`n${++fetched}`) as never),
+			fetchChallenge: () => Promise.resolve(challenge(`n${++fetched}`)),
 			solve
 		});
 		return { captcha, controllers };
@@ -169,7 +172,7 @@ describe('createSignInCaptcha', () => {
 	});
 
 	it('calls a challenge that does not arrive in time unavailable, and never solves it late', async () => {
-		let arrive!: (c: never) => void;
+		let arrive!: (c: ReturnType<typeof challenge>) => void;
 		const solve = vi.fn();
 		const captcha = createSignInCaptcha({
 			fetchChallenge: () => new Promise((resolve) => (arrive = resolve)),
@@ -178,7 +181,7 @@ describe('createSignInCaptcha', () => {
 		const taken = captcha.take();
 		await vi.advanceTimersByTimeAsync(10_100);
 		await expect(taken).resolves.toEqual({ problem: { reason: 'unavailable' } });
-		arrive(challenge('n') as never);
+		arrive(challenge('n'));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(solve).not.toHaveBeenCalled();
 	});
@@ -217,7 +220,7 @@ describe('createSignInCaptcha', () => {
 			expect(captcha.explain(null)).toBeNull();
 		}
 		const unsolved = createSignInCaptcha({
-			fetchChallenge: () => Promise.resolve(challenge('n') as never),
+			fetchChallenge: () => Promise.resolve(challenge('n')),
 			solve: () => Promise.resolve(null)
 		});
 		await unsolved.take();

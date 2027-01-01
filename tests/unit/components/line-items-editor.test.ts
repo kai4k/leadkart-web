@@ -38,7 +38,7 @@ function render(lines: Line[], extra: Record<string, unknown> = {}) {
 		...extra
 	});
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(LineItemsEditor as never, { target, props: props as never });
+	component = mount(LineItemsEditor<Line>, { target, props });
 	flushSync();
 	return props;
 }

@@ -44,7 +44,7 @@ afterEach(() => {
 function render(over: Record<string, unknown>) {
 	held.row = fakeInboxRow({ status: 'open', ...over });
 	const target = document.body.appendChild(document.createElement('div'));
-	component = mount(InboxRowDetail as never, { target, props: { id: 'r-1' } });
+	component = mount(InboxRowDetail, { target, props: { id: 'r-1' } });
 	flushSync();
 	return target.querySelector('[data-testid="import-row-edited"]');
 }

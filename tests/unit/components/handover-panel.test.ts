@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import HandoverPanel from '#lib/components/data/HandoverPanel.svelte';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -16,11 +17,9 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const list = {
+const list = fakeInfiniteList<{ id: string; title: string }>({
 	query: { error: null, refetch: vi.fn(), fetchNextPage: vi.fn() },
 	meta: undefined,
-	sentinelRef: null,
-	rootRef: null,
 	items: [{ id: 't1', title: 'Call back clinic 1' }],
 	state: 'ready',
 	error: null,
@@ -28,21 +27,21 @@ const list = {
 	isFetchingNextPage: false,
 	hasNextPage: false,
 	truncated: false
-};
+});
 
 function render(noun: string) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(HandoverPanel, {
+	component = mount(HandoverPanel<{ id: string; title: string }>, {
 		target,
 		props: {
-			list: list as never,
+			list,
 			columns: [
-				{ id: 'title', header: 'Task', accessor: (r: { title: string }) => r.title }
-			] as never,
+				{ id: 'title', header: 'Task', accessor: (r: { id: string; title: string }) => r.title }
+			],
 			resetKey: 'm1',
 			noun,
 			name: 'Ravi Kumar',
-			rowLabel: ((r: { title: string }) => r.title) as never,
+			rowLabel: (r: { id: string; title: string }) => r.title,
 			waiting: null,
 			mayAssign: true,
 			dialog: createRawSnippet(() => ({ render: () => '<span></span>' }))
