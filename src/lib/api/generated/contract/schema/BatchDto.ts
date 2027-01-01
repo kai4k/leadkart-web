@@ -43,6 +43,8 @@ export const BatchDto = /*#__PURE__*/ z
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		committed: /*#__PURE__*/ z.boolean(),
+		blocked: /*#__PURE__*/ z.boolean(),
+		block_reason: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		replaced_by_batch_id: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		rebatch_in_transit: /*#__PURE__*/ z.union([
 			/*#__PURE__*/ z.object({}).partial().passthrough(),

@@ -39,6 +39,7 @@ import {
 	type ListMovementRegisterParams,
 	type MovementRegisterRow,
 	type BulkProductsResult,
+	type BlockBatchBody,
 	type CorrectBatchBody,
 	type CorrectProductBody,
 	type CreateProductBody,
@@ -229,6 +230,24 @@ export const correctBatch = (
 		api.postResource(`/v1/inventory/batches/${seg(batchId)}/corrections`, body, batchSchema, {
 			headers: commandHeader(commandId)
 		})
+	);
+
+/** Block (recall) a batch from sale, or unblock it, with why (PBI-95). 200 the batch, 204 `null`. */
+export const blockBatch = (
+	batchId: string,
+	change: 'block' | 'unblock',
+	body: BlockBatchBody,
+	commandId: string
+): Promise<Batch | null> =>
+	whileInProgress(() =>
+		api.postResource(
+			change === 'block'
+				? `/v1/inventory/batches/${seg(batchId)}/block`
+				: `/v1/inventory/batches/${seg(batchId)}/unblock`,
+			body,
+			batchSchema,
+			{ headers: commandHeader(commandId) }
+		)
 	);
 
 /** Correct a medicine's HSN code, pack size or dosage form (BFF 5bt). 200 the medicine, 204 `null`. */

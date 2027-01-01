@@ -378,6 +378,8 @@ const CODES = [
 	'already_revoked',
 	'share_link_not_found',
 	'batch_committed',
+	'batch_blocked',
+	'batch_not_blocked',
 	'batch_number_taken',
 	'nothing_to_correct',
 	'field_not_set',

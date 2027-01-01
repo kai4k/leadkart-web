@@ -19458,6 +19458,286 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/inventory/batches/{batchId}/block': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Block (recall) a Batch
+		 * @description Requires `inventory.stock.block`. No unit of a blocked batch is reserved, shipped or released from quarantine, units already reserved included. Stock can still be quarantined, returned to the maker or written off.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+					 */
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					batchId: components['parameters']['BatchId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BlockBatchRequest'];
+				};
+			};
+			responses: {
+				/** @description The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BatchDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['TenantScopeInvalid'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `batch_blocked`: the batch is blocked already. `concurrency_conflict`: the batch changed at the same moment; retry. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed`: `reason` is empty or over 500 characters. */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches/{batchId}/unblock': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Lift the block on a Batch
+		 * @description Requires `inventory.stock.unblock`. The batch is sold again under the usual expiry rules.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+					 */
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					batchId: components['parameters']['BatchId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BlockBatchRequest'];
+				};
+			};
+			responses: {
+				/** @description The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BatchDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['TenantScopeInvalid'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `batch_not_blocked`: the batch is not blocked. `concurrency_conflict`: the batch changed at the same moment; retry. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed`: `reason` is empty or over 500 characters. */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/inventory/batches/{batchId}/movements': {
 		parameters: {
 			query?: never;
@@ -19601,7 +19881,8 @@ export interface paths {
 		 *     on hand minus reserved minus quarantined), insufficient_quarantined
 		 *     (`release_quarantine` or `write_off` for more than is
 		 *     set apart), batch_expired (`release_quarantine`
-		 *     on a batch past its printed expiry month), conflict (concurrent
+		 *     on a batch past its printed expiry month), batch_blocked (`release_quarantine`
+		 *     on a blocked batch), conflict (concurrent
 		 *     modification after retry cap).
 		 *
 		 *     Accepted types: `quarantine` and `release_quarantine`. `inbound`,
@@ -19712,7 +19993,7 @@ export interface paths {
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `approval_required` (stock in, stock out, a write-off or an adjustment) / insufficient stock / batch expired / concurrency conflict */
+				/** @description `approval_required` (stock in, stock out, a write-off or an adjustment) / insufficient stock / batch expired / `batch_blocked` / concurrency conflict */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -20194,7 +20475,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `request_not_pending`, `insufficient_stock`, `insufficient_quarantined`, `batch_expired` (stock in or out of a batch past its printed expiry month) or a concurrency conflict; the request stays as it was */
+				/** @description `request_not_pending`, `insufficient_stock`, `insufficient_quarantined`, `batch_expired` (stock in or out of a batch past its printed expiry month), `batch_blocked` or a concurrency conflict; the request stays as it was */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -42944,7 +43225,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a batch inside the company's no-sale window or past its printed expiry (judged on the company's business day): such stock is never sold, so the order stays `confirmed` and nothing is published (no invoice, no consignment note). Ask for other batches (`POST .../stock-reservations`) or cancel the order. `order_stock_not_held` — Inventory has not answered `held` for the order yet, or answered `short`: nothing is published and no number is taken. */
+				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a blocked batch, or on a batch inside the company's no-sale window or past its printed expiry (judged on the company's business day): such stock is never sold, so the order stays `confirmed` and nothing is published (no invoice, no consignment note). Ask for other batches (`POST .../stock-reservations`) or cancel the order. `order_stock_not_held` — Inventory has not answered `held` for the order yet, or answered `short`: nothing is published and no number is taken. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -43303,7 +43584,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
+				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is blocked, inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -77842,7 +78123,7 @@ export interface components {
 			 * @description The free units once the batch is past the company cut-off (not quarantined yet); 0 while it is sellable.
 			 */
 			quantity_unsellable: number;
-			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. False for a batch without its batch number. */
+			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. False for a blocked batch and for a batch without its batch number. */
 			sellable: boolean;
 			/**
 			 * Format: date
@@ -77862,6 +78143,10 @@ export interface components {
 			updated_at: string;
 			/** @description True once the batch has been reserved, sold or returned to its maker: its printed details are then not corrected (`POST /inventory/batches/{batchId}/corrections` answers 409 `batch_committed`). */
 			committed: boolean;
+			/** @description The batch is blocked (recall): none of it is reserved, shipped or released from quarantine. */
+			blocked: boolean;
+			/** @description Why the batch is blocked; null while it is not. */
+			block_reason: string | null;
 			/**
 			 * Format: uuid
 			 * @description The batch that replaced this one; null.
@@ -77869,6 +78154,9 @@ export interface components {
 			replaced_by_batch_id: string | null;
 			/** @description A move of this batch's stock to another batch that has not finished; null. */
 			rebatch_in_transit: Record<string, never> | null;
+		};
+		BlockBatchRequest: {
+			reason: string;
 		};
 		/** @description Omitted or null members stay as they are. Refusals: `errors.expiry` (`invalid_format`: not a `YYYY-MM` month), `errors.manufacture_date` (`in_future`). */
 		CorrectBatchRequest: {

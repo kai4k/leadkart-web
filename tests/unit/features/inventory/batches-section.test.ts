@@ -67,7 +67,7 @@ function render(batches: Batch[], canManage: boolean) {
 	h.batches = batches;
 	component = mount(BatchesSection, {
 		target: document.body.appendChild(document.createElement('div')),
-		props: { product: product(), mode: 'fefo', canManage }
+		props: { product: product(), mode: 'fefo', canManage, canBlock: false, canUnblock: false }
 	});
 	flushSync();
 }

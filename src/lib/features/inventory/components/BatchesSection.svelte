@@ -3,7 +3,7 @@
 	 * The batches of a medicine as a table. `fefo` is the order stock is sold in (the soonest last sale day first, only
 	 * batches that hold sellable stock); `all` is every live batch, with those past their last sale day on request. A
 	 * row's menu changes that batch's stock, fills what an import left out (fill-only), corrects a typing mistake before
-	 * its first use, or opens its ledger. Quantities
+	 * its first use, blocks (recalls) it from sale or unblocks it, or opens its ledger. Quantities
 	 * are Go's; nothing is summed here.
 	 */
 	import { page } from '$app/state';
@@ -14,7 +14,15 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
-	import { ArrowLeftRight, ClipboardCheck, Edit, Layers, ScrollText } from '#lib/icons/index.ts';
+	import {
+		ArrowLeftRight,
+		Ban,
+		CircleCheck,
+		ClipboardCheck,
+		Edit,
+		Layers,
+		ScrollText
+	} from '#lib/icons/index.ts';
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
@@ -25,13 +33,20 @@
 		batchStatus,
 		movementOptions
 	} from '../view-models';
+	import BlockBatchDialog from './BlockBatchDialog.svelte';
 	import CorrectBatchSheet from './CorrectBatchSheet.svelte';
 	import FillBatchSheet from './FillBatchSheet.svelte';
 	import LedgerTable from './LedgerTable.svelte';
 	import MoveStockDialog from './MoveStockDialog.svelte';
 
-	type Props = { product: Product; mode: 'fefo' | 'all'; canManage: boolean };
-	let { product, mode, canManage }: Props = $props();
+	type Props = {
+		product: Product;
+		mode: 'fefo' | 'all';
+		canManage: boolean;
+		canBlock: boolean;
+		canUnblock: boolean;
+	};
+	let { product, mode, canManage, canBlock, canUnblock }: Props = $props();
 
 	// a row of the Batches register opens the medicine with its batch in view, expired or not
 	const picked = $derived(page.url.searchParams.get('batch'));
@@ -53,6 +68,8 @@
 	let fillingOpen = $state(false);
 	let correcting = $state<Batch>();
 	let correctingOpen = $state(false);
+	let blocking = $state<Batch>();
+	let blockingOpen = $state(false);
 	let history = $state<Batch>();
 	let historyOpen = $state(false);
 	const ledger = batchLedger(
@@ -103,6 +120,19 @@
 						}
 					]
 				: []),
+			...((batch.blocked ? canUnblock : canBlock)
+				? [
+						{
+							id: batch.blocked ? 'unblock' : 'block',
+							label: batch.blocked ? 'Unblock' : 'Block (recall)',
+							icon: batch.blocked ? CircleCheck : Ban,
+							onSelect: () => {
+								blocking = batch;
+								blockingOpen = true;
+							}
+						}
+					]
+				: []),
 			{
 				id: 'history',
 				label: 'Stock history',
@@ -148,6 +178,9 @@
 		{/if}
 		{#if batch.missing_fields.length > 0}
 			<Badge variant="warning" size="sm">Missing details</Badge>
+		{/if}
+		{#if batch.block_reason}
+			<span class="text-muted-foreground text-sm">{batch.block_reason}</span>
 		{/if}
 	</span>
 {/snippet}
@@ -213,6 +246,15 @@
 		onOpenChange={(o) => (correctingOpen = o)}
 		productId={product.id}
 		batch={correcting}
+	/>
+{/if}
+
+{#if blocking}
+	<BlockBatchDialog
+		bind:open={blockingOpen}
+		onOpenChange={(o) => (blockingOpen = o)}
+		productId={product.id}
+		batch={blocking}
 	/>
 {/if}
 

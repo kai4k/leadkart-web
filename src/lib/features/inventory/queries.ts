@@ -309,6 +309,22 @@ export function correctBatchMutation() {
 	});
 }
 
+/** A blocked or unblocked batch changes what its medicine can sell, its ledger's batch and the registers. */
+export function blockBatchMutation() {
+	return createResourceMutation({
+		fn: (v: {
+			productId: string;
+			batchId: string;
+			change: 'block' | 'unblock';
+			reason: string;
+			commandId: string;
+		}) => api.blockBatch(v.batchId, v.change, { reason: v.reason }, v.commandId),
+		invalidate: (v) => [keys.product(v.productId), keys.lists()],
+		successToast: 'Saved',
+		inlineErrors: true
+	});
+}
+
 export function requestStockChangeMutation() {
 	return createResourceMutation({
 		fn: (v: { body: StockChangeBody; commandId: string }) =>
