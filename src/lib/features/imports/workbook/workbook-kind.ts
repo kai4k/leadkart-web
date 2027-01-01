@@ -34,12 +34,18 @@ const ISO_DATE = /^(\d{4}-\d{2})-\d{2}(?:T.*)?$/;
 const dayOf = (value: string): string =>
 	value.replace(/^(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}(?::\d{2})?$/, '$1');
 
+/** An amount with thousands commas, Indian (1,24,500) or international (124,500): Go's `groupedAmount`. */
+const GROUPED_AMOUNT = /^-?(\d{1,2}(,\d{2})*,\d{3}|\d{1,3}(,\d{3})+)(\.\d+)?$/;
+
 /** What a typist or Excel adds to a cell of each type, undone (the CLI's `textCell`); anything else is Go's. */
 const TIDY: Readonly<Record<CellType, (value: string) => string>> = {
 	text: (value) => value,
 	whole: (value) => value,
 	choice: (value) => value,
-	money: (value) => value.replaceAll('₹', '').replaceAll(',', '').trim(),
+	money: (value) => {
+		const amount = value.replaceAll('₹', '').trim();
+		return GROUPED_AMOUNT.test(amount) ? amount.replaceAll(',', '') : amount;
+	},
 	yesno: (value) => {
 		const lower = value.toLowerCase();
 		return lower === 'true' ? 'yes' : lower === 'false' ? 'no' : lower;

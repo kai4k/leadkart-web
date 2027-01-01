@@ -177,7 +177,10 @@ function sheetOf(
 		key,
 		name: raw.name,
 		headers,
-		rows: raw.rows.map(rowOf).filter((row) => Object.keys(row.row).length > 0),
+		// a row of only unreadable cells has warnings and no value: kept, for the server to refuse
+		rows: raw.rows
+			.map(rowOf)
+			.filter((row) => Object.keys(row.row).length > 0 || row.warnings.length > 0),
 		warnings,
 		...(refusals.length > 0 ? { refused: refusals.join('; ') } : {}),
 		forbidden,

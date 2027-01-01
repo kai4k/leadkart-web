@@ -162,8 +162,17 @@ describe('the postal address (postaladdress_test.go)', () => {
 		expect(checkAddress(address({ city: e.repeat(41) }))).toEqual({ city: 'too_long' }); // 82 bytes
 		expect(checkAddress(address({ city: e.repeat(40) }))).toEqual({}); // 80 bytes
 	});
-	it('a wholly blank address (street, city, pincode) is "not declared": Go skips it', () => {
-		expect(checkAddress(address({ street: '', city: '', pincode: '' }))).toEqual({});
+	const BLANK = { street: '', city: '', district: '', state: '', state_code: '', pincode: '' };
+	it('an address with all six parts blank is "not declared": Go clears it', () => {
+		expect(checkAddress(address(BLANK))).toEqual({});
+	});
+	it.each(['district', 'state', 'state_code'])('%s alone is a partial address, refused', (part) => {
+		expect(checkAddress(address({ ...BLANK, [part]: 'KA' }))).toEqual({
+			street: 'required',
+			city: 'required',
+			...(part === 'state' ? {} : { state: 'required' }),
+			pincode: 'required'
+		});
 	});
 	it('surrounding whitespace is trimmed first, as Go does', () => {
 		expect(checkAddress(address({ street: '  x  ', pincode: ' 560001 ' }))).toEqual({});

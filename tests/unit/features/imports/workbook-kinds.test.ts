@@ -312,6 +312,15 @@ describe('workbookImportKind', () => {
 					noMatch
 				)
 			).toEqual({ expiry: '2027-04', manufacture_date: '2025-05-10', mrp: '30' });
+			// a comma is taken out only where it groups thousands (Indian or international): Go refuses the rest
+			for (const mrp of ['1,24,500', '124,500', '-1,200.50'])
+				expect(products.toRow({ default_sale_rate: mrp }, noMatch)).toEqual({
+					default_sale_rate: mrp.replaceAll(',', '')
+				});
+			for (const mrp of ['12,50', '1,2,3', '12,34.5', '1.200,50'])
+				expect(products.toRow({ default_sale_rate: mrp }, noMatch)).toEqual({
+					default_sale_rate: mrp
+				});
 			// anything else is Go's to judge
 			expect(batches.toRow({ expiry: 'Apr 2027', opening_stock: '1,200' }, noMatch)).toEqual({
 				expiry: 'Apr 2027',

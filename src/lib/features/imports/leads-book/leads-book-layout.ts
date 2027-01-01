@@ -32,7 +32,7 @@ function withMember(
 			row,
 			warnings: [
 				...warnings,
-				`${sheet} row ${number}: "${name}" is named more than once in the Team sheet with different numbers, so no member is named`
+				`${sheet} row ${number}: "${name}" is named more than once in the Team sheet with different contact details, so no member is named`
 			]
 		};
 	if (!found)

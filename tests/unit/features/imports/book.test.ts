@@ -186,6 +186,23 @@ describe('readBook', () => {
 		expect(products!.rows.map((r) => r.row.own_brand)).toEqual(['no', 'true', 'yes']);
 	});
 
+	it('keeps a row of only unreadable cells, for the server to refuse', () => {
+		const book = readBook(
+			bookOf([
+				sheet(
+					'Suppliers',
+					['Source key', 'Name'],
+					[{ number: 2, cells: ['', ''], marks: { 0: { error: '#REF!' }, 1: 'formula' } }]
+				)
+			]),
+			all
+		);
+		if (!('sheets' in book)) throw new Error('refused');
+		expect(book.sheets[0]!.rows).toMatchObject([
+			{ number: 2, row: {}, warnings: [expect.anything(), expect.anything()] }
+		]);
+	});
+
 	it("undoes a typist's formatting and warns where a value may have been lost", () => {
 		const book = readBook(
 			bookOf([

@@ -71,6 +71,12 @@ describe('teamLookup', () => {
 		expect(find('Ravi Kumar')).toBe('more-than-one');
 	});
 
+	it('a namesake with neither mobile nor email still makes the name ambiguous', () => {
+		const find = teamLookup([{ Name: 'Ravi Kumar', Mobile: '9000000001' }, { Name: 'Ravi Kumar' }]);
+		expect(find('Ravi Kumar')).toBe('more-than-one');
+		expect(teamLookup([{ Name: 'Ravi Kumar' }])('Ravi Kumar')).toBeUndefined();
+	});
+
 	it('a name two people share warns that it is named more than once, not that it is missing', () => {
 		const taken = read(
 			book([
@@ -89,7 +95,7 @@ describe('teamLookup', () => {
 		const row = taken.sheets[0]!.rows[0]!;
 		expect(row.row.owner_mobile).toBeUndefined();
 		expect(row.warnings.join(' ')).toContain(
-			'"Ravi Kumar" is named more than once in the Team sheet with different numbers'
+			'"Ravi Kumar" is named more than once in the Team sheet with different contact details'
 		);
 		expect(row.warnings.join(' ')).not.toContain('is not a member');
 	});
