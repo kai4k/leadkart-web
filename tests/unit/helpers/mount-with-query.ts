@@ -11,11 +11,11 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
-export function show(component: unknown, props: object = {}): void {
+export function show(component: Component<never>, props: object = {}): void {
 	const target = document.body.appendChild(document.createElement('div'));
 	mounted = mount(QueryHost, {
 		target,
-		props: { component: component as Component<never>, props }
+		props: { component, props }
 	});
 	flushSync();
 }

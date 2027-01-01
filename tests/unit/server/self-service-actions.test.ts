@@ -5,6 +5,7 @@
  * code, the session first (renewal pending keeps the form, no session signs in) and then the page's
  * context fingerprint, which is bound to the person; nothing reaches Go on a mismatch.
  */
+import type { Cookies } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actions as mustChangeActions } from '../../../src/routes/(app)/must-change-password/+page.server.ts';
 import { actions as profileActions } from '../../../src/routes/(app)/settings/account/profile/+page.server.ts';
@@ -44,7 +45,7 @@ const NEW_PW = 'Sh1ny.NewOne.Strong!';
 
 interface Case {
 	name: string;
-	run: (cookies: unknown, context: string | null) => Promise<unknown>;
+	run: (cookies: Cookies, context: string | null) => Promise<unknown>;
 }
 const withContext = (fields: Record<string, string>, context: string | null) =>
 	form(context === null ? fields : { ...fields, [SCOPE_CONTEXT_FIELD]: context });

@@ -43,7 +43,8 @@ const member = (n: number, over: Record<string, unknown> = {}) => ({
 	),
 	designation: '',
 	department: '',
-	status_message: ''
+	status_message: '',
+	...over
 });
 const query = (fetchMock: ReturnType<typeof vi.fn>, call = 0) =>
 	new URL(String(fetchMock.mock.calls[call]![0]), 'http://x').searchParams;
