@@ -9,6 +9,7 @@ import { PurchaseLeadDto } from './PurchaseLeadDto';
 
 export const PurchaseDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		lead_id: /*#__PURE__*/ z.string().uuid(),
 		state: /*#__PURE__*/ z.enum(['pending', 'confirmed', 'failed']),

@@ -72457,6 +72457,7 @@ export interface components {
 		};
 		PrintBatch: {
 			number: string;
+			manufacturer: string;
 			expiry_month: string;
 			manufactured_on: string;
 			/** Format: int64 */
@@ -77549,6 +77550,11 @@ export interface components {
 		};
 		PurchaseDto: {
 			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
+			/**
 			 * Format: uuid
 			 * @description Also the correlation id carried on the purchase events.
 			 */
@@ -78508,6 +78514,11 @@ export interface components {
 			id: string;
 		};
 		StockChangeDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -78599,6 +78610,11 @@ export interface components {
 			moved: boolean;
 		};
 		StockCountDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -78660,6 +78676,11 @@ export interface components {
 			reason?: string;
 		};
 		WorkItemDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -78790,6 +78811,11 @@ export interface components {
 			ends_on?: string;
 		};
 		TaskSeriesDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			series_id: string;
 			title: string;
@@ -78864,6 +78890,11 @@ export interface components {
 			sort?: 'created:desc' | 'dispatched:desc' | 'expected_delivery:asc';
 		};
 		ConsignmentNoteDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -79199,6 +79230,8 @@ export interface components {
 				/** Format: uuid */
 				batch_id: string;
 				batch_number: string;
+				/** @description The maker recorded on the batch when it was reserved; empty when the batch records none. */
+				manufacturer_name: string;
 				expiry_month: string;
 				/** Format: date */
 				manufactured_on?: string;
@@ -79332,6 +79365,11 @@ export interface components {
 		};
 		/** @description A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off. */
 		ApprovalDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -80084,6 +80122,11 @@ export interface components {
 			amount_paise?: number;
 		};
 		OrderDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -80616,6 +80659,11 @@ export interface components {
 			number: string;
 		};
 		ReceiptRowDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @example RCT-0001 */

@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const WorkItemDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
 		type: /*#__PURE__*/ z.enum(['manual', 'follow_up', 'custom']),

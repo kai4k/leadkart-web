@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const ApprovalDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		kind: /*#__PURE__*/ z.enum(['discount', 'write_off']),
 		state: /*#__PURE__*/ z.enum(['pending', 'approved', 'rejected', 'withdrawn', 'superseded']),

@@ -9,6 +9,7 @@ import { StockCountLineDto } from './StockCountLineDto';
 
 export const StockCountDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		state: /*#__PURE__*/ z.enum(['open', 'submitted', 'posted', 'cancelled']),
 		line_count: /*#__PURE__*/ z.number().int(),
