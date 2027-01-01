@@ -12,7 +12,8 @@ import type { Page } from '#lib/api/pagination.ts';
 import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import { directorySearchQuery } from './queries';
 import { memberFilterOptions } from './view-models-lifecycle';
-import type { UserDto, UserStatusCounts, UserStatusFilter } from './types';
+import type { UserStatusCounts } from './api';
+import type { UserDto, UserStatusFilter } from './types';
 
 export interface DirectoryPickerOptions {
 	/** Whom the search reaches: the active members (default), or everyone (leavers included, for a trail). */
