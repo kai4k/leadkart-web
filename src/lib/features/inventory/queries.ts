@@ -134,6 +134,15 @@ export function batchesList(
 	});
 }
 
+/** Every batch of a product, for a picker that must offer them all. */
+export function allBatchesQuery(getProductId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: [...keys.batches(getProductId(), false), 'all'],
+		queryFn: ({ signal }) => api.listAllBatches(getProductId(), {}, signal),
+		enabled: enabled() && Boolean(getProductId())
+	}));
+}
+
 /** The batches stock is sold from, soonest expiry first (FEFO). */
 export function fefoBatchesQuery(getProductId: () => string, enabled: () => boolean = () => true) {
 	return createQuery(() => ({

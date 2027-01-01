@@ -15,10 +15,11 @@
 		TextField
 	} from '#lib/components/form/index.ts';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
+	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import OpeningStockPending from './OpeningStockPending.svelte';
-	import { batchesList, logMovementMutation, requestStockChangeMutation } from '../queries';
+	import { allBatchesQuery, logMovementMutation, requestStockChangeMutation } from '../queries';
 	import { logMovementFormSchema, type Batch } from '../schemas';
 	import {
 		batchName,
@@ -39,14 +40,12 @@
 	// the kind picked, for the footer's button: the form lives inside the dialog
 	let picked = $state('');
 	useResetOnChange(() => open, log, ask, { reset: () => (picked = '') });
-	// shortcut: the first page of the product's batches; add search when a product has more
-	const batches = batchesList(
+	const batches = allBatchesQuery(
 		() => batch.product_id,
-		() => true,
 		() => open && picked === 'rebatch'
 	);
 	const targets = $derived(
-		batches.items
+		(batches.data?.items ?? [])
 			.filter((b) => b.id !== batch.id)
 			.map((b) => ({ value: b.id, label: batchName(b) }))
 	);
@@ -122,15 +121,21 @@
 			/>
 		{/if}
 		{#if form.values.type === 'rebatch'}
-			<Select
-				label="Right batch"
-				name="target_batch_id"
-				bind:value={form.values.target_batch_id as string}
-				options={targets}
-				hint="Not listed? Add the right batch first."
-				error={form.errors.target_batch_id}
-				required
-			/>
+			<QueryState query={batches} noun="batches">
+				{#snippet children()}
+					<Select
+						label="Right batch"
+						name="target_batch_id"
+						bind:value={form.values.target_batch_id as string}
+						options={targets}
+						hint={batches.data?.truncated
+							? 'This medicine has more batches than are listed here.'
+							: 'Not listed? Add the right batch first.'}
+						error={form.errors.target_batch_id}
+						required
+					/>
+				{/snippet}
+			</QueryState>
 		{/if}
 		<NumberInput
 			label="Packs"

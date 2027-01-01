@@ -4,6 +4,6 @@
  * purchase order's lines) and a product's batches. The app itself is `inventory-screens.ts` (its own pages); everything else is
  * reached through the gateway files.
  */
-export { listBatches, listBatchRegister } from './api';
+export { listAllBatches, listBatchRegister } from './api';
 export { batchName } from './view-models';
 export { createProductPicker } from './product-picker.svelte.ts';

@@ -10,7 +10,15 @@ import { api } from '#lib/api/bff-client.ts';
 import { conflictCodeOnField } from '#lib/api/api-errors.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	fetchAllPages,
+	MAX_PAGE_SIZE,
+	toPage,
+	type AllPages,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import { commandHeader } from '#lib/api/command-header.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -183,6 +191,17 @@ export async function listBatches(
 		'items'
 	);
 }
+
+/** Every batch of a product, page after page: what a picker offers. */
+export const listAllBatches = (
+	productId: string,
+	params: Pick<ListBatchesParams, 'include_expired'> = {},
+	signal?: AbortSignal
+): Promise<AllPages<Batch>> =>
+	fetchAllPages(
+		(cursor) => listBatches(productId, { ...params, cursor, page_size: MAX_PAGE_SIZE }, signal),
+		{ signal }
+	);
 
 /** The live batches with stock, soonest expiry first (FEFO): the order stock is sold in. Not paged. */
 export async function listFefoBatches(productId: string, signal?: AbortSignal): Promise<Batch[]> {
