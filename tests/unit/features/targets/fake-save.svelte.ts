@@ -3,14 +3,17 @@
  * grid handed to `mutate` (the test calls it, as TanStack does once the save lands).
  */
 export interface FakeSave {
-	sent: { vars: unknown; onSuccess?: () => void }[];
+	sent: { vars: unknown; onSuccess?: () => void; onError?: (error: Error) => void }[];
 	resets: number;
 	error: Error | null;
 	pending: boolean;
 	readonly mutation: {
 		readonly error: Error | null;
 		readonly isPending: boolean;
-		mutate(vars: unknown, options?: { onSuccess?: () => void }): void;
+		mutate(
+			vars: unknown,
+			options?: { onSuccess?: () => void; onError?: (error: Error) => void }
+		): void;
 		mutateAsync(vars: unknown): Promise<unknown>;
 		reset(): void;
 	};
@@ -42,7 +45,7 @@ export function createFakeSave(): FakeSave {
 				return pending;
 			},
 			mutate(vars, options) {
-				self.sent.push({ vars, onSuccess: options?.onSuccess });
+				self.sent.push({ vars, ...options });
 			},
 			mutateAsync(vars) {
 				self.sent.push({ vars });

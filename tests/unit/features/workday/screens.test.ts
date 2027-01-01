@@ -1,13 +1,13 @@
 /** Workday rules and the holiday calendar against a stubbed API: the request each administrator action sends. */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 const h = vi.hoisted(() => ({
 	reads: {} as Record<string, unknown>,
-	write: undefined as unknown as ReturnType<typeof vi.fn>
+	write: undefined as unknown as Mock<(...args: unknown[]) => Promise<unknown>>
 }));
 
 vi.mock('#lib/api/bff-client.ts', async (importOriginal) => {
-	h.write = vi.fn(() => Promise.resolve(null));
+	h.write = vi.fn(() => Promise.resolve<unknown>(null));
 	return {
 		...(await importOriginal<Record<string, unknown>>()),
 		api: {
@@ -23,6 +23,7 @@ vi.mock('#lib/features/auth/index.ts', async () => ({
 	session: { can: () => true, canAny: () => true }
 }));
 
+import { ConflictError } from '#lib/api/api-errors.ts';
 import { ListHolidaysResponse, WorkdayPolicyDto } from '#lib/api/generated/contract/people.ts';
 import HolidaysPanel from '#lib/features/workday/components/HolidaysPanel.svelte';
 import WorkdayRulesPanel from '#lib/features/workday/components/WorkdayRulesPanel.svelte';
@@ -63,6 +64,37 @@ describe('workday rules', () => {
 				expect.anything()
 			)
 		);
+	});
+
+	it('keeps the version it was opened with after a conflict re-reads the rules', async () => {
+		const policy = (version: number) =>
+			fake(WorkdayPolicyDto, {
+				work_start_minute: 570,
+				late_grace_minutes: 15,
+				half_day_min_minutes: 240,
+				full_day_min_minutes: 480,
+				weekly_off_weekdays: [0],
+				saturday_off_weeks: [2, 4],
+				leave_year_start_month: 4,
+				version
+			});
+		h.reads['/v1/people/workday-rules'] = policy(3);
+		h.write?.mockImplementationOnce(() => {
+			h.reads['/v1/people/workday-rules'] = { ...policy(4), late_grace_minutes: 30 };
+			return Promise.reject(new ConflictError('x'));
+		});
+		show(WorkdayRulesPanel);
+		await shown('dl', 'April');
+		await press('Edit rules');
+		await openDialog('Edit workday rules');
+		await type('late_grace_minutes', '10');
+		await submit('workday-rules-form');
+		// the re-read lands behind the open dialog
+		await shown('dl', '30 minutes');
+		await shown('[role="alert"]', 'Close and open it again');
+		await submit('workday-rules-form');
+		await until(() => expect(h.write).toHaveBeenCalledTimes(2));
+		expect(h.write?.mock.calls[1]?.[1]).toMatchObject({ expected_version: 3 });
 	});
 });
 

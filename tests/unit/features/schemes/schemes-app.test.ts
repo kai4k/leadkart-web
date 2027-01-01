@@ -73,9 +73,12 @@ vi.mock('$app/paths', async () => ({
 }));
 
 import SchemesApp from '#lib/features/schemes/components/SchemesApp.svelte';
+import SchemeFormSheet from '#lib/features/schemes/components/SchemeFormSheet.svelte';
+import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
+	h.update.mockClear();
 	h.scheme = fakeScheme({
 		id: SCHEME,
 		name: 'Diwali offer',
@@ -128,6 +131,20 @@ describe('SchemesApp', () => {
 		expect(h.update).toHaveBeenCalledWith({
 			id: SCHEME,
 			req: expect.objectContaining({ customer_lead_ids: [ASHA], expected_version: 4 })
+		});
+	});
+
+	it('saves at the version the sheet was opened with, not one read since', async () => {
+		const props = reactiveProps({ open: true, onOpenChange: () => {}, scheme: h.scheme });
+		component = mount(SchemeFormSheet, { target: document.body, props: props as never });
+		flushSync();
+		props.scheme = { ...(h.scheme as object), name: 'Renamed by someone else', version: 5 };
+		flushSync();
+		button('Save scheme')!.click();
+		await until(() => h.update.mock.calls.length > 0);
+		expect(h.update).toHaveBeenCalledWith({
+			id: SCHEME,
+			req: expect.objectContaining({ name: 'Diwali offer', expected_version: 4 })
 		});
 	});
 

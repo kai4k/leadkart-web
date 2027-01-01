@@ -69,9 +69,12 @@
 				schema={rulesFormSchema}
 				initial={() => rulesForm(policy)}
 				onSubmit={async (values) => {
-					await save.mutateAsync(rulesPatch(policy.version, values));
+					await save.mutateAsync(rulesPatch(values));
 				}}
 				formId="workday-rules-form"
+				errorLines={{
+					409: 'Someone else changed the rules. Close and open it again to edit the latest ones.'
+				}}
 				validateOn="blur"
 			>
 				{#snippet fields(form)}
