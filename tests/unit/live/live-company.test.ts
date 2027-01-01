@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Api, ApiAnswer, Method } from '../../live/api.ts';
-import { ensureCompany, ensureSellingDetails, slugOf } from '../../live/live-company.ts';
+import {
+	ensureCompany,
+	ensureDrugLicence,
+	ensureSellingDetails,
+	slugOf
+} from '../../live/live-company.ts';
 
 /** The suite's company fixture: found by name, activated when not active, registered when missing, never duplicated. */
 const noSleep = { sleep: () => Promise.resolve() };
@@ -220,5 +225,36 @@ describe('ensureSellingDetails', () => {
 		);
 		expect(go.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1']);
 		expect(go.tenant.gst_number).toBeUndefined();
+	});
+});
+
+describe('ensureDrugLicence', () => {
+	function fakeLicences(items: Array<{ status: string }>) {
+		const calls: Array<{ call: string; body?: unknown }> = [];
+		const api: Api = (method: Method, path: string, body?: unknown) => {
+			calls.push({ call: `${method} ${path}`, body });
+			return Promise.resolve(
+				method === 'GET' ? ok({ items, has_more: false }) : { status: 201, body: { id: 'l1' } }
+			);
+		};
+		return { api, calls };
+	}
+
+	it('gives a company without an active licence one, so it can invoice', async () => {
+		for (const items of [[], [{ status: 'expired' }, { status: 'inactive' }]]) {
+			const go = fakeLicences(items);
+			await ensureDrugLicence(go.api, 't1', noSleep);
+			expect(go.calls.map((c) => c.call)).toEqual([
+				'GET /api/v1/tenants/t1/drug-licences',
+				'POST /api/v1/tenants/t1/drug-licences'
+			]);
+			expect(go.calls[1]?.body).toMatchObject({ forms: ['20B', '21B'] });
+		}
+	});
+
+	it('adds nothing when the company holds an active licence', async () => {
+		const go = fakeLicences([{ status: 'active' }]);
+		await ensureDrugLicence(go.api, 't1', noSleep);
+		expect(go.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1/drug-licences']);
 	});
 });

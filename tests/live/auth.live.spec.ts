@@ -150,7 +150,8 @@ test('a recovery code passes the second step of a sign-in', async ({ page, diag 
 	await page.getByRole('textbox', { name: /code/i }).fill(recoveryCodeFor(email));
 	await page.getByRole('button', { name: 'Verify', exact: true }).click();
 	await page.waitForURL(/\/home$/);
-	expectClean(diag);
+	// a stack without a captcha key issues no challenge (Go ADR 0093)
+	expectClean(diag, { allow4xx: ['GET /api/auth/login-challenge -> 404'] });
 });
 
 // Account recovery has no email (Go ADR 0078): a locked-out person asks their company admin. The admin's side (Change

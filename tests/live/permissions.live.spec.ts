@@ -104,7 +104,8 @@ test('a route the role does not allow sends the member home, with no crash', asy
 	const missing = await page.goto('/this-route-does-not-exist');
 	expect(missing?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	expectClean(diag);
+	// a stack without a captcha key issues no challenge (Go ADR 0093)
+	expectClean(diag, { allow4xx: ['GET /api/auth/login-challenge -> 404'] });
 });
 
 // The import permissions are Administrator-tier only (identity authority/admin_tier.go:47-51), so a level-50 member can

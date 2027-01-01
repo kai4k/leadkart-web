@@ -43,9 +43,11 @@ async function dockShape(page: Page) {
 
 function readDock(page: Page) {
 	return dockNav(page).evaluate((nav) => {
-		const r = (e: Element | null) => {
+		// an overflowing list scrolls to show the current app (owner's rule): measure items against its content
+		const scrolled = nav.querySelector('[data-dock-list]')?.scrollLeft ?? 0;
+		const r = (e: Element | null, dx = 0) => {
 			const b = e?.getBoundingClientRect();
-			return b ? [b.x, b.y, b.width, b.height].map((n) => Math.round(n * 100) / 100) : null;
+			return b ? [b.x + dx, b.y, b.width, b.height].map((n) => Math.round(n * 100) / 100) : null;
 		};
 		const items = [...nav.querySelectorAll('a[data-app]')];
 		return {
@@ -53,8 +55,8 @@ function readDock(page: Page) {
 			pebbles: items.filter((i) => i.querySelector('[data-app-pebble]')).length,
 			items: items.map((i) => ({
 				app: (i as HTMLElement).dataset.app,
-				item: r(i),
-				pebble: r(i.querySelector('[data-app-pebble]'))
+				item: r(i, scrolled),
+				pebble: r(i.querySelector('[data-app-pebble]'), scrolled)
 			}))
 		};
 	});

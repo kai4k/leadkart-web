@@ -217,3 +217,27 @@ export async function ensureSellingDetails(
 		);
 	}
 }
+
+/** Go refuses an invoice from a company without an active drug licence (orders, invoice_commands.go). Adds one only then. */
+export async function ensureDrugLicence(
+	api: Api,
+	tenantId: string,
+	options: RetryOptions = {}
+): Promise<void> {
+	const opts = retryOptions(options);
+	const path = `/api/v1/tenants/${tenantId}/drug-licences`;
+	const { items } = asRecord((await answered(api, 'GET', path, undefined, opts)).body);
+	if (Array.isArray(items) && items.some((l) => asRecord(l).status === 'active')) return;
+	await answered(
+		api,
+		'POST',
+		path,
+		{
+			forms: ['20B', '21B'],
+			number: 'LIVE-20B-21B',
+			issuing_state_code: FALLBACK_STATE_CODE,
+			valid_from: '2024-01-01'
+		},
+		opts
+	);
+}
