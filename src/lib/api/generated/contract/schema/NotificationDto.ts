@@ -93,7 +93,8 @@ export const NotificationDto = /*#__PURE__*/ z
 					'my_day',
 					'receipt',
 					'import',
-					'company_licences'
+					'company_licences',
+					'marketplace_lead'
 				]),
 				id: /*#__PURE__*/ z.string().uuid().optional()
 			})

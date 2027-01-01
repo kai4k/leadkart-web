@@ -31,6 +31,7 @@ export const MarketplaceLeadDto = /*#__PURE__*/ z
 		slots_left: /*#__PURE__*/ z.number().int(),
 		exclusive: /*#__PURE__*/ z.boolean(),
 		last_verified_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		verified_via: /*#__PURE__*/ z.string()
+		verified_via: /*#__PURE__*/ z.string(),
+		quality_score: /*#__PURE__*/ z.number().int().gte(0).lte(100)
 	})
 	.passthrough();

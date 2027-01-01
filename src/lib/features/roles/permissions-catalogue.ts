@@ -247,6 +247,16 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'inventory'
 	},
 	{
+		name: 'inventory.stock.block',
+		description: 'Block (recall) a batch from sale',
+		group: 'inventory'
+	},
+	{
+		name: 'inventory.stock.unblock',
+		description: 'Put a blocked batch back on sale',
+		group: 'inventory'
+	},
+	{
 		name: 'inventory.stock.export',
 		description: 'Download batches and stock movements as a file',
 		group: 'inventory'

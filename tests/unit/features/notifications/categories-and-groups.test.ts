@@ -59,6 +59,7 @@ describe('the category table', () => {
 		expect(open('payment_received', 'receipt', ID)).toBe(`/payments/receipts/${ID}`);
 		expect(open('payment_received', 'receipt', '../x')).toBe('/payments/receipts');
 		expect(open('licence_expiry', 'company_licences')).toBe('/settings/tenant/licences');
+		expect(open('new_lead', 'marketplace_lead', ID)).toBe(`/marketplace/browse/${ID}`);
 		const imported = (kind: string) =>
 			open('import_done', 'import', ID, { source_entity_type: `import_done_${kind}` });
 		expect(

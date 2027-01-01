@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const SavedViewDto = /*#__PURE__*/ z
 	.object({
+		alerts: /*#__PURE__*/ z.boolean(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		name: /*#__PURE__*/ z.string(),
 		visibility: /*#__PURE__*/ z.enum(['private', 'team']),

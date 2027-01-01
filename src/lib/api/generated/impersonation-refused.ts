@@ -186,6 +186,8 @@ export type Operation =
 	| 'GET /v1/inventory/batches/{batchId}'
 	| 'PATCH /v1/inventory/batches/{batchId}'
 	| 'POST /v1/inventory/batches/{batchId}/corrections'
+	| 'POST /v1/inventory/batches/{batchId}/block'
+	| 'POST /v1/inventory/batches/{batchId}/unblock'
 	| 'POST /v1/inventory/batches/{batchId}/movements'
 	| 'GET /v1/inventory/batches/{batchId}/movements'
 	| 'POST /v1/inventory/adjustment-requests'

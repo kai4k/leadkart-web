@@ -36,6 +36,7 @@ export { ProductCategoryDto } from './schema/ProductCategoryDto';
 export { ListProductCategoriesResponse } from './schema/ListProductCategoriesResponse';
 export { ListProductsResponse } from './schema/ListProductsResponse';
 export { BatchDto } from './schema/BatchDto';
+export { BlockBatchRequest } from './schema/BlockBatchRequest';
 export { CorrectBatchRequest } from './schema/CorrectBatchRequest';
 export { AddBatchRequest } from './schema/AddBatchRequest';
 export { FillBatchRequest } from './schema/FillBatchRequest';

@@ -455,6 +455,7 @@ import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
 import { ListProductCategoriesResponse } from './contract/schema/ListProductCategoriesResponse';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
 import { BatchDto } from './contract/schema/BatchDto';
+import { BlockBatchRequest } from './contract/schema/BlockBatchRequest';
 import { CorrectBatchRequest } from './contract/schema/CorrectBatchRequest';
 import { AddBatchRequest } from './contract/schema/AddBatchRequest';
 import { FillBatchRequest } from './contract/schema/FillBatchRequest';
@@ -1185,6 +1186,7 @@ export {
 	ListProductCategoriesResponse,
 	ListProductsResponse,
 	BatchDto,
+	BlockBatchRequest,
 	CorrectBatchRequest,
 	AddBatchRequest,
 	FillBatchRequest,
@@ -1874,6 +1876,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'get', path: '/api/v1/inventory/batches', response: ListBatchRegisterResponse },
 	{ method: 'get', path: '/api/v1/inventory/batches/:batchId', response: BatchDto },
 	{ method: 'patch', path: '/api/v1/inventory/batches/:batchId', response: BatchDto },
+	{ method: 'post', path: '/api/v1/inventory/batches/:batchId/block', response: BatchDto },
 	{ method: 'post', path: '/api/v1/inventory/batches/:batchId/corrections', response: BatchDto },
 	{
 		method: 'post',
@@ -1885,6 +1888,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		path: '/api/v1/inventory/batches/:batchId/movements',
 		response: ListMovementsResponse
 	},
+	{ method: 'post', path: '/api/v1/inventory/batches/:batchId/unblock', response: BatchDto },
 	{ method: 'post', path: '/api/v1/inventory/batches/bulk', response: BulkLandingAnswer },
 	{ method: 'post', path: '/api/v1/inventory/batches/bulk/retry', response: RetryHeldRowAnswer },
 	{

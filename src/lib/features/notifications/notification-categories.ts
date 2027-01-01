@@ -180,6 +180,12 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 				id: recordId(t)
 			}),
 		company_licences: () => resolve('/(app)/settings/tenant/licences'),
+		// a lead that matched a saved search: the storefront's own page of it
+		marketplace_lead: (t) =>
+			resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', {
+				view: 'browse',
+				id: recordId(t)
+			}),
 		// the import's own id opens nothing: the page of its kind
 		import: (_t, n) => {
 			const kind = n.source_entity_type?.replace(/^import_done_/, '') ?? '';

@@ -7,7 +7,7 @@
 const MEMBERSHIP_ID = '00000000-0000-4000-8000-0000000000aa';
 const VIEWS = '/api/v1/saved-views';
 
-/** @typedef {{id:string,list_key:string,name:string,visibility:string,payload:unknown,updated_at:string,archived:boolean}} View */
+/** @typedef {{id:string,list_key:string,name:string,visibility:string,payload:unknown,updated_at:string,archived:boolean,alerts?:boolean}} View */
 /** @typedef {{status:number,body?:unknown}} Answer */
 /** @typedef {{match: RegExpExecArray, search: URLSearchParams, sent: () => any}} Call */
 /**
@@ -34,7 +34,8 @@ export function createBuiltIns() {
 	const listOf = (listKey) => ({
 		items: views
 			.filter((v) => v.list_key === listKey && !v.archived)
-			.map(({ id, name, visibility, payload, updated_at }) => ({
+			.map(({ id, name, visibility, payload, updated_at, alerts = false }) => ({
+				alerts,
 				id,
 				name,
 				visibility,
