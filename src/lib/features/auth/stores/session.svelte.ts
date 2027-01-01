@@ -21,6 +21,9 @@
  */
 
 import { page } from '$app/state';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
+import { toast } from '#lib/components/ui/index.ts';
 import { announceContextChange } from '#lib/api/operator-scope.ts';
 import { clearUserBrowserState } from '#lib/api/query-client.ts';
 import { logout as logoutRequest } from '../api';
@@ -82,25 +85,28 @@ function createSession(): Session {
 	 *
 	 * Then navigates to /signin via full page reload (clears in-memory
 	 * state + ensures +layout.server.ts runs clean with no cookies).
+	 *
+	 * Only the BFF ends a session: when the request fails the cookies are still set, so the user stays
+	 * and is told, with nothing dropped.
 	 */
 	async function logout(): Promise<void> {
 		try {
 			await logoutRequest();
-			// The person the browser holds just changed: the other tabs reload instead of collecting 409s.
-			announceContextChange('session');
-		} finally {
-			// Even when the request fails (offline) the user leaves and everything
-			// user-specific in the browser (query cache, offline caches) is dropped.
-			clearUserBrowserState();
-			// The user chose to leave: an open form with unsaved input must not stop it with a prompt.
-			releaseLeaveGuards();
-
-			// Full page reload — ensures SvelteKit re-runs +layout.server.ts
-			// which will find no access cookie and redirect to /signin. Using
-			// window.location.href instead of goto() so the redirect is clean
-			// and the in-memory query cache is fully purged.
-			window.location.href = '/signin';
+		} catch {
+			toast.error(get(_)('shell.userMenu.signOutFailed'));
+			return;
 		}
+		// The person the browser holds just changed: the other tabs reload instead of collecting 409s.
+		announceContextChange('session');
+		clearUserBrowserState();
+		// The user chose to leave: an open form with unsaved input must not stop it with a prompt.
+		releaseLeaveGuards();
+
+		// Full page reload — ensures SvelteKit re-runs +layout.server.ts
+		// which will find no access cookie and redirect to /signin. Using
+		// window.location.href instead of goto() so the redirect is clean
+		// and the in-memory query cache is fully purged.
+		window.location.href = '/signin';
 	}
 
 	return {

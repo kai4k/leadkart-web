@@ -1,5 +1,3 @@
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
 import { session } from '#lib/features/auth/index.ts';
 import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 
@@ -10,10 +8,5 @@ import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
  */
 export async function signOut(): Promise<void> {
 	if (!confirmLeave()) return;
-	try {
-		await session.logout();
-	} catch {
-		/* ignore: the BFF clears cookies regardless; navigate anyway */
-		await goto(resolve('signin'));
-	}
+	await session.logout();
 }
