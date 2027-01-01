@@ -34,7 +34,7 @@ export function createBuyCore(deps: {
 	request: (leadId: string, assignTo?: string) => Promise<PurchaseRequested>;
 	watch: Pick<PurchaseWatch, 'start'>;
 	/** the purchase exists but its id is not known: re-read the lead, whose own purchase says which to watch */
-	onUnknown: () => void;
+	onUnknown: (leadId: string) => void;
 }): BuyCore {
 	let requesting = $state(false);
 	let error = $state<string | null>(null);
@@ -66,7 +66,7 @@ export function createBuyCore(deps: {
 				if (e instanceof ApiError && e.code === 'purchase_pending') {
 					confirming = true;
 					assigneeKept = Boolean(assignTo);
-					deps.onUnknown();
+					deps.onUnknown(leadId);
 					return true;
 				}
 				error = describeError(e);
@@ -115,7 +115,10 @@ export function createBuyFlow(
 				`${leadId}:${assignTo ?? ''}`
 			),
 		watch,
-		onUnknown: () => void client.invalidateQueries({ queryKey: marketplaceKeys.leadsRoot() })
+		onUnknown: (leadId) => {
+			void client.invalidateQueries({ queryKey: marketplaceKeys.lead(leadId) });
+			void client.invalidateQueries({ queryKey: marketplaceKeys.leadsRoot() });
+		}
 	});
 	let asking = $state(false);
 
