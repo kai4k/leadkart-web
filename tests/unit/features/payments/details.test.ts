@@ -257,8 +257,25 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 			expect(button('Cancel opening balance')).toBeUndefined();
 		});
 
+		// a return credits money off a bill with no invoice behind it: Go asks the write-off approval (audit 2.4)
+		it('offers "Record a return" only to who may approve write-offs', () => {
+			held.set = new Set([P.ordersOrdersManage]);
+			state.opening = untouched();
+			render(OpeningDetail);
+			expect(button('Record a return')).toBeUndefined();
+			cleanupOpening();
+			held.set = new Set([P.ordersWriteOffsApprove]);
+			state.opening = untouched();
+			render(OpeningDetail);
+			expect(button('Record a return')).toBeDefined();
+		});
+
 		it('a cancelled one says so with the reason, and offers no step', () => {
-			held.set = new Set([P.ordersCustomersImport, P.ordersPaymentsRecord, P.ordersOrdersManage]);
+			held.set = new Set([
+				P.ordersCustomersImport,
+				P.ordersPaymentsRecord,
+				P.ordersWriteOffsApprove
+			]);
 			state.opening = fakeOpeningReceivable({
 				...untouched(),
 				status: 'cancelled',

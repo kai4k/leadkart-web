@@ -15,6 +15,8 @@ export const PurchaseLedgerPage = /*#__PURE__*/ z
 						'bill',
 						'payment',
 						'debit_note',
+						'bill_cancellation',
+						'payment_cancellation',
 						'opening_bill',
 						'opening_on_account'
 					]),
