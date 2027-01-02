@@ -8,7 +8,7 @@ export type ReminderType = components['schemas']['ReminderDto']['type'];
 
 const REMINDER_TYPE_LABEL: Readonly<Record<ReminderType, string>> = {
 	callback: 'Callback',
-	mature_lead: 'Mature lead',
+	mature_lead: 'Reorder follow-up',
 	manual: 'Manual',
 	// a newly assigned lead's first call (Go plan T17: `first_call_hours` sets it)
 	first_call: 'First call'
