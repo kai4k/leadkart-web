@@ -21,4 +21,6 @@ export { CreateConsignmentNoteResponse } from './schema/CreateConsignmentNoteRes
 export { BulkDispatchRequest } from './schema/BulkDispatchRequest';
 export { BulkDispatchResponse } from './schema/BulkDispatchResponse';
 export { MarkDispatchedRequest } from './schema/MarkDispatchedRequest';
+export { AmendShipmentRequest } from './schema/AmendShipmentRequest';
+export { CorrectStatusRequest } from './schema/CorrectStatusRequest';
 export { MarkFailedRequest } from './schema/MarkFailedRequest';

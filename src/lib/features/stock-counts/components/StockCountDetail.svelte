@@ -2,9 +2,10 @@
 	/**
 	 * One stock count in the detail pane. While it is open, `inventory.stock.manage` types each batch's quantity (saved
 	 * at once, so nothing typed is lost) and sends it for approval; someone else holding `inventory.stock.approve`
-	 * approves it (the stock changes then) or sends it back. Go decides who may.
+	 * approves it (the stock changes then) or sends it back. A posted count is taken back by reversing it. Go decides who
+	 * may.
 	 */
-	import { createRowSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
@@ -22,6 +23,7 @@
 		cancelStockCountMutation,
 		enterStockCountMutation,
 		returnStockCountMutation,
+		reverseStockCountMutation,
 		stockCountDetailQuery,
 		submitStockCountMutation
 	} from '../queries';
@@ -48,6 +50,9 @@
 	const submitCancel = createRowSubmit(cancel, () => detail.data);
 	let returning = $state(false);
 	let cancelling = $state(false);
+	const reversal = reverseStockCountMutation();
+	let reversing = $state(false);
+	const submitReversal = createCommandSubmit(reversal, () => reversing);
 
 	const editable = $derived(
 		detail.data?.state === 'open' && session.canAny(P.inventoryStockManage)
@@ -119,7 +124,11 @@
 		{@const submittable = manage && c.state === 'open'}
 		{@const decidable =
 			c.state === 'submitted' && !c.submitted_by_me && session.canAny(P.inventoryStockApprove)}
-		<DetailPane testId="stock-count-detail" footer={cancellable || decidable ? actions : undefined}>
+		{@const reversible = manage && c.reversible}
+		<DetailPane
+			testId="stock-count-detail"
+			footer={cancellable || decidable || reversible ? actions : undefined}
+		>
 			{#snippet title()}Stock count{/snippet}
 			{#snippet meta()}<p>{c.started_by_name} · {formatDateTime(c.started_at)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={state.variant}>{state.label}</Badge>{/snippet}
@@ -141,6 +150,9 @@
 		</DetailPane>
 
 		{#snippet actions()}
+			{#if reversible}
+				<Button variant="secondary" onclick={() => (reversing = true)}>Reverse count</Button>
+			{/if}
 			{#if cancellable}
 				<Button variant="ghost" onclick={() => (cancelling = true)}>Cancel count</Button>
 			{/if}
@@ -158,7 +170,7 @@
 					<Button variant="secondary" onclick={() => (returning = true)}>Send back</Button>
 					<ConfirmButton
 						label="Approve"
-						description="The counted quantities are posted to stock. This cannot be undone."
+						description="The counted quantities are posted to stock. A mistake is taken back by reversing the count."
 						loading={approve.isPending}
 						onConfirm={() => void submitApprove({ id: c.id }).catch(() => {})}
 					/>
@@ -166,6 +178,23 @@
 			{/if}
 		{/snippet}
 
+		<ReasonConfirmDialog
+			bind:open={reversing}
+			onOpenChange={(o) => (reversing = o)}
+			title="Reverse this count"
+			description="Every change the count posted is sent for approval to be undone. The count stays on record."
+			confirmLabel="Reverse"
+			reasonLabel="Reason (required, audited)"
+			messages={{
+				failed: 'The count could not be reversed. Try again.',
+				forbidden: 'You cannot reverse this count.',
+				notFound: refused.notFound,
+				conflict: 'This count cannot be reversed now. Reload it.'
+			}}
+			onConfirm={async (reason) => {
+				await submitReversal({ id: c.id, reason });
+			}}
+		/>
 		<ReasonConfirmDialog
 			bind:open={returning}
 			onOpenChange={(o) => (returning = o)}

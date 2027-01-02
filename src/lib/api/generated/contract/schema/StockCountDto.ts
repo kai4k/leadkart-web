@@ -25,6 +25,7 @@ export const StockCountDto = /*#__PURE__*/ z
 		cancelled_by_name: /*#__PURE__*/ z.string().optional(),
 		cancelled_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		return_reason: /*#__PURE__*/ z.string().optional(),
+		reversible: /*#__PURE__*/ z.boolean(),
 		lines: /*#__PURE__*/ z.array(StockCountLineDto).optional()
 	})
 	.passthrough();

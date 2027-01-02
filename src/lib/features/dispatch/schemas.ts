@@ -7,8 +7,10 @@ import { z } from 'zod';
 import type { CursorParams } from '#lib/api/pagination.ts';
 import { optionalText, requiredText } from '#lib/api/form-field-rules.ts';
 import {
+	AmendShipmentRequest,
 	BulkDispatchResponse,
 	ConsignmentNoteDto,
+	type CorrectStatusRequest,
 	ListConsignmentNotesResponse,
 	MarkDispatchedRequest,
 	MarkFailedRequest,
@@ -37,6 +39,15 @@ export const markDispatchedSchema = MarkDispatchedRequest.extend({
 
 /** `reason` is required to fail a note; Go refuses over 1000 characters (`reason_too_long`). */
 export const markFailedSchema = MarkFailedRequest.extend({ reason: requiredText(1000) });
+
+/** Carrier and docket as they should read, and why (Go: `AmendShipmentRequest`). */
+export const amendShipmentSchema = AmendShipmentRequest.extend({
+	carrier_name: requiredText(200),
+	docket_number: requiredText(100),
+	reason: requiredText(1000)
+});
+export type AmendShipmentBody = z.input<typeof AmendShipmentRequest>;
+export type CorrectStatusBody = z.input<typeof CorrectStatusRequest>;
 
 // Go drops spaces and upper-cases the codes before it checks them, so the form accepts them as typed
 const ewayCode = (shape: RegExp) => (v: string) => shape.test(v.replace(/\s/g, '').toUpperCase());

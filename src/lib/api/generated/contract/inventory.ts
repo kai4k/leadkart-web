@@ -52,6 +52,9 @@ export { ListMovementRegisterResponse } from './schema/ListMovementRegisterRespo
 export { ListProductMovementsResponse } from './schema/ListProductMovementsResponse';
 export { LogMovementRequest } from './schema/LogMovementRequest';
 export { RequestStockChangeRequest } from './schema/RequestStockChangeRequest';
+export { ReverseRequest } from './schema/ReverseRequest';
+export { ReverseMovementResponse } from './schema/ReverseMovementResponse';
+export { ReverseStockCountResponse } from './schema/ReverseStockCountResponse';
 export { RejectStockChangeRequest } from './schema/RejectStockChangeRequest';
 export { CreatedStockChangeResponse } from './schema/CreatedStockChangeResponse';
 export { StockChangeDto } from './schema/StockChangeDto';

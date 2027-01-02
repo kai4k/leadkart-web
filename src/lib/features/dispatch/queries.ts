@@ -12,8 +12,10 @@ import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
+	AmendShipmentBody,
 	BulkDispatchSkipCode,
 	ConsignmentNote,
+	CorrectStatusBody,
 	ListNotesParams,
 	RecordEwayBillBody
 } from './schemas';
@@ -136,6 +138,31 @@ export function markFailedMutation() {
 		writes: ({ id }, note) => transitionCache.writes(id, note),
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked failed',
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
+		inlineErrors: true
+	});
+}
+
+export function amendShipmentMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; body: AmendShipmentBody; commandId: string }) =>
+			api.amendShipment(v.id, v.body, v.commandId),
+		writes: ({ id }, note) => transitionCache.writes(id, note),
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
+		successToast: 'Shipment details corrected',
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
+		inlineErrors: true
+	});
+}
+
+/** A delivery taken back reopens the order, which the transition's re-read already covers. */
+export function correctStatusMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; body: CorrectStatusBody; commandId: string }) =>
+			api.correctStatus(v.id, v.body, v.commandId),
+		writes: ({ id }, note) => transitionCache.writes(id, note),
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
+		successToast: 'Status corrected',
 		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
 		inlineErrors: true
 	});

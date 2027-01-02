@@ -6,6 +6,7 @@
 	 * note has already moved). A failed delivery offers the same invoice sent again, or the goods taken back by a
 	 * credit note. A dispatch is a saga (X4E-4): the note reads Dispatching until Go settles it, a refused
 	 * dispatch shows its reason in a tray and may be sent again, and a stalled one offers Try again with its own docket.
+	 * Once it has left, its carrier and docket can be corrected and a wrongly marked status taken back, with a reason.
 	 */
 	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
@@ -41,7 +42,9 @@
 	import { _ } from 'svelte-i18n';
 	import { ApiError } from '#lib/api/api-errors.ts';
 	import {
+		amendShipmentMutation,
 		consignmentNoteQuery,
+		correctStatusMutation,
 		markDeliveredMutation,
 		markDispatchedMutation,
 		markFailedMutation,
@@ -49,7 +52,7 @@
 		redispatchMutation
 	} from '../queries';
 	import EwayBillSheet from './EwayBillSheet.svelte';
-	import { markDispatchedSchema, type ConsignmentNote } from '../schemas';
+	import { amendShipmentSchema, markDispatchedSchema, type ConsignmentNote } from '../schemas';
 	import {
 		canRetryDispatch,
 		consignmentStatus,
@@ -80,12 +83,16 @@
 	const delivered = markDeliveredMutation();
 	const failed = markFailedMutation();
 	const again = redispatchMutation();
+	const amend = amendShipmentMutation();
+	const correction = correctStatusMutation();
 
 	const docketDialog = createDialogState();
 	const failDialog = createDialogState();
 	const ewayDialog = createDialogState();
 	const againDialog = createDialogState();
 	const creditDialog = createDialogState();
+	const amendDialog = createDialogState();
+	const correctDialog = createDialogState();
 
 	// a failed delivery's goods come back by the order's own credit note: its invoice and notes, read when asked for
 	const mayTakeBack = $derived(
@@ -111,6 +118,8 @@
 	useResetOnChange(() => docketDialog.open, dispatched);
 	useResetOnChange(() => failDialog.open, failed);
 	useResetOnChange(() => againDialog.open, again);
+	useResetOnChange(() => amendDialog.open, amend);
+	useResetOnChange(() => correctDialog.open, correction);
 
 	const submitTryAgain = createRowSubmit(dispatched, () => query.data);
 	const submitDocket = createCommandSubmit(dispatched, () => docketDialog.open);
@@ -118,6 +127,12 @@
 	const submitDelivered = createRowSubmit(delivered, () => query.data);
 	const submitFailed = createCommandSubmit(failed, () => failDialog.open);
 	const submitAgain = createCommandSubmit(again, () => againDialog.open);
+	const submitAmend = createCommandSubmit(amend, () => amendDialog.open);
+	const submitCorrection = createCommandSubmit(correction, () => correctDialog.open);
+
+	// the status the correction takes back: what the screen shows, so Go refuses if it has moved meanwhile
+	const correctable = (status: ConsignmentNote['status'] | undefined) =>
+		status === 'in_transit' || status === 'delivered' || status === 'failed' ? status : null;
 
 	const OPEN_DIALOG: Record<TransitionKind, () => void> = {
 		dispatch: () => docketDialog.show(),
@@ -165,6 +180,16 @@
 						{
 							label: 'Failure reason',
 							value: note.failure_reason,
+							span: 2 as const,
+							multiline: true
+						}
+					]
+				: []),
+			...(note.correction_reason
+				? [
+						{
+							label: 'Correction reason',
+							value: note.correction_reason,
 							span: 2 as const,
 							multiline: true
 						}
@@ -259,6 +284,17 @@
 				<Button variant="secondary" class="self-start" onclick={() => ewayDialog.show()}>
 					{note.eway_bill ? 'Change e-way bill' : 'Add e-way bill'}
 				</Button>
+			{/if}
+
+			{#if mayManage && note.dispatched_at}
+				<span class="flex flex-wrap gap-2">
+					<Button variant="secondary" onclick={() => amendDialog.show()}>
+						Amend carrier or docket
+					</Button>
+					{#if correctable(note.status)}
+						<Button variant="ghost" onclick={() => correctDialog.show()}>Correct status</Button>
+					{/if}
+				</span>
 			{/if}
 
 			{#if repack}
@@ -466,5 +502,76 @@
 	}}
 	onConfirm={async (reason) => {
 		await submitFailed({ id, reason });
+	}}
+/>
+
+<FormDialog
+	bind:open={amendDialog.open}
+	onOpenChange={amendDialog.onOpenChange}
+	title="Amend carrier or docket"
+	description="The new details replace the old ones; the change and your reason stay on record."
+	submitLabel="Save"
+	schema={amendShipmentSchema}
+	initial={() => ({
+		carrier_name: query.data?.carrier_name ?? '',
+		docket_number: query.data?.docket_number ?? '',
+		reason: ''
+	})}
+	onSubmit={async (body) => {
+		await submitAmend({ id, body });
+	}}
+	formId="consignment-amend-form"
+	errorLines={{
+		403: "You don't have permission to amend this note.",
+		404: "This consignment note isn't in your view any more.",
+		409: 'This note cannot be amended now. Reload it.'
+	}}
+>
+	{#snippet fields(form)}
+		<TextField
+			label="Carrier"
+			name="carrier_name"
+			bind:value={form.values.carrier_name}
+			error={form.errors.carrier_name}
+			maxlength={200}
+			required
+		/>
+		<TextField
+			label="Docket number"
+			name="docket_number"
+			bind:value={form.values.docket_number}
+			error={form.errors.docket_number}
+			maxlength={100}
+			required
+		/>
+		<TextField
+			label="Reason (required, audited)"
+			name="reason"
+			bind:value={form.values.reason}
+			error={form.errors.reason}
+			maxlength={1000}
+			required
+		/>
+	{/snippet}
+</FormDialog>
+
+<ReasonConfirmDialog
+	bind:open={correctDialog.open}
+	onOpenChange={correctDialog.onOpenChange}
+	title="Correct status"
+	description="The status goes back one step, and the order with it. Both stay on record."
+	confirmLabel="Correct"
+	reasonLabel="Reason (required, audited)"
+	reasonMaxLength={1000}
+	messages={{
+		failed: 'The status could not be corrected. Try again.',
+		forbidden: "You don't have permission to correct this note.",
+		notFound: "This consignment note isn't in your view any more.",
+		conflict:
+			'This status cannot be corrected: it has moved on, or goods came back on a credit note.'
+	}}
+	onConfirm={async (reason) => {
+		const from_status = correctable(query.data?.status);
+		if (from_status) await submitCorrection({ id, body: { from_status, reason } });
 	}}
 />

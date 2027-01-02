@@ -5,5 +5,6 @@
  * reached through the gateway files.
  */
 export { listAllBatches, listBatchRegister } from './api';
-export { batchName } from './view-models';
+export { batchName, movementLabel } from './view-models';
+export { reverseMovementMutation } from './queries';
 export { createProductPicker } from './product-picker.svelte.ts';
