@@ -37,6 +37,7 @@ import {
 	PurchaseOrder,
 	PurchaseOrderPage,
 	type PurchaseOrderRequest,
+	type PurchaseOrderEditRequest,
 	PurchasePayablePage,
 	PurchasePayment,
 	PurchasePaymentPage,
@@ -57,7 +58,7 @@ export type Supplier = z.output<typeof PurchaseSupplier>;
 export const supplierPageSchema = PurchaseSupplierPage;
 export type SupplierRow = z.output<typeof PurchaseSupplierPage>['items'][number];
 export const supplierOptionsSchema = PurchaseSupplierOptions;
-export type SupplierOption = z.output<typeof PurchaseSupplierOptions>['items'][number];
+export type SupplierOptions = z.output<typeof PurchaseSupplierOptions>;
 export const ledgerPageSchema = PurchaseLedgerPage;
 export type LedgerEntry = z.output<typeof PurchaseLedgerPage>['items'][number];
 
@@ -66,7 +67,7 @@ export type Material = z.output<typeof PurchaseMaterial>;
 export const materialPageSchema = PurchaseMaterialPage;
 export type MaterialRow = z.output<typeof PurchaseMaterialPage>['items'][number];
 export const materialOptionsSchema = PurchaseMaterialOptions;
-export type MaterialOption = z.output<typeof PurchaseMaterialOptions>['items'][number];
+export type MaterialOptions = z.output<typeof PurchaseMaterialOptions>;
 export const movementPageSchema = PurchaseMovementPage;
 export type MaterialMovement = z.output<typeof PurchaseMovementPage>['items'][number];
 
@@ -144,7 +145,7 @@ export type Challan = z.output<typeof PurchaseChallan>;
 export const challanPageSchema = PurchaseChallanPage;
 export type ChallanRow = z.output<typeof PurchaseChallanPage>['items'][number];
 export const balancesSchema = PurchaseBalances;
-export type JobWorkBalance = z.output<typeof PurchaseBalances>['items'][number];
+export type JobWorkBalances = z.output<typeof PurchaseBalances>;
 export const itc04Schema = PurchaseItc04;
 export type Itc04 = z.output<typeof PurchaseItc04>;
 
@@ -160,6 +161,7 @@ export type SupplierBody = z.input<typeof PurchaseSupplierRequest>;
 export type MaterialBody = z.input<typeof PurchaseMaterialRequest>;
 export type AdjustBody = z.input<typeof PurchaseMaterialAdjustRequest>;
 export type OrderBody = z.input<typeof PurchaseOrderRequest>;
+export type OrderEditBody = z.input<typeof PurchaseOrderEditRequest>;
 export type ReceiptBody = z.input<typeof PurchaseGoodsReceiptRequest>;
 export type BillBody = z.input<typeof PurchaseBillRequest>;
 export type BillPreviewBody = z.input<typeof PurchaseBillPreviewRequest>;

@@ -1174,7 +1174,7 @@ describe('reorder suggestion', () => {
 			last_rate_paise: 1250,
 			last_received_on: '2026-11-20'
 		});
-		world.data.supplierOptions = [];
+		world.data.supplierOptions = { truncated: false, items: [] };
 		hold(P.purchaseOrdersManage);
 		const root = mountIn(ReorderDetail, { id: ID });
 		expect(root.textContent).toContain('Packing material');
@@ -1291,7 +1291,7 @@ describe('job work overview', () => {
 
 	it('offers no CSV download without the export permission; the return still shows', () => {
 		hold(P.purchaseJobworkRead);
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		const root = mountIn(JobWorkOverview);
 		expect(button(root, 'Show the return')).toBeTruthy();
 		expect(button(root, 'Download table 4 (CSV)')).toBeFalsy();
@@ -1299,13 +1299,14 @@ describe('job work overview', () => {
 	});
 
 	it('says when nothing is out with a worker', () => {
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		const root = mountIn(JobWorkOverview);
 		expect(root.textContent).toContain('Nothing is out with a job worker');
 	});
 
 	it('lists what each worker holds', () => {
 		world.data.balances = fake(PurchaseBalances, {
+			truncated: false,
 			items: [
 				{
 					job_worker_id: ID,
@@ -1321,7 +1322,7 @@ describe('job work overview', () => {
 					oldest_challan_date: '2026-11-01'
 				}
 			]
-		}).items;
+		});
 		const root = mountIn(JobWorkOverview);
 		const table = root.querySelector('[data-testid="job-work-balances"]')!;
 		expect(table.textContent).toContain('Beta Works');
@@ -1330,8 +1331,13 @@ describe('job work overview', () => {
 		expect(table.textContent).toContain('7');
 	});
 
+	it('says when more is out with job workers than is listed', () => {
+		world.data.balances = fake(PurchaseBalances, { truncated: true });
+		expect(mountIn(JobWorkOverview).textContent).toContain('More is out than is listed here');
+	});
+
 	it('the buttons wait for a whole period', () => {
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		const root = mountIn(JobWorkOverview);
 		expect(button(root, 'Show the return')!.disabled).toBe(true);
 		expect(button(root, 'Export table 4 (CSV)')!.disabled).toBe(true);
@@ -1339,14 +1345,14 @@ describe('job work overview', () => {
 	});
 
 	it('offers no file in an impersonation session: Go refuses it', () => {
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		vi.stubGlobal('__caps', { impersonation: { session_id: 's' } });
 		expect(button(mountIn(JobWorkOverview), 'Export table 4 (CSV)')).toBeFalsy();
 		vi.unstubAllGlobals();
 	});
 
 	it('shows the ITC-04 tables once a period is chosen and the return asked for', () => {
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		const itc = fake(PurchaseItc04);
 		world.data.itc04 = itc;
 		const root = mountIn(JobWorkOverview);
@@ -1366,7 +1372,7 @@ describe('job work overview', () => {
 	});
 
 	it('each table is asked for the period, and the accepted request is shown', () => {
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		world.data.export = { status: 'pending', format: 'csv', rows: 0 };
 		world.answers.askItc04 = { id: 'e1' };
 		const root = mountIn(JobWorkOverview);
@@ -1385,7 +1391,7 @@ describe('job work overview', () => {
 	});
 
 	it('a made file downloads; a failed one says what to check', async () => {
-		world.data.balances = [];
+		world.data.balances = { items: [], truncated: false };
 		world.data.export = { status: 'ready', format: 'csv', rows: 2, file_name: 'itc-04-4.csv' };
 		world.answers.askItc04 = { id: 'e1' };
 		const saved: string[] = [];

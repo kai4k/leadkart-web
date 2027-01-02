@@ -5,6 +5,7 @@
  * be either.
  */
 import { createProductPicker } from '#lib/features/inventory/index.ts';
+import { createListedSearch } from './listed-search.svelte.ts';
 import { materialOptionsQuery } from './queries';
 
 export interface PickedItem {
@@ -17,16 +18,10 @@ export interface PickedItem {
 }
 
 export function createItemPicker(getKind: () => 'product' | 'material') {
-	let typed = $state('');
 	const products = createProductPicker();
-	const materials = materialOptionsQuery(() => getKind() === 'material');
+	const materials = createListedSearch(materialOptionsQuery, () => getKind() === 'material');
 
-	const materialHits = $derived.by(() => {
-		const q = typed.trim().toLowerCase();
-		return (materials.data ?? []).filter(
-			(m) => m.is_active && (q === '' || m.name.toLowerCase().includes(q))
-		);
-	});
+	const materialHits = $derived(materials.rows.filter((m) => m.is_active));
 	const materialOptions = $derived(
 		materialHits.map((m) => ({
 			value: m.id,
@@ -37,7 +32,7 @@ export function createItemPicker(getKind: () => 'product' | 'material') {
 
 	return {
 		setQuery(q: string): void {
-			typed = q;
+			materials.setQuery(q);
 			products.setQuery(q);
 		},
 		get options() {

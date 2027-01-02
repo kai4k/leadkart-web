@@ -36,13 +36,21 @@ const peopleKeys = {
  * it is the last (20 hits at most), switched off until there are two characters to ask with. `partial` carries
  * Go's "gave up at its time limit" so a list that came back short is never read as "nobody matches".
  */
-export function personsList(getQuery: () => string): InfiniteList<SearchPersonHit> {
-	return createInfiniteList<SearchPersonHit>({
+export function personsList(
+	getQuery: () => string
+): InfiniteList<SearchPersonHit, { cut: boolean }> {
+	return createInfiniteList<SearchPersonHit, { cut: boolean }>({
 		read: () => ({
 			queryKey: peopleKeys.search(getQuery()),
 			queryFn: async ({ signal }) => {
 				const found = await api.searchPersons(getQuery(), signal);
-				return { items: found.persons, has_more: false, partial: found.has_partial };
+				// one page: what Go left out is not a next page, so it travels beside the items
+				return {
+					items: found.persons,
+					has_more: false,
+					partial: found.has_partial,
+					meta: { cut: found.has_more }
+				};
 			}
 		}),
 		// the one search rule (2 to 100 characters, as Go counts them)

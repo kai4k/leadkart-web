@@ -58,7 +58,13 @@ describe.each(GO_ONLY_ADDRESSES)('response schemas accept %s', (email) => {
 		const found = hit(email);
 		expect(searchPersonHitSchema.safeParse(found).success).toBe(true);
 		expect(
-			searchResponseSchema.safeParse({ persons: [found], tenants: [], has_partial: false }).success
+			searchResponseSchema.safeParse({
+				persons: [found],
+				tenants: [],
+				has_partial: false,
+				persons_has_more: false,
+				tenants_has_more: false
+			}).success
 		).toBe(true);
 	});
 });

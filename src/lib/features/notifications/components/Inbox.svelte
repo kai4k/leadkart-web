@@ -14,6 +14,7 @@
 	import { _ } from 'svelte-i18n';
 	import { paneEntryClick } from '#lib/hooks/index.ts';
 	import InboxPanel from './InboxPanel.svelte';
+	import type { NoticeGroup } from '../notification-categories.ts';
 	import { groupByDay, type InboxRow } from '../view-models.ts';
 	import { inboxList, inboxMutations } from '../queries.ts';
 
@@ -28,7 +29,9 @@
 		onExport?: (id: string) => void;
 	} = $props();
 
-	const list = inboxList();
+	/** The kind the inbox is narrowed to; null is All. */
+	let kind = $state<NoticeGroup | null>(null);
+	const list = inboxList(() => kind);
 	const writes = inboxMutations();
 
 	const groups = $derived(groupByDay(list.items));
@@ -71,6 +74,7 @@
 	bind:this={panel}
 	bind:sentinelRef={list.sentinelRef}
 	bind:rootRef={list.rootRef}
+	bind:kind
 	{groups}
 	phase={list.state}
 	error={list.error}

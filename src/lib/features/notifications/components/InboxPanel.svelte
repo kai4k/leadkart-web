@@ -10,9 +10,8 @@
 	 * The older pages load as the list scrolls (the sentinel) and by the "Show older" button, which is the way
 	 * to them without a pointer.
 	 *
-	 * The chips narrow the LOADED notices to one kind (Go's list has no kind filter), and are offered once two
-	 * kinds are loaded. While one is on, older pages load only by the button: a short filtered list would keep
-	 * the sentinel in view and read the whole inbox.
+	 * The chips narrow the inbox to one kind: the host asks Go for that kind's notices, so every row handed in
+	 * is shown.
 	 */
 	import { _ } from 'svelte-i18n';
 	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
@@ -35,6 +34,7 @@
 		status = '',
 		sentinelRef = $bindable(null),
 		rootRef = $bindable(null),
+		kind = $bindable(null),
 		onOpen,
 		onDismiss,
 		onMarkAllRead,
@@ -56,6 +56,8 @@
 		status?: string;
 		sentinelRef?: HTMLElement | null;
 		rootRef?: HTMLElement | null;
+		/** The kind the host's rows are narrowed to; null is All. */
+		kind?: NoticeGroup | null;
 		/** A row was opened (its click: a link's may be taken over to open a record as page state). */
 		onOpen: (row: InboxRow, event: MouseEvent) => void;
 		onDismiss: (row: InboxRow) => void;
@@ -71,23 +73,13 @@
 	const titleId = `${uid}-title`;
 	const dayId = (g: InboxGroup): string => `${uid}-day-${g.day}`;
 
-	/** The kind the list is narrowed to; null is All. */
-	let kind = $state<NoticeGroup | null>(null);
-	const loadedKinds = $derived(new Set(groups.flatMap((g) => g.rows.map((r) => r.group))));
 	const kindOptions = $derived(
-		(Object.keys(NOTICE_GROUPS) as NoticeGroup[])
-			// the chosen chip stays when its last notice is dismissed
-			.filter((k) => loadedKinds.has(k) || k === kind)
-			.map((k) => ({ value: k, label: $_(NOTICE_GROUPS[k]) }))
+		(Object.keys(NOTICE_GROUPS) as NoticeGroup[]).map((k) => ({
+			value: k,
+			label: $_(NOTICE_GROUPS[k])
+		}))
 	);
-	/** The days that have a notice to show, each with only those. */
-	const shown = $derived(
-		kind === null
-			? groups
-			: groups
-					.map((g) => ({ ...g, rows: g.rows.filter((r) => r.group === kind) }))
-					.filter((g) => g.rows.length > 0)
-	);
+	const nothing = $derived(groups.length === 0 && !hasMore);
 
 	function showAll(): void {
 		kind = null;
@@ -107,12 +99,6 @@
 				? $_('notifications.yesterday')
 				: formatDate(g.day);
 </script>
-
-{#snippet older()}
-	<Button variant="ghost" size="sm" loading={loadingMore} onclick={onMore}>
-		{$_('notifications.showOlder')}
-	</Button>
-{/snippet}
 
 <section
 	data-part="inbox"
@@ -140,10 +126,12 @@
 	<p role="status" class="sr-only">{status}</p>
 	<!-- the filtered-empty state, in a region that outlives it so it is read -->
 	<p role="status" class="sr-only">
-		{kind !== null && shown.length === 0 ? $_('notifications.filter.none') : ''}
+		{kind !== null && nothing && (phase === 'ready' || phase === 'empty')
+			? $_('notifications.filter.none')
+			: ''}
 	</p>
 
-	{#if (phase === 'ready' && loadedKinds.size > 1) || kind !== null}
+	{#if kind !== null || (phase === 'ready' && !nothing)}
 		<div class="px-1">
 			<StatusChips
 				label={$_('notifications.filter.label')}
@@ -153,10 +141,6 @@
 				onChange={(value) => (kind = value as NoticeGroup | null)}
 			/>
 		</div>
-	{/if}
-
-	{#if kind !== null && hasMore}
-		<p class="caption text-muted-foreground px-1">{$_('notifications.filter.loadedOnly')}</p>
 	{/if}
 
 	<div bind:this={rootRef} class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
@@ -179,7 +163,15 @@
 					{/if}
 				</div>
 			</Alert>
-		{:else if groups.length === 0 && !hasMore}
+		{:else if nothing && kind !== null}
+			<EmptyState icon={Inbox} title={$_('notifications.filter.none')} class="py-8">
+				{#snippet action()}
+					<Button variant="ghost" size="sm" onclick={showAll}>
+						{$_('notifications.filter.showAll')}
+					</Button>
+				{/snippet}
+			</EmptyState>
+		{:else if nothing}
 			<EmptyState
 				icon={Inbox}
 				title={$_('notifications.empty.title')}
@@ -187,16 +179,7 @@
 				class="py-8"
 			/>
 		{:else}
-			{#if kind !== null && shown.length === 0}
-				<EmptyState icon={Inbox} title={$_('notifications.filter.none')} class="py-8">
-					{#snippet action()}
-						<Button variant="ghost" size="sm" onclick={showAll}>
-							{$_('notifications.filter.showAll')}
-						</Button>
-					{/snippet}
-				</EmptyState>
-			{/if}
-			{#each shown as group (group.day)}
+			{#each groups as group (group.day)}
 				<section aria-labelledby={dayId(group)} class="stack stack-tight">
 					<h3 id={dayId(group)} class="px-3 pt-2 overline">
 						{dayLabel(group)}
@@ -250,12 +233,11 @@
 				</section>
 			{/each}
 			{#if hasMore}
-				<!-- only the unfiltered list loads by scrolling (see above) -->
-				{#if kind === null}
-					<div bind:this={sentinelRef} class="flex justify-center py-2">{@render older()}</div>
-				{:else}
-					<div class="flex justify-center py-2">{@render older()}</div>
-				{/if}
+				<div bind:this={sentinelRef} class="flex justify-center py-2">
+					<Button variant="ghost" size="sm" loading={loadingMore} onclick={onMore}>
+						{$_('notifications.showOlder')}
+					</Button>
+				</div>
 			{/if}
 		{/if}
 	</div>

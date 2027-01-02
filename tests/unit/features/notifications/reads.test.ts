@@ -70,6 +70,18 @@ describe('inboxList', () => {
 		expect(gw.listNotifications).toHaveBeenCalledWith({ cursor: 'c3' }, signal);
 	});
 
+	it('asks the server for one kind by its categories, under its own key below the list key', async () => {
+		inboxList(() => 'stock');
+		const o = h.lists[0]!;
+		const key = o.read().queryKey;
+		expect(key.slice(0, 2)).toEqual(['notifications', 'list']);
+		expect(key).toHaveLength(3);
+		await o.read().queryFn({ cursor: undefined, signal, client: new QueryClient() });
+		const [params] = gw.listNotifications.mock.calls[0]!;
+		expect(params.category).toContain('stock_expiring');
+		expect(params.category).not.toContain('lead_assigned');
+	});
+
 	it('has no stop rule of its own: Go leaves dismissed notices out, so every page is one to show (INB-C1)', () => {
 		inboxList();
 		expect(h.lists[0]!.continuesAfter).toBeUndefined();

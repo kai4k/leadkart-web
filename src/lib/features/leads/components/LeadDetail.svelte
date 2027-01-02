@@ -48,7 +48,6 @@
 		profileLabels,
 		stageStones,
 		STAGE_LABEL,
-		stageTargets,
 		stageVariant,
 		TEMPERATURE_LABEL,
 		TEMPERATURES
@@ -132,7 +131,7 @@
 	function pick(lead: CrmLeadDto, key: string) {
 		if (stage.isPending) return;
 		if (key === 'converted') converting = true;
-		else if ((stageTargets(lead.stage) as string[]).includes(key))
+		else if ((lead.next_stages as string[]).includes(key))
 			stage.mutate({ id: lead.id, req: { new_stage: key as 'new' } });
 	}
 

@@ -9,6 +9,7 @@
 	import { refreshCapabilities } from '#lib/api/capabilities-refresh.ts';
 	import { resetPending } from '#lib/api/hard-reset.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
+	import { useRefreshOnFocus } from '#lib/hooks/use-refresh-on-focus.svelte.ts';
 	import { impersonationSessionsQuery, stopImpersonationMutation } from '../queries';
 
 	/**
@@ -32,11 +33,17 @@
 		stop.error ? describeError(stop.error, { fallback: $_('shell.impersonation.endFailed') }) : null
 	);
 
+	// a sleeping tab's timers stop: read the seconds left again when it wakes
+	useRefreshOnFocus(() => {
+		if (held) void sessions.refetch();
+	});
+
 	// At the expiry the BFF's cookie is gone: re-reading the capabilities moves the page to the operator (the context
 	// changed, so the layout's commit resets the tab). Only a read: nothing is written from here.
 	$effect(() => {
-		const at = shown ? Date.parse(shown.expires_at) : Number.NaN;
-		if (!Number.isFinite(at)) return;
+		if (!shown) return;
+		// Go counts the seconds left, so this machine's clock being wrong does not matter
+		const at = sessions.dataUpdatedAt + shown.expires_in_seconds * 1000;
 		const timer = setTimeout(
 			() => void refreshCapabilities(),
 			Math.min(Math.max(at - Date.now() + 1000, 1000), 2 ** 31 - 1)

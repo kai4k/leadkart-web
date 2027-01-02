@@ -42,6 +42,8 @@
 		{ key: 'free_qty', label: 'Free quantity', kind: 'integer', optional: true },
 		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money', zeroIsBlank: true }
 	];
+	// the version of the draft the fields were filled from, which may be older than `order` by now
+	let seededVersion = 0;
 	const total = (lines: OrderLineForm[]) =>
 		lines.reduce((s, l) => s + l.ordered_qty * rupeesToPaise(l.rate_rupees), 0);
 </script>
@@ -54,15 +56,22 @@
 	description="An order to a manufacturer or supplier. Goods are booked in against it when they arrive."
 	submitLabel={order ? 'Save order' : 'Save as draft'}
 	schema={orderFormSchema}
-	initial={() => ({
-		supplier_id: order?.supplier_id ?? start?.supplier_id ?? '',
-		expected_on: order?.expected_on ?? undefined,
-		notes: order?.notes ?? '',
-		lines: order ? orderLinesToForm(order) : (start?.lines ?? [])
-	})}
+	initial={() => {
+		seededVersion = order?.version ?? 0;
+		return {
+			supplier_id: order?.supplier_id ?? start?.supplier_id ?? '',
+			expected_on: order?.expected_on ?? undefined,
+			notes: order?.notes ?? '',
+			lines: order ? orderLinesToForm(order) : (start?.lines ?? [])
+		};
+	}}
 	onSubmit={async (v) => {
 		const body = toOrderBody(v);
-		if (order) await edit.mutateAsync({ id: order.id, body });
+		if (order)
+			await edit.mutateAsync({
+				id: order.id,
+				body: { ...body, expected_version: seededVersion }
+			});
 		else {
 			const made = await create.mutateAsync(body);
 			if (made) onCreated?.(made.id);

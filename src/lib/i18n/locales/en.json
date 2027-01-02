@@ -470,7 +470,6 @@
 			"money": "Money",
 			"account": "Account",
 			"none": "No notices of this kind",
-			"loadedOnly": "Only the notices loaded so far are filtered: show older ones to see more.",
 			"showAll": "Show all"
 		},
 		"couldntLoad": "Couldn't load your notifications",
@@ -989,6 +988,9 @@
 			"drug_licence_not_found": "This licence is no longer listed. Reload the page.",
 			"invalid_date": "That date is not allowed. A cheque step cannot be dated after today.",
 			"cheque_allocation_fixed": "This cheque has cleared. The orders it already pays stay as they are: only what is left over can go to other orders.",
+			"order_changed": "Someone else changed this order after you opened it. Close this, reload it and make your changes again.",
+			"series_changed": "Someone else changed this repeating task after you opened it. Close this, reload it and try again.",
+			"too_many_contacts": "This lead already has 100 contacts, the most it can hold.",
 			"bounce_charge_needs_order": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",
 			"cheque_on_open_slip": "This cheque is on deposit slip {slip}, which is not deposited yet. Deposit or change that slip instead.",
 			"cheque_payment_use_register": "A cheque is not a payment until it clears. Log it in the cheque register.",

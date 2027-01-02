@@ -30,8 +30,6 @@ const at = (time: string, day = '2026-11-24'): string => {
 	const [h, min] = time.split(':').map(Number) as [number, number];
 	return new Date(y, m - 1, d, h, min).toISOString();
 };
-// Go always sends a drill; an empty app draws no link, which is how these cards are pictured
-const NO_DRILL = { app: '' };
 const AS_OF = at('10:42');
 
 /** A row as Go sends it: `flag` and `amount_paise` are always there, `null` when the row has none. */
@@ -205,8 +203,8 @@ const owner: HomeWidgets = {
 		]
 	},
 	top_products: {
-		drill: NO_DRILL,
 		period: '2026-11',
+		drill: { app: 'products' },
 		items: [
 			{ id: uid(701), label: 'Paracip 500', value_paise: rupees(410000), of_paise: null },
 			{ id: uid(702), label: 'Azee 250', value_paise: rupees(360000), of_paise: null },
@@ -216,8 +214,8 @@ const owner: HomeWidgets = {
 		]
 	},
 	team_performance: {
-		drill: NO_DRILL,
 		period: '2026-11',
+		drill: { app: 'users' },
 		items: [
 			{
 				person_id: uid(801),
@@ -236,8 +234,8 @@ const owner: HomeWidgets = {
 		]
 	},
 	sales_target: {
-		drill: NO_DRILL,
 		period: '2026-11',
+		drill: { app: 'reports' },
 		day: 24,
 		days: 30,
 		sold_paise: rupees(1840000),
@@ -246,8 +244,8 @@ const owner: HomeWidgets = {
 		series: Array.from({ length: 24 }, (_, i) => rupees(76000 * (i + 1)))
 	},
 	orders_month: {
-		drill: NO_DRILL,
 		period: '2026-11',
+		drill: { app: 'orders' },
 		total: 87,
 		by_state: [
 			{ state: 'quotation_approved', count: 18 },
@@ -349,8 +347,8 @@ const rep: HomeWidgets = {
 		]
 	},
 	target: {
-		drill: NO_DRILL,
 		period: '2026-11',
+		drill: { app: 'reports' },
 		sold_paise: rupees(510000),
 		target_paise: rupees(650000),
 		days_left: 6
@@ -414,7 +412,7 @@ const accounts: HomeWidgets = {
 		bounced_open: { count: 1, paise: rupees(12500) }
 	},
 	collections: {
-		drill: NO_DRILL,
+		drill: { app: 'payments' },
 		today_paise: rupees(12000),
 		week_paise: rupees(461000),
 		days: [

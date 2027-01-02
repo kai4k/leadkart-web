@@ -306,29 +306,34 @@ describe('derived views and pickers', () => {
 		expect(lastQuery().queryKey).toEqual(purchaseKeys.ageing());
 	});
 	it('balances are the job-work balances', async () => {
-		gw.jobWorkBalances.mockResolvedValue([]);
+		gw.jobWorkBalances.mockResolvedValue({ items: [], truncated: false });
 		balancesQuery();
 		await lastQuery().queryFn({ signal });
 		expect(gw.jobWorkBalances).toHaveBeenCalledWith(signal);
 		expect(lastQuery().queryKey).toEqual(purchaseKeys.balances());
 	});
 	it('the pickers are read once for half a minute', async () => {
-		gw.supplierOptions.mockResolvedValue([{ id: 's1' }]);
+		gw.supplierOptions.mockResolvedValue({ items: [{ id: 's1' }], truncated: false });
 		supplierOptionsQuery();
 		expect(lastQuery()).toMatchObject({
 			queryKey: purchaseKeys.options('suppliers'),
 			enabled: true,
 			staleTime: 30_000
 		});
-		expect(await lastQuery().queryFn({ signal })).toEqual([{ id: 's1' }]);
-		gw.materialOptions.mockResolvedValue([]);
+		expect(await lastQuery().queryFn({ signal })).toMatchObject({ items: [{ id: 's1' }] });
+		gw.materialOptions.mockResolvedValue({ items: [], truncated: false });
 		materialOptionsQuery(() => false);
 		expect(lastQuery()).toMatchObject({
 			queryKey: purchaseKeys.options('materials'),
 			enabled: false
 		});
 		await lastQuery().queryFn({ signal });
-		expect(gw.materialOptions).toHaveBeenCalledWith(signal);
+		expect(gw.materialOptions).toHaveBeenCalledWith(signal, undefined);
+		// a typed search is its own read, under the list's key so one change refreshes both
+		supplierOptionsQuery(undefined, () => 'al');
+		expect(lastQuery().queryKey).toEqual([...purchaseKeys.options('suppliers'), 'al']);
+		await lastQuery().queryFn({ signal });
+		expect(gw.supplierOptions).toHaveBeenLastCalledWith(signal, 'al');
 	});
 	it('the ITC-04 return waits for a period, then asks for exactly it', async () => {
 		itc04Query(() => null);

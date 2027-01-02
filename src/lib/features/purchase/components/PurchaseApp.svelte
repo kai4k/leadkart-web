@@ -111,8 +111,8 @@
 	const suppliers = supplierOptionsQuery(() => filtersOpen && supplierKeys.length > 0);
 	const fields = $derived(
 		listState
-			? supplierPaymentFields(suppliers.data ?? [])
-			: filterFields(section, suppliers.data ?? [])
+			? supplierPaymentFields(suppliers.data?.items ?? [])
+			: filterFields(section, suppliers.data?.items ?? [])
 	);
 	// the text searched for (a document number or the start of a supplier's name) is the page's, never the URL's: Go
 	// searches the lists that have a `q`, from two characters

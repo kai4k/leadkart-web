@@ -26,16 +26,7 @@ export const myRemindersSchema = GoListRemindersResponse;
 export type MyReminders = z.output<typeof myRemindersSchema>;
 export type MyReminderDto = MyReminders['items'][number];
 
-// shortcut: Go's openapi says Collections has exactly seven days, but a period other than this month sends every day
-// of it; drop the override once the spec is fixed.
-const GoCollections = GoHomeSummary.shape.widgets.shape.collections.unwrap();
-export const homeSummarySchema = GoHomeSummary.extend({
-	widgets: GoHomeSummary.shape.widgets.extend({
-		collections: GoCollections.extend({
-			days: GoCollections.shape.days.element.array()
-		}).optional()
-	})
-});
+export const homeSummarySchema = GoHomeSummary;
 export type HomeSummary = z.output<typeof homeSummarySchema>;
 export type HomeKind = HomeSummary['kind'];
 /** The member's saved arrangement of this Home; absent while impersonating. */

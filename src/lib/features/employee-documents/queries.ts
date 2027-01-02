@@ -1,17 +1,23 @@
-import { createMutation, createQuery } from '@tanstack/svelte-query';
+import { createMutation } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createInfiniteList } from '#lib/hooks/index.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
 import * as api from './api';
 import type { EmployeeDocument, UploadForm } from './schemas';
 
 const root = [...queryRoots.users, 'documents'] as const;
 
-export const documentsQuery = (member: () => string, archived: () => boolean) =>
-	createQuery(() => ({
-		queryKey: [...root, member(), archived()] as const,
-		queryFn: ({ signal }) => api.listDocuments(member(), archived(), signal)
-	}));
+export const documentsList = (member: () => string, archived: () => boolean) =>
+	createInfiniteList<EmployeeDocument>({
+		read: () => {
+			const [id, old] = [member(), archived()];
+			return {
+				queryKey: [...root, id, old] as const,
+				queryFn: ({ cursor, signal }) => api.listDocuments(id, old, cursor, signal)
+			};
+		}
+	});
 
 export const addDocumentMutation = () =>
 	createResourceMutation({
