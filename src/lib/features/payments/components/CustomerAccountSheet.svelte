@@ -9,6 +9,7 @@
 		NumberInput,
 		RadioGroup,
 		RadioItem,
+		Select,
 		TextareaField
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -46,6 +47,7 @@
 		limit_rupees: account.limit_paise === null ? undefined : paiseToRupees(account.limit_paise),
 		hold: account.hold,
 		hold_reason: account.hold_reason,
+		price_tier: account.price_tier ?? 'ptr',
 		reason: ''
 	})}
 	onSubmit={async (v) => {
@@ -56,6 +58,7 @@
 				limit_paise: v.limit_rupees === undefined ? null : rupeesToPaise(v.limit_rupees),
 				hold: v.hold,
 				hold_reason: v.hold === 'on' ? v.hold_reason || undefined : undefined,
+				price_tier: v.price_tier,
 				reason: v.reason,
 				expected_version: account.version
 			}
@@ -90,6 +93,14 @@
 				() => form.values.limit_rupees ?? null, (v) => (form.values.limit_rupees = v ?? undefined)
 			}
 			error={form.errors.limit_rupees}
+		/>
+		<Select
+			label="Buys at"
+			options={[
+				{ value: 'ptr', label: 'PTR (retailer rate)' },
+				{ value: 'pts', label: 'PTS (stockist rate)' }
+			]}
+			bind:value={form.values.price_tier}
 		/>
 		<RadioGroup
 			label="Hold"

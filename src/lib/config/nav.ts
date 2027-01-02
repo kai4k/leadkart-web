@@ -509,6 +509,14 @@ export const NAV_ROUTES = {
 		access: anyOf(P.ordersQuotationsRead),
 		hidden: true
 	},
+	priceLists: {
+		href: '/orders/price-lists',
+		label: 'Price lists',
+		section: 'crm',
+		context: 'both',
+		access: anyOf(P.ordersPriceListsRead),
+		hidden: true
+	},
 	// Go: GET /orders/invoices and GET /orders/invoices/{id} need orders.invoices.read.
 	invoices: {
 		href: '/invoices',
@@ -1206,7 +1214,7 @@ export const APPS: readonly App[] = [
 		key: 'orders',
 		label: 'Orders',
 		context: 'both',
-		routes: ['orders', 'quotations', 'invoices', 'schemes'],
+		routes: ['orders', 'quotations', 'invoices', 'schemes', 'priceLists'],
 		phonePriority: 80,
 		create: [
 			{
