@@ -59,6 +59,10 @@ export const CrmLeadDto = /*#__PURE__*/ z
 		contact_person: /*#__PURE__*/ z.string().max(200).optional(),
 		email: /*#__PURE__*/ z.string().max(254).optional(),
 		pan_number: /*#__PURE__*/ z.string().optional(),
+		tags: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).optional(),
+		custom_fields: /*#__PURE__*/ z
+			.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.string())
+			.optional(),
 		extra_profile: /*#__PURE__*/ z.object({}).partial().passthrough().optional(),
 		assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		assigned_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),

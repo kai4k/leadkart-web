@@ -454,7 +454,16 @@ export const debitNoteFormSchema = z
 export const creditNoteFormSchema = z.object({
 	supplier_credit_ref: requiredText(100),
 	credit_note_date: requiredDate,
-	amount_rupees: z.number().positive('form.required').max(100_000_000)
+	amount_rupees: z.number().positive('form.required').max(100_000_000),
+	tax: z.array(
+		z.object({
+			gst_rate_bps: z.number().int(),
+			taxable_rupees: rupees,
+			cgst_rupees: rupees,
+			sgst_rupees: rupees,
+			igst_rupees: rupees
+		})
+	)
 });
 
 const challanLineFormSchema = z.object({

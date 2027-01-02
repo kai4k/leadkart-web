@@ -572,6 +572,35 @@ export function openingPayableFacts(
 const PENDING: Tone = { label: 'Pending', variant: 'info' };
 const FAILED: Tone = { label: 'Failed', variant: 'danger' };
 type ReceiptStatus = GoodsReceipt['status'];
+interface NoteTax {
+	gst_rate_bps: number;
+	taxable_paise: number;
+	cgst_paise: number;
+	sgst_paise: number;
+	igst_paise: number;
+}
+
+/**
+ * The credit note form's tax by rate: what is already recorded, else the return's own lines. The supplier's figures
+ * are what the input credit is reversed on, so the person overwrites them with what the credit note prints.
+ */
+export function creditNoteTaxRows(note: Pick<DebitNote, 'lines' | 'supplier_credit_tax'>) {
+	const recorded: readonly NoteTax[] = note.supplier_credit_tax?.length
+		? note.supplier_credit_tax
+		: note.lines;
+	return [...Map.groupBy(recorded, (r) => r.gst_rate_bps)].map(([gst_rate_bps, rows]) => {
+		const total = (key: 'taxable_paise' | 'cgst_paise' | 'sgst_paise' | 'igst_paise') =>
+			paiseToRupees(rows.reduce((sum, r) => sum + r[key], 0));
+		return {
+			gst_rate_bps,
+			taxable_rupees: total('taxable_paise'),
+			cgst_rupees: total('cgst_paise'),
+			sgst_rupees: total('sgst_paise'),
+			igst_rupees: total('igst_paise')
+		};
+	});
+}
+
 type DebitNoteStatus = DebitNote['status'];
 const RECEIPT_STATUS: Readonly<Record<ReceiptStatus, Tone>> = {
 	pending: PENDING,

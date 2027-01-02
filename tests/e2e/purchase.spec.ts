@@ -615,7 +615,8 @@ test.describe('Purchase: packing material, returns and job work', () => {
 		expect(JSON.parse(sent?.body ?? '{}')).toEqual({
 			supplier_credit_ref: 'CN-77',
 			credit_note_date: '2027-01-01',
-			amount_paise: 2874000
+			amount_paise: 2874000,
+			tax: expect.any(Array)
 		});
 	});
 
