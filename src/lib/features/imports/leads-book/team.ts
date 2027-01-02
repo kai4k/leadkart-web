@@ -27,7 +27,8 @@ export function teamLookup(
 		const name = key(row.Name ?? '');
 		const mobile = (row.Mobile ?? '').trim();
 		const email = (row.Email ?? '').trim();
-		if (!name || (!mobile && !email)) continue;
+		// a namesake with no contact details still makes the name ambiguous
+		if (!name) continue;
 		const member: TeamMember = { ...(mobile ? { mobile } : {}), ...(email ? { email } : {}) };
 		const earlier = found.get(name);
 		found.set(
@@ -37,6 +38,7 @@ export function teamLookup(
 	}
 	return (name) => {
 		const hit = found.get(key(name));
-		return hit === null ? MORE_THAN_ONE : hit;
+		if (hit === null) return MORE_THAN_ONE;
+		return hit?.mobile || hit?.email ? hit : undefined;
 	};
 }

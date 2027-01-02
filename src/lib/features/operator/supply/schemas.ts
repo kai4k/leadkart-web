@@ -256,7 +256,12 @@ export const contactFormSchema = z.object({
 	city: required(100),
 	district: required(100),
 	state: required(100),
-	street: omittable(),
+	// Go's lead form bound, in characters
+	street: z
+		.string()
+		.trim()
+		.refine((v) => [...v].length <= 200, 'form.tooLong')
+		.transform((v) => v || undefined),
 	has_drug_licence: z.boolean(),
 	has_gst: z.boolean(),
 	gst_number: omittable().refine((v) => !v || !checkGstin(v), 'form.errors.gstinInvalid'),

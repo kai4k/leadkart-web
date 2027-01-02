@@ -133,8 +133,8 @@ export interface AddressParts {
 }
 
 /**
- * Per part, as Go: `address.street` ... The address is "not declared" when street, city and pincode are ALL blank (the
- * handler skips it); one of them filled makes street, city, state and pincode required.
+ * Per part, as Go: `address.street` ... The address is "not declared" when all six parts are blank (Go clears
+ * it); one of them filled makes street, city, state and pincode required.
  */
 export function checkAddress(raw: AddressParts): Partial<Record<keyof AddressParts, FieldCode>> {
 	const a = {
@@ -145,7 +145,7 @@ export function checkAddress(raw: AddressParts): Partial<Record<keyof AddressPar
 		state_code: raw.state_code.trim(),
 		pincode: raw.pincode.trim()
 	};
-	if (a.street === '' && a.city === '' && a.pincode === '') return {};
+	if (Object.values(a).every((part) => part === '')) return {};
 	const out: Partial<Record<keyof AddressParts, FieldCode>> = {};
 	const text = (part: 'street' | 'city' | 'state', max: number) => {
 		if (a[part] === '') out[part] = 'required';

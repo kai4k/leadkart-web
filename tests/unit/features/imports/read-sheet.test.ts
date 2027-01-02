@@ -269,6 +269,40 @@ describe("parseWorkbook, cells read as values (the workbook kinds: the CLI's rea
 		expect(typeof table !== 'string' && table.rows[0]).toEqual(['31/12/2025', '12%']);
 	});
 
+	it('keeps a row of only unreadable cells, and drops one whose formula computes to empty text', () => {
+		const ws = utils.aoa_to_sheet([['Name', 'Rate'], [], [], ['Zen', '1']]);
+		ws['A2'] = { t: 'e', v: 23, w: '#REF!' };
+		ws['B2'] = { t: 'n', f: 'A1+1' } as XLSX.WorkSheet[string];
+		ws['A3'] = { t: 's', v: '', f: 'IF(1,"","x")' };
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, ws, 'Suppliers');
+		const table = parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }), 'values');
+		expect(table).toMatchObject({
+			rows: [
+				['', ''],
+				['Zen', '1']
+			],
+			rowNumbers: [2, 4]
+		});
+	});
+
+	it('takes the header from the first row that reads, not a broken cell above it', () => {
+		const ws = utils.aoa_to_sheet([[], ['Name'], ['Asha']]);
+		ws['A1'] = { t: 'e', v: 23, w: '#REF!' };
+		ws['!ref'] = 'A1:A3';
+		const broken = utils.aoa_to_sheet([[]]);
+		broken['A1'] = { t: 'e', v: 23, w: '#REF!' };
+		broken['!ref'] = 'A1';
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, broken, 'Notes');
+		utils.book_append_sheet(wb, ws, 'Suppliers');
+		expect(parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }), 'values')).toMatchObject({
+			sheet: 'Suppliers',
+			headers: ['Name'],
+			rows: [['Asha']]
+		});
+	});
+
 	it('a CSV reads as written in either mode', () => {
 		const csv = text('Date,Rate\r\n31/12/2025,"1,234.50"\r\n');
 		expect(parseWorkbook(csv, 'values')).toMatchObject({ rows: [['31/12/2025', '1,234.50']] });

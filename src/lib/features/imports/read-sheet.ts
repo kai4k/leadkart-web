@@ -170,6 +170,13 @@ export function valueOf(cell: CellObject | undefined, date1904: boolean): string
 	return ERROR_VALUES.has(text.toUpperCase()) ? '' : text;
 }
 
+/** A cell holding something `valueOf` cannot read: an Excel error, or a formula with no stored value. */
+const isUnreadable = (cell: CellObject | undefined): boolean =>
+	cell !== undefined &&
+	(cell.t === 'e' ||
+		(cell.f !== undefined && cell.v === undefined) ||
+		ERROR_VALUES.has(String(cell.v).trim().toUpperCase()));
+
 /** Every row of `range`, each cell read as its value. */
 function valueRows(ws: WorkSheet, range: Range, date1904: boolean): string[][] {
 	const rows: string[][] = [];
@@ -186,9 +193,19 @@ function rowsOf(ws: WorkSheet, cells: CellReading, date1904: boolean): SheetRow[
 	const range = usedRange(ws);
 	if (!range) return [];
 	if (cells === 'values')
+		// a row of only unreadable cells is kept, so it ends as refused with a reason
 		return valueRows(ws, range, date1904)
 			.map((row, i) => ({ cells: row, number: range.s.r + i + 1 }))
-			.filter((row) => !isBlank(row.cells));
+			.filter(
+				(row) =>
+					!isBlank(row.cells) ||
+					row.cells.some((_, c) =>
+						isUnreadable(
+							ws[utils.encode_cell({ r: row.number - 1, c: range.s.c + c })] as
+								CellObject | undefined
+						)
+					)
+			);
 	// every row of the range, the blank ones too (dropped below), so a row's place gives its number
 	return utils
 		.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, defval: '', blankrows: true, range })
@@ -208,8 +225,10 @@ export function parseWorkbook(
 	const date1904 = Boolean(wb.Workbook?.WBProps?.date1904);
 	for (const sheet of wb.SheetNames) {
 		const all = rowsOf(wb.Sheets[sheet], cells, date1904);
-		if (all.length === 0) continue;
-		const [header, ...rows] = all;
+		// unreadable cells above the header are no header: it is the first row that reads
+		const top = all.findIndex((row) => !isBlank(row.cells));
+		if (top < 0) continue;
+		const [header, ...rows] = all.slice(top);
 		if (rows.length > MAX_FILE_ROWS) return 'too_many_rows';
 		const width = Math.max(...all.map((row) => row.cells.findLastIndex((cell) => cell !== '') + 1));
 		const pad = (row: SheetRow) => Array.from({ length: width }, (_, i) => row.cells[i] ?? '');

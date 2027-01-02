@@ -103,6 +103,13 @@ describe('parseBook', () => {
 		});
 	});
 
+	it('a formula that computes to empty text reads as blank: no mark, no row', () => {
+		const ws = utils.aoa_to_sheet([['Source key'], [], ['S2']]);
+		ws['A2'] = { t: 's', v: '', f: 'IF(1,"","x")' };
+		const book = parseBook(xlsx({ Suppliers: ws }), ['Suppliers']);
+		expect(book).toMatchObject({ sheets: [{ rows: [{ number: 3, cells: ['S2'] }] }] });
+	});
+
 	it('marks a TRUE/FALSE cell, whose undo depends on its column', () => {
 		const ws = utils.aoa_to_sheet([
 			['Source key', 'Own brand', 'Name'],

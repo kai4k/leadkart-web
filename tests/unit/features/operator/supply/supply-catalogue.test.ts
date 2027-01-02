@@ -4,7 +4,11 @@ import { api } from '#lib/api/bff-client.ts';
 import { CatalogueLeadDetailDto, TierDto } from '#lib/api/generated/contract/platform.ts';
 import { P } from '#lib/features/auth/index.ts';
 import { unlistListing } from '#lib/features/operator/supply/api.ts';
-import { catalogueDetailSchema, editListingSchema } from '#lib/features/operator/supply/schemas.ts';
+import {
+	catalogueDetailSchema,
+	contactFormSchema,
+	editListingSchema
+} from '#lib/features/operator/supply/schemas.ts';
 import {
 	catalogueListParams,
 	editListingBody,
@@ -129,5 +133,13 @@ describe('tiers', () => {
 		const curator = holds(P.platformMarketplaceCatalogueManage);
 		expect(hrefs(curator)).toEqual(['/supply/catalogue', '/supply/tiers']);
 		expect(canEditTiers(curator)).toBe(true);
+	});
+});
+
+describe('the contact form', () => {
+	it('takes a street of 200 characters, counted as Go counts them, and no more', () => {
+		const { street } = contactFormSchema.shape;
+		expect(street.safeParse('\u{1F3E0}'.repeat(200)).success).toBe(true);
+		expect(street.safeParse('x'.repeat(201)).error?.issues[0]?.message).toBe('form.tooLong');
 	});
 });
