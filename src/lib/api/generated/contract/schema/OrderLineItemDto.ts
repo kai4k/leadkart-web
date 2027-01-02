@@ -34,6 +34,7 @@ export const OrderLineItemDto = /*#__PURE__*/ z
 					.object({
 						batch_id: /*#__PURE__*/ z.string().uuid(),
 						batch_number: /*#__PURE__*/ z.string(),
+						manufacturer_name: /*#__PURE__*/ z.string(),
 						expiry_month: /*#__PURE__*/ z.string().regex(/^[0-9]{4}-[0-9]{2}$/),
 						manufactured_on: /*#__PURE__*/ z.string().optional(),
 						mrp_paise: /*#__PURE__*/ z.number().int(),

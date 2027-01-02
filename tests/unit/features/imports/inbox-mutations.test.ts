@@ -131,7 +131,8 @@ describe('dismissRow', () => {
 	it('the answer fills the row; the lists and Complete your data are read again', async () => {
 		const answer = fakeInboxRow({ id: ID, status: 'dismissed', dismiss_reason: 'Not ours' });
 		gw.dismissInboxRow.mockResolvedValue(answer);
-		await run(dismissRow(), { id: ID, kind: 'products', version: 3, reason: 'Not ours' });
+		const row = { id: ID, kind: 'products', version: 3 } as const;
+		await run(dismissRow(), { ...row, reason: 'Not ours' });
 		expect(gw.dismissInboxRow).toHaveBeenCalledWith(ID, { version: 3, reason: 'Not ours' });
 		expect(h.qc.getQueryData(inboxKeys.row(ID))).toEqual(answer);
 		expect(invalidated).toContainEqual(inboxKeys.lists());

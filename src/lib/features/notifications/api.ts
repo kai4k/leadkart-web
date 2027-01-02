@@ -8,8 +8,10 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	listNotificationsResponseSchema,
 	markAllReadSchema,
+	preferencesSchema,
 	unreadCountSchema,
-	type NotificationDto
+	type NotificationDto,
+	type NotificationPreferenceDto
 } from './schemas.ts';
 
 /** One keyset page of the inbox, newest first (Go leaves the dismissed ones out unless `include=dismissed` is asked). */
@@ -44,4 +46,16 @@ export async function markAllNotificationsRead(): Promise<number> {
 
 export function dismissNotification(id: string): Promise<void> {
 	return api.post(`/v1/notifications/${seg(id)}/dismiss`);
+}
+
+/** Every category and whether the caller has muted it. */
+export async function listNotificationPreferences(
+	signal?: AbortSignal
+): Promise<NotificationPreferenceDto[]> {
+	const body = await api.get('/v1/notifications/preferences', preferencesSchema, { signal });
+	return body.items;
+}
+
+export function setNotificationPreference(category: string, muted: boolean): Promise<void> {
+	return api.put(`/v1/notifications/preferences/${seg(category)}`, { muted });
 }

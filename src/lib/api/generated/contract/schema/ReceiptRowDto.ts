@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const ReceiptRowDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		number: /*#__PURE__*/ z.string(),
 		customer_lead_id: /*#__PURE__*/ z.string().uuid(),

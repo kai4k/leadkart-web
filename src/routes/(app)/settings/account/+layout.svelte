@@ -10,7 +10,7 @@
 	import { displayName } from '#lib/features/auth/view-models.ts';
 
 	/**
-	 * Account settings: the sections (profile, security, sessions) on the settings frame, like the company's
+	 * Account settings: the sections (profile, security, sessions, notifications) on the settings frame, like the company's
 	 * (`/settings/tenant`). TanStack Query handles the profile's fetch lifecycle: no manual load() call needed.
 	 */
 
@@ -29,6 +29,10 @@
 		{
 			href: resolve('/(app)/settings/account/sessions'),
 			label: $_('pages.account.tabs.sessions')
+		},
+		{
+			href: resolve('/(app)/settings/account/notifications'),
+			label: $_('pages.account.tabs.notifications')
 		}
 	]);
 	const crumbs = $derived([

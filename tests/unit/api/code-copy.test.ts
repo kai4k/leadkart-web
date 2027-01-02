@@ -237,7 +237,7 @@ describe('the code table', () => {
 		],
 		[
 			'order_stock_expired',
-			"Some of the stock held for this order is past its expiry date or inside the no-sale window, so it can't be sold or dispatched."
+			"Some of the stock held for this order is blocked, past its expiry date or inside the no-sale window, so it can't be sold or dispatched."
 		],
 		[
 			'order_stock_not_held',

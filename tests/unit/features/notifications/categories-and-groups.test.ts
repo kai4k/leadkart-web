@@ -55,6 +55,44 @@ describe('the category table', () => {
 		for (const kind of kinds) expect(() => open('lead_assigned', kind, ID), kind).not.toThrow();
 	});
 
+	it('opens the receipt, the licences, and the import page of the kind that finished', () => {
+		expect(open('payment_received', 'receipt', ID)).toBe(`/payments/receipts/${ID}`);
+		expect(open('payment_received', 'receipt', '../x')).toBe('/payments/receipts');
+		expect(open('licence_expiry', 'company_licences')).toBe('/settings/tenant/licences');
+		expect(open('new_lead', 'marketplace_lead', ID)).toBe(`/marketplace/browse/${ID}`);
+		const imported = (kind: string) =>
+			open('import_done', 'import', ID, { source_entity_type: `import_done_${kind}` });
+		expect(
+			Object.fromEntries(
+				[
+					'suppliers',
+					'products',
+					'batches',
+					'users',
+					'customers',
+					'leads',
+					'lead_follow_ups',
+					'customer_accounts',
+					'opening_receivables',
+					'opening_payables',
+					'hologram'
+				].map((kind) => [kind, imported(kind)])
+			)
+		).toEqual({
+			suppliers: '/purchase/import/suppliers',
+			products: '/inventory/import/medicines',
+			batches: '/inventory/import/batches',
+			users: '/settings/users/import',
+			customers: '/payments/import/customers',
+			leads: '/leads/import',
+			lead_follow_ups: '/leads/import',
+			customer_accounts: '/payments/import/open-bills',
+			opening_receivables: '/payments/import/open-bills',
+			opening_payables: '/payments/import/open-bills',
+			hologram: null
+		});
+	});
+
 	it('opens a lead, an order, or the stock view that lists the notice', () => {
 		expect(open('lead_assigned', 'lead', ID)).toBe(`/leads/${ID}`);
 		expect(open('lead_converted', 'lead', ID)).toBe(`/leads/${ID}`);

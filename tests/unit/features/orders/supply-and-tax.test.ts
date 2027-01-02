@@ -212,17 +212,31 @@ describe('a credit note by line and head (GOR-I6)', () => {
 	});
 
 	it('offers a return of each shipped batch, and sends one line with the value and the batches returned', () => {
-		const batch = {
-			batch_id: 'b1',
-			batch_number: 'AB12',
-			expiry_month: '2027-10',
-			mrp_paise: 15_000,
-			quantity: 6
+		const B = '00000000-0000-4000-8000-0000000000b1';
+		// inside the factory call: the generator fills the rest of the batch
+		const shipped = {
+			items: [
+				fakeOrderLine(
+					{
+						...items[0]!,
+						batches: [
+							{
+								batch_id: B,
+								batch_number: 'AB12',
+								manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
+								expiry_month: '2027-10',
+								mrp_paise: 15_000,
+								quantity: 6
+							}
+						]
+					},
+					{ seed: 'credit-line-shipped' }
+				)
+			]
 		};
-		const shipped = { items: [{ ...items[0]!, batches: [batch] }] };
 		const [value, back] = creditLineChoices(shipped, []);
 		expect([back!.value, back!.label, back!.qty]).toEqual([
-			'0:b1',
+			`0:${B}`,
 			'Amoxil 500 · return batch AB12 (6 shipped)',
 			6
 		]);
@@ -239,8 +253,8 @@ describe('a credit note by line and head (GOR-I6)', () => {
 				line: 0,
 				taxable_value_paise: 38_500,
 				returns: [
-					{ batch_id: 'b1', qty: 2, condition: 'saleable' },
-					{ batch_id: 'b1', qty: 1, condition: 'damaged' }
+					{ batch_id: B, qty: 2, condition: 'saleable' },
+					{ batch_id: B, qty: 1, condition: 'damaged' }
 				]
 			}
 		]);

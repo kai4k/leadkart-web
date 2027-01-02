@@ -44,7 +44,11 @@ export const NotificationDto = /*#__PURE__*/ z
 			'performance_review_shared',
 			'work_item_review',
 			'work_item_returned',
-			'work_item_due_soon'
+			'work_item_due_soon',
+			'licence_expiry',
+			'payment_received',
+			'import_done',
+			'new_lead'
 		]),
 		title: /*#__PURE__*/ z.string(),
 		body: /*#__PURE__*/ z.string().optional(),
@@ -86,7 +90,11 @@ export const NotificationDto = /*#__PURE__*/ z
 					'attendance_correction',
 					'daily_report',
 					'performance_review',
-					'my_day'
+					'my_day',
+					'receipt',
+					'import',
+					'company_licences',
+					'marketplace_lead'
 				]),
 				id: /*#__PURE__*/ z.string().uuid().optional()
 			})

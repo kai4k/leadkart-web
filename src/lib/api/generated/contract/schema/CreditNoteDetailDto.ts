@@ -12,7 +12,7 @@ export const CreditNoteDetailDto = /*#__PURE__*/ CreditNoteDto.and(
 		.object({
 			against: /*#__PURE__*/ z
 				.object({
-					kind: /*#__PURE__*/ z.literal('invoice'),
+					kind: /*#__PURE__*/ z.enum(['invoice', 'opening_bill']),
 					id: /*#__PURE__*/ z.string().uuid(),
 					number: /*#__PURE__*/ z.string(),
 					date: /*#__PURE__*/ z.string().datetime({ offset: true })

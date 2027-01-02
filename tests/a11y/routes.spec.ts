@@ -548,6 +548,20 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('account/notifications', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/notifications/preferences',
+					status: 200,
+					body: { items: [{ category: 'new_lead', muted: false, mutable: true }], has_more: false }
+				}
+			]);
+			await page.goto('/settings/account/notifications');
+			await expectClean(page, 'main');
+		});
+
 		test('tenant/profile', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -2970,7 +2984,8 @@ function defineRoutes() {
 						body: {
 							items: [],
 							has_more: false,
-							...(section === 'payments' ? { sort: 'date:desc' } : {})
+							...(section === 'payments' ? { sort: 'date:desc' } : {}),
+							...(section === 'reorder' ? { truncated: false } : {})
 						}
 					},
 					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))

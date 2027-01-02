@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const UpdateSavedViewRequest = /*#__PURE__*/ z
 	.object({
+		alerts: /*#__PURE__*/ z.boolean(),
 		name: /*#__PURE__*/ z.string().max(60),
 		visibility: /*#__PURE__*/ z.enum(['private', 'team']),
 		payload: /*#__PURE__*/ z.object({}).partial().passthrough()

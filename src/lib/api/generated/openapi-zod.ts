@@ -455,6 +455,7 @@ import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
 import { ListProductCategoriesResponse } from './contract/schema/ListProductCategoriesResponse';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
 import { BatchDto } from './contract/schema/BatchDto';
+import { BlockBatchRequest } from './contract/schema/BlockBatchRequest';
 import { CorrectBatchRequest } from './contract/schema/CorrectBatchRequest';
 import { AddBatchRequest } from './contract/schema/AddBatchRequest';
 import { FillBatchRequest } from './contract/schema/FillBatchRequest';
@@ -660,6 +661,8 @@ import { CreditNoteDetailDto } from './contract/schema/CreditNoteDetailDto';
 import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
+import { ListNotificationPreferencesResponse } from './contract/schema/ListNotificationPreferencesResponse';
+import { SetNotificationPreferenceRequest } from './contract/schema/SetNotificationPreferenceRequest';
 import { NotificationDto } from './contract/schema/NotificationDto';
 import { ListNotificationsResponse } from './contract/schema/ListNotificationsResponse';
 import { UnreadCountResponse } from './contract/schema/UnreadCountResponse';
@@ -1183,6 +1186,7 @@ export {
 	ListProductCategoriesResponse,
 	ListProductsResponse,
 	BatchDto,
+	BlockBatchRequest,
 	CorrectBatchRequest,
 	AddBatchRequest,
 	FillBatchRequest,
@@ -1388,6 +1392,8 @@ export {
 	ListCreditNotesResponse,
 	InvoiceTaxLineDto,
 	InvoiceDto,
+	ListNotificationPreferencesResponse,
+	SetNotificationPreferenceRequest,
 	NotificationDto,
 	ListNotificationsResponse,
 	UnreadCountResponse,
@@ -1870,6 +1876,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'get', path: '/api/v1/inventory/batches', response: ListBatchRegisterResponse },
 	{ method: 'get', path: '/api/v1/inventory/batches/:batchId', response: BatchDto },
 	{ method: 'patch', path: '/api/v1/inventory/batches/:batchId', response: BatchDto },
+	{ method: 'post', path: '/api/v1/inventory/batches/:batchId/block', response: BatchDto },
 	{ method: 'post', path: '/api/v1/inventory/batches/:batchId/corrections', response: BatchDto },
 	{
 		method: 'post',
@@ -1881,6 +1888,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		path: '/api/v1/inventory/batches/:batchId/movements',
 		response: ListMovementsResponse
 	},
+	{ method: 'post', path: '/api/v1/inventory/batches/:batchId/unblock', response: BatchDto },
 	{ method: 'post', path: '/api/v1/inventory/batches/bulk', response: BulkLandingAnswer },
 	{ method: 'post', path: '/api/v1/inventory/batches/bulk/retry', response: RetryHeldRowAnswer },
 	{
@@ -2010,6 +2018,16 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{
 		method: 'post',
 		path: '/api/v1/notifications/:notificationId/read',
+		response: /*#__PURE__*/ z.void()
+	},
+	{
+		method: 'get',
+		path: '/api/v1/notifications/preferences',
+		response: ListNotificationPreferencesResponse
+	},
+	{
+		method: 'put',
+		path: '/api/v1/notifications/preferences/:categoryId',
 		response: /*#__PURE__*/ z.void()
 	},
 	{ method: 'post', path: '/api/v1/notifications/read-all', response: MarkAllReadResponse },
@@ -2847,6 +2865,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		path: '/api/v1/purchase/reorder-suggestions',
 		response: /*#__PURE__*/ z
 			.object({
+				truncated: /*#__PURE__*/ z.boolean(),
 				items: /*#__PURE__*/ z.array(
 					/*#__PURE__*/ z
 						.object({

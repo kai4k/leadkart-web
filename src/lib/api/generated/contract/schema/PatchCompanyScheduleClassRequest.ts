@@ -7,5 +7,11 @@
 import { z } from 'zod';
 
 export const PatchCompanyScheduleClassRequest = /*#__PURE__*/ z
-	.object({ label: /*#__PURE__*/ z.string().max(40), reason: /*#__PURE__*/ z.string().max(500) })
+	.object({
+		label: /*#__PURE__*/ z.string().max(40),
+		prescription_schedule: /*#__PURE__*/ z
+			.enum(['', 'schedule_h', 'schedule_h1', 'schedule_x'])
+			.optional(),
+		reason: /*#__PURE__*/ z.string().max(500)
+	})
 	.passthrough();

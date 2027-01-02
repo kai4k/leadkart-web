@@ -1758,7 +1758,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large` or `too_many_views` */
+				/** @description `unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large`, `too_many_views` or `view_not_alertable` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -11341,7 +11341,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description Another pending request already exists for this (membership, permission) tuple */
+				/** @description Another pending request already exists for this (membership, permission) tuple, or the requester is no longer an active member (`permission_request_requester_inactive`) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16085,8 +16085,8 @@ export interface paths {
 		 *     paginated with `cursor` and `page_size`.
 		 *     Every item carries its stock totals and earliest expiry
 		 *     (see `ProductDto`), read in the same statement as the page. Filters
-		 *     narrow the result set and combine with AND. "Today" is the current
-		 *     UTC date; a batch is expired when its expiry date is today or
+		 *     narrow the result set and combine with AND. "Today" is the company\'s
+		 *     business day; a batch is expired when its expiry date is today or
 		 *     earlier.
 		 *
 		 *     Refusals this list adds to the shared ones: 400 `invalid_status_filter` (`status` is not active,
@@ -19458,6 +19458,286 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/inventory/batches/{batchId}/block': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Block (recall) a Batch
+		 * @description Requires `inventory.stock.block`. No unit of a blocked batch is reserved, shipped or released from quarantine, units already reserved included. Stock can still be quarantined, returned to the maker or written off.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+					 */
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					batchId: components['parameters']['BatchId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BlockBatchRequest'];
+				};
+			};
+			responses: {
+				/** @description The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BatchDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['TenantScopeInvalid'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `batch_blocked`: the batch is blocked already. `concurrency_conflict`: the batch changed at the same moment; retry. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed`: `reason` is empty or over 500 characters. */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches/{batchId}/unblock': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Lift the block on a Batch
+		 * @description Requires `inventory.stock.unblock`. The batch is sold again under the usual expiry rules.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+					 */
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					batchId: components['parameters']['BatchId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BlockBatchRequest'];
+				};
+			};
+			responses: {
+				/** @description The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BatchDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['TenantScopeInvalid'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `batch_not_blocked`: the batch is not blocked. `concurrency_conflict`: the batch changed at the same moment; retry. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed`: `reason` is empty or over 500 characters. */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/inventory/batches/{batchId}/movements': {
 		parameters: {
 			query?: never;
@@ -19601,7 +19881,8 @@ export interface paths {
 		 *     on hand minus reserved minus quarantined), insufficient_quarantined
 		 *     (`release_quarantine` or `write_off` for more than is
 		 *     set apart), batch_expired (`release_quarantine`
-		 *     on a batch past its printed expiry month), conflict (concurrent
+		 *     on a batch past its printed expiry month), batch_blocked (`release_quarantine`
+		 *     on a blocked batch), conflict (concurrent
 		 *     modification after retry cap).
 		 *
 		 *     Accepted types: `quarantine` and `release_quarantine`. `inbound`,
@@ -19712,7 +19993,7 @@ export interface paths {
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `approval_required` (stock in, stock out, a write-off or an adjustment) / insufficient stock / batch expired / concurrency conflict */
+				/** @description `approval_required` (stock in, stock out, a write-off or an adjustment) / insufficient stock / batch expired / `batch_blocked` / concurrency conflict */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -20194,7 +20475,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `request_not_pending`, `insufficient_stock`, `insufficient_quarantined`, `batch_expired` (stock in or out of a batch past its printed expiry month) or a concurrency conflict; the request stays as it was */
+				/** @description `request_not_pending`, `insufficient_stock`, `insufficient_quarantined`, `batch_expired` (stock in or out of a batch past its printed expiry month), `batch_blocked` or a concurrency conflict; the request stays as it was */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -26759,6 +27040,7 @@ export interface paths {
 		/**
 		 * Change a recurring task
 		 * @description An absent field is left as it is. Tasks already raised do not change. 404 `series_not_found`.
+		 *     409 `series_changed`: another edit moved its assignee or reviewer while this one was checked; read it again.
 		 *     Only the series creator, or `tasks.work_items.reassign` reach over an assignee other than the caller (403 `forbidden`).
 		 */
 		patch: {
@@ -35620,8 +35902,9 @@ export interface paths {
 		};
 		/**
 		 * One credit note
-		 * @description A credit or cancellation note with the invoice it is against. The scope is that of the invoice's order: a
-		 *     note outside the caller's lead scope, or that does not exist, is 404 `credit_note_not_found`. A malformed
+		 * @description A credit or cancellation note with the invoice or imported opening bill it is against. The scope is that of
+		 *     the invoice's order (an opening bill: its customer): a note outside the caller's lead scope, or that does not
+		 *     exist, is 404 `credit_note_not_found`. A malformed
 		 *     id is 400 `invalid_credit_note_id`. Gate `orders.invoices.read`.
 		 */
 		get: {
@@ -42944,7 +43227,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a batch inside the company's no-sale window or past its printed expiry (judged on the company's business day): such stock is never sold, so the order stays `confirmed` and nothing is published (no invoice, no consignment note). Ask for other batches (`POST .../stock-reservations`) or cancel the order. `order_stock_not_held` — Inventory has not answered `held` for the order yet, or answered `short`: nothing is published and no number is taken. */
+				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a blocked batch, or on a batch inside the company's no-sale window or past its printed expiry (judged on the company's business day): such stock is never sold, so the order stays `confirmed` and nothing is published (no invoice, no consignment note). Ask for other batches (`POST .../stock-reservations`) or cancel the order. `order_stock_not_held` — Inventory has not answered `held` for the order yet, or answered `short`: nothing is published and no number is taken. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -43303,7 +43586,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
+				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is blocked, inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -48936,7 +49219,11 @@ export interface paths {
 						| 'performance_review_shared'
 						| 'work_item_review'
 						| 'work_item_returned'
-						| 'work_item_due_soon';
+						| 'work_item_due_soon'
+						| 'licence_expiry'
+						| 'payment_received'
+						| 'import_done'
+						| 'new_lead';
 				};
 				header?: never;
 				path?: never;
@@ -49001,6 +49288,151 @@ export interface paths {
 			};
 		};
 		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/notifications/preferences': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** The caller's setting of every notification category */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One row per category */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListNotificationPreferencesResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['PasswordChangeRequired'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/notifications/preferences/{categoryId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/**
+		 * Switch one notification category off or on for the caller
+		 * @description Requires `notifications.inbox.manage`. A muted category writes no new notice for the caller.
+		 *     The sign-in safety notices (`account_security`, `email_change`, `member_signed_in_elsewhere`)
+		 *     cannot be muted: 400 `invalid_category`, as is an unknown category.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					categoryId:
+						| 'lead_assigned'
+						| 'lead_converted'
+						| 'order_confirmed'
+						| 'order_delivered'
+						| 'work_item_assigned'
+						| 'work_item_overdue'
+						| 'stock_expiring'
+						| 'stock_below_reorder'
+						| 'reminder'
+						| 'member_handover'
+						| 'target_set'
+						| 'approval_requested'
+						| 'approval_decided'
+						| 'invoice_due_soon'
+						| 'invoice_overdue'
+						| 'cheque_bounced'
+						| 'purchase_order_overdue'
+						| 'purchase_bill_due'
+						| 'email_change'
+						| 'members_added'
+						| 'member_signed_in_elsewhere'
+						| 'account_security'
+						| 'marketplace_allowance'
+						| 'purchase_job_work_return_due'
+						| 'export'
+						| 'leave_request'
+						| 'leave_decided'
+						| 'attendance_correction'
+						| 'attendance_correction_decided'
+						| 'daily_report_due'
+						| 'daily_report_returned'
+						| 'performance_review_shared'
+						| 'work_item_review'
+						| 'work_item_returned'
+						| 'work_item_due_soon'
+						| 'licence_expiry'
+						| 'payment_received'
+						| 'import_done'
+						| 'new_lead';
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SetNotificationPreferenceRequest'];
+				};
+			};
+			responses: {
+				/** @description Saved */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['PasswordChangeRequired'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -58256,7 +58688,10 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description The start of the name; finds entries past the listed 500. */
+					q?: string;
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -58334,6 +58769,7 @@ export interface paths {
 						'application/json': components['schemas']['PurchaseSupplierOptions'];
 					};
 				};
+				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				429: components['responses']['TooManyRequests'];
@@ -59451,7 +59887,10 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description The start of the name; finds entries past the listed 500. */
+					q?: string;
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -59529,6 +59968,7 @@ export interface paths {
 						'application/json': components['schemas']['PurchaseMaterialOptions'];
 					};
 				};
+				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				429: components['responses']['TooManyRequests'];
@@ -64633,9 +65073,9 @@ export interface paths {
 		/**
 		 * What to order
 		 * @description Products under their reorder level counting sellable stock (the Inventory low-stock rule) and
-		 *     packing material at or under its reorder level, less what is on order and not yet received, with
+		 *     packing material under its reorder level, both counting what is on order and not yet received, with
 		 *     the quantity that takes each back to its level and its last supplier, rate and date. The lowest
-		 *     stock first, at most 100 of each kind. Gate `purchase.orders.read`.
+		 *     stock first, at most 100 of each kind (`truncated` says there were more). Gate `purchase.orders.read`.
 		 */
 		get: {
 			parameters: {
@@ -64717,6 +65157,8 @@ export interface paths {
 					};
 					content: {
 						'application/json': {
+							/** @description More items of a kind need ordering than the answer lists. */
+							truncated: boolean;
 							items: {
 								/** @enum {string} */
 								kind: 'product' | 'material';
@@ -72024,6 +72466,7 @@ export interface components {
 		};
 		PrintBatch: {
 			number: string;
+			manufacturer: string;
 			expiry_month: string;
 			manufactured_on: string;
 			/** Format: int64 */
@@ -74029,6 +74472,11 @@ export interface components {
 			label: string;
 			/** @description false: the class cannot be newly set on a product; a product that already carries it keeps it (ADR 0073). */
 			active: boolean;
+			/**
+			 * @description The prescription schedule the class stands for. Absent: none.
+			 * @enum {string}
+			 */
+			prescription_schedule?: 'schedule_h' | 'schedule_h1' | 'schedule_x';
 		};
 		CompanyScheduleClassesDto: {
 			/** @description `true` when the `page_size` bound cut the list */
@@ -74044,14 +74492,24 @@ export interface components {
 		/**
 		 * @description Refusals: `errors.label` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`, `invalid_characters`,
 		 *     `duplicate`, `too_many`), `errors.reason` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`,
-		 *     `invalid_characters`).
+		 *     `invalid_characters`), `errors.prescription_schedule` (`not_an_option`).
 		 */
 		CreateCompanyScheduleClassRequest: {
 			label: string;
+			/**
+			 * @description Absent or empty: none.
+			 * @enum {string}
+			 */
+			prescription_schedule?: '' | 'schedule_h' | 'schedule_h1' | 'schedule_x';
 			reason: string;
 		};
 		PatchCompanyScheduleClassRequest: {
 			label: string;
+			/**
+			 * @description Absent keeps what the class has; empty clears it.
+			 * @enum {string}
+			 */
+			prescription_schedule?: '' | 'schedule_h' | 'schedule_h1' | 'schedule_x';
 			reason: string;
 		};
 		CompanyScheduleClassStatusRequest: {
@@ -74402,6 +74860,8 @@ export interface components {
 			shortcuts: boolean;
 		};
 		SavedViewDto: {
+			/** @description the owner is told about new rows that match */
+			alerts: boolean;
 			/** Format: uuid */
 			id: string;
 			name: string;
@@ -74423,6 +74883,8 @@ export interface components {
 			items: components['schemas']['SavedViewDto'][];
 		};
 		CreateSavedViewRequest: {
+			/** @description only a marketplace view can ask for alerts */
+			alerts?: boolean;
 			list_key: string;
 			name: string;
 			/** @enum {string} */
@@ -74436,6 +74898,7 @@ export interface components {
 			id: string;
 		};
 		UpdateSavedViewRequest: {
+			alerts?: boolean;
 			name?: string;
 			/** @enum {string} */
 			visibility?: 'private' | 'team';
@@ -76985,6 +77448,8 @@ export interface components {
 			/** Format: date-time */
 			last_verified_at: string;
 			verified_via: string;
+			/** @description How much is known and proven about the lead: drug licence, GSTIN, order value, buying time, product ranges */
+			quality_score: number;
 		};
 		BrowseMarketplaceResponse: {
 			items: components['schemas']['MarketplaceLeadDto'][];
@@ -77108,6 +77573,11 @@ export interface components {
 			tier: string;
 		};
 		PurchaseDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/**
 			 * Format: uuid
 			 * @description Also the correlation id carried on the purchase events.
@@ -77842,7 +78312,7 @@ export interface components {
 			 * @description The free units once the batch is past the company cut-off (not quarantined yet); 0 while it is sellable.
 			 */
 			quantity_unsellable: number;
-			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. False for a batch without its batch number. */
+			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. False for a blocked batch and for a batch without its batch number. */
 			sellable: boolean;
 			/**
 			 * Format: date
@@ -77862,6 +78332,10 @@ export interface components {
 			updated_at: string;
 			/** @description True once the batch has been reserved, sold or returned to its maker: its printed details are then not corrected (`POST /inventory/batches/{batchId}/corrections` answers 409 `batch_committed`). */
 			committed: boolean;
+			/** @description The batch is blocked (recall): none of it is reserved, shipped or released from quarantine. */
+			blocked: boolean;
+			/** @description Why the batch is blocked; null while it is not. */
+			block_reason: string | null;
 			/**
 			 * Format: uuid
 			 * @description The batch that replaced this one; null.
@@ -77869,6 +78343,9 @@ export interface components {
 			replaced_by_batch_id: string | null;
 			/** @description A move of this batch's stock to another batch that has not finished; null. */
 			rebatch_in_transit: Record<string, never> | null;
+		};
+		BlockBatchRequest: {
+			reason: string;
 		};
 		/** @description Omitted or null members stay as they are. Refusals: `errors.expiry` (`invalid_format`: not a `YYYY-MM` month), `errors.manufacture_date` (`in_future`). */
 		CorrectBatchRequest: {
@@ -78061,6 +78538,11 @@ export interface components {
 			id: string;
 		};
 		StockChangeDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -78152,6 +78634,11 @@ export interface components {
 			moved: boolean;
 		};
 		StockCountDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -78213,6 +78700,11 @@ export interface components {
 			reason?: string;
 		};
 		WorkItemDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -78343,6 +78835,11 @@ export interface components {
 			ends_on?: string;
 		};
 		TaskSeriesDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			series_id: string;
 			title: string;
@@ -78417,6 +78914,11 @@ export interface components {
 			sort?: 'created:desc' | 'dispatched:desc' | 'expected_delivery:asc';
 		};
 		ConsignmentNoteDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -78752,6 +79254,8 @@ export interface components {
 				/** Format: uuid */
 				batch_id: string;
 				batch_number: string;
+				/** @description The maker recorded on the batch when it was reserved; empty when the batch records none. */
+				manufacturer_name: string;
 				expiry_month: string;
 				/** Format: date */
 				manufactured_on?: string;
@@ -78885,6 +79389,11 @@ export interface components {
 		};
 		/** @description A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off. */
 		ApprovalDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -79637,6 +80146,11 @@ export interface components {
 			amount_paise?: number;
 		};
 		OrderDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -80169,6 +80683,11 @@ export interface components {
 			number: string;
 		};
 		ReceiptRowDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @example RCT-0001 */
@@ -81606,7 +82125,7 @@ export interface components {
 			/** @description The document the note credits. */
 			against: {
 				/** @enum {string} */
-				kind: 'invoice';
+				kind: 'invoice' | 'opening_bill';
 				/** Format: uuid */
 				id: string;
 				number: string;
@@ -81792,6 +82311,57 @@ export interface components {
 			 */
 			tax_amount_paise: number;
 		};
+		ListNotificationPreferencesResponse: {
+			items: {
+				/** @enum {string} */
+				category:
+					| 'lead_assigned'
+					| 'lead_converted'
+					| 'order_confirmed'
+					| 'order_delivered'
+					| 'work_item_assigned'
+					| 'work_item_overdue'
+					| 'stock_expiring'
+					| 'stock_below_reorder'
+					| 'reminder'
+					| 'member_handover'
+					| 'target_set'
+					| 'approval_requested'
+					| 'approval_decided'
+					| 'invoice_due_soon'
+					| 'invoice_overdue'
+					| 'cheque_bounced'
+					| 'purchase_order_overdue'
+					| 'purchase_bill_due'
+					| 'email_change'
+					| 'members_added'
+					| 'member_signed_in_elsewhere'
+					| 'account_security'
+					| 'marketplace_allowance'
+					| 'purchase_job_work_return_due'
+					| 'export'
+					| 'leave_request'
+					| 'leave_decided'
+					| 'attendance_correction'
+					| 'attendance_correction_decided'
+					| 'daily_report_due'
+					| 'daily_report_returned'
+					| 'performance_review_shared'
+					| 'work_item_review'
+					| 'work_item_returned'
+					| 'work_item_due_soon'
+					| 'licence_expiry'
+					| 'payment_received'
+					| 'import_done'
+					| 'new_lead';
+				muted: boolean;
+				/** @description false for the sign-in safety notices, which always arrive. */
+				mutable: boolean;
+			}[];
+		};
+		SetNotificationPreferenceRequest: {
+			muted: boolean;
+		};
 		NotificationDto: {
 			/** Format: uuid */
 			id: string;
@@ -81831,7 +82401,11 @@ export interface components {
 				| 'performance_review_shared'
 				| 'work_item_review'
 				| 'work_item_returned'
-				| 'work_item_due_soon';
+				| 'work_item_due_soon'
+				| 'licence_expiry'
+				| 'payment_received'
+				| 'import_done'
+				| 'new_lead';
 			title: string;
 			body?: string;
 			/** @enum {string} */
@@ -81895,7 +82469,11 @@ export interface components {
 					| 'attendance_correction'
 					| 'daily_report'
 					| 'performance_review'
-					| 'my_day';
+					| 'my_day'
+					| 'receipt'
+					| 'import'
+					| 'company_licences'
+					| 'marketplace_lead';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -82075,6 +82653,8 @@ export interface components {
 			next_cursor?: string;
 		};
 		PurchaseSupplierOptions: {
+			/** @description More match than are listed; narrow them with `q`. */
+			truncated: boolean;
 			items: {
 				/** Format: uuid */
 				id: string;
@@ -82166,6 +82746,8 @@ export interface components {
 			next_cursor?: string;
 		};
 		PurchaseMaterialOptions: {
+			/** @description More match than are listed; narrow them with `q`. */
+			truncated: boolean;
 			items: {
 				/** Format: uuid */
 				id: string;
