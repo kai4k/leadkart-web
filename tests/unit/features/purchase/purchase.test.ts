@@ -149,7 +149,7 @@ describe('gateway', () => {
 			},
 			U(9)
 		);
-		await acceptVariance(U(7), 'c1');
+		await acceptVariance(U(7), 1, 'c1');
 		expect(call(f, 0).url.pathname).toBe('/api/v1/purchase/bills');
 		expect(call(f, 1).url.pathname).toBe('/api/v1/purchase/payments');
 		expect(call(f, 2).url.pathname).toBe(`/api/v1/purchase/bills/${U(7)}/variance-acceptances`);
@@ -482,6 +482,13 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 			tcs_rupees: 0
 		};
 		expect(billFormSchema.safeParse(form).success).toBe(false);
+		// a blank rate is stored as 0 and refused (Go takes no bill line at no rate)
+		const free = {
+			...form,
+			invoice_total_rupees: 1.62,
+			lines: [{ ...form.lines[0]!, rate_rupees: 0 }]
+		};
+		expect(billFormSchema.safeParse(free).success).toBe(false);
 		expect(billFormSchema.safeParse({ ...form, invoice_total_rupees: 1.62 }).success).toBe(true);
 	});
 

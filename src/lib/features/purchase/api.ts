@@ -256,8 +256,25 @@ export const cancelBill = (
 			headers: commandHeader(commandId)
 		})
 	);
-export const acceptVariance = (id: string, commandId: string): Promise<PurchaseBillDto | null> =>
-	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, {}, billSchema, {
+/**
+ * Enter a held bill again: same supplier, receipt lines and quantities. `version` is the bill as the editor read it;
+ * 409 `version_conflict` once it changed. 200 the bill, 204 `null`.
+ */
+export const reviseBill = (
+	id: string,
+	body: BillBody & { version: number },
+	commandId: string
+): Promise<PurchaseBillDto | null> =>
+	api.putResource(`/v1/purchase/bills/${seg(id)}`, body, billSchema, {
+		headers: commandHeader(commandId)
+	});
+/** `version` is the bill the checker read: a difference they did not see is not accepted. */
+export const acceptVariance = (
+	id: string,
+	version: number,
+	commandId: string
+): Promise<PurchaseBillDto | null> =>
+	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, { version }, billSchema, {
 		headers: commandHeader(commandId)
 	});
 

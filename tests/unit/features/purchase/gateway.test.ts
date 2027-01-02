@@ -276,11 +276,20 @@ describe('writes', () => {
 		],
 		[
 			'acceptVariance',
-			() => gw.acceptVariance(ID, 'c1'),
+			() => gw.acceptVariance(ID, 4, 'c1'),
 			'POST',
 			`bills/${ID}/variance-acceptances`,
 			PurchaseBill,
-			{}
+			{ version: 4 }
+		],
+		[
+			'reviseBill',
+			// @ts-expect-error a partial body: the test reads only what is sent
+			() => gw.reviseBill(ID, { version: 4 }, 'c1'),
+			'PUT',
+			`bills/${ID}`,
+			PurchaseBill,
+			{ version: 4 }
 		],
 		[
 			'recordCreditNote',

@@ -40,7 +40,7 @@
 	const COLUMNS: LineColumn<OrderLineForm>[] = [
 		{ key: 'ordered_qty', label: 'Quantity', kind: 'integer', min: 1 },
 		{ key: 'free_qty', label: 'Free quantity', kind: 'integer', optional: true },
-		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' }
+		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money', zeroIsBlank: true }
 	];
 	const total = (lines: OrderLineForm[]) =>
 		lines.reduce((s, l) => s + l.ordered_qty * rupeesToPaise(l.rate_rupees), 0);
