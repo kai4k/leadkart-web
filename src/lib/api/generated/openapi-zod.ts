@@ -684,6 +684,7 @@ import { PurchaseMaterial } from './contract/schema/PurchaseMaterial';
 import { PurchaseMaterialPage } from './contract/schema/PurchaseMaterialPage';
 import { PurchaseMaterialOptions } from './contract/schema/PurchaseMaterialOptions';
 import { PurchaseMovementPage } from './contract/schema/PurchaseMovementPage';
+import { PurchaseBillVersionRequest } from './contract/schema/PurchaseBillVersionRequest';
 import { PurchaseReasonRequest } from './contract/schema/PurchaseReasonRequest';
 import { PurchaseOrderLineRequest } from './contract/schema/PurchaseOrderLineRequest';
 import { PurchaseOrderRequest } from './contract/schema/PurchaseOrderRequest';
@@ -1415,6 +1416,7 @@ export {
 	PurchaseMaterialPage,
 	PurchaseMaterialOptions,
 	PurchaseMovementPage,
+	PurchaseBillVersionRequest,
 	PurchaseReasonRequest,
 	PurchaseOrderLineRequest,
 	PurchaseOrderRequest,
@@ -2668,6 +2670,7 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'post', path: '/api/v1/purchase/bills', response: PurchaseCreatedResponse },
 	{ method: 'get', path: '/api/v1/purchase/bills', response: PurchaseBillPage },
 	{ method: 'get', path: '/api/v1/purchase/bills/:billId', response: PurchaseBill },
+	{ method: 'put', path: '/api/v1/purchase/bills/:billId', response: PurchaseBill },
 	{ method: 'post', path: '/api/v1/purchase/bills/:billId/cancellations', response: PurchaseBill },
 	{
 		method: 'post',

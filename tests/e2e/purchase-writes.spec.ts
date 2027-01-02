@@ -901,6 +901,7 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 							qty_sent: 100,
 							qty_returned: 40,
 							qty_consumed: 10,
+							qty_lost: 0,
 							balance: 50,
 							oldest_challan_date: '2026-10-01'
 						}))
