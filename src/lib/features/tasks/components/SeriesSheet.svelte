@@ -31,7 +31,7 @@
 	const submit = createCommandSubmit(mutation, () => open);
 	const picker = createMemberPicker('task');
 	const me = $derived(session.principal?.membershipId ?? '');
-	const canPick = $derived(session.canAny(...ACTION.taskReassign));
+	const canPick = $derived(session.canAny(...ACTION.taskGive));
 	const weekdayOptions = WEEKDAYS.map((label, day) => ({ id: String(day), label }));
 </script>
 

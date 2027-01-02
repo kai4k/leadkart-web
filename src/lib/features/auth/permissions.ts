@@ -350,6 +350,8 @@ export const ACTION = {
 	leadRead: [P.crmLeadsRead],
 	/** Reassign tasks (one, bulk, handover). */
 	taskReassign: [P.tasksReassign],
+	/** Pick who a new task or series is for: Go bounds who (own team, `tasks.work_items.assign_outside_team` for others). */
+	taskGive: [P.tasksManage, P.tasksReassign],
 	/** Read tasks (the handover page lists a leaver's before moving them). */
 	taskRead: [P.tasksRead],
 	/** Revise / approve / reject a quotation. */

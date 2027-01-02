@@ -489,7 +489,7 @@ test.describe('Leaver handover', () => {
 		await page.getByRole('option', { name: /Bina Boss/ }).click();
 		await page.getByLabel(/reason/i).fill('Ravi left');
 		await page.getByRole('button', { name: 'Reassign', exact: true }).click();
-		await expect(page.getByText(/active member within your team/)).toBeVisible();
+		await expect(page.getByText(/active member you can give it to/)).toBeVisible();
 		await expect(page.getByText(/lead reassigned/)).toHaveCount(0);
 	});
 

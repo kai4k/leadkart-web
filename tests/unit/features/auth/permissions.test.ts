@@ -128,6 +128,10 @@ describe('ACTION', () => {
 		expect(ACTION.requestSubmit).toEqual(['identity.meta.request_permission_elevation']);
 	});
 
+	it('offers the task person picker to whoever may give a task, as Go gates that search', () => {
+		expect(ACTION.taskGive).toEqual(['tasks.work_items.manage', 'tasks.work_items.reassign']);
+	});
+
 	it('never names tenant.admin', () => {
 		for (const list of Object.values(ACTION)) expect(list).not.toContain('tenant.admin');
 	});

@@ -539,7 +539,7 @@ describe('code to copy map (Go codes with fixed user copy)', () => {
 		[
 			422,
 			'assignee_not_eligible',
-			"That person can't take this work. They must be an active member within your team."
+			"That person can't take this work. They must be an active member you can give it to."
 		],
 		[
 			404,
