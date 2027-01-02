@@ -18,6 +18,7 @@ import {
 	packOrder,
 	postWriteOff,
 	requestDiscountApproval,
+	retryRestock,
 	retryStockReservation
 } from '#lib/features/orders/api.ts';
 import type { ApiError } from '#lib/api/api-errors.ts';
@@ -185,5 +186,13 @@ describe('a stock reservation tried again', () => {
 		const f = answer(null, 204);
 		await retryStockReservation(U(1), 'c0');
 		expect(urlOf(f)).toContain(`/v1/orders/orders/${U(1)}/stock-reservations`);
+	});
+});
+
+describe('the goods of a credit note tried again', () => {
+	it('posts to the note, and a 204 is nothing to show', async () => {
+		const f = answer(null, 204);
+		await expect(retryRestock(U(7), 'c7')).resolves.toBeNull();
+		expect(urlOf(f)).toContain(`/v1/orders/credit-notes/${U(7)}/restocks/retry`);
 	});
 });

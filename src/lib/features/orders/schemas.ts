@@ -12,6 +12,7 @@ import {
 	ApproveQuotationResponse,
 	CreateQuotationResponse,
 	type CreateQuotationRequest,
+	CreditNoteDetailDto,
 	type CreditNoteDto,
 	CustomerAccountDto as GoCustomerAccount,
 	type SetCustomerAccountRequest,
@@ -70,6 +71,7 @@ export const invoiceSchema = InvoiceDto;
 export type Invoice = z.output<typeof invoiceSchema>;
 export const invoiceOrderResponseSchema = InvoiceOrderResponse;
 export const mintCreditNoteResponseSchema = MintCreditNoteResponse;
+export const creditNoteDetailSchema = CreditNoteDetailDto;
 export const createQuotationResponseSchema = CreateQuotationResponse;
 export const approveQuotationResponseSchema = ApproveQuotationResponse;
 

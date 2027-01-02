@@ -25,6 +25,7 @@ vi.mock(
 	async () => (await import('./queries-double.ts')).queriesDouble
 );
 vi.mock('#lib/features/orders/index.ts', async () => ({
+	loadCreditNoteRestock: () => import('../../stubs/PropsJson.svelte'),
 	CREDIT_STATE_LABEL: (await import('#lib/features/orders/credit-copy.ts')).CREDIT_STATE_LABEL,
 	customerAccountQuery: () => ({
 		get data() {
@@ -193,6 +194,25 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		render(OpeningDetail);
 		await until(() =>
 			expect(button('Print')?.getAttribute('href')).toContain(`credit-note/${U(9)}`)
+		);
+	});
+
+	it('shows the wait for returned goods on a credit note until they are back in stock', async () => {
+		const note = (n: number, restocked_at?: string) =>
+			fake(CreditNoteDto, {
+				id: U(n),
+				kind: 'credit_note',
+				lines: [fake(CreditNoteLineDto, { line: 0, returns: [] })],
+				restock: { requested_at: '2026-10-01T10:00:00Z', restocked_at, stalled: false }
+			});
+		state.opening = owed({ credit_notes: [note(9), note(8, '2026-10-01T10:05:00Z')] });
+		render(OpeningDetail);
+		await until(() =>
+			expect(
+				probes()
+					.filter((p) => p.note)
+					.map((p) => p.note.id)
+			).toEqual([U(9)])
 		);
 	});
 

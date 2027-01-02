@@ -44046,6 +44046,137 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/credit-notes/{creditNoteId}/restocks/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Try again the receipt of the goods a credit note takes back
+		 * @description ADR 0086 section 5. A credit note that takes goods back asks Inventory to receive them; one that waits past the stall
+		 *     time reads `restock.stalled`. This asks again and restarts the stall clock; Inventory receives a note's goods once, so
+		 *     a late first answer and this one add the stock once. 404 `credit_note_not_found` (not there, or outside the
+		 *     caller's lead scope); 409 `not_pending` when no goods are waited for. Answers 200 the note as its GET.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+					 */
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					creditNoteId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The credit note, as `GET /orders/credit-notes/{creditNoteId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CreditNoteDetailDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `not_pending` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/orders/{orderId}/complete': {
 		parameters: {
 			query?: never;
@@ -82266,6 +82397,20 @@ export interface components {
 			lines: components['schemas']['CreditNoteLineDto'][];
 			/** Format: date-time */
 			issued_at: string;
+			/** @description present on a note that takes goods back */
+			restock?: components['schemas']['CreditNoteRestockDto'];
+		};
+		/** @description The wait for Inventory to receive the goods a credit note takes back. */
+		CreditNoteRestockDto: {
+			/** Format: date-time */
+			requested_at: string;
+			/**
+			 * Format: date-time
+			 * @description absent until Inventory has received the goods
+			 */
+			restocked_at?: string;
+			/** @description waited past the stall time: POST /orders/credit-notes/{creditNoteId}/restocks/retry */
+			stalled: boolean;
 		};
 		CreditNoteDetailDto: components['schemas']['CreditNoteDto'] & {
 			/** @description The document the note credits. */

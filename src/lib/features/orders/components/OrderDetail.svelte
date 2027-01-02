@@ -95,6 +95,7 @@
 	import DispatchGateTray from './DispatchGateTray.svelte';
 	import OrderMoney from './OrderMoney.svelte';
 	import OrderSettlement from './OrderSettlement.svelte';
+	import CreditNoteRestock from './CreditNoteRestock.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PickAnotherBatch from './PickAnotherBatch.svelte';
@@ -516,6 +517,7 @@
 									{#snippet sub()}{note.reason}{/snippet}
 									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
 								</ListRow>
+								<CreditNoteRestock {note} />
 								<LazyComponent
 									load={loadDocumentActions}
 									props={{

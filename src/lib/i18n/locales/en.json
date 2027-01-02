@@ -1941,6 +1941,7 @@
 			"post:/orders/receipts/{}/effect-dismissals": "Dismissed a receipt follow-up",
 			"post:/orders/orders/{}/cancellations/retry": "Tried an order cancellation again",
 			"post:/orders/orders/{}/stock-releases/retry": "Tried releasing an order's stock again",
+			"post:/orders/credit-notes/{}/restocks/retry": "Tried returning a credit note's goods to stock again",
 			"post:/orders/advance-refunds/{}/reversals": "Reversed an advance refund",
 			"post:/orders/credit-applications": "Applied a customer's credit",
 			"post:/orders/imports/{}/credit-applications": "Applied imported credits",

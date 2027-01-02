@@ -9,6 +9,8 @@ import { createQuery, skipToken } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { fetchEveryPage, MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createSettlingQuery } from '#lib/api/settling.ts';
+import { restockAwaited } from '#lib/utils/restock-wait.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -109,11 +111,15 @@ export function receivableQuery(getId: () => string) {
 
 /** An opening receivable (owed before LeadKart): a receipt on it is an Orders write under the Payments root. */
 export function openingReceivableQuery(getId: () => string) {
-	return createQuery(() => ({
-		queryKey: paymentsKeys.opening(getId()),
-		queryFn: ({ signal }) => api.getOpeningReceivable(getId(), signal),
-		enabled: Boolean(getId())
-	}));
+	// read again while the goods of one of its credit notes are still on their way back into stock
+	return createSettlingQuery({
+		getId,
+		queryKey: paymentsKeys.opening,
+		read: (id, signal) => api.getOpeningReceivable(id, signal),
+		statusOf: () => undefined,
+		isMoving: (r) => r?.credit_notes.some(restockAwaited) ?? false,
+		onSettle: () => {}
+	});
 }
 
 export function chequeQuery(getId: () => string) {

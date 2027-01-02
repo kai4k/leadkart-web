@@ -119,6 +119,7 @@ export { PaymentDto } from './schema/PaymentDto';
 export { ListPaymentsResponse } from './schema/ListPaymentsResponse';
 export { ReceivableDto } from './schema/ReceivableDto';
 export { CreditNoteLineDto } from './schema/CreditNoteLineDto';
+export { CreditNoteRestockDto } from './schema/CreditNoteRestockDto';
 export { CreditNoteDto } from './schema/CreditNoteDto';
 export { OpeningReceivableDto } from './schema/OpeningReceivableDto';
 export { FillOpeningBillNumberRequest } from './schema/FillOpeningBillNumberRequest';

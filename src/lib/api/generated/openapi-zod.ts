@@ -613,6 +613,7 @@ import { PaymentDto } from './contract/schema/PaymentDto';
 import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
 import { ReceivableDto } from './contract/schema/ReceivableDto';
 import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
+import { CreditNoteRestockDto } from './contract/schema/CreditNoteRestockDto';
 import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
 import { OpeningPayableDto } from './contract/schema/OpeningPayableDto';
@@ -1345,6 +1346,7 @@ export {
 	ListPaymentsResponse,
 	ReceivableDto,
 	CreditNoteLineDto,
+	CreditNoteRestockDto,
 	CreditNoteDto,
 	OpeningReceivableDto,
 	OpeningPayableDto,
@@ -2082,6 +2084,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{
 		method: 'get',
 		path: '/api/v1/orders/credit-notes/:creditNoteId',
+		response: CreditNoteDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/credit-notes/:creditNoteId/restocks/retry',
 		response: CreditNoteDetailDto
 	},
 	{
