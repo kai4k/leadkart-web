@@ -385,6 +385,7 @@ export type Operation =
 	| 'POST /v1/orders/orders/{orderId}/cancel'
 	| 'POST /v1/orders/orders/{orderId}/cancellations/retry'
 	| 'POST /v1/orders/orders/{orderId}/stock-releases/retry'
+	| 'POST /v1/orders/credit-notes/{creditNoteId}/restocks/retry'
 	| 'POST /v1/orders/orders/{orderId}/complete'
 	| 'GET /v1/orders/orders/{orderId}/payments'
 	| 'POST /v1/orders/orders/{orderId}/payments'

@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { CreditNoteLineDto } from './CreditNoteLineDto';
+import { CreditNoteRestockDto } from './CreditNoteRestockDto';
 
 export const CreditNoteDto = /*#__PURE__*/ z
 	.object({
@@ -22,6 +23,7 @@ export const CreditNoteDto = /*#__PURE__*/ z
 		round_off_paise: /*#__PURE__*/ z.number().int().gte(-50).lte(50),
 		amount_paise: /*#__PURE__*/ z.number().int(),
 		lines: /*#__PURE__*/ z.array(CreditNoteLineDto).min(1),
-		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		restock: /*#__PURE__*/ CreditNoteRestockDto.optional()
 	})
 	.passthrough();

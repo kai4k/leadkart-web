@@ -56,7 +56,15 @@ const retries = vi.hoisted(() => {
 		mutateAsync: vi.fn(async () => {}),
 		reset: () => {}
 	});
-	return { token: step(), stock: step(), reserve: step(), cancel: step(), confirm: step(), step };
+	return {
+		token: step(),
+		stock: step(),
+		reserve: step(),
+		cancel: step(),
+		confirm: step(),
+		restock: step(),
+		step
+	};
 });
 const mutation = vi.hoisted(() => () => ({
 	isPending: false,
@@ -80,6 +88,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
 	retryStockReleaseMutation: () => retries.stock,
+	retryRestockMutation: () => retries.restock,
 	retryStockReservationMutation: () => retries.reserve,
 	retryOrderCancellationMutation: () => retries.cancel,
 	packOrderMutation: () => ({ ...mutation(), error: q.packError }),
@@ -156,7 +165,14 @@ beforeEach(() => {
 	q.invoiceError = null;
 	q.packError = null;
 	receipts.items = [];
-	for (const r of [retries.token, retries.stock, retries.reserve, retries.cancel, retries.confirm])
+	for (const r of [
+		retries.token,
+		retries.stock,
+		retries.reserve,
+		retries.cancel,
+		retries.confirm,
+		retries.restock
+	])
 		r.mutateAsync.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -839,5 +855,51 @@ describe('stock inside the no-sale window', () => {
 		flushSync();
 		another()!.click();
 		await picked();
+	});
+});
+
+describe('goods a credit note takes back', () => {
+	const note = (restock: { stalled: boolean; restocked_at?: string }) =>
+		fakeCreditNote({
+			id: U(50),
+			restock: { requested_at: '2026-10-01T10:00:00Z', restocked_at: undefined, ...restock }
+		});
+	const tray = () => target.querySelector('[data-testid="restock-progress"]');
+	const again = () =>
+		[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Try again');
+
+	it('says they are still going back into stock, with no Try again while the wait is young', async () => {
+		held.set = new Set([...held.set, P.ordersOrdersManage]);
+		q.creditNotes = ready([note({ stalled: false })]);
+		render();
+		await vi.waitFor(() => expect(tray()?.textContent).toContain('go back into stock'));
+		expect(again()).toBeUndefined();
+	});
+
+	it('offers Try again once stalled to a caller who manages orders, and asks for this note', async () => {
+		held.set = new Set([...held.set, P.ordersOrdersManage]);
+		q.creditNotes = ready([note({ stalled: true })]);
+		render();
+		await vi.waitFor(() => expect(again()).toBeDefined());
+		again()!.click();
+		await vi.waitFor(() =>
+			expect(retries.restock.mutateAsync).toHaveBeenCalledWith({
+				id: U(50),
+				commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+			})
+		);
+	});
+
+	it('offers no Try again to a caller who does not manage orders', async () => {
+		q.creditNotes = ready([note({ stalled: true })]);
+		render();
+		await vi.waitFor(() => expect(tray()).not.toBeNull());
+		expect(again()).toBeUndefined();
+	});
+
+	it('says nothing once they are back', () => {
+		q.creditNotes = ready([note({ stalled: false, restocked_at: '2026-10-01T10:05:00Z' })]);
+		render();
+		expect(tray()).toBeNull();
 	});
 });

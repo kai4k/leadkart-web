@@ -42,6 +42,7 @@ import {
 	quotationSchema,
 	type CreateQuotationBody,
 	type CreditNote,
+	creditNoteDetailSchema,
 	type CustomerAccountDto,
 	type CustomerAccountRow,
 	type Invoice,
@@ -328,6 +329,19 @@ export const retryStockRelease = (id: string, commandId: string): Promise<OrderD
 			api.postResource(`/v1/orders/orders/${seg(id)}/stock-releases/retry`, {}, orderSchema, {
 				headers: commandHeader(commandId)
 			})
+		)
+	);
+
+/** The goods a credit note takes back, asked of Inventory again (`orders.orders.manage`). */
+export const retryRestock = (creditNoteId: string, commandId: string) =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(
+				`/v1/orders/credit-notes/${seg(creditNoteId)}/restocks/retry`,
+				{},
+				creditNoteDetailSchema,
+				{ headers: commandHeader(commandId) }
+			)
 		)
 	);
 

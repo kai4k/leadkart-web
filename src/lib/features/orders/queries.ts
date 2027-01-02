@@ -5,8 +5,9 @@
  * record's own cache entry (`writes`), re-reads it on a 204, and invalidates the lists that show it. A write that
  * answers something other than the record (a payment, an invoice, an approval) invalidates every read it changes.
  */
-import { createQuery } from '@tanstack/svelte-query';
-import { createSettlingQuery } from '#lib/api/settling.ts';
+import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+import { restockAwaited } from '#lib/utils/restock-wait.ts';
+import { createSettlingQuery, settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -14,6 +15,7 @@ import { ConflictError, isApiError, ValidationError } from '#lib/api/api-errors.
 import * as api from './api';
 import { orderMoving, orderStatus } from './order-money';
 import type {
+	CreditNote,
 	CustomerAccountRow,
 	ListCustomerAccountsParams,
 	ListOrdersParams,
@@ -178,15 +180,34 @@ export function invoiceQuery(getId: () => string, enabled: () => boolean) {
 	}));
 }
 
-/** The credit notes of an order. */
+/** The credit notes of an order, read again while returned goods are still on their way back into stock. */
 export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
+	const qc = useQueryClient();
+	const refetchInterval = settlingRefetch<CreditNote[]>(
+		(notes) => notes?.some(restockAwaited) ?? false
+	);
 	return createQuery(() => ({
-		queryKey: ordersKeys.creditNotes(getId()),
-		queryFn: ({ signal }) => api.listCreditNotes(getId(), signal),
+		...settlingDetailOptions<CreditNote[]>({
+			qc,
+			queryKey: ordersKeys.creditNotes(getId()),
+			read: (signal) => api.listCreditNotes(getId(), signal),
+			statusOf: () => undefined,
+			onSettle: () => {}
+		}),
+		refetchInterval,
 		enabled: enabled() && Boolean(getId()),
 		retry: false
 	}));
 }
+
+/** The goods of a credit note, asked of Inventory again; the note is on its order and on an opening bill. */
+export const retryRestockMutation = () =>
+	createResourceMutation({
+		fn: ({ id, commandId }: OrderStepSubmit) => api.retryRestock(id, commandId),
+		invalidate: () => [queryRoots.orders, queryRoots.payments],
+		successToast: 'Sent again',
+		inlineErrors: true
+	});
 
 /** The write-offs of an order (beside its credit notes). */
 export function writeOffsQuery(getId: () => string, enabled: () => boolean) {

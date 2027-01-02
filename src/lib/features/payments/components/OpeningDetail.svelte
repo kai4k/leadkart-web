@@ -23,6 +23,8 @@
 		loadRecordReceiptSheet
 	} from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
+	import { loadCreditNoteRestock } from '#lib/features/orders/index.ts';
+	import { restockAwaited } from '#lib/utils/restock-wait.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import {
@@ -137,6 +139,9 @@
 								canShare: true
 							}}
 						/>
+						{#if restockAwaited(n)}
+							<LazyComponent load={loadCreditNoteRestock} props={{ note: n }} />
+						{/if}
 					{/each}
 				</section>
 			{/if}
