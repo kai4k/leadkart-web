@@ -431,7 +431,7 @@ export const cancelChallanReceipt = (
 	commandId: string
 ): Promise<Challan | null> =>
 	api.postResource(
-		`/v1/purchase/job-work-challans/${seg(id)}/receipts/${receiptNo}/cancellations`,
+		`/v1/purchase/job-work-challans/${seg(id)}/receipts/${seg(String(receiptNo))}/cancellations`,
 		{ reason },
 		challanSchema,
 		{ headers: commandHeader(commandId) }
