@@ -358,6 +358,24 @@ import { LeadLicencesResponse } from './contract/schema/LeadLicencesResponse';
 import { DuplicateLeadDto } from './contract/schema/DuplicateLeadDto';
 import { LeadDuplicatesResponse } from './contract/schema/LeadDuplicatesResponse';
 import { MergeLeadRequest } from './contract/schema/MergeLeadRequest';
+import { CustomFieldDto } from './contract/schema/CustomFieldDto';
+import { WebFormSettingsDto } from './contract/schema/WebFormSettingsDto';
+import { LeadSettingsDto } from './contract/schema/LeadSettingsDto';
+import { SetLeadSettingsRequest } from './contract/schema/SetLeadSettingsRequest';
+import { WebFormDto } from './contract/schema/WebFormDto';
+import { WebEnquiryRequest } from './contract/schema/WebEnquiryRequest';
+import { WebEnquiryDto } from './contract/schema/WebEnquiryDto';
+import { ListWebEnquiriesResponse } from './contract/schema/ListWebEnquiriesResponse';
+import { CreateCampaignRequest } from './contract/schema/CreateCampaignRequest';
+import { CreateCampaignResponse } from './contract/schema/CreateCampaignResponse';
+import { CampaignDto } from './contract/schema/CampaignDto';
+import { CampaignResultsDto } from './contract/schema/CampaignResultsDto';
+import { CampaignDetailDto } from './contract/schema/CampaignDetailDto';
+import { ListCampaignsResponse } from './contract/schema/ListCampaignsResponse';
+import { AddCampaignLeadsRequest } from './contract/schema/AddCampaignLeadsRequest';
+import { AddCampaignLeadsResponse } from './contract/schema/AddCampaignLeadsResponse';
+import { CampaignLeadDto } from './contract/schema/CampaignLeadDto';
+import { ListCampaignLeadsResponse } from './contract/schema/ListCampaignLeadsResponse';
 import { CreateLeadRequest } from './contract/schema/CreateLeadRequest';
 import { CreateLeadResponse } from './contract/schema/CreateLeadResponse';
 import { UpdateLeadRequest } from './contract/schema/UpdateLeadRequest';
@@ -519,6 +537,13 @@ import { CreateSchemeRequest } from './contract/schema/CreateSchemeRequest';
 import { CreateSchemeResponse } from './contract/schema/CreateSchemeResponse';
 import { UpdateSchemeRequest } from './contract/schema/UpdateSchemeRequest';
 import { SchemeDto } from './contract/schema/SchemeDto';
+import { CreatePriceListRequest } from './contract/schema/CreatePriceListRequest';
+import { UpdatePriceListRequest } from './contract/schema/UpdatePriceListRequest';
+import { SetPriceListItemsRequest } from './contract/schema/SetPriceListItemsRequest';
+import { PriceListVersionRequest } from './contract/schema/PriceListVersionRequest';
+import { PriceListDto } from './contract/schema/PriceListDto';
+import { PriceListListResponse } from './contract/schema/PriceListListResponse';
+import { PriceListDetailDto } from './contract/schema/PriceListDetailDto';
 import { SchemeListResponse } from './contract/schema/SchemeListResponse';
 import { SchemeDetailDto } from './contract/schema/SchemeDetailDto';
 import { ApplicableSchemesResponse } from './contract/schema/ApplicableSchemesResponse';
@@ -733,7 +758,9 @@ import { PurchasePaymentPage } from './contract/schema/PurchasePaymentPage';
 import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
 import { PurchaseDebitNoteLineRequest } from './contract/schema/PurchaseDebitNoteLineRequest';
 import { PurchaseDebitNoteRequest } from './contract/schema/PurchaseDebitNoteRequest';
+import { PurchaseCreditNoteTaxRequest } from './contract/schema/PurchaseCreditNoteTaxRequest';
 import { PurchaseCreditNoteRequest } from './contract/schema/PurchaseCreditNoteRequest';
+import { PurchaseCreditNoteTax } from './contract/schema/PurchaseCreditNoteTax';
 import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
 import { PurchaseDebitNotePage } from './contract/schema/PurchaseDebitNotePage';
 import { PurchaseChallanLineRequest } from './contract/schema/PurchaseChallanLineRequest';
@@ -1101,6 +1128,24 @@ export {
 	DuplicateLeadDto,
 	LeadDuplicatesResponse,
 	MergeLeadRequest,
+	CustomFieldDto,
+	WebFormSettingsDto,
+	LeadSettingsDto,
+	SetLeadSettingsRequest,
+	WebFormDto,
+	WebEnquiryRequest,
+	WebEnquiryDto,
+	ListWebEnquiriesResponse,
+	CreateCampaignRequest,
+	CreateCampaignResponse,
+	CampaignDto,
+	CampaignResultsDto,
+	CampaignDetailDto,
+	ListCampaignsResponse,
+	AddCampaignLeadsRequest,
+	AddCampaignLeadsResponse,
+	CampaignLeadDto,
+	ListCampaignLeadsResponse,
 	CreateLeadRequest,
 	CreateLeadResponse,
 	UpdateLeadRequest,
@@ -1262,6 +1307,13 @@ export {
 	CreateSchemeResponse,
 	UpdateSchemeRequest,
 	SchemeDto,
+	CreatePriceListRequest,
+	UpdatePriceListRequest,
+	SetPriceListItemsRequest,
+	PriceListVersionRequest,
+	PriceListDto,
+	PriceListListResponse,
+	PriceListDetailDto,
 	SchemeListResponse,
 	SchemeDetailDto,
 	ApplicableSchemesResponse,
@@ -1476,7 +1528,9 @@ export {
 	PurchaseDebitNoteLine,
 	PurchaseDebitNoteLineRequest,
 	PurchaseDebitNoteRequest,
+	PurchaseCreditNoteTaxRequest,
 	PurchaseCreditNoteRequest,
+	PurchaseCreditNoteTax,
 	PurchaseDebitNote,
 	PurchaseDebitNotePage,
 	PurchaseChallanLineRequest,
@@ -1643,6 +1697,24 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 			})
 			.passthrough()
 	},
+	{ method: 'get', path: '/api/v1/crm/campaigns', response: ListCampaignsResponse },
+	{ method: 'post', path: '/api/v1/crm/campaigns', response: CreateCampaignResponse },
+	{ method: 'get', path: '/api/v1/crm/campaigns/:campaignId', response: CampaignDetailDto },
+	{
+		method: 'post',
+		path: '/api/v1/crm/campaigns/:campaignId/close',
+		response: /*#__PURE__*/ z.void()
+	},
+	{
+		method: 'get',
+		path: '/api/v1/crm/campaigns/:campaignId/leads',
+		response: ListCampaignLeadsResponse
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/campaigns/:campaignId/leads',
+		response: AddCampaignLeadsResponse
+	},
 	{ method: 'post', path: '/api/v1/crm/customers/bulk', response: BulkLandingAnswer },
 	{ method: 'post', path: '/api/v1/crm/customers/bulk/retry', response: BulkRetryAnswer },
 	{ method: 'get', path: '/api/v1/crm/distribution-rules', response: DistributionRulesDto },
@@ -1650,6 +1722,8 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'post', path: '/api/v1/crm/follow-ups/bulk', response: BulkLandingAnswer },
 	{ method: 'post', path: '/api/v1/crm/follow-ups/bulk/retry', response: BulkRetryAnswer },
 	{ method: 'get', path: '/api/v1/crm/lead-duplicates', response: LeadDuplicatesResponse },
+	{ method: 'get', path: '/api/v1/crm/lead-settings', response: LeadSettingsDto },
+	{ method: 'put', path: '/api/v1/crm/lead-settings', response: LeadSettingsDto },
 	{ method: 'post', path: '/api/v1/crm/leads', response: CreateLeadResponse },
 	{ method: 'get', path: '/api/v1/crm/leads', response: ListLeadsResponse },
 	{ method: 'patch', path: '/api/v1/crm/leads/:leadId', response: CrmLeadDto },
@@ -1739,6 +1813,13 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'post', path: '/api/v1/crm/reports/lead-ageings/export', response: FileCreated },
 	{ method: 'get', path: '/api/v1/crm/reports/lost-reasons', response: Report },
 	{ method: 'post', path: '/api/v1/crm/reports/lost-reasons/export', response: FileCreated },
+	{ method: 'get', path: '/api/v1/crm/web-enquiries', response: ListWebEnquiriesResponse },
+	{ method: 'get', path: '/api/v1/crm/web-forms/:formKey', response: WebFormDto },
+	{
+		method: 'post',
+		path: '/api/v1/crm/web-forms/:formKey/enquiries',
+		response: /*#__PURE__*/ z.void()
+	},
 	{ method: 'get', path: '/api/v1/data-completeness', response: DataCompleteness },
 	{
 		method: 'post',
@@ -2313,6 +2394,29 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		method: 'post',
 		path: '/api/v1/orders/orders/export',
 		response: /*#__PURE__*/ z.object({ id: /*#__PURE__*/ z.string().uuid() }).passthrough()
+	},
+	{ method: 'post', path: '/api/v1/orders/price-lists', response: PriceListDetailDto },
+	{ method: 'get', path: '/api/v1/orders/price-lists', response: PriceListListResponse },
+	{ method: 'get', path: '/api/v1/orders/price-lists/:priceListId', response: PriceListDetailDto },
+	{
+		method: 'patch',
+		path: '/api/v1/orders/price-lists/:priceListId',
+		response: PriceListDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/price-lists/:priceListId/activations',
+		response: PriceListDetailDto
+	},
+	{
+		method: 'put',
+		path: '/api/v1/orders/price-lists/:priceListId/items',
+		response: PriceListDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/price-lists/:priceListId/withdrawals',
+		response: PriceListDetailDto
 	},
 	{ method: 'post', path: '/api/v1/orders/quotations', response: CreateQuotationResponse },
 	{ method: 'get', path: '/api/v1/orders/quotations', response: ListQuotationsResponse },

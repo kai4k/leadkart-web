@@ -28,7 +28,7 @@
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+	import { bpsToPercent, paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import {
 		abandonDebitNoteMutation,
 		cancelDebitNoteMutation,
@@ -39,6 +39,7 @@
 	import { creditNoteFormSchema, type DebitNote } from '../schemas';
 	import {
 		canRetrySettling,
+		creditNoteTaxRows,
 		creditTone,
 		debitNoteFailure,
 		debitNoteStatus,
@@ -99,6 +100,19 @@
 		]
 			.filter(Boolean)
 			.join(' ');
+	}
+
+	/** The tax boxes one rate takes on the credit note form: IGST across states, else CGST and SGST. */
+	function taxFields(rateBps: number, rows: readonly { igst_rupees: number }[]) {
+		const taxable = { key: 'taxable_rupees' as const, label: 'taxable value' };
+		if (rateBps === 0) return [taxable];
+		if (rows.some((r) => r.igst_rupees > 0))
+			return [taxable, { key: 'igst_rupees' as const, label: 'IGST' }];
+		return [
+			taxable,
+			{ key: 'cgst_rupees' as const, label: 'CGST' },
+			{ key: 'sgst_rupees' as const, label: 'SGST' }
+		];
 	}
 
 	const facts = (n: DebitNote): DescriptionItem[] => [
@@ -273,17 +287,33 @@
 	bind:open={dialog.open}
 	onOpenChange={dialog.onOpenChange}
 	title="Supplier's credit note"
-	description="The credit note the supplier sent for this return. It is kept on record and does not change what is owed."
+	description="Enter the figures the supplier's credit note prints. The input tax credit is reversed on its date and amounts; what is owed does not change."
 	submitLabel="Save credit note"
 	schema={creditNoteFormSchema}
 	initial={() => ({
 		supplier_credit_ref: query.data?.supplier_credit_ref ?? '',
 		credit_note_date: query.data?.supplier_credit_date ?? '',
-		amount_rupees: paiseToRupees(query.data?.supplier_credit_paise || query.data?.amount_paise || 0)
+		amount_rupees: paiseToRupees(
+			query.data?.supplier_credit_paise || query.data?.amount_paise || 0
+		),
+		tax: query.data ? creditNoteTaxRows(query.data) : []
 	})}
-	onSubmit={async ({ amount_rupees, ...v }) => {
+	onSubmit={async ({ amount_rupees, tax, ...v }) => {
 		try {
-			await submitCredit({ id, body: { ...v, amount_paise: rupeesToPaise(amount_rupees) } });
+			await submitCredit({
+				id,
+				body: {
+					...v,
+					amount_paise: rupeesToPaise(amount_rupees),
+					tax: tax.map((r) => ({
+						gst_rate_bps: r.gst_rate_bps,
+						taxable_paise: rupeesToPaise(r.taxable_rupees),
+						cgst_paise: rupeesToPaise(r.cgst_rupees),
+						sgst_paise: rupeesToPaise(r.sgst_rupees),
+						igst_paise: rupeesToPaise(r.igst_rupees)
+					}))
+				}
+			});
 		} catch (e) {
 			throw onFieldNames(e, { amount_paise: 'amount_rupees' });
 		}
@@ -306,6 +336,21 @@
 			bind:valueString={form.values.credit_note_date}
 			error={form.errors.credit_note_date}
 		/>
+		{#each form.values.tax as row, i (row.gst_rate_bps)}
+			{#each taxFields(row.gst_rate_bps, form.values.tax) as field (field.key)}
+				<NumberInput
+					label="{bpsToPercent(row.gst_rate_bps)}% {field.label}"
+					name="tax.{i}.{field.key}"
+					prefix="₹"
+					min={0}
+					precision={2}
+					required
+					bind:value={row[field.key]}
+					error={form.errors[`tax.${i}.${field.key}`]}
+				/>
+			{/each}
+		{/each}
+		{#if form.errors.tax}<p class="text-destructive text-sm" role="alert">{form.errors.tax}</p>{/if}
 		<NumberInput
 			label="Amount"
 			name="amount_rupees"

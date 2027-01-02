@@ -24,7 +24,11 @@ export const ImportNote = /*#__PURE__*/ z
 			'not_whole',
 			'not_applicable',
 			'no_member',
-			'owner_conflict'
+			'owner_conflict',
+			'mapped_to_other',
+			'next_step_waiting_for_owner',
+			'defaulted',
+			'lead_terminal'
 		]),
 		original: /*#__PURE__*/ z.string().optional(),
 		ref: /*#__PURE__*/ z

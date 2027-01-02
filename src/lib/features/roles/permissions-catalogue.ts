@@ -204,6 +204,12 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 	{ name: 'crm.leads.assign', description: 'Assign leads to members', group: 'crm' },
 	{
+		name: 'crm.lead_settings.manage',
+		description: 'Change lead settings: custom fields and the web enquiry form',
+		group: 'crm'
+	},
+	{ name: 'crm.campaigns.manage', description: 'Run lead campaigns', group: 'crm' },
+	{
 		name: 'crm.leads.manage',
 		description: 'Move, call, convert and lose leads; set reminders',
 		group: 'crm'
@@ -278,6 +284,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'tasks.work_items.reassign',
 		description: 'Move a task to another member',
+		group: 'tasks'
+	},
+	{
+		name: 'tasks.work_items.assign_outside_team',
+		description: 'Give tasks to people outside your team',
 		group: 'tasks'
 	},
 
@@ -439,6 +450,12 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'orders.schemes.manage',
 		description: 'Create and change free quantity schemes',
+		group: 'orders'
+	},
+	{ name: 'orders.price_lists.read', description: 'View price lists', group: 'orders' },
+	{
+		name: 'orders.price_lists.write',
+		description: 'Create and change price lists',
 		group: 'orders'
 	},
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },

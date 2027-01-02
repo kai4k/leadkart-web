@@ -103,6 +103,7 @@ export const P = {
 	crmLeadsManage: 'crm.leads.manage',
 	/** Import the company's leads and their follow-ups (admin tier). */
 	crmLeadsImport: 'crm.leads.import',
+	crmLeadSettingsManage: 'crm.lead_settings.manage',
 	crmLeadsExport: 'crm.leads.export',
 
 	// Marketplace (tenant plane since 2026-12-17: Go moved the routes out of /platform).
@@ -138,6 +139,8 @@ export const P = {
 	// Type a quotation line's rate instead of a discount, where the company allows it (pricing.rate_override).
 	ordersQuotationsOverrideRate: 'orders.quotations.override_rate',
 	ordersSchemesManage: 'orders.schemes.manage',
+	ordersPriceListsRead: 'orders.price_lists.read',
+	ordersPriceListsWrite: 'orders.price_lists.write',
 	ordersQuotationsExport: 'orders.quotations.export',
 	ordersCreditManage: 'orders.credit.manage',
 	ordersCreditOverride: 'orders.credit.override',
@@ -194,6 +197,7 @@ export const P = {
 	tasksReadAll: 'tasks.work_items.read_all',
 	tasksManage: 'tasks.work_items.manage',
 	tasksReassign: 'tasks.work_items.reassign',
+	tasksAssignOutsideTeam: 'tasks.work_items.assign_outside_team',
 
 	// Notifications.
 	notificationsRead: 'notifications.inbox.read',

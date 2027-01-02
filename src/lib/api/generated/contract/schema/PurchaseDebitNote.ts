@@ -5,6 +5,7 @@
  * Written by scripts/openapi/generate-zod.mjs.
  */
 import { z } from 'zod';
+import { PurchaseCreditNoteTax } from './PurchaseCreditNoteTax';
 import { PurchaseDebitNoteFailure } from './PurchaseDebitNoteFailure';
 import { PurchaseDebitNoteLine } from './PurchaseDebitNoteLine';
 
@@ -19,6 +20,7 @@ export const PurchaseDebitNote = /*#__PURE__*/ z
 		supplier_credit_ref: /*#__PURE__*/ z.string(),
 		supplier_credit_date: /*#__PURE__*/ z.string().optional(),
 		supplier_credit_paise: /*#__PURE__*/ z.number().int().optional(),
+		supplier_credit_tax: /*#__PURE__*/ z.array(PurchaseCreditNoteTax).optional(),
 		note_date: /*#__PURE__*/ z.string(),
 		reason_text: /*#__PURE__*/ z.string(),
 		lines: /*#__PURE__*/ z.array(PurchaseDebitNoteLine),

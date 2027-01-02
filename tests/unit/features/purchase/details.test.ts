@@ -767,7 +767,16 @@ describe('return to supplier', () => {
 			supplier_credit_date: undefined,
 			supplier_credit_paise: undefined,
 			number: 'DN-5',
-			lines: [],
+			amount_paise: 157500,
+			lines: [100000, 50000].map((taxable_paise) =>
+				fake(PurchaseDebitNoteLine, {
+					gst_rate_bps: 500,
+					taxable_paise,
+					cgst_paise: taxable_paise / 40,
+					sgst_paise: taxable_paise / 40,
+					igst_paise: 0
+				})
+			),
 			bill_id: undefined
 		});
 		hold(P.purchaseBillsManage);
@@ -780,7 +789,11 @@ describe('return to supplier', () => {
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		enterDate(dateGroups(dialog)[0]!, '05012027');
-		fill(dialog, 'amount_rupees', '2700.50');
+		// the note's lines by rate, to be checked against the supplier's paper
+		fill(dialog, 'tax.0.taxable_rupees', '1400');
+		fill(dialog, 'tax.0.cgst_rupees', '35');
+		fill(dialog, 'tax.0.sgst_rupees', '35');
+		fill(dialog, 'amount_rupees', '1470');
 		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
 		await until(() =>
 			expect(sentTo('recordCreditNote')).toEqual([
@@ -789,7 +802,16 @@ describe('return to supplier', () => {
 					body: {
 						supplier_credit_ref: 'CN-77',
 						credit_note_date: '2027-01-05',
-						amount_paise: 270050
+						amount_paise: 147000,
+						tax: [
+							{
+								gst_rate_bps: 500,
+								taxable_paise: 140000,
+								cgst_paise: 3500,
+								sgst_paise: 3500,
+								igst_paise: 0
+							}
+						]
 					}
 				}
 			])
