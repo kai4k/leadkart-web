@@ -6,9 +6,14 @@ import { documentListSchema, type EmployeeDocument, type UploadForm } from './sc
 
 const documents = (member: string) => `/v1/users/${seg(member)}/documents` as const;
 
-export const listDocuments = (member: string, archived: boolean, signal?: AbortSignal) =>
+export const listDocuments = (
+	member: string,
+	archived: boolean,
+	cursor?: string,
+	signal?: AbortSignal
+) =>
 	api.get(documents(member), documentListSchema, {
-		query: { archived: archived || undefined },
+		query: { archived: archived || undefined, cursor },
 		signal
 	});
 

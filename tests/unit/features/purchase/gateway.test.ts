@@ -143,15 +143,17 @@ describe('reads of one record', () => {
 });
 
 describe('option lists and derived views', () => {
-	it('supplier and material options are the bare items', async () => {
+	it('supplier and material options are searched by q', async () => {
 		let last = stub(() => json(fake(PurchaseSupplierOptions)));
-		const suppliers = await gw.supplierOptions();
+		const suppliers = await gw.supplierOptions(undefined, 'al');
 		expect(last().url.pathname).toBe('/api/v1/purchase/suppliers/options');
-		expect(Array.isArray(suppliers)).toBe(true);
+		expect(last().url.searchParams.get('q')).toBe('al');
+		expect(Array.isArray(suppliers.items)).toBe(true);
 		last = stub(() => json(fake(PurchaseMaterialOptions)));
 		const materials = await gw.materialOptions();
 		expect(last().url.pathname).toBe('/api/v1/purchase/materials/options');
-		expect(Array.isArray(materials)).toBe(true);
+		expect(last().url.searchParams.has('q')).toBe(false);
+		expect(Array.isArray(materials.items)).toBe(true);
 	});
 
 	it('ageing, balances and the ITC-04 return are read from their own paths', async () => {
@@ -159,7 +161,7 @@ describe('option lists and derived views', () => {
 		await gw.payablesAgeing();
 		expect(last().url.pathname).toBe('/api/v1/purchase/payables/ageing-buckets');
 		last = stub(() => json(fake(PurchaseBalances)));
-		expect(Array.isArray(await gw.jobWorkBalances())).toBe(true);
+		expect(Array.isArray((await gw.jobWorkBalances()).items)).toBe(true);
 		expect(last().url.pathname).toBe('/api/v1/purchase/job-work-balances');
 		last = stub(() => json(fake(PurchaseItc04)));
 		await gw.itc04('2026-04-01', '2026-06-30');

@@ -161,12 +161,32 @@ describe('audit gateway: my own feed', () => {
 
 describe('people gateway: a search that ran out of time', () => {
 	it('has_partial travels with the hits', async () => {
-		answer({ persons: [], tenants: [], has_partial: true });
-		expect(await searchPersons('slowquery')).toEqual({ persons: [], has_partial: true });
+		answer({
+			persons: [],
+			tenants: [],
+			has_partial: true,
+			persons_has_more: true,
+			tenants_has_more: false
+		});
+		expect(await searchPersons('slowquery')).toEqual({
+			persons: [],
+			has_partial: true,
+			has_more: true
+		});
 	});
 
 	it('a search that finished says so', async () => {
-		answer({ persons: [], tenants: [], has_partial: false });
-		expect(await searchPersons('nobody')).toEqual({ persons: [], has_partial: false });
+		answer({
+			persons: [],
+			tenants: [],
+			has_partial: false,
+			persons_has_more: false,
+			tenants_has_more: false
+		});
+		expect(await searchPersons('nobody')).toEqual({
+			persons: [],
+			has_partial: false,
+			has_more: false
+		});
 	});
 });

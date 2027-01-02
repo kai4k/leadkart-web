@@ -2,11 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import { shown, until } from '../helpers/wait.ts';
-import { RecordSearchResponse } from '#lib/api/generated/openapi-zod.ts';
+import { RecordSearchResponse, TenantDto } from '#lib/api/generated/openapi-zod.ts';
 import { fake } from '../../support/fake/vitest.ts';
 
 const who = vi.hoisted(() => ({ platform: false }));
-const asked = vi.hoisted(() => ({ text: undefined as undefined | (() => string | undefined) }));
+const asked = vi.hoisted(() => ({
+	text: undefined as undefined | (() => string | undefined),
+	tenants: [] as object[]
+}));
 // the client project's `resolve` answers the route id; this fills it in as SvelteKit does
 vi.mock('$app/paths', () => ({
 	resolve: (route: string, params: Record<string, string> = {}) =>
@@ -32,7 +35,10 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await import('../stubs/step-up-stub.ts'))
 }));
 vi.mock('#lib/features/search/queries.ts', () => ({
-	omniSearchQuery: () => ({ data: { persons: [], tenants: [] }, isPending: false }),
+	omniSearchQuery: () => ({
+		data: { persons: [], tenants: asked.tenants, tenants_has_more: asked.tenants.length > 0 },
+		isPending: false
+	}),
 	recordSearchQuery: (getText: () => string | undefined) => {
 		asked.text = getText;
 		const hit = (n: number, title: string) => ({
@@ -72,6 +78,7 @@ beforeEach(() => {
 	Element.prototype.scrollIntoView = vi.fn();
 	who.platform = false;
 	asked.text = undefined;
+	asked.tenants = [];
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -117,5 +124,12 @@ describe('the command palette record search', () => {
 		await type('ravi');
 		await until(() => expect(text()).toContain('No matches.'));
 		expect(asked.text).toBeUndefined();
+	});
+
+	it('says more matched than the directory search lists', async () => {
+		who.platform = true;
+		asked.tenants = [fake(TenantDto, { display_name: 'Ravi Pharma' })];
+		await type('ravi');
+		await until(() => expect(text()).toContain('type more to narrow'));
 	});
 });

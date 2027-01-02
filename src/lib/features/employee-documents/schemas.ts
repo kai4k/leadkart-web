@@ -2,7 +2,11 @@
 import { z } from 'zod';
 import { EmployeeDocument as Dto } from '#lib/api/generated/contract/users.ts';
 
-export const documentListSchema = z.object({ items: z.array(Dto), has_more: z.boolean() });
+export const documentListSchema = z.object({
+	items: z.array(Dto),
+	has_more: z.boolean(),
+	next_cursor: z.string().optional()
+});
 
 export type EmployeeDocument = z.output<typeof Dto>;
 export type DocumentKind = EmployeeDocument['kind'];

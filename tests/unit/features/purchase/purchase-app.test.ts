@@ -233,7 +233,10 @@ describe('the create action', () => {
 		hold(...ALL_READ, P.purchasePaymentsRecord);
 		world.data.rows = [];
 		world.data.ageing = fake(PurchaseAgeing);
-		world.data.supplierOptions = [{ id: ID, name: 'Alpha', is_active: true }];
+		world.data.supplierOptions = {
+			truncated: false,
+			items: [{ id: ID, name: 'Alpha', is_active: true }]
+		};
 		(page as { url: URL }).url = new URL('http://localhost/purchase/payables');
 		const root = mountIn(PurchaseApp, { section: 'payables' });
 		expect(button(root, 'Pay supplier')).toBeDefined();

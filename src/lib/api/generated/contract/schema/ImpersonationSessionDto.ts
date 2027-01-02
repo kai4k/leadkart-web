@@ -14,6 +14,7 @@ export const ImpersonationSessionDto = /*#__PURE__*/ z
 		tenant_display_name: /*#__PURE__*/ z.string(),
 		reason: /*#__PURE__*/ z.string(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		expires_in_seconds: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

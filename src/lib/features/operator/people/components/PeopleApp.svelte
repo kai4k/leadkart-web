@@ -14,7 +14,7 @@
 	import { Users } from '#lib/icons/index.ts';
 	import { createPaneSelection, type ListSearch } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { limitSearchBytes, PERSON_SEARCH_LIMIT } from '../api';
+	import { limitSearchBytes } from '../api';
 	import { personsList } from '../queries';
 	import { SEARCH_MAX, searchReady } from '#lib/utils/search-text.ts';
 	import { PERSON_PANE, personDisplayName } from '../view-models';
@@ -38,6 +38,7 @@
 	const people = personsList(() => text);
 	// Go gave up on the search after its time limit: what is listed (often nothing) is not the whole answer.
 	const partial = $derived(asked && people.query.data?.pages.at(-1)?.partial === true);
+	const cut = $derived(asked && people.query.data?.pages.at(-1)?.meta?.cut === true);
 
 	const empty = $derived(
 		!asked
@@ -84,9 +85,9 @@
 							maxlength: SEARCH_MAX
 						}}
 					/>
-					{#if people.items.length === PERSON_SEARCH_LIMIT}
+					{#if cut}
 						<Alert variant="info">
-							{$_('pages.platformUsers.searchCut', { values: { count: PERSON_SEARCH_LIMIT } })}
+							{$_('pages.platformUsers.searchCut', { values: { count: people.items.length } })}
 						</Alert>
 					{/if}
 					{#if partial && people.items.length > 0}

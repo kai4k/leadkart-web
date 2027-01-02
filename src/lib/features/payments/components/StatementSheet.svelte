@@ -60,7 +60,8 @@
 					<p class="text-muted-foreground text-body">Choose the period of the statement.</p>
 				{:else if tooLong}
 					<p class="text-body" role="alert">
-						This range has too many entries. Choose a shorter range.
+						Too much to list on one statement. Choose a shorter range; if that does not help, this
+						customer has too many unpaid bills to list.
 					</p>
 				{:else}
 					<QueryState query={statement} noun="statement">

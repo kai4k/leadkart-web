@@ -37,7 +37,7 @@ beforeEach(() => {
 	focusManager.setFocused(undefined);
 	qc = new QueryClient();
 	h.qc = qc;
-	gw.getUnreadCount.mockResolvedValue(2);
+	gw.getUnreadCount.mockResolvedValue({ unread_count: 2 });
 	unreadCountQuery(() => true);
 	unsubscribe = new QueryObserver(qc, h.options()).subscribe(() => {});
 });
@@ -68,21 +68,24 @@ describe('unreadCountQuery polls', () => {
 		expect(gw.getUnreadCount.mock.calls.length).toBeGreaterThan(1);
 	});
 
-	it('reads the inbox list again when the count rises, and not when it falls or stays', async () => {
+	it('reads the inbox list again when the newest notice changes, and not on the count alone', async () => {
 		const refresh = vi.spyOn(qc, 'invalidateQueries');
 		const listKey = ['notifications', 'list'];
 		const listRefreshes = () =>
 			refresh.mock.calls.filter(([f]) => JSON.stringify(f?.queryKey) === JSON.stringify(listKey))
 				.length;
-		await vi.advanceTimersByTimeAsync(0); // 2: the first read has nothing to compare with
+		const answers = (unread_count: number, latest_id?: string) =>
+			gw.getUnreadCount.mockResolvedValue({ unread_count, latest_id });
+		await vi.advanceTimersByTimeAsync(0); // an empty inbox: the first read has nothing to compare with
 		expect(listRefreshes()).toBe(0);
-		gw.getUnreadCount.mockResolvedValue(5);
+		answers(1, 'n1'); // the first notice arrives
 		await vi.advanceTimersByTimeAsync(MINUTE);
 		expect(listRefreshes()).toBe(1);
-		gw.getUnreadCount.mockResolvedValue(5);
+		answers(1, 'n2'); // one read, one new: the count stays
 		await vi.advanceTimersByTimeAsync(MINUTE);
-		gw.getUnreadCount.mockResolvedValue(1);
+		expect(listRefreshes()).toBe(2);
+		answers(5, 'n2'); // nothing new arrived
 		await vi.advanceTimersByTimeAsync(MINUTE);
-		expect(listRefreshes()).toBe(1);
+		expect(listRefreshes()).toBe(2);
 	});
 });

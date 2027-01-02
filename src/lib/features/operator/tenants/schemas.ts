@@ -28,11 +28,11 @@ import { DEFAULT_PASSWORD_RULES, unmetPasswordRules } from '#lib/utils/password-
 export { tenantSchema as tenantDtoSchema } from '#lib/features/tenant/schemas.ts';
 
 /**
- * Built from the generated request: its slug / name bounds stand.
+ * Built from the generated request: its name bounds stand.
  * Added here: the shared e-mail rule, no leading/trailing dash in a slug, names must not be empty, the shared password rule plus the default policy's classes.
  */
 export const registerTenantRequestSchema = RegisterTenantRequest.extend({
-	// Go's own slug rule (common/slug: 3-63, no double dash), which is narrower than the contract's 2-100.
+	// Go's own slug rule (common/slug), with a message for each way of breaking it.
 	slug: slugField,
 	legal_name: companyNameField,
 	display_name: companyNameField,

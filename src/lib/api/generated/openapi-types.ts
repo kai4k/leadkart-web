@@ -50074,7 +50074,8 @@ export interface paths {
 					state?: 'unread' | 'read' | 'dismissed';
 					/** @description `dismissed` keeps the dismissed notifications in a list with no `state` filter. Any other value is 400 `invalid_include`. */
 					include?: 'dismissed';
-					category?:
+					/** @description Keeps the notifications of these categories. Repeat the parameter for several. An unknown one is 400 `invalid_category`. */
+					category?: (
 						| 'lead_assigned'
 						| 'lead_converted'
 						| 'order_confirmed'
@@ -50113,7 +50114,8 @@ export interface paths {
 						| 'licence_expiry'
 						| 'payment_received'
 						| 'import_done'
-						| 'new_lead';
+						| 'new_lead'
+					)[];
 				};
 				header?: never;
 				path?: never;
@@ -62146,7 +62148,7 @@ export interface paths {
 		head?: never;
 		/**
 		 * Edit a draft purchase order
-		 * @description The draft is replaced whole. A placed order is a commitment to the supplier and is not edited (409 `invalid_state_transition`). Gate `purchase.orders.manage`.
+		 * @description The draft is replaced whole. A placed order is a commitment to the supplier and is not edited (409 `invalid_state_transition`). `expected_version` is the `version` the draft was typed over; 409 `order_changed` if the order was edited since. Gate `purchase.orders.manage`.
 		 */
 		patch: {
 			parameters: {
@@ -62236,7 +62238,7 @@ export interface paths {
 			};
 			requestBody: {
 				content: {
-					'application/json': components['schemas']['PurchaseOrderRequest'];
+					'application/json': components['schemas']['PurchaseOrderEditRequest'];
 				};
 			};
 			responses: {
@@ -62260,7 +62262,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` */
+				/** @description `invalid_state_transition`, `order_changed` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -78128,6 +78130,11 @@ export interface components {
 			created_at: string;
 			/** Format: date-time */
 			expires_at: string;
+			/**
+			 * Format: int64
+			 * @description Seconds left by the server's clock at response time
+			 */
+			expires_in_seconds: number;
 		};
 		ListImpersonationSessionsResponse: {
 			/** @description `true` when the `page_size` bound cut the list */
@@ -78156,6 +78163,10 @@ export interface components {
 			parent_id?: string;
 		};
 		SearchResponse: {
+			/** @description More persons matched than `limit` returns; narrow the query. */
+			persons_has_more: boolean;
+			/** @description More companies matched than `limit` returns; narrow the query. */
+			tenants_has_more: boolean;
 			persons: components['schemas']['SearchPersonHit'][];
 			tenants: components['schemas']['SearchTenantHit'][];
 			has_partial: boolean;
@@ -78381,6 +78392,13 @@ export interface components {
 			conversion_undo?: 'pending';
 			/** @description Why the last undo was refused. */
 			conversion_undo_failed_reason?: string;
+			/**
+			 * Format: date
+			 * @description Last company day the conversion can be undone; absent when it cannot.
+			 */
+			conversion_undo_until?: string;
+			/** @description The stages the stage route takes for this lead now. */
+			next_stages: ('contacted' | 'interested' | 'negotiation')[];
 			/** @enum {string} */
 			temperature: 'hot' | 'warm' | 'cold' | 'dead';
 			contact_name: string;
@@ -78459,6 +78477,21 @@ export interface components {
 				| 'product_not_available'
 				| 'duplicate'
 				| 'other';
+			/**
+			 * @description How the lead reached the company; absent when not recorded.
+			 * @enum {string}
+			 */
+			channel?:
+				| 'walk_in'
+				| 'phone'
+				| 'whatsapp'
+				| 'website'
+				| 'referral'
+				| 'exhibition'
+				| 'field'
+				| 'other';
+			/** @description Absent when none. */
+			campaign?: string;
 			/** Format: date-time */
 			created_at: string;
 			/** Format: uuid */
@@ -78600,6 +78633,21 @@ export interface components {
 			/** @enum {string} */
 			medicine_system?: 'Allopathic' | 'Ayurvedic';
 			/**
+			 * @description How the lead reached the company; "" or absent = not recorded.
+			 * @enum {string}
+			 */
+			channel?:
+				| ''
+				| 'walk_in'
+				| 'phone'
+				| 'whatsapp'
+				| 'website'
+				| 'referral'
+				| 'exhibition'
+				| 'field'
+				| 'other';
+			campaign?: string;
+			/**
 			 * Format: uuid
 			 * @description defaults to the creator
 			 */
@@ -78631,6 +78679,22 @@ export interface components {
 			business_type?: '' | 'PCD' | 'ThirdParty';
 			/** @enum {string} */
 			medicine_system?: '' | 'Allopathic' | 'Ayurvedic';
+			/**
+			 * @description "" clears it.
+			 * @enum {string}
+			 */
+			channel?:
+				| ''
+				| 'walk_in'
+				| 'phone'
+				| 'whatsapp'
+				| 'website'
+				| 'referral'
+				| 'exhibition'
+				| 'field'
+				| 'other';
+			/** @description "" clears it. */
+			campaign?: string;
 			/** @description 15 characters (a valid GSTIN, stored upper case; else 422 `gstin_invalid`); "" clears it. */
 			gstin?: string;
 			address_line1?: string;
@@ -81409,7 +81473,7 @@ export interface components {
 			widgets: {
 				/** @description Owner, `orders.orders.read_all`. The month's orders by state (`cancelled` and empty states left out, in lifecycle order); `open` is everything not `complete`; `waiting_over_24h_for_invoice` is the packed orders waiting longer than a day. */
 				orders_month?: {
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					/**
@@ -81593,7 +81657,7 @@ export interface components {
 				};
 				/** @description Owner, `inventory.catalog.read` and `orders.orders.read_all`. This month's best sellers, at most five, best first; `value_paise` is what was sold, measured as the value of the lines before tax (quantity times sale price), the same measure as `team_performance.sold_paise`; `of_paise` is null. */
 				top_products?: {
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					items: {
@@ -81607,7 +81671,7 @@ export interface components {
 				};
 				/** @description Owner, `identity.users.view` AND `orders.orders.read` (the names are identity's, the numbers orders data, inside the caller's orders scope). What each member sold this month, at most five, credited to the order's seller and measured on the company's `targets.basis` (billed or booked), the value of the lines before tax, the same measure as `top_products.value_paise`, so the two compare. Also on the rep Home for a caller with the team scope. `target_paise` is the member's target for the month, absent when none is set. */
 				team_performance?: {
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					items: {
@@ -81622,7 +81686,7 @@ export interface components {
 				};
 				/** @description Owner, `orders.orders.read_all`. The month so far against the goal. `goal_paise` is the sum of the monthly targets set inside the caller's scope and is absent while none is set. `series` is what had been sold at the end of each business day so far (cumulative, `day` entries); `previous_pace_paise` is what the month before had sold by the same day. Sold is credited to the order's seller on the company's `targets.basis`. */
 				sales_target?: {
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					/** @description The business day of the month, 1-based. */
@@ -81639,7 +81703,7 @@ export interface components {
 				};
 				/** @description Rep, `orders.orders.read`. The caller's own month against their own target; absent when no target is set for them. */
 				target?: {
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 					/** @example 2026-11 */
 					period: string;
 					/** Format: int64 */
@@ -81651,77 +81715,77 @@ export interface components {
 				/** @description Opt-in. Overdue follow-ups per member, inside the CRM lead scope; needs `crm.leads.read_team` or `read_all`. */
 				team_follow_ups?: {
 					/** Format: int64 */
-					total?: number;
-					members?: components['schemas']['HomeMemberFigure'][];
-					drill?: components['schemas']['HomeDrill'];
+					total: number;
+					members: components['schemas']['HomeMemberFigure'][];
+					drill: components['schemas']['HomeDrill'];
 				};
 				/** @description Opt-in. Open leads per member, inside the CRM lead scope; needs `crm.leads.read_team` or `read_all`. */
 				lead_load?: {
 					/** Format: int64 */
-					total?: number;
-					members?: components['schemas']['HomeMemberFigure'][];
-					drill?: components['schemas']['HomeDrill'];
+					total: number;
+					members: components['schemas']['HomeMemberFigure'][];
+					drill: components['schemas']['HomeDrill'];
 				};
 				/** @description Opt-in. Leads nobody holds; needs `crm.leads.read_unassigned`. */
 				lead_pool?: {
 					/** Format: int64 */
-					count?: number;
+					count: number;
 					/** Format: int64 */
-					new_today?: number;
+					new_today: number;
 					/** Format: date-time */
 					oldest_at?: string;
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 				};
 				/** @description Opt-in. Interested or negotiating leads not contacted lately, inside the CRM lead scope; needs `crm.leads.read_team` or `read_all`. */
 				hot_not_called?: {
 					/** Format: int64 */
-					count?: number;
-					items?: {
-						id?: string;
-						name?: string;
+					count: number;
+					items: {
+						id: string;
+						name: string;
 						city?: string;
-						stage?: string;
+						stage: string;
 						/** Format: date-time */
 						last_contacted_at?: string;
 					}[];
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 				};
 				/** @description On the owner board, opt-in elsewhere. Leads by stage inside the CRM lead scope; a caller with no lead permission sees their own, so no permission is needed. `lost` has no drill. */
 				pipeline?: {
-					open?: {
-						stage?: string;
+					open: {
+						stage: string;
 						/** Format: int64 */
-						count?: number;
-						drill?: components['schemas']['HomeDrill'];
+						count: number;
+						drill: components['schemas']['HomeDrill'];
 					}[];
-					converted?: {
+					converted: {
 						/** Format: int64 */
-						count?: number;
-						drill?: components['schemas']['HomeDrill'];
+						count: number;
+						drill: components['schemas']['HomeDrill'];
 					};
 					/** Format: int64 */
-					lost?: number;
+					lost: number;
 				};
 				/** @description On the owner board, opt-in elsewhere. The company sales board for the period. Without `reports.leaderboard.view` `entries` is empty and only `me` (own place) is answered. */
 				leaderboard?: {
-					metric?: string;
-					entries?: components['schemas']['HomePlace'][];
+					metric: string;
+					entries: components['schemas']['HomePlace'][];
 					me?: components['schemas']['HomePlace'];
-					of?: number;
-					drill?: components['schemas']['HomeDrill'];
+					of: number;
+					drill: components['schemas']['HomeDrill'];
 				};
 				/** @description Opt-in. The members with the fewest connected calls today; needs `reports.performance.view_team`. */
 				team_activity?: {
-					members?: {
-						person_id?: string;
-						name?: string;
+					members: {
+						person_id: string;
+						name: string;
 						/** Format: int64 */
-						calls?: number;
+						calls: number;
 						/** Format: int64 */
-						connected?: number;
-						drill?: components['schemas']['HomeDrill'];
+						connected: number;
+						drill: components['schemas']['HomeDrill'];
 					}[];
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 				};
 				/** @description Owner, `orders.payments.read` (the payments list's own permission). The two newest payments received (`kind` `payment_received`), inside the caller's orders scope: receipts (not cancelled, not an order transfer) and payments on an order (cleared cheque money, hand payments; not a refund, a returned cheque or a transfer out), in one order, newest business day first; an item's `id` is the receipt's or the payment's id. Other kinds are not produced yet. */
 				recent_activity?: {
@@ -81799,9 +81863,9 @@ export interface components {
 						temperature: string;
 					}[];
 				};
-				/** @description Accounts, `orders.payments.read`. Seven business days, oldest first, what came in per day: receipts (not cancelled) on the day received, and payments on an order (cleared cheque money on the day the bank took it, hand payments on the day received), less a cheque that came back. Order refunds, advance refunds and an order transfer (its `transfer_out` payment and `order_transfer` receipt: money already counted once) are not collections. */
+				/** @description Accounts, `orders.payments.read`. What came in per business day, oldest first: the last seven days, or the days of the asked `period` up to today: receipts (not cancelled) on the day received, and payments on an order (cleared cheque money on the day the bank took it, hand payments on the day received), less a cheque that came back. Order refunds, advance refunds and an order transfer (its `transfer_out` payment and `order_transfer` receipt: money already counted once) are not collections. */
 				collections?: {
-					drill?: components['schemas']['HomeDrill'];
+					drill: components['schemas']['HomeDrill'];
 					/** Format: int64 */
 					today_paise: number;
 					/** Format: int64 */
@@ -81841,28 +81905,28 @@ export interface components {
 		};
 		/** @description The list a figure opens: `app`, its query `filters`, and `page_state` (member ids, never put in the URL). For `app: reports`, the filter `report` names the report. */
 		HomeDrill: {
-			app?: string;
+			app: string;
 			filters?: {
 				[key: string]: string[];
 			};
 			page_state?: {
-				members?: string[];
+				members: string[];
 			};
 		};
 		HomeMemberFigure: {
 			/** @description The membership id, as on team_performance. */
-			person_id?: string;
-			name?: string;
+			person_id: string;
+			name: string;
 			/** Format: int64 */
-			count?: number;
-			drill?: components['schemas']['HomeDrill'];
+			count: number;
+			drill: components['schemas']['HomeDrill'];
 		};
 		HomePlace: {
-			rank?: number;
-			person_id?: string;
-			name?: string;
+			rank: number;
+			person_id: string;
+			name: string;
 			/** Format: int64 */
-			value_paise?: number;
+			value_paise: number;
 		};
 		/** @description The member's own layout of one Home. `reset` true means none is saved (the web shows its default). */
 		HomeLayout: {
@@ -83020,15 +83084,17 @@ export interface components {
 				condition: 'saleable' | 'expired' | 'damaged';
 				/**
 				 * Format: int64
-				 * @description taxable value credited per unit, before tax
+				 * @description taxable value credited per unit, before tax; 0 or absent exactly when `free`
 				 */
-				unit_taxable_paise: number;
+				unit_taxable_paise?: number;
 				/**
 				 * Format: int32
-				 * @description GST rate the old bill charged, in basis points
+				 * @description GST rate the old bill charged, in basis points; 1200 and 2800 only on a bill dated before 22 September 2025
 				 * @enum {integer}
 				 */
-				gst_rate_bps: 0 | 500 | 1800 | 4000;
+				gst_rate_bps: 0 | 500 | 1200 | 1800 | 2800 | 4000;
+				/** @description given free: comes back as stock only, with no value and no tax */
+				free?: boolean;
 			}[];
 		};
 		CreditNoteReturnDto: {
@@ -83038,6 +83104,8 @@ export interface components {
 			qty: number;
 			/** @enum {string} */
 			condition: 'saleable' | 'expired' | 'damaged';
+			/** @description given free: comes back as stock only, with no value and no tax */
+			free?: boolean;
 		};
 		MintCreditNoteResponse: {
 			/** Format: uuid */
@@ -84326,6 +84394,11 @@ export interface components {
 		UnreadCountResponse: {
 			/** Format: int64 */
 			unread_count: number;
+			/**
+			 * Format: uuid
+			 * @description The newest notification of any state; absent when there is none. A changed value means something arrived.
+			 */
+			latest_id?: string;
 		};
 		MarkAllReadResponse: {
 			/** Format: int64 */
@@ -84661,6 +84734,10 @@ export interface components {
 			expected_on?: string;
 			notes?: string;
 			lines: components['schemas']['PurchaseOrderLineRequest'][];
+		};
+		PurchaseOrderEditRequest: components['schemas']['PurchaseOrderRequest'] & {
+			/** Format: int64 */
+			expected_version: number;
 		};
 		PurchaseOrderLine: {
 			line_no: number;

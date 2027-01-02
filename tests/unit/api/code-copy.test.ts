@@ -29,6 +29,8 @@ describe('the code table', () => {
 	it('covers every code the web can receive that used to fall back to generic copy', () => {
 		for (const code of [
 			'email_already_taken',
+			'series_changed',
+			'too_many_contacts',
 			'permission_request_pending_exists',
 			'permission_request_not_pending',
 			'platform_tenant_undeletable',

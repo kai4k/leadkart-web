@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** One member's documents: download for the member and employment managers; managers add and archive. */
+	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
 	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { FormDialog, Select, TextField } from '#lib/components/form/index.ts';
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
@@ -13,7 +14,7 @@
 	import {
 		addDocumentMutation,
 		archiveDocumentMutation,
-		documentsQuery,
+		documentsList,
 		downloadDocumentMutation
 	} from '../queries';
 	import {
@@ -34,7 +35,7 @@
 	let archived = $state(false);
 	let adding = $state(false);
 	let archiving = $state<EmployeeDocument | null>(null);
-	const list = documentsQuery(
+	const list = documentsList(
 		() => member,
 		() => archived
 	);
@@ -71,10 +72,10 @@
 		</Alert>
 	{/if}
 
-	<QueryState query={list} noun="documents">
-		{#snippet children(data)}
+	<QueryState query={list.query} noun="documents" isEmpty={() => false}>
+		{#snippet children()}
 			<ul class="flex flex-col gap-2">
-				{#each data.items as doc (doc.id)}
+				{#each list.items as doc (doc.id)}
 					<li class="flex flex-wrap items-center justify-between gap-2">
 						<span class="min-w-0">
 							<span class="block break-words">{doc.title}</span>
@@ -112,11 +113,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if data.has_more}
-				<Alert variant="tray" tone="info">
-					Only the newest {data.items.length} documents are listed: there are more.
-				</Alert>
-			{/if}
+			<InfiniteListFooter {list} />
 		{/snippet}
 	</QueryState>
 </section>

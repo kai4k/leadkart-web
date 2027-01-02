@@ -233,17 +233,17 @@ const METER_WIDGETS: Builders = {
 				},
 	// The three opt-in lead cards a manager adds (Customize).
 	lead_load: (d, t) => {
-		const members = d.members ?? [];
-		const max = Math.max(1, ...members.map((m) => m.count ?? 0));
+		const members = d.members;
+		const max = Math.max(1, ...members.map((m) => m.count));
 		return {
 			title: t('home.leadLoad.title'),
-			meta: t('home.leadLoad.meta', { count: d.total ?? 0 }),
+			meta: t('home.leadLoad.meta', { count: d.total }),
 			drill: d.drill,
 			meters: members.map((m) => ({
-				id: m.person_id ?? '',
-				label: m.name ?? '',
-				valueLabel: String(m.count ?? 0),
-				value: m.count ?? 0,
+				id: m.person_id,
+				label: m.name,
+				valueLabel: String(m.count),
+				value: m.count,
 				max,
 				person: true,
 				drill: m.drill
@@ -253,17 +253,17 @@ const METER_WIDGETS: Builders = {
 	},
 	pipeline: (d, t) => {
 		const rows = [
-			...(d.open ?? []).map((s) => ({
-				id: s.stage ?? '',
-				label: leadStageLabel(s.stage ?? ''),
-				count: s.count ?? 0,
+			...d.open.map((s) => ({
+				id: s.stage,
+				label: leadStageLabel(s.stage),
+				count: s.count,
 				drill: s.drill
 			})),
 			{
 				id: 'converted',
 				label: t('home.pipeline.converted'),
-				count: d.converted?.count ?? 0,
-				drill: d.converted?.drill
+				count: d.converted.count,
+				drill: d.converted.drill
 			}
 		];
 		const max = Math.max(1, ...rows.map((r) => r.count));
@@ -275,16 +275,16 @@ const METER_WIDGETS: Builders = {
 				value: count,
 				max
 			})),
-			note: t('home.pipeline.lost', { count: d.lost ?? 0 }),
+			note: t('home.pipeline.lost', { count: d.lost }),
 			empty: t('home.pipeline.empty')
 		};
 	},
 	lead_pool: (d, t) => ({
 		title: t('home.leadPool.title'),
 		drill: d.drill,
-		headline: { value: String(d.count ?? 0), label: t('home.leadPool.unassigned') },
+		headline: { value: String(d.count), label: t('home.leadPool.unassigned') },
 		meters: [],
-		note: t('home.leadPool.newToday', { count: d.new_today ?? 0 }),
+		note: t('home.leadPool.newToday', { count: d.new_today }),
 		isEmpty: !d.count,
 		empty: t('home.leadPool.empty')
 	})

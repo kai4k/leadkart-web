@@ -76,7 +76,6 @@ const JOURNEY: readonly LeadStage[] = [
 	'negotiation',
 	'converted'
 ];
-const OPEN_STAGES = ['new', 'contacted', 'interested', 'negotiation'] as const;
 
 /** Why a lead was lost: Go's closed list, in the words the dialog and the record use. */
 export const LOST_REASON_LABEL: Record<LostReasonCode, string> = {
@@ -94,13 +93,6 @@ export const LOST_REASON_LABEL: Record<LostReasonCode, string> = {
 /** The stones of the stage stepper. A lost lead shows every stone pending and one more, Lost, in error. */
 export const stageStones = (stage: LeadStage): Stone<LeadStage>[] =>
 	journeyStones(JOURNEY, stage, (s) => STAGE_LABEL[s], 'lost');
-
-/** The open stages a lead may be moved to by hand. Converted and lost are terminal: they have routes of their own. */
-export function stageTargets(stage: LeadStage): Array<(typeof OPEN_STAGES)[number]> {
-	return (OPEN_STAGES as readonly LeadStage[]).includes(stage)
-		? OPEN_STAGES.filter((s) => s !== stage)
-		: [];
-}
 
 export const isTerminal = (stage: LeadStage): boolean =>
 	stage === 'converted' || stage === 'lost' || stage === 'merged';
@@ -583,12 +575,9 @@ export function licenceState(validTo: string | undefined, today: string) {
 	return { variant: 'success' as const, label: 'Valid' };
 }
 
-/** Go takes back a conversion for 7 company days after it, one request at a time. */
+/** Go names the last company day an undo may be asked for, and leaves it out when none may be. */
 export const canUndoConversion = (lead: CrmLeadDto, now: Date): boolean =>
-	lead.stage === 'converted' &&
-	!lead.conversion_undo &&
-	Boolean(lead.converted_at) &&
-	daysFrom(businessDay(new Date(lead.converted_at as string)), businessDay(now)) <= 7;
+	Boolean(lead.conversion_undo_until) && businessDay(now) <= (lead.conversion_undo_until as string);
 
 export const UNDO_FAILED_TEXT: Record<string, string> = {
 	has_commerce: 'Could not undo: this customer already has quotations, orders or dues',

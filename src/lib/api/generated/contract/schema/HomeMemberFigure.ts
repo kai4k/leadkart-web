@@ -14,5 +14,4 @@ export const HomeMemberFigure = /*#__PURE__*/ z
 		count: /*#__PURE__*/ z.number().int(),
 		drill: HomeDrill
 	})
-	.partial()
 	.passthrough();

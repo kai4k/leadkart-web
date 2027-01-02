@@ -31,7 +31,7 @@ import type {
 	LedgerEntry,
 	MaterialBody,
 	MaterialMovement,
-	OrderBody,
+	OrderEditBody,
 	PaymentBody,
 	PaymentsMeta,
 	PaymentsParams,
@@ -379,18 +379,18 @@ export const balancesQuery = () =>
 		queryFn: ({ signal }) => api.jobWorkBalances(signal)
 	}));
 
-export const supplierOptionsQuery = (enabled: () => boolean = () => true) =>
+export const supplierOptionsQuery = (enabled: () => boolean = () => true, q?: () => string) =>
 	createQuery(() => ({
-		queryKey: purchaseKeys.options('suppliers'),
-		queryFn: ({ signal }) => api.supplierOptions(signal),
+		queryKey: q ? [...purchaseKeys.options('suppliers'), q()] : purchaseKeys.options('suppliers'),
+		queryFn: ({ signal }) => api.supplierOptions(signal, q?.()),
 		enabled: enabled(),
 		staleTime: 30_000
 	}));
 
-export const materialOptionsQuery = (enabled: () => boolean = () => true) =>
+export const materialOptionsQuery = (enabled: () => boolean = () => true, q?: () => string) =>
 	createQuery(() => ({
-		queryKey: purchaseKeys.options('materials'),
-		queryFn: ({ signal }) => api.materialOptions(signal),
+		queryKey: q ? [...purchaseKeys.options('materials'), q()] : purchaseKeys.options('materials'),
+		queryFn: ({ signal }) => api.materialOptions(signal, q?.()),
 		enabled: enabled(),
 		staleTime: 30_000
 	}));
@@ -545,7 +545,7 @@ export const bulkReorderMutation = () =>
 export const editOrderMutation = () =>
 	changing(
 		'order',
-		({ id, body }: { id: string; body: OrderBody }) => api.editOrder(id, body),
+		({ id, body }: { id: string; body: OrderEditBody }) => api.editOrder(id, body),
 		'Purchase order saved'
 	);
 export const placeOrderMutation = () =>

@@ -17,6 +17,18 @@ export const UpdateLeadRequest = /*#__PURE__*/ z
 		pincode: /*#__PURE__*/ z.string(),
 		business_type: /*#__PURE__*/ z.enum(['', 'PCD', 'ThirdParty']),
 		medicine_system: /*#__PURE__*/ z.enum(['', 'Allopathic', 'Ayurvedic']),
+		channel: /*#__PURE__*/ z.enum([
+			'',
+			'walk_in',
+			'phone',
+			'whatsapp',
+			'website',
+			'referral',
+			'exhibition',
+			'field',
+			'other'
+		]),
+		campaign: /*#__PURE__*/ z.string().max(80),
 		gstin: /*#__PURE__*/ z.string(),
 		address_line1: /*#__PURE__*/ z.string().max(200),
 		address_line2: /*#__PURE__*/ z.string().max(200),

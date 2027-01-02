@@ -27,6 +27,10 @@ export const CrmLeadDto = /*#__PURE__*/ z
 		merged_into_id: /*#__PURE__*/ z.string().uuid().optional(),
 		conversion_undo: /*#__PURE__*/ z.literal('pending').optional(),
 		conversion_undo_failed_reason: /*#__PURE__*/ z.string().optional(),
+		conversion_undo_until: /*#__PURE__*/ z.string().optional(),
+		next_stages: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z.enum(['contacted', 'interested', 'negotiation'])
+		),
 		temperature: /*#__PURE__*/ z.enum(['hot', 'warm', 'cold', 'dead']),
 		contact_name: /*#__PURE__*/ z.string(),
 		phone_e164: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
@@ -79,6 +83,10 @@ export const CrmLeadDto = /*#__PURE__*/ z
 				'other'
 			])
 			.optional(),
+		channel: /*#__PURE__*/ z
+			.enum(['walk_in', 'phone', 'whatsapp', 'website', 'referral', 'exhibition', 'field', 'other'])
+			.optional(),
+		campaign: /*#__PURE__*/ z.string().max(80).optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		created_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		profile_updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),

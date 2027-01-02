@@ -64,15 +64,14 @@ describe('licenceSet', () => {
 });
 
 describe('canUndoConversion', () => {
-	const won = () => fakeLead({ stage: 'converted', converted_at: '2026-03-01T10:00:00+05:30' });
-	it('is open for 7 company days and closed after', () => {
+	const won = () => fakeLead({ stage: 'converted', conversion_undo_until: '2026-03-08' });
+	it('is open through the last company day Go names, and closed after', () => {
 		expect(canUndoConversion(won(), new Date('2026-03-08T23:00:00+05:30'))).toBe(true);
 		expect(canUndoConversion(won(), new Date('2026-03-09T00:30:00+05:30'))).toBe(false);
 	});
-	it('is closed while an undo is pending and on a lead that is not won', () => {
+	it('is closed when Go names no day (an undo is pending, or the lead is not won)', () => {
 		const now = new Date('2026-03-02T10:00:00+05:30');
-		expect(canUndoConversion({ ...won(), conversion_undo: 'pending' }, now)).toBe(false);
-		expect(canUndoConversion({ ...won(), stage: 'negotiation' }, now)).toBe(false);
+		expect(canUndoConversion({ ...won(), conversion_undo_until: undefined }, now)).toBe(false);
 	});
 });
 
@@ -99,7 +98,7 @@ describe('channel and campaign', () => {
 	});
 
 	it('are sent on an edit only when changed, and "" clears', () => {
-		const lead = { ...fakeLead({}), channel: 'phone', campaign: 'Old' };
+		const lead = { ...fakeLead({}), channel: 'phone' as const, campaign: 'Old' };
 		const same = leadPatch({ ...values, channel: 'phone', campaign: 'Old' }, lead);
 		expect(same).not.toHaveProperty('channel');
 		expect(same).not.toHaveProperty('campaign');
