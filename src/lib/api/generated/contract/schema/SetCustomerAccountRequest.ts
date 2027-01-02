@@ -13,6 +13,7 @@ export const SetCustomerAccountRequest = /*#__PURE__*/ z
 		hold: /*#__PURE__*/ z.enum(['auto', 'on', 'off']),
 		hold_reason: /*#__PURE__*/ z.string().max(300).optional(),
 		reason: /*#__PURE__*/ z.string().min(1).max(300),
-		expected_version: /*#__PURE__*/ z.number().int()
+		expected_version: /*#__PURE__*/ z.number().int(),
+		price_tier: /*#__PURE__*/ z.enum(['ptr', 'pts']).optional()
 	})
 	.passthrough();

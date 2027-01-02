@@ -519,6 +519,13 @@ import { CreateSchemeRequest } from './contract/schema/CreateSchemeRequest';
 import { CreateSchemeResponse } from './contract/schema/CreateSchemeResponse';
 import { UpdateSchemeRequest } from './contract/schema/UpdateSchemeRequest';
 import { SchemeDto } from './contract/schema/SchemeDto';
+import { CreatePriceListRequest } from './contract/schema/CreatePriceListRequest';
+import { UpdatePriceListRequest } from './contract/schema/UpdatePriceListRequest';
+import { SetPriceListItemsRequest } from './contract/schema/SetPriceListItemsRequest';
+import { PriceListVersionRequest } from './contract/schema/PriceListVersionRequest';
+import { PriceListDto } from './contract/schema/PriceListDto';
+import { PriceListListResponse } from './contract/schema/PriceListListResponse';
+import { PriceListDetailDto } from './contract/schema/PriceListDetailDto';
 import { SchemeListResponse } from './contract/schema/SchemeListResponse';
 import { SchemeDetailDto } from './contract/schema/SchemeDetailDto';
 import { ApplicableSchemesResponse } from './contract/schema/ApplicableSchemesResponse';
@@ -1264,6 +1271,13 @@ export {
 	CreateSchemeResponse,
 	UpdateSchemeRequest,
 	SchemeDto,
+	CreatePriceListRequest,
+	UpdatePriceListRequest,
+	SetPriceListItemsRequest,
+	PriceListVersionRequest,
+	PriceListDto,
+	PriceListListResponse,
+	PriceListDetailDto,
 	SchemeListResponse,
 	SchemeDetailDto,
 	ApplicableSchemesResponse,
@@ -2317,6 +2331,29 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		method: 'post',
 		path: '/api/v1/orders/orders/export',
 		response: /*#__PURE__*/ z.object({ id: /*#__PURE__*/ z.string().uuid() }).passthrough()
+	},
+	{ method: 'post', path: '/api/v1/orders/price-lists', response: PriceListDetailDto },
+	{ method: 'get', path: '/api/v1/orders/price-lists', response: PriceListListResponse },
+	{ method: 'get', path: '/api/v1/orders/price-lists/:priceListId', response: PriceListDetailDto },
+	{
+		method: 'patch',
+		path: '/api/v1/orders/price-lists/:priceListId',
+		response: PriceListDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/price-lists/:priceListId/activations',
+		response: PriceListDetailDto
+	},
+	{
+		method: 'put',
+		path: '/api/v1/orders/price-lists/:priceListId/items',
+		response: PriceListDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/price-lists/:priceListId/withdrawals',
+		response: PriceListDetailDto
 	},
 	{ method: 'post', path: '/api/v1/orders/quotations', response: CreateQuotationResponse },
 	{ method: 'get', path: '/api/v1/orders/quotations', response: ListQuotationsResponse },
