@@ -8,15 +8,26 @@
 		/** What happens, and that it cannot be undone. */
 		description: string;
 		onConfirm: () => void;
+		/** as the question is asked: keep what the answer is about */
+		onOpen?: () => void;
 		variant?: ButtonVariant;
 		loading?: boolean;
 	};
-	let { label, description, onConfirm, variant, loading = false }: Props = $props();
+	let { label, description, onConfirm, onOpen, variant, loading = false }: Props = $props();
 
 	let open = $state(false);
 </script>
 
-<Button {variant} {loading} onclick={() => (open = true)}>{label}</Button>
+<Button
+	{variant}
+	{loading}
+	onclick={() => {
+		onOpen?.();
+		open = true;
+	}}
+>
+	{label}
+</Button>
 <ConfirmDialog
 	bind:open
 	title="{label}?"

@@ -808,6 +808,53 @@ describe('supplier bill form', () => {
 	});
 });
 
+describe('a held bill entered again', () => {
+	const held = () =>
+		fakePurchaseBill({
+			supplier_id: SUP,
+			review: 'needs_review',
+			invoice_no: 'INV-9',
+			bill_date: '2026-12-01',
+			total_paise: 3360,
+			tcs_paise: 0,
+			version: 4,
+			charges: [],
+			lines: [
+				fake(PurchaseBillLine, {
+					grn_line_no: 2,
+					description: 'Syrup',
+					qty: 6,
+					rate_paise: 500,
+					trade_discount_bps: 0,
+					scheme_discount_paise: 0,
+					cash_discount_bps: 0
+				})
+			]
+		});
+
+	it('opens as entered, keeps its lines and quantities, and sends the version that was read', async () => {
+		const bill = held();
+		open(BillFormSheet, { bill });
+		const [line] = lineRows('bill-lines');
+		expect(fieldByLabel(line!, 'Quantity billed').disabled).toBe(true);
+		expect(button(line!, 'Remove')).toBeUndefined();
+		typeInto(fieldByLabel(line!, "Supplier's rate"), '4.5');
+		await submit('purchase-bill-form', () => expect(sentTo('reviseBill')).toHaveLength(1));
+		expect(sentTo('reviseBill')[0]).toMatchObject({
+			id: bill.id,
+			body: {
+				version: 4,
+				supplier_id: SUP,
+				invoice_no: 'INV-9',
+				bill_date: '2026-12-01',
+				invoice_total_paise: 3360,
+				lines: [{ grn_id: bill.lines[0]!.grn_id, grn_line_no: 2, qty: 6, rate_paise: 450 }]
+			}
+		});
+		expect(sentTo('postBill')).toEqual([]);
+	});
+});
+
 describe('payment form', () => {
 	const bill = () =>
 		fakePurchaseBill({ supplier_id: SUP, outstanding_paise: 125000, number: 'PB-2', lines: [] });

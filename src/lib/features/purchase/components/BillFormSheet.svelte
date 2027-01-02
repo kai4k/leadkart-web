@@ -4,7 +4,8 @@
 	 * (the three-way match: order, receipt, bill). Go works the GST by head (CGST + SGST within the state, IGST between
 	 * states), the due date from the supplier's terms (capped at 45 days for a micro or small supplier) and holds a bill
 	 * whose rate is above the order's until someone accepts the difference. The same supplier invoice cannot be entered
-	 * twice in a financial year.
+	 * twice in a financial year. A held bill is entered again in the same sheet: its supplier, receipt lines and
+	 * quantities stay.
 	 */
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { describeError } from '#lib/api/api-errors.ts';
@@ -24,9 +25,19 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';
-	import { postBillMutation, purchaseKeys, unbilledReceiptsQuery } from '../queries';
-	import { billFormSchema, type BillLineForm, type GoodsReceipt } from '../schemas';
-	import { billLinesFromReceipt, todayIso, toBillBody } from '../view-models';
+	import {
+		postBillMutation,
+		purchaseKeys,
+		reviseBillMutation,
+		unbilledReceiptsQuery
+	} from '../queries';
+	import {
+		billFormSchema,
+		type BillLineForm,
+		type GoodsReceipt,
+		type PurchaseBillDto
+	} from '../schemas';
+	import { billFormFromBill, billLinesFromReceipt, todayIso, toBillBody } from '../view-models';
 	import BillAmounts from './BillAmounts.svelte';
 	import SupplierSelect from './SupplierSelect.svelte';
 
@@ -35,19 +46,26 @@
 		onOpenChange: (open: boolean) => void;
 		/** bill this receipt (the receipt's own "Enter the bill") */
 		receipt?: GoodsReceipt;
+		/** the held bill to enter again */
+		bill?: PurchaseBillDto;
 		onCreated?: (id: string) => void;
 	};
-	let { open = $bindable(false), onOpenChange, receipt, onCreated }: Props = $props();
+	let { open = $bindable(false), onOpenChange, receipt, bill, onCreated }: Props = $props();
 
 	const post = postBillMutation();
 	useResetOnChange(() => open, post);
 	const submit = createCommandSubmit(post, () => open);
+	const revise = reviseBillMutation();
+	useResetOnChange(() => open, revise);
+	const submitRevision = createCommandSubmit(revise, () => open);
+	// the version the fields were filled from: a re-read behind the open sheet must not pass another's edit
+	let readVersion = 0;
 	const client = useQueryClient();
 
 	let supplier = $state('');
 	$effect(() => {
 		if (!open) return;
-		supplier = receipt?.supplier_id ?? '';
+		supplier = bill?.supplier_id ?? receipt?.supplier_id ?? '';
 	});
 	const receipts = unbilledReceiptsQuery(() => supplier);
 
@@ -64,24 +82,36 @@
 	bind:open
 	{onOpenChange}
 	size="lg"
-	title="Enter supplier bill"
-	description="Choose the goods received that this bill is for. GST is worked out by head as you type."
+	title={bill ? `Edit bill ${bill.number}` : 'Enter supplier bill'}
+	description={bill
+		? 'Correct what was entered. The goods and quantities stay; anyone who edits the bill cannot accept its difference.'
+		: 'Choose the goods received that this bill is for. GST is worked out by head as you type.'}
 	submitLabel="Save bill"
 	schema={billFormSchema}
-	initial={() => ({
-		supplier_id: receipt?.supplier_id ?? '',
-		invoice_no: '',
-		bill_date: todayIso(),
-		itc_eligible: true,
-		invoice_total_rupees: 0,
-		lines: receipt ? billLinesFromReceipt(receipt) : [],
-		charges: [],
-		tcs_rupees: 0
-	})}
+	initial={() => {
+		if (bill) {
+			readVersion = bill.version;
+			return billFormFromBill(bill);
+		}
+		return {
+			supplier_id: receipt?.supplier_id ?? '',
+			invoice_no: '',
+			bill_date: todayIso(),
+			itc_eligible: true,
+			invoice_total_rupees: 0,
+			lines: receipt ? billLinesFromReceipt(receipt) : [],
+			charges: [],
+			tcs_rupees: 0
+		};
+	}}
 	onSubmit={async (v) => {
 		try {
-			const made = await submit({ body: toBillBody(v) });
-			if (made) onCreated?.(made.id);
+			if (bill) {
+				await submitRevision({ id: bill.id, body: { ...toBillBody(v), version: readVersion } });
+			} else {
+				const made = await submit({ body: toBillBody(v) });
+				if (made) onCreated?.(made.id);
+			}
 		} catch (e) {
 			// the lines and their GST are too far from the printed total: said on that field, beside Go's live figures
 			const named = onField(e, {
@@ -102,7 +132,7 @@
 	{#snippet fields(form)}
 		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
 		<MissingFieldNote
-			error={post.error}
+			error={bill ? revise.error : post.error}
 			caps={session.capabilities}
 			inTenantContext={session.inTenantContext}
 		/>
@@ -113,7 +143,7 @@
 				form.values.supplier_id = id;
 				form.values.lines = [];
 			}}
-			disabled={Boolean(receipt)}
+			disabled={Boolean(receipt || bill)}
 			error={form.errors.supplier_id}
 		/>
 		<div class="grid grid-cols-2 gap-3">
@@ -147,7 +177,7 @@
 			error={form.errors.invoice_total_rupees}
 		/>
 		<Switch label="Claim the GST as input tax credit" bind:checked={form.values.itc_eligible} />
-		{#if form.values.supplier_id && !receipt}
+		{#if form.values.supplier_id && !receipt && !bill}
 			<QueryState query={receipts} noun="goods waiting to be billed">
 				{#snippet children(waiting)}
 					<Select
@@ -177,6 +207,6 @@
 				{/snippet}
 			</QueryState>
 		{/if}
-		<BillAmounts bind:values={form.values} errors={form.errors} />
+		<BillAmounts bind:values={form.values} errors={form.errors} held={Boolean(bill)} />
 	{/snippet}
 </FormSheet>

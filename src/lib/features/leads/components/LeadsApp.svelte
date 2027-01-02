@@ -59,7 +59,6 @@
 	import { LEADS_NAV_LABEL, leadSectionViews, leadViewsFor } from '../views';
 	import { exportLeads, leadsList } from '../queries';
 	import {
-		bookHolders,
 		BULK_CHANGE_LIMIT,
 		BULK_REASSIGN_LIMIT,
 		bookIdOf,
@@ -392,7 +391,7 @@
 			open: assigningBook,
 			onOpenChange: (o: boolean) => (assigningBook = o),
 			config: leadBookHandover,
-			selection: { kind: 'batch', batchId: bookId, holders: bookHolders(leads.items) },
+			selection: { kind: 'batch', batchId: bookId },
 			rows: leads.items
 		}}
 	/>

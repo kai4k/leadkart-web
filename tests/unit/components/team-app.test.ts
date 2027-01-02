@@ -357,26 +357,15 @@ describe('TeamApp', () => {
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
 	});
 
-	// review N2/N3: Go names no member with `user_already_member`, so the way out of the Add member sheet puts the person
-	// in view: the inactive members, searched by the email typed, with no role or reporting-line filter left to hide them
-	it('"Find them in Team" lists every member by the typed email, with no other filter left on', () => {
+	// Go names the member with `user_already_member`, so the way out of the Add member sheet opens their record
+	it('"Find them in Team" opens the member Go named', () => {
 		h.held = [...ACTION.userReactivateAsStaff];
-		open({ scope: 'operator' }, '?role=11111111-1111-4111-8111-111111111111&line=none');
-		search.value = 'someone else';
-		flushSync();
-		const returning = (globalThis as { __returning?: (email: string) => void }).__returning;
+		open({ scope: 'operator' });
+		const returning = (globalThis as { __returning?: (membershipId: string) => void }).__returning;
 		expect(returning).toBeTypeOf('function');
-		returning!('back@sunrisepharma.in');
+		returning!(U(2));
 		flushSync();
-		const url = nav.page.url.searchParams;
-		expect(url.get('status')).toBe('all');
-		expect(url.get('role')).toBeNull();
-		expect(url.get('line')).toBeNull();
-		expect(search.value).toBe('back@sunrisepharma.in');
-		expect(h.asked.at(-1)).toMatchObject({
-			status: 'all',
-			filters: { role: undefined, manager: undefined, q: 'back@sunrisepharma.in' }
-		});
+		expect(nav.page.state.pane?.id).toBe(U(2));
 	});
 
 	it('offers no way out to a caller who may not bring a member back', () => {

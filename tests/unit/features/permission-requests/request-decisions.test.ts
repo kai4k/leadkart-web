@@ -12,7 +12,6 @@ const RAVI = '00000000-0000-4000-8000-000000000005';
 const ID = '00000000-0000-4000-8000-000000000001';
 const h = vi.hoisted(() => ({
 	request: undefined as unknown,
-	queued: undefined as unknown,
 	approve: [] as unknown[],
 	deny: [] as unknown[],
 	cancel: [] as unknown[],
@@ -51,11 +50,6 @@ const queries = vi.hoisted(() => {
 			},
 			refetch: () => {}
 		}),
-		permissionRequestQueueItemQuery: () => ({
-			get data() {
-				return h.queued;
-			}
-		}),
 		approvePermissionRequestMutation: mutation(() => h.approve),
 		denyPermissionRequestMutation: mutation(() => h.deny),
 		cancelPermissionRequestMutation: mutation(
@@ -84,8 +78,7 @@ const request = (over: Record<string, unknown> = {}) =>
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
-	h.request = request();
-	h.queued = { ...request(), can_approve: true };
+	h.request = request({ can_approve: true });
 	h.approve = [];
 	h.deny = [];
 	h.cancel = [];

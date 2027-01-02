@@ -19,7 +19,7 @@ import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
-import { paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
+import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import {
@@ -723,6 +723,9 @@ export const LEDGER_LABEL: Readonly<Record<string, string>> = {
 	bill: 'Bill',
 	payment: 'Payment',
 	debit_note: 'Return',
+	// a cancelled bill or payment stays in its period; its reversal is a row of its own
+	bill_cancellation: 'Bill cancelled',
+	payment_cancellation: 'Payment cancelled',
 	// the old books (lane OA): an open bill, and a payment never set against a bill (a debit: money on account)
 	opening_bill: 'Opening bill',
 	opening_on_account: 'On-account payment'
@@ -1001,6 +1004,32 @@ export function billLinesFromReceipt(g: GoodsReceipt): BillLineForm[] {
 		}));
 }
 
+/** A held bill as its form holds it, to be entered again. */
+export const billFormFromBill = (b: PurchaseBillDto): z.output<typeof billFormSchema> => ({
+	supplier_id: b.supplier_id,
+	invoice_no: b.invoice_no,
+	bill_date: b.bill_date,
+	itc_eligible: b.itc_eligible,
+	invoice_total_rupees: paiseToRupees(b.total_paise),
+	lines: b.lines.map((l) => ({
+		grn_id: l.grn_id,
+		grn_line_no: l.grn_line_no,
+		label: l.description,
+		qty: l.qty,
+		rate_rupees: paiseToRupees(l.rate_paise),
+		trade_discount_pct: bpsToPercent(l.trade_discount_bps),
+		scheme_discount_rupees: paiseToRupees(l.scheme_discount_paise),
+		cash_discount_pct: bpsToPercent(l.cash_discount_bps)
+	})),
+	charges: b.charges.map((c) => ({
+		kind: c.kind,
+		label: c.label,
+		amount_rupees: paiseToRupees(c.amount_paise),
+		gst_rate_slab: c.gst_rate_bps === null ? '' : String(c.gst_rate_bps)
+	})),
+	tcs_rupees: paiseToRupees(b.tcs_paise)
+});
+
 export const BILL_CHARGE_LABEL: Record<BillChargeForm['kind'], string> = {
 	freight: 'Freight',
 	packing: 'Packing',
@@ -1191,7 +1220,11 @@ export function toBillPreviewBody(
 		supplier_id: f.supplier_id,
 		itc_eligible: f.itc_eligible,
 		...given('invoice_total_paise', rupeesToPaise(f.invoice_total_rupees)),
-		lines: f.lines.map((l) => ({ ...billLineFigures(l), ...given('qty', l.qty) })),
+		// a line with no rate yet is sent without its quantity, so Go leaves it out of the totals
+		lines: f.lines.map((l) => {
+			const { rate_paise, ...line } = billLineFigures(l);
+			return rate_paise > 0 ? { ...line, rate_paise, ...given('qty', l.qty) } : line;
+		}),
 		...(f.charges.length
 			? {
 					charges: f.charges.map((c) => ({
@@ -1338,12 +1371,12 @@ export const taxText = (cgst: number, sgst: number, igst: number): string =>
 /** The rows Go leaves out of a preview because they are still being filled in; undefined when it counts them all. */
 export function billLeftOutText(f: z.output<typeof billFormSchema>): string | undefined {
 	const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-	const lines = f.lines.filter((l) => !(l.qty > 0)).length;
+	const lines = f.lines.filter((l) => !(l.qty > 0 && l.rate_rupees > 0)).length;
 	const charges = f.charges.filter(
 		(c) => !(c.amount_rupees > 0) || (c.kind === 'other' && !c.label.trim())
 	).length;
 	const parts = [
-		lines && `${count(lines, 'line')} with no quantity`,
+		lines && `${count(lines, 'line')} with no quantity or rate`,
 		charges && `${count(charges, 'charge')} with no amount or, for Other, no label`
 	].filter(Boolean);
 	return parts.length ? `Not in these totals: ${parts.join(', ')}.` : undefined;

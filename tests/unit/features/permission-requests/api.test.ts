@@ -6,7 +6,6 @@ import {
 	cancelPermissionRequest,
 	denyPermissionRequest,
 	createPermissionRequest,
-	findInApproverQueue,
 	listPermissionRequests
 } from '#lib/features/permission-requests/api.ts';
 
@@ -87,62 +86,6 @@ describe('createPermissionRequest', () => {
 			)
 		);
 		await expect(createPermissionRequest(req)).resolves.toMatchObject(body);
-	});
-});
-
-describe('findInApproverQueue (the detail page learns can_approve from the queue, the only place Go sends it)', () => {
-	const item = (id: string, can_approve: boolean) =>
-		fakePermissionRequest({ id, state: 'pending', can_approve });
-	const pageBody = (requests: unknown[], next?: string) =>
-		new Response(
-			JSON.stringify({
-				requests,
-				sort: 'created:asc',
-				has_more: next !== undefined,
-				next_cursor: next
-			}),
-			{
-				status: 200,
-				headers: { 'content-type': 'application/json' }
-			}
-		);
-
-	it('pages through the queue until the request is found', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValueOnce(pageBody([item('00000000-0000-4000-8000-0000000000a1', true)], 'c2'))
-			.mockResolvedValueOnce(pageBody([item('00000000-0000-4000-8000-0000000000b1', false)]));
-		vi.stubGlobal('fetch', fetchMock);
-		const found = await findInApproverQueue('00000000-0000-4000-8000-0000000000b1');
-		expect(found).toMatchObject({ id: '00000000-0000-4000-8000-0000000000b1', can_approve: false });
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-	});
-
-	it('stops on a repeated cursor instead of looping (the shared cursor rule)', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValueOnce(pageBody([item('00000000-0000-4000-8000-0000000000a1', true)], 'c2'))
-			.mockResolvedValueOnce(pageBody([item('00000000-0000-4000-8000-0000000000a2', true)], 'c2'));
-		vi.stubGlobal('fetch', fetchMock);
-		expect(await findInApproverQueue('00000000-0000-4000-8000-0000000000b1')).toBeNull();
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-	});
-
-	it('stops reading as soon as the request is found (no further page is fetched)', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValueOnce(pageBody([item('00000000-0000-4000-8000-0000000000b1', true)], 'c2'));
-		vi.stubGlobal('fetch', fetchMock);
-		await findInApproverQueue('00000000-0000-4000-8000-0000000000b1');
-		expect(fetchMock).toHaveBeenCalledTimes(1);
-	});
-
-	it('is null when the queue does not list it (the caller has no say, so no decision controls)', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockResolvedValue(pageBody([item('00000000-0000-4000-8000-0000000000a1', true)]))
-		);
-		expect(await findInApproverQueue('zzz')).toBeNull();
 	});
 });
 

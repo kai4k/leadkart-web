@@ -323,11 +323,6 @@ export const validHandoverId = (v: string | undefined): string | undefined => {
 export const bookIdOf = (view: LeadView, handover: string | undefined): string | undefined =>
 	view === 'unassigned' ? undefined : validHandoverId(handover);
 
-/** How many people hold the book's leads on screen now: the "Assign the whole book" dialog says each loses theirs. */
-export function bookHolders(rows: ReadonlyArray<{ assignee_membership_id?: string }>): number {
-	return new Set(rows.map((r) => r.assignee_membership_id).filter(Boolean)).size;
-}
-
 /**
  * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
  * Unassigned name their own owner (Go refuses `unassigned` with an `assignee`), so it is offered in the other views.

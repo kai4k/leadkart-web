@@ -2,7 +2,7 @@
 	/**
 	 * One permission request, in the detail pane: what was asked for, why, and how it was decided. The decisions
 	 * OFFERED come from Go's answers only (`decisionControls`): Go shows the detail to the requester or to someone who
-	 * may deny it, and `can_approve` rides on the approver queue's copy. The browser holds no permission or rank rule.
+	 * may deny it, and its `can_approve` says whether approving would pass. The browser holds no permission or rank rule.
 	 * Approve takes an optional note, Deny a required reason; Go's refusal of either is said on the field it names.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -19,8 +19,7 @@
 		approvePermissionRequestMutation,
 		cancelPermissionRequestMutation,
 		denyPermissionRequestMutation,
-		permissionRequestDetailQuery,
-		permissionRequestQueueItemQuery
+		permissionRequestDetailQuery
 	} from '../queries';
 	import {
 		approvePermissionRequestSchema,
@@ -29,7 +28,6 @@
 	} from '../schemas';
 	import {
 		canCancel,
-		canDecide,
 		daysOrIndefinite,
 		decisionControls,
 		permissionRequestStateOf
@@ -47,12 +45,6 @@
 	});
 
 	const query = permissionRequestDetailQuery(() => id);
-	// Approving is what needs the queue: `can_approve` (whether approving it as asked would pass) is sent only there.
-	const queueItem = permissionRequestQueueItemQuery(
-		() => id,
-		() => query.data !== undefined && canDecide(query.data, callerMembershipId)
-	);
-
 	const approve = approvePermissionRequestMutation();
 	const deny = denyPermissionRequestMutation();
 	const cancel = cancelPermissionRequestMutation();
@@ -122,7 +114,7 @@
 >
 	{#snippet children(req)}
 		{@const state = permissionRequestStateOf(req)}
-		{@const decision = decisionControls(req, callerMembershipId, queueItem.data)}
+		{@const decision = decisionControls(req, callerMembershipId)}
 		{@const mayCancel = may.cancel && canCancel(req, callerMembershipId)}
 		{@const mayDeny = may.deny && decision.canDeny}
 		<DetailPane
