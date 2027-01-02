@@ -93,6 +93,8 @@ export interface LeadCard {
 	verifiedAgo: string;
 	/** when it was last verified, as words ("17 days ago") */
 	verifiedWhen: string;
+	/** how much is known and proven about the lead, out of 100 */
+	quality: string;
 	gstVerified: boolean;
 	/** the facts a company can filter by: business, medicine system, ranges, dosage forms, order value, timeline, licence, GST */
 	chips: string[];
@@ -132,6 +134,7 @@ export function toLeadCard(l: MarketplaceLead, now: Date = new Date()): LeadCard
 		slots: { text: slotsText(l), bought: l.buyers, total: l.sale_limit, left: l.slots_left },
 		verifiedAgo: `Verified ${relativeTime(l.last_verified_at, now)}`,
 		verifiedWhen: relativeTime(l.last_verified_at, now),
+		quality: `Quality ${l.quality_score} of 100`,
 		gstVerified: l.gst_verified,
 		chips: profileChips(l)
 	};

@@ -28,7 +28,7 @@
 		<!-- what the buyer can filter by is never cut off -->
 		<span class="block whitespace-normal" data-testid="lead-facts">{card.chips.join(' · ')}</span>
 	{/snippet}
-	{#snippet meta()}{[card.slots.text, card.verifiedAgo].join(' · ')}{/snippet}
+	{#snippet meta()}{[card.slots.text, card.quality, card.verifiedAgo].join(' · ')}{/snippet}
 	{#snippet amount()}
 		<span class="font-medium" data-testid="lead-quote">
 			{card.quote.text}

@@ -70,6 +70,11 @@
 					</Dropdown.Item>
 				{/if}
 				{#if current.mine}
+					{#if may.rename && list.config.saved?.alerts}
+						<Dropdown.Item onSelect={() => saved.toggleAlerts()}>
+							{current.alerts ? 'Stop telling me about new matches' : 'Tell me about new matches'}
+						</Dropdown.Item>
+					{/if}
 					{#if may.rename}
 						<Dropdown.Item onSelect={() => (naming = 'rename')}>Rename view</Dropdown.Item>
 					{/if}

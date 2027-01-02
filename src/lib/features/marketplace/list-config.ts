@@ -50,6 +50,7 @@ export const MARKETPLACE_LIST: ListConfig<MarketplaceUrlFilters> = {
 	url: MARKETPLACE_URL_FILTERS,
 	accept: MARKETPLACE_URL_ACCEPT,
 	saved: {
+		alerts: true,
 		url: [
 			'pincode_prefix',
 			'business_type',

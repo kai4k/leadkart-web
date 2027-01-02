@@ -55,6 +55,10 @@ describe('toLeadCard', () => {
 		expect(c.quote).toEqual({ free: false, text: '₹750' });
 	});
 
+	it('says the quality score Go computed', () => {
+		expect(toLeadCard(fakeLead({ quality_score: 70 }), NOW).quality).toBe('Quality 70 of 100');
+	});
+
 	it('reads 3 of 6 bought, or Exclusive', () => {
 		expect(slotsText({ exclusive: false, buyers: 3, sale_limit: 6 })).toBe('3 of 6 bought');
 		expect(slotsText({ exclusive: true, buyers: 0, sale_limit: 1 })).toBe('Exclusive');

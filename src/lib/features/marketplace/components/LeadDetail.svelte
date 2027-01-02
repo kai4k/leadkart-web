@@ -111,6 +111,7 @@
 				items={[
 					{ label: 'Slots', value: lead.slots.text },
 					{ label: 'Verified', value: lead.verifiedWhen },
+					{ label: 'Quality', value: lead.quality.replace('Quality ', '') },
 					{ label: 'About the buyer', value: lead.chips.join(' · '), span: 2 },
 					{ label: 'Consent recorded', value: lead.consentRecorded ? 'Yes' : 'No' },
 					{ label: 'Note', value: lead.note, span: 2, multiline: true }
