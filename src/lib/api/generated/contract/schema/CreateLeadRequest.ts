@@ -37,5 +37,9 @@ export const CreateLeadRequest = /*#__PURE__*/ z.object({
 	drug_licence_numbers: /*#__PURE__*/ z.string().max(200).optional(),
 	contact_person: /*#__PURE__*/ z.string().max(200).optional(),
 	email: /*#__PURE__*/ z.string().max(254).optional(),
-	pan_number: /*#__PURE__*/ z.string().optional()
+	pan_number: /*#__PURE__*/ z.string().optional(),
+	tags: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).max(20).optional(),
+	custom_fields: /*#__PURE__*/ z
+		.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.string())
+		.optional()
 });
