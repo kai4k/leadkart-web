@@ -92,6 +92,8 @@ export interface ListLeadsParams {
 	medicine_system?: MedicineSystem[];
 	product_range?: string[];
 	dosage_form?: string[];
+	/** matches ALL the tags named */
+	tag?: string[];
 	/** a prefix of the contact's name */
 	name?: string;
 	/** the digits typed: ten are an exact match, fewer a prefix */
@@ -242,7 +244,10 @@ const leadProfileFields = {
 	drug_licence_numbers: billingText,
 	// how the lead reached the company; `''` is "not recorded" (left out on create, clears on edit)
 	channel: z.enum([...LEAD_CHANNELS, '']).optional(),
-	campaign: z.string().trim().max(80).optional()
+	campaign: z.string().trim().max(80).optional(),
+	tags: z.array(z.string().max(40, 'form.tooLong')).max(20, 'form.errors.tooMany').optional(),
+	// by custom field id (lead settings); `''` clears a value
+	custom_fields: z.record(z.string(), z.string().trim().max(200, 'form.tooLong')).optional()
 };
 
 /** The billing fields of a lead: an edit sends one only when it changed. */

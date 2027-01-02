@@ -159,7 +159,22 @@ export function leadPatch(values: CreateLeadRequest, lead: CrmLeadDto): UpdateLe
 	const patch: UpdateLeadRequest = { ...values };
 	for (const key of [...LEAD_BILLING_FIELDS, 'channel', 'campaign'] as const)
 		if (values[key] === undefined || values[key] === (lead[key] ?? '')) delete patch[key];
+	if (values.tags?.join('\n') === (lead.tags ?? []).join('\n')) delete patch.tags;
+	const typedValues = Object.entries(values.custom_fields ?? {});
+	if (typedValues.every(([id, value]) => value === (lead.custom_fields?.[id] ?? '')))
+		delete patch.custom_fields;
 	return patch;
+}
+
+/** The custom fields a lead holds a value for, under their names, for the detail. */
+export function customFieldFacts(
+	lead: CrmLeadDto,
+	fields: readonly { id?: string; label: string }[]
+): { label: string; value: string }[] {
+	return fields.flatMap(({ id, label }) => {
+		const value = id && lead.custom_fields?.[id];
+		return value ? [{ label, value }] : [];
+	});
 }
 
 /** What a lead without a state says: a quotation's GST needs the customer's state (GOR-I1), so it is named, not hidden. */
@@ -269,6 +284,7 @@ export type LeadFilterValues = {
 	medicine_system?: string[];
 	product_range?: string[];
 	dosage_form?: string[];
+	tag?: string[];
 	created_from?: string;
 	created_to?: string;
 	converted_from?: string;
@@ -395,6 +411,7 @@ export function leadListParams(
 		medicine_system: picked(f.medicine_system, oneOf(['Allopathic', 'Ayurvedic'] as const)),
 		product_range: typed(f.product_range),
 		dosage_form: typed(f.dosage_form),
+		tag: typed(f.tag),
 		created_from: dateOnly(f.created_from),
 		created_to: dateOnly(f.created_to),
 		converted_from: dateOnly(f.converted_from),

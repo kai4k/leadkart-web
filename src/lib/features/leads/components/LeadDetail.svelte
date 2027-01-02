@@ -37,10 +37,12 @@
 		leadDetailQuery,
 		reopenLeadMutation
 	} from '../queries';
+	import { leadSettingsQuery } from '../settings/queries';
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
 		billingFacts,
 		channelLabel,
+		customFieldFacts,
 		isTerminal,
 		leadStateText,
 		locationLabel,
@@ -68,6 +70,7 @@
 	const uid = $props.id();
 
 	const detail = leadDetailQuery(() => id);
+	const settings = leadSettingsQuery();
 	const owner = memberNamesQuery(() =>
 		detail.data?.assignee_membership_id ? [detail.data.assignee_membership_id] : []
 	);
@@ -154,6 +157,8 @@
 			{ label: 'Dosage forms', value: lead.dosage_forms?.join(', ') },
 			{ label: 'Channel', value: channelLabel(lead.channel) },
 			{ label: 'Campaign', value: lead.campaign },
+			{ label: 'Tags', value: lead.tags?.join(', ') },
+			...customFieldFacts(lead, settings.data?.custom_fields ?? []),
 			{ label: 'Added', value: formatDateTime(lead.created_at) },
 			...(lead.converted_at ? [{ label: 'Won', value: formatDateTime(lead.converted_at) }] : []),
 			...(lead.lost_at

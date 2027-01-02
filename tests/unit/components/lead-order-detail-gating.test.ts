@@ -49,6 +49,9 @@ const state = vi.hoisted(() => ({
 	stageSent: 0
 }));
 
+vi.mock('#lib/features/leads/settings/queries.ts', () => ({
+	leadSettingsQuery: () => ({ data: undefined })
+}));
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadDetailQuery: () => query(state.lead)(),
 	leadList: emptyList,
