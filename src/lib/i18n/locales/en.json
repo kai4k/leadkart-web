@@ -221,7 +221,7 @@
 			"handover": {
 				"title": "Reassign {nouns}",
 				"description": "Give {scope, select, all {every {noun}} other {{count, plural, one {# selected {noun}} other {# selected {nouns}}}}} of {name} to a new owner. Each {noun} keeps its history, and the move is recorded.",
-				"bookDescription": "Give every {noun} this hand-over moved to a new owner, whoever holds it now{holders, plural, =0 {} one {} other { (they are with # people now, and each moves)}}. Each {noun} keeps its history, and the move is recorded."
+				"bookDescription": "Give every {noun} this hand-over moved to a new owner, whoever holds it now. Each {noun} keeps its history, and the move is recorded."
 			}
 		},
 		"cancel": "Cancel",
