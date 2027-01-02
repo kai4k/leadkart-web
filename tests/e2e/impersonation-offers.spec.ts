@@ -128,7 +128,12 @@ for (const [name, box, requester, hidden] of [
 		const req = permissionRequest({ requester_membership_id: requester });
 		await registerMocks([
 			NAMES,
-			{ method: 'GET', path: `/api/v1/permission-requests/${req.id}`, status: 200, body: req },
+			{
+				method: 'GET',
+				path: `/api/v1/permission-requests/${req.id}`,
+				status: 200,
+				body: { ...req, can_approve: box === 'queue' }
+			},
 			{
 				method: 'GET',
 				path: '/api/v1/permission-requests',

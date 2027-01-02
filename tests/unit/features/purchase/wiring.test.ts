@@ -72,13 +72,15 @@ describe('reorder suggestions', () => {
 				on_order: 0,
 				suggested_qty: 500
 			}
-		]
+		],
+		truncated: false
 	});
 
 	it('reads Go’s list (no cursor, no paging) and parses it against the contract', async () => {
 		const f = vi.fn().mockResolvedValue(json(sample()));
 		vi.stubGlobal('fetch', f);
-		const items = await reorderSuggestions();
+		const { items, truncated } = await reorderSuggestions();
+		expect(truncated).toBe(false);
 		expect(new URL(String(f.mock.calls[0]![0]), 'http://x').pathname).toBe(
 			'/api/v1/purchase/reorder-suggestions'
 		);

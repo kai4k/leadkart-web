@@ -322,12 +322,9 @@
 	onOpenChange={createDialog.onOpenChange}
 	{passwordPolicy}
 	onReturning={may.mayReactivateIn(scope)
-		? (email: string) => {
-				// Go names no member: every member, searched by the email typed, with no role or reporting-line
-				// filter left to hide them (one navigation); the member pane says why when Reactivate is not this caller's
+		? (membershipId: string) => {
 				createDialog.close();
-				filters.setMany({ status: 'all' }, { clearOthers: true });
-				search.value = email;
+				selection.open(membershipId);
 			}
 		: undefined}
 />
