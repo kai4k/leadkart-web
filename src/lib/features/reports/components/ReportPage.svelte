@@ -90,7 +90,7 @@
 	});
 	// the saved-views menu reads a list; a report has no search box and no layout
 	const viewSource = untrack(() =>
-		framework
+		framework?.listKey
 			? ({
 					config: {
 						key: framework.listKey,
@@ -168,14 +168,6 @@
 		};
 	}
 
-	const pdfFile = {
-		key: 'pdf',
-		label: 'PDF',
-		format: 'pdf' as const,
-		op: `POST ${entry.path}/export` as const,
-		request: () => requestReportExport(entry.path, 'pdf', query)
-	};
-
 	// the filters in words, for paper
 	const filterWords = $derived(
 		[
@@ -217,12 +209,9 @@
 				access={entry.exportAccess}
 				{caps}
 				{inTenantContext}
-				files={[
-					...sheetFiles(`POST ${entry.path}/export`, (format) =>
-						requestReportExport(entry.path, format, query)
-					),
-					...(framework ? [pdfFile] : [])
-				]}
+				files={sheetFiles(`POST ${entry.path}/export`, (format) =>
+					requestReportExport(entry.path, format, query)
+				)}
 			/>
 		{/if}
 		{#if !part}

@@ -6,6 +6,7 @@ import { REPORTS } from '#lib/features/reports/report-catalogue.ts';
 import {
 	GSTR1_SECTION_KEYS,
 	gstr1Files,
+	reportParams,
 	returnKind,
 	returnPeriods
 } from '#lib/features/reports/view-models.ts';
@@ -41,6 +42,33 @@ describe('report catalogue', () => {
 			expect(admits('reportkey', key)).toBe(true);
 		for (const key of ['gstr-1', 'gstr-3b', 'targets', 'x'])
 			expect(admits('reportkey', key)).toBe(false);
+	});
+});
+
+describe('report contract v1', () => {
+	it('the day book groups, compares and sorts like the sales register, without its saved views', () => {
+		const day = REPORTS['day-book'];
+		const register = REPORTS['sales-register'];
+		expect(day.filters).toEqual(register.filters);
+		expect(day.framework?.columns).toEqual(register.framework?.columns);
+		// a shared list key would open the day book on the register's default view, over "today"
+		expect(day.framework?.listKey).toBeUndefined();
+		const url = new URLSearchParams('group=customer&compare=previous_period&sort=total:desc');
+		expect(reportParams(day, url, {}, '2026-12-15')).toEqual({
+			from: '2026-12-15',
+			to: '2026-12-15',
+			group: 'customer',
+			compare: 'previous_period',
+			sort: 'total:desc'
+		});
+	});
+
+	it('ITC months are sorted by Go and saved as views', () => {
+		const entry = REPORTS['itc-summary'];
+		expect(entry.sortable).not.toBe(false);
+		expect(entry.framework?.listKey).toBe('reports.itc-summary');
+		const url = new URLSearchParams('sort=net_itc:desc');
+		expect(reportParams(entry, url, {}, '2026-12-15').sort).toBe('net_itc:desc');
 	});
 });
 
