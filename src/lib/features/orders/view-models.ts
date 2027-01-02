@@ -234,6 +234,8 @@ export interface CreditLineChoice {
 	label: string;
 	line: number;
 	batch_id?: string;
+	/** The batch's free packs: they come back with no money. */
+	free?: boolean;
 	qty: number;
 	rate_paise: number;
 	open_paise: number;
@@ -251,12 +253,14 @@ export function creditLineChoices(
 	notes: ReadonlyArray<Pick<CreditNote, 'lines'>>
 ): CreditLineChoice[] {
 	const credited = new Map<number, number>();
+	// packs already returned, by line, `line:batch`, and `line:free`
 	const returned = new Map<string, number>();
+	const add = (key: string, qty: number) => returned.set(key, (returned.get(key) ?? 0) + qty);
 	for (const l of notes.flatMap((n) => n.lines)) {
 		credited.set(l.line, (credited.get(l.line) ?? 0) + l.taxable_value_paise);
 		for (const r of l.returns) {
-			const key = `${l.line}:${r.batch_id}`;
-			returned.set(key, (returned.get(key) ?? 0) + r.qty);
+			add(`${l.line}:${r.batch_id}`, r.qty);
+			add(r.free ? `${l.line}:free` : `${l.line}`, r.qty);
 		}
 	}
 	return invoice.items.flatMap((item, line) => {
@@ -268,12 +272,28 @@ export function creditLineChoices(
 			rate_paise: item.unit_sale_paise,
 			open_paise: item.quantity * item.unit_sale_paise - (credited.get(line) ?? 0)
 		};
+		const billedLeft = item.quantity - (returned.get(`${line}`) ?? 0);
+		const freeLeft = (item.free_quantity ?? 0) - (returned.get(`${line}:free`) ?? 0);
 		const returns = (item.batches ?? []).flatMap((b) => {
 			const key = `${line}:${b.batch_id}`;
-			const qty = b.quantity - (returned.get(key) ?? 0);
-			if (qty <= 0) return [];
-			const label = `${itemName(item)} · return batch ${b.batch_number} (${b.quantity} shipped)`;
-			return [{ ...value, value: key, label, batch_id: b.batch_id, qty }];
+			const batchLeft = b.quantity - (returned.get(key) ?? 0);
+			const choice = { ...value, batch_id: b.batch_id };
+			const name = `${itemName(item)} · return`;
+			return [
+				{
+					...choice,
+					value: key,
+					label: `${name} batch ${b.batch_number} (${b.quantity} shipped)`,
+					qty: Math.min(batchLeft, billedLeft)
+				},
+				{
+					...choice,
+					value: `${key}:free`,
+					label: `${name} free packs of batch ${b.batch_number}`,
+					qty: Math.min(batchLeft, freeLeft),
+					free: true
+				}
+			].filter((c) => c.qty > 0);
 		});
 		return value.open_paise > 0 ? [value, ...returns] : returns;
 	});
@@ -287,6 +307,7 @@ export const creditLineForm = (c: CreditLineChoice): CreditNoteLineForm => ({
 	rate_paise: c.rate_paise,
 	open_paise: c.open_paise,
 	batch_id: c.batch_id,
+	free: c.free,
 	condition: 'saleable',
 	packs: undefined,
 	value_rupees: 0
@@ -305,7 +326,8 @@ export function toCreditNoteBody(v: CreditNoteForm): MintCreditNoteBody {
 			(sent.returns ??= []).push({
 				batch_id: l.batch_id,
 				qty: l.packs ?? 0,
-				condition: l.condition
+				condition: l.condition,
+				...(l.free && { free: true })
 			});
 		else sent.taxable_value_paise = rupeesToPaise(l.value_rupees);
 		lines.set(l.line, sent);
