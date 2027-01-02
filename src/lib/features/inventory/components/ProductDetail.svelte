@@ -36,6 +36,8 @@
 	const detail = productQuery(() => id);
 	const canEdit = $derived(session.canAny(...ACTION.catalogManage));
 	const canStock = $derived(session.canAny(...ACTION.stockManage));
+	const canBlock = $derived(session.canAny(P.inventoryStockBlock));
+	const canUnblock = $derived(session.canAny(P.inventoryStockUnblock));
 	const canReadStock = $derived(session.canAny(P.inventoryStockRead, P.inventoryStockManage));
 
 	// Batches and the ledger need stock read (Go: inventory.stock.read|manage); a catalog-only reader (the app's own
@@ -100,12 +102,12 @@
 					<!-- every panel exists (each trigger controls one); only the open one renders, so only it is read -->
 					<Tabs.Content value="fefo">
 						{#if section === 'fefo'}
-							<BatchesSection {product} mode="fefo" canManage={canStock} />
+							<BatchesSection {product} mode="fefo" canManage={canStock} {canBlock} {canUnblock} />
 						{/if}
 					</Tabs.Content>
 					<Tabs.Content value="all">
 						{#if section === 'all'}
-							<BatchesSection {product} mode="all" canManage={canStock} />
+							<BatchesSection {product} mode="all" canManage={canStock} {canBlock} {canUnblock} />
 						{/if}
 					</Tabs.Content>
 					<Tabs.Content value="ledger">

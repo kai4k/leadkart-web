@@ -238,6 +238,12 @@ const batchDates: Refine<Rec> = (v, c) => {
 		set(v, c, 'purchase_price_paise', Math.round((v.mrp_paise as number) * 0.6));
 };
 
+/** A batch is on sale unless a test blocks it. */
+const unblocked: Refine<Rec> = (v, c) => {
+	set(v, c, 'blocked', false);
+	set(v, c, 'block_reason', null);
+};
+
 /** A record is updated after it is created. */
 const touched: Refine<Rec> = (v, c) => {
 	if (Date.parse(v.updated_at) < Date.parse(v.created_at))
@@ -777,7 +783,7 @@ export const fakeProduct = factory(ProductDto, {
 });
 
 export const fakeBatch = factory(BatchDto, {
-	refine: both(batchDates, buckets('quantity'), touched)
+	refine: both(unblocked, batchDates, buckets('quantity'), touched)
 });
 export const fakeMovement = factory(MovementDto);
 

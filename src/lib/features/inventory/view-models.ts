@@ -276,6 +276,7 @@ export function batchStatus(
 	now: Date,
 	thresholdDays: number = EXPIRING_SOON_DAYS
 ): ProductStatusVm {
+	if (b.blocked) return { label: 'Blocked', variant: 'danger' };
 	if (b.past_printed_expiry) return { label: 'Expired', variant: 'danger' };
 	// a batch an import left without an expiry has no last sale day and is not sellable (Go 5q)
 	if (!b.sellable || !b.last_sellable_day) return { label: 'Not sellable', variant: 'warning' };
@@ -335,7 +336,7 @@ export interface MovementOption {
 /**
  * The movements this batch may take now, in the order a person reads them. Stock in and release need a batch that is
  * not past its printed expiry (Go: `batch_expired`); stock out and hold back need free stock; release and write-off
- * need held stock. Go still decides.
+ * need held stock; a blocked batch is not released. Go still decides.
  */
 export function movementOptions(b: Batch): MovementOption[] {
 	const live = !b.past_printed_expiry;
@@ -346,7 +347,7 @@ export function movementOptions(b: Batch): MovementOption[] {
 		['outbound', live && free > 0, free],
 		['adjustment', live || free > 0, undefined],
 		['quarantine', free > 0, free],
-		['release_quarantine', live && held > 0, held],
+		['release_quarantine', live && !b.blocked && held > 0, held],
 		['write_off', held > 0, held],
 		// a wrongly recorded batch is corrected whatever its printed date
 		['rebatch', free > 0, free]

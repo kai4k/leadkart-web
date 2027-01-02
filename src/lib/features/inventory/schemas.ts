@@ -24,6 +24,7 @@ import {
 	type AddBatchRequest,
 	type CreateProductRequest,
 	type FillBatchRequest,
+	type BlockBatchRequest,
 	type CorrectBatchRequest,
 	type CorrectProductRequest,
 	type LogMovementRequest,
@@ -294,6 +295,10 @@ export const correctBatchFormSchema = z.object({
 });
 export type CorrectBatchForm = z.output<typeof correctBatchFormSchema>;
 export type CorrectBatchBody = z.input<typeof CorrectBatchRequest>;
+
+/** Block or unblock a batch: why (Go's `BlockBatchRequest`). */
+export const blockBatchFormSchema = z.object({ reason: reasonField });
+export type BlockBatchBody = z.input<typeof BlockBatchRequest>;
 
 /** The movements a person may log by hand: the order saga's `reservation` and `release` are not offered. */
 const LOGGABLE_MOVEMENTS = [
