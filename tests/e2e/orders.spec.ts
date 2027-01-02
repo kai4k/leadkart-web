@@ -666,7 +666,7 @@ test.describe('Orders: the money writes', () => {
 		expect(sent.received_at).toBeUndefined();
 	});
 
-	test('a credit note credits invoice lines by taxable value, packs at the sale rate, and is named by the number Go answers (GOR-I6)', async ({
+	test('a return credit note sends the batch and packs, never a typed value, and is named by the number Go answers (GOR-I6)', async ({
 		page
 	}) => {
 		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }));
@@ -684,10 +684,10 @@ test.describe('Orders: the money writes', () => {
 		await sheet.getByLabel('Add a line of the invoice').selectOption(`0:${U(60)}`);
 		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		const row = sheet.getByTestId('credit-lines-row');
-		// two packs back at the line's ₹125.00 sale rate: ₹250.00 before GST, Go works out the heads
+		// Go values the returned units, so no value is asked
 		await row.getByLabel('Packs returned').fill('2');
 		await row.getByLabel('Packs returned').press('Tab');
-		await expect(row.getByLabel('Value credited, before GST')).toHaveValue(/250/);
+		await expect(row.getByLabel('Value credited, before GST')).toHaveCount(0);
 		await sheet.getByLabel('Reason').fill('Two packs returned');
 		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
 		await expect(page.getByText('Credit note CN-0007 issued')).toBeVisible();
@@ -696,7 +696,6 @@ test.describe('Orders: the money writes', () => {
 			lines: [
 				{
 					line: 0,
-					taxable_value_paise: 25_000,
 					returns: [{ batch_id: U(60), qty: 2, condition: 'saleable' }]
 				}
 			]
