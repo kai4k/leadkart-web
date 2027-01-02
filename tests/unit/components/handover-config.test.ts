@@ -40,7 +40,7 @@ describe('handoverVars', () => {
 	});
 
 	it("takes a book's hand-over id as the source", () => {
-		const sel: HandoverSelection = { kind: 'batch', batchId: 'batch-9', holders: 2 };
+		const sel: HandoverSelection = { kind: 'batch', batchId: 'batch-9' };
 		expect(handoverVars(sel, values)).toEqual({ ...values, from: 'batch-9' });
 	});
 });

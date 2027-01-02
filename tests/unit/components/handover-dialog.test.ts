@@ -93,15 +93,12 @@ describe('HandoverDialog', () => {
 		expect(document.body.textContent).toContain('1 selected lead of Ravi Kumar');
 	});
 
-	it('words a book by what it is, and says when its leads are with several people now (LVR-M14)', () => {
-		open({ selection: { kind: 'batch', batchId: 'b-1', holders: 3 } });
+	it('words a book by what it is, and counts nobody: the screen holds only part of it (LVR-M14)', () => {
+		open({ selection: { kind: 'batch', batchId: 'b-1' } });
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('every lead this hand-over moved to a new owner, whoever holds it now');
-		expect(text).toContain('they are with 3 people now, and each moves');
+		expect(text).not.toContain('people now');
 		expect(text).not.toContain(' of the book');
-		unmount(component!);
-		open({ selection: { kind: 'batch', batchId: 'b-1', holders: 1 } });
-		expect(document.body.textContent).not.toContain('people now');
 	});
 
 	it('words its title and description from the locale (ICU, the noun an argument), like TransferDialog', () => {

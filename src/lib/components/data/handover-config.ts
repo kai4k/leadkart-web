@@ -16,13 +16,12 @@ export type HandoverVars = { to: string; reason: string } & (
 
 /**
  * What the dialog hands over (LVR-M14): everything a leaver holds, the records ticked among theirs, or every record
- * one earlier hand-over moved (a book), whoever holds it now. `holders`: how many people hold the book's records on
- * screen now, so the dialog can say the move takes them from each.
+ * one earlier hand-over moved (a book), whoever holds it now.
  */
 export type HandoverSelection =
 	| { kind: 'member'; membershipId: string; name: string }
 	| { kind: 'ids'; ids: readonly string[]; name: string }
-	| { kind: 'batch'; batchId: string; holders: number };
+	| { kind: 'batch'; batchId: string };
 
 /** A leaver's selection: the ticked records, or everything they hold when none is ticked. */
 export function leaverSelection(

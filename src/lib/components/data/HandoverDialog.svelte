@@ -49,8 +49,7 @@
 		nouns: noun.other,
 		name: selection.kind === 'batch' ? '' : selection.name,
 		scope: selection.kind === 'ids' ? 'selected' : 'all',
-		count: selection.kind === 'ids' ? selection.ids.length : 0,
-		holders: selection.kind === 'batch' ? selection.holders : 0
+		count: selection.kind === 'ids' ? selection.ids.length : 0
 	});
 </script>
 
