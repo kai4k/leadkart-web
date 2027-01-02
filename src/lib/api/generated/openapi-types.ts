@@ -16085,8 +16085,8 @@ export interface paths {
 		 *     paginated with `cursor` and `page_size`.
 		 *     Every item carries its stock totals and earliest expiry
 		 *     (see `ProductDto`), read in the same statement as the page. Filters
-		 *     narrow the result set and combine with AND. "Today" is the current
-		 *     UTC date; a batch is expired when its expiry date is today or
+		 *     narrow the result set and combine with AND. "Today" is the company\'s
+		 *     business day; a batch is expired when its expiry date is today or
 		 *     earlier.
 		 *
 		 *     Refusals this list adds to the shared ones: 400 `invalid_status_filter` (`status` is not active,
@@ -74472,6 +74472,11 @@ export interface components {
 			label: string;
 			/** @description false: the class cannot be newly set on a product; a product that already carries it keeps it (ADR 0073). */
 			active: boolean;
+			/**
+			 * @description The prescription schedule the class stands for. Absent: none.
+			 * @enum {string}
+			 */
+			prescription_schedule?: 'schedule_h' | 'schedule_h1' | 'schedule_x';
 		};
 		CompanyScheduleClassesDto: {
 			/** @description `true` when the `page_size` bound cut the list */
@@ -74487,14 +74492,24 @@ export interface components {
 		/**
 		 * @description Refusals: `errors.label` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`, `invalid_characters`,
 		 *     `duplicate`, `too_many`), `errors.reason` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`,
-		 *     `invalid_characters`).
+		 *     `invalid_characters`), `errors.prescription_schedule` (`not_an_option`).
 		 */
 		CreateCompanyScheduleClassRequest: {
 			label: string;
+			/**
+			 * @description Absent or empty: none.
+			 * @enum {string}
+			 */
+			prescription_schedule?: '' | 'schedule_h' | 'schedule_h1' | 'schedule_x';
 			reason: string;
 		};
 		PatchCompanyScheduleClassRequest: {
 			label: string;
+			/**
+			 * @description Absent keeps what the class has; empty clears it.
+			 * @enum {string}
+			 */
+			prescription_schedule?: '' | 'schedule_h' | 'schedule_h1' | 'schedule_x';
 			reason: string;
 		};
 		CompanyScheduleClassStatusRequest: {
