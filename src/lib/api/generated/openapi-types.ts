@@ -83084,15 +83084,17 @@ export interface components {
 				condition: 'saleable' | 'expired' | 'damaged';
 				/**
 				 * Format: int64
-				 * @description taxable value credited per unit, before tax
+				 * @description taxable value credited per unit, before tax; 0 or absent exactly when `free`
 				 */
-				unit_taxable_paise: number;
+				unit_taxable_paise?: number;
 				/**
 				 * Format: int32
-				 * @description GST rate the old bill charged, in basis points
+				 * @description GST rate the old bill charged, in basis points; 1200 and 2800 only on a bill dated before 22 September 2025
 				 * @enum {integer}
 				 */
-				gst_rate_bps: 0 | 500 | 1800 | 4000;
+				gst_rate_bps: 0 | 500 | 1200 | 1800 | 2800 | 4000;
+				/** @description given free: comes back as stock only, with no value and no tax */
+				free?: boolean;
 			}[];
 		};
 		CreditNoteReturnDto: {
@@ -83102,6 +83104,8 @@ export interface components {
 			qty: number;
 			/** @enum {string} */
 			condition: 'saleable' | 'expired' | 'damaged';
+			/** @description given free: comes back as stock only, with no value and no tax */
+			free?: boolean;
 		};
 		MintCreditNoteResponse: {
 			/** Format: uuid */
