@@ -221,6 +221,7 @@ const creditNoteLineSchema = z
 		rate_paise: z.number().int(),
 		open_paise: z.number().int(),
 		batch_id: z.string().optional(),
+		free: z.boolean().optional(),
 		condition: z.enum(['saleable', 'expired', 'damaged']),
 		packs: z.number().int().min(0).optional(),
 		value_rupees: z.number().min(0).max(10_000_000)

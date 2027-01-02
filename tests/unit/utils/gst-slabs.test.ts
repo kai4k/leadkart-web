@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GST_SLAB_OPTIONS, GST_SLABS_BPS, slabFromText } from '#lib/utils/gst-slabs.ts';
+import {
+	billSlabOptions,
+	GST_SLAB_OPTIONS,
+	GST_SLABS_BPS,
+	slabFromText
+} from '#lib/utils/gst-slabs.ts';
 
 describe('the GST slabs (GST 2.0)', () => {
 	it('are 0, 5, 18 and 40 percent, as basis points', () => {
@@ -20,5 +25,21 @@ describe('the GST slabs (GST 2.0)', () => {
 		expect(slabFromText('0')).toBe(0);
 		expect(slabFromText('1200')).toBeUndefined();
 		expect(slabFromText('')).toBeUndefined();
+	});
+});
+
+describe('the slabs an old bill could carry', () => {
+	it('before 22 September 2025 include 12 and 28 percent', () => {
+		expect(billSlabOptions('2025-09-21').map((o) => o.label)).toEqual([
+			'0%',
+			'5%',
+			'12%',
+			'18%',
+			'28%'
+		]);
+	});
+
+	it('from 22 September 2025 are the current ones', () => {
+		expect(billSlabOptions('2025-09-22')).toEqual(GST_SLAB_OPTIONS);
 	});
 });

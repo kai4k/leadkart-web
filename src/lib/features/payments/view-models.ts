@@ -11,6 +11,8 @@ import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import type { RowContact } from '#lib/utils/contact-links.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import { billSlabFromText } from '#lib/utils/gst-slabs.ts';
+import { rupeesToPaise } from '#lib/utils/money.ts';
 import { balanceText } from '#lib/utils/balance-text.ts';
 import type {
 	CustomerAccountRow,
@@ -42,7 +44,9 @@ import type {
 	PaymentView,
 	ReceivableDto,
 	ReceivableStatus,
-	ReturnReason
+	ReturnReason,
+	OpeningReturnBody,
+	OpeningReturnForm
 } from './schemas';
 
 /** Go's customer search starts at three characters. */
@@ -749,4 +753,21 @@ export const receiptRow = (r: ReceiptRow, status: StatusVm): PaymentRowVm => ({
 	amount_paise: r.amount_paise,
 	status,
 	struck: r.cancelled_at !== undefined
+});
+
+/** Go's body for a return against an opening bill: a free line carries its rate and no value. */
+export const toOpeningReturnBody = (v: OpeningReturnForm): OpeningReturnBody => ({
+	reason: v.reason,
+	lines: v.lines.map((l) => ({
+		product_id: l.product_id,
+		batch_id: l.batch_id,
+		qty: l.qty,
+		condition: l.condition,
+		gst_rate_bps: billSlabFromText(
+			l.gst_rate
+		) as OpeningReturnBody['lines'][number]['gst_rate_bps'],
+		...(l.supply === 'free'
+			? { free: true }
+			: { unit_taxable_paise: rupeesToPaise(l.unit_value_rupees) })
+	}))
 });

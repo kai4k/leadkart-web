@@ -8,7 +8,7 @@
  * (paise).
  */
 import { z } from 'zod';
-import { slabFromText } from '#lib/utils/gst-slabs.ts';
+import { billSlabFromText } from '#lib/utils/gst-slabs.ts';
 import type { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import {
 	type BounceChequeRequest,
@@ -68,16 +68,23 @@ export const openingReturnFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000),
 	lines: z
 		.array(
-			z.object({
-				product_id: z.string(),
-				batch_id: z.string(),
-				label: z.string(),
-				qty: z.number({ error: 'form.required' }).int().min(1, 'form.required'),
-				condition: z.enum(['saleable', 'expired', 'damaged']),
-				unit_value_rupees: z.number({ error: 'form.required' }).positive('form.required'),
-				// a select holds text: empty until the rate printed on the old bill is chosen
-				gst_rate: z.string().refine((v) => slabFromText(v) !== undefined, 'form.required')
-			})
+			z
+				.object({
+					product_id: z.string(),
+					batch_id: z.string(),
+					label: z.string(),
+					qty: z.number({ error: 'form.required' }).int().min(1, 'form.required'),
+					condition: z.enum(['saleable', 'expired', 'damaged']),
+					// free packs came without money, so they go back without any
+					supply: z.enum(['billed', 'free']),
+					unit_value_rupees: z.number({ error: 'form.required' }).min(0, 'form.required'),
+					// a select holds text: empty until the rate printed on the old bill is chosen
+					gst_rate: z.string().refine((v) => billSlabFromText(v) !== undefined, 'form.required')
+				})
+				.refine((l) => l.supply === 'free' || l.unit_value_rupees > 0, {
+					path: ['unit_value_rupees'],
+					message: 'form.required'
+				})
 		)
 		.min(1, 'form.required')
 });

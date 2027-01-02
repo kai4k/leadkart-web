@@ -76,7 +76,11 @@
 		}
 	];
 	const subOf = (l: CreditNoteLineForm) =>
-		l.batch_id ? `${l.qty} packs can be returned` : `${formatMoney(l.open_paise)} left to credit`;
+		l.free
+			? `${l.qty} free packs can be returned (no money back)`
+			: l.batch_id
+				? `${l.qty} packs can be returned`
+				: `${formatMoney(l.open_paise)} left to credit`;
 	const beforeGst = (lines: readonly CreditNoteLineForm[]) =>
 		lines.reduce((sum, l) => sum + rupeesToPaise(l.value_rupees), 0);
 </script>

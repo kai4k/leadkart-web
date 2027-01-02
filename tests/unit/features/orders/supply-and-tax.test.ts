@@ -259,6 +259,50 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		expect(creditSentRow(form, 0)).toBe(0);
 	});
 
+	it('offers the free packs of a batch apart from the billed ones, and sends them marked free', () => {
+		const B = '00000000-0000-4000-8000-0000000000b3';
+		const shipped = {
+			items: [
+				fakeOrderLine(
+					{
+						...items[0]!,
+						free_quantity: 2,
+						batches: [
+							{
+								batch_id: B,
+								batch_number: 'EF56',
+								manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
+								expiry_month: '2027-10',
+								mrp_paise: 15_000,
+								quantity: 12
+							}
+						]
+					},
+					{ seed: 'credit-line-scheme' }
+				)
+			]
+		};
+		const back = fakeCreditNote({
+			lines: [
+				{
+					...noteLine(0, 0),
+					returns: [{ batch_id: B, qty: 1, condition: 'saleable' as const, free: true }]
+				}
+			]
+		});
+		const choices = creditLineChoices(shipped, [back]);
+		expect(choices.map((c) => [c.value, c.qty])).toEqual([
+			['0', 10],
+			[`0:${B}`, 10],
+			[`0:${B}:free`, 1]
+		]);
+		expect(choices[2]!.label).toBe('Amoxil 500 · return free packs of batch EF56');
+		const form = { reason: 'Returned', lines: [{ ...creditLineForm(choices[2]!), packs: 1 }] };
+		expect(toCreditNoteBody(form).lines).toEqual([
+			{ line: 0, returns: [{ batch_id: B, qty: 1, condition: 'saleable', free: true }] }
+		]);
+	});
+
 	it('still offers a return where the value is used up, and only the packs not yet returned', () => {
 		const B = '00000000-0000-4000-8000-0000000000b2';
 		const shipped = {

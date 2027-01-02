@@ -227,6 +227,7 @@
 				props={{
 					id: r.id,
 					billNumber: r.number,
+					billDate: r.bill_date,
 					open: returning.open,
 					onOpenChange: returning.onOpenChange
 				}}
