@@ -129,8 +129,8 @@ import { usersKeys } from '#lib/features/users/queries.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import PermissionOverridesPanel from '#lib/features/users/components/PermissionOverridesPanel.svelte';
 import RoleAssignmentDrawer from '#lib/features/users/components/RoleAssignmentDrawer.svelte';
-import { fakeMember } from '../../support/fake/vitest.ts';
-import type { UserDto } from '#lib/features/users/types.ts';
+import { fakeMember, fakeRole } from '../../support/fake/vitest.ts';
+import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 
 // short ids ('m1') are what the assertions read, so the overrides are not held to Go's UUIDs
 const fakeUser = (n: number, over: Record<string, unknown> = {}) =>
@@ -147,12 +147,11 @@ const fakeUser = (n: number, over: Record<string, unknown> = {}) =>
 		},
 		{ include: [], lenient: true }
 	) as UserDto;
-const role = (id: string, name: string, over: Record<string, unknown> = {}) => ({
-	id,
-	name,
-	is_system_default: false,
-	...over
-});
+const role = (id: string, name: string, over: Partial<RoleDto> = {}) =>
+	fakeRole(
+		{ id, name, is_system_default: false, is_super_admin: false, is_active: true, ...over },
+		{ include: [], lenient: true }
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -187,9 +186,9 @@ const press = (label: string) =>
 describe('ManagerSelectorDrawer', () => {
 	// Go's maySetManager: a member still with the company STRICTLY more senior (a lower level) than the subordinate.
 	const levels = [
-		{ id: 'r-user', hierarchy_level: 50 },
-		{ id: 'r-lead', hierarchy_level: 25 },
-		{ id: 'r-manager', hierarchy_level: 15 }
+		role('r-user', 'User', { hierarchy_level: 50 }),
+		role('r-lead', 'Lead', { hierarchy_level: 25 }),
+		role('r-manager', 'Manager', { hierarchy_level: 15 })
 	];
 	const users = [
 		fakeUser(1, { reports_to: 'm2', role_ids: ['r-user'] }),
@@ -209,7 +208,7 @@ describe('ManagerSelectorDrawer', () => {
 			open: true,
 			user,
 			currentManager,
-			roleList: levels as never,
+			roleList: levels,
 			onOpenChange
 		});
 		component = mount(ManagerSelectorDrawer, { target, props });
@@ -250,7 +249,7 @@ describe('ManagerSelectorDrawer', () => {
 	});
 
 	it('a manager no longer known stays visible, and saving without a change sends nothing', async () => {
-		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
+		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }));
 		expect(field().textContent).toContain('Current manager (no longer with the company)');
 		await settledAfter(save);
 		expect(gw.assignManager).not.toHaveBeenCalled();
@@ -258,7 +257,7 @@ describe('ManagerSelectorDrawer', () => {
 	});
 
 	it('a current manager who left is named, not dropped', () => {
-		open(fakeUser(8, { reports_to: 'm4', role_ids: ['r-user'] }) as never, {
+		open(fakeUser(8, { reports_to: 'm4', role_ids: ['r-user'] }), {
 			display_name: 'User4 Test',
 			status: 'left'
 		});
@@ -338,7 +337,7 @@ describe('PermissionOverridesPanel', () => {
 		h.detail = detail ?? undefined;
 		const props = reactiveProps<ComponentProps<typeof PermissionOverridesPanel>>({
 			open: true,
-			user: fakeUser(1) as never,
+			user: fakeUser(1),
 			onOpenChange
 		});
 		component = mount(PermissionOverridesPanel, { target, props });
@@ -667,8 +666,8 @@ describe('RoleAssignmentDrawer', () => {
 	function open(user = fakeUser(1, { role_ids: ['r1', 'r2'] })) {
 		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
 			open: true,
-			user: user as never,
-			roleList: roles as never,
+			user,
+			roleList: roles,
 			onOpenChange
 		});
 		component = mount(RoleAssignmentDrawer, { target, props });
@@ -719,8 +718,8 @@ describe('RoleAssignmentDrawer', () => {
 	it('reads nothing while the sheet is closed', () => {
 		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
 			open: false,
-			user: fakeUser(1) as never,
-			roleList: roles as never,
+			user: fakeUser(1),
+			roleList: roles,
 			onOpenChange
 		});
 		component = mount(RoleAssignmentDrawer, { target, props });

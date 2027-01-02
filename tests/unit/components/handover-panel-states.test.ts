@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import Host from '../stubs/HandoverPanelHost.svelte';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -20,27 +21,26 @@ const rows: Row[] = [
 	{ id: 't1', title: 'Call back clinic 1' },
 	{ id: 't2', title: 'Send samples' }
 ];
-const list = (items: Row[]) => ({
-	query: { error: null, refetch: vi.fn(), fetchNextPage: vi.fn() },
-	meta: undefined,
-	sentinelRef: null,
-	rootRef: null,
-	items,
-	state: items.length ? 'ready' : 'empty',
-	error: null,
-	isFetching: false,
-	isFetchingNextPage: false,
-	hasNextPage: false,
-	truncated: false,
-	keepSearching: vi.fn()
-});
+const list = (items: Row[]) =>
+	fakeInfiniteList({
+		query: { error: null, refetch: vi.fn(), fetchNextPage: vi.fn() },
+		meta: undefined,
+		items,
+		state: items.length ? 'ready' : 'empty',
+		error: null,
+		isFetching: false,
+		isFetchingNextPage: false,
+		hasNextPage: false,
+		truncated: false,
+		keepSearching: vi.fn()
+	});
 
 function render(over: Partial<ComponentProps<typeof Host>> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
 	component = mount(Host, {
 		target,
 		props: {
-			list: list(rows) as never,
+			list: list(rows),
 			columns: [{ id: 'title', header: 'Task', accessor: (r: Row) => r.title, primary: true }],
 			resetKey: 'm1',
 			noun: 'tasks',
@@ -101,15 +101,21 @@ describe('HandoverPanel states', () => {
 
 	// Go §5bu: a task page can be empty with has_more true
 	it('an empty first page with more to come is not the empty list: it can be loaded on', () => {
-		const more = { ...list([]), state: 'ready', hasNextPage: true, searching: false, paused: true };
-		render({ list: more as never });
+		const more = {
+			...list([]),
+			state: 'ready' as const,
+			hasNextPage: true,
+			searching: false,
+			paused: true
+		};
+		render({ list: more });
 		expect(target.textContent).not.toContain('No tasks to hand over');
 		button('Keep searching').click();
 		expect(more.keepSearching).toHaveBeenCalled();
 	});
 
 	it('an empty list says who holds nothing, in their scope', () => {
-		render({ list: list([]) as never });
+		render({ list: list([]) });
 		expect(target.textContent).toContain('No tasks to hand over');
 		expect(target.textContent).toContain('Ravi Kumar holds no tasks in your scope.');
 	});

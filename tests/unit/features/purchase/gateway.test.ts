@@ -55,7 +55,10 @@ function stub(response: () => Response) {
 	};
 }
 
-const page = <S extends z.ZodType>(schema: S) => fake(schema, { has_more: false } as never);
+const page = <S extends z.ZodType>(schema: S) => ({
+	...(fake(schema) as Record<string, unknown>),
+	has_more: false
+});
 
 describe('lists: a keyset page of the plural noun', () => {
 	const lists: Array<
@@ -168,19 +171,20 @@ describe('option lists and derived views', () => {
 
 describe('writes', () => {
 	const created = () => json(fakeCreatedNumber({ id: ID, number: 'X-1' }), 201);
-	const creates: Array<[string, (b: never) => Promise<unknown>, string]> = [
-		['createSupplier', gw.createSupplier as never, '/api/v1/purchase/suppliers'],
-		['createMaterial', gw.createMaterial as never, '/api/v1/purchase/materials'],
-		['createOrder', gw.createOrder as never, '/api/v1/purchase/orders'],
-		['postReceipt', gw.postReceipt as never, '/api/v1/purchase/goods-receipts'],
-		['postBill', gw.postBill as never, '/api/v1/purchase/bills'],
-		['recordPayment', gw.recordPayment as never, '/api/v1/purchase/payments'],
-		['issueDebitNote', gw.issueDebitNote as never, '/api/v1/purchase/debit-notes'],
-		['sendChallan', gw.sendChallan as never, '/api/v1/purchase/job-work-challans']
+	// each gateway wants its own body; the marker is sent through whichever it is
+	const creates: Array<[string, (...body: never[]) => Promise<unknown>, string]> = [
+		['createSupplier', gw.createSupplier, '/api/v1/purchase/suppliers'],
+		['createMaterial', gw.createMaterial, '/api/v1/purchase/materials'],
+		['createOrder', gw.createOrder, '/api/v1/purchase/orders'],
+		['postReceipt', gw.postReceipt, '/api/v1/purchase/goods-receipts'],
+		['postBill', gw.postBill, '/api/v1/purchase/bills'],
+		['recordPayment', gw.recordPayment, '/api/v1/purchase/payments'],
+		['issueDebitNote', gw.issueDebitNote, '/api/v1/purchase/debit-notes'],
+		['sendChallan', gw.sendChallan, '/api/v1/purchase/job-work-challans']
 	];
 	it.each(creates)('%s POSTs the body and answers the new id', async (_n, create, path) => {
 		const last = stub(created);
-		const got = await create({ marker: 1 } as never);
+		const got = await Reflect.apply(create, undefined, [{ marker: 1 }]);
 		expect(got).toMatchObject({ id: ID, number: 'X-1' });
 		expect(last()).toMatchObject({ method: 'POST', body: { marker: 1 } });
 		expect(last().url.pathname).toBe(path);
@@ -190,7 +194,7 @@ describe('writes', () => {
 	const steps: Step[] = [
 		[
 			'updateSupplier',
-			() => gw.updateSupplier(ID, { x: 1 } as never),
+			() => gw.updateSupplier(ID, { x: 1 }),
 			'PATCH',
 			`suppliers/${ID}`,
 			PurchaseSupplier,
@@ -214,7 +218,7 @@ describe('writes', () => {
 		],
 		[
 			'updateMaterial',
-			() => gw.updateMaterial(ID, { x: 1 } as never),
+			() => gw.updateMaterial(ID, { x: 1 }),
 			'PATCH',
 			`materials/${ID}`,
 			PurchaseMaterial,
@@ -238,7 +242,7 @@ describe('writes', () => {
 		],
 		[
 			'adjustMaterial',
-			() => gw.adjustMaterial(ID, { delta: -2 } as never, 'c1'),
+			() => gw.adjustMaterial(ID, { delta: -2 }, 'c1'),
 			'POST',
 			`materials/${ID}/adjustments`,
 			PurchaseMaterial,
@@ -246,7 +250,8 @@ describe('writes', () => {
 		],
 		[
 			'editOrder',
-			() => gw.editOrder(ID, { x: 1 } as never),
+			// @ts-expect-error a partial body: the test reads only what is sent
+			() => gw.editOrder(ID, { x: 1 }),
 			'PATCH',
 			`orders/${ID}`,
 			PurchaseOrder,
@@ -279,7 +284,8 @@ describe('writes', () => {
 		],
 		[
 			'recordCreditNote',
-			() => gw.recordCreditNote(ID, { credit_ref: 'CN-1' } as never, 'c1'),
+			// @ts-expect-error a partial body: the test reads only what is sent
+			() => gw.recordCreditNote(ID, { credit_ref: 'CN-1' }, 'c1'),
 			'POST',
 			`debit-notes/${ID}/credit-notes`,
 			PurchaseDebitNote,
@@ -303,7 +309,8 @@ describe('writes', () => {
 		],
 		[
 			'receiveChallan',
-			() => gw.receiveChallan(ID, { fg_qty: 3 } as never, 'c1'),
+			// @ts-expect-error a partial body: the test reads only what is sent
+			() => gw.receiveChallan(ID, { fg_qty: 3 }, 'c1'),
 			'POST',
 			`job-work-challans/${ID}/receipts`,
 			PurchaseChallan,
@@ -366,7 +373,8 @@ describe('writes', () => {
 
 	it('a create answers its status, so the toast can say it is taking stock in', async () => {
 		stub(() => json({ id: ID, number: 'GRN-1', status: 'pending' }, 201));
-		expect(await gw.postReceipt({} as never, 'c1')).toMatchObject({ status: 'pending' });
+		// @ts-expect-error a partial body: the test reads only what is sent
+		expect(await gw.postReceipt({}, 'c1')).toMatchObject({ status: 'pending' });
 	});
 
 	it('a refusal from Go reaches the caller as an error, not as data', async () => {

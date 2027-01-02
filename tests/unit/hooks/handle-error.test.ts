@@ -1,3 +1,4 @@
+import { eventFrom } from '../../support/server-event-fakes.ts';
 import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserErrorInput } from '#lib/utils/error-reporter.ts';
@@ -17,10 +18,11 @@ vi.mock('#lib/api/client-errors.ts', () => ({
 
 type HandleErrorInput = Parameters<HandleClientError>[0];
 
-const event = {
+const event = eventFrom<HandleErrorInput['event']>({
 	url: new URL('http://x/leads/1?q=secret'),
+	// @ts-expect-error a made-up route id: only the reporter sees it
 	route: { id: '/(app)/leads/[[id]]' }
-} as unknown as HandleErrorInput['event'];
+});
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Every test its own hooks module, so its own reporter: one test's reports never spend another's cap or dedupe window.

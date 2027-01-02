@@ -3,7 +3,9 @@ import { error } from '@sveltejs/kit';
 
 const loadCapabilities = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
-const readOperatorScope = vi.hoisted(() => vi.fn(() => ({ state: 'none' }) as { state: string }));
+const readOperatorScope = vi.hoisted(() =>
+	vi.fn(() => ({ state: 'none' }) as { state: string; scope?: object })
+);
 const clearOperatorScope = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/scope.ts', () => ({
 	readOperatorScope,
@@ -12,22 +14,23 @@ vi.mock('#lib/server/scope.ts', () => ({
 }));
 
 import { load } from '../../../src/routes/(app)/+layout.server.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const depends = vi.fn();
-const event = () =>
-	({
-		cookies: {
-			get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
-			set: vi.fn(),
-			delete: vi.fn()
-		},
-		url: new URL('http://x/home'),
-		route: { id: '/(app)/home' },
-		untrack: <T>(fn: () => T): T => fn(),
-		locals: {},
-		depends
-	}) as never;
-const run = () => (load as unknown as (e: never) => Promise<unknown>)(event());
+const event = () => ({
+	cookies: cookiesFrom({
+		get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
+		set: vi.fn(),
+		delete: vi.fn()
+	}),
+	url: new URL('http://x/home'),
+	route: { id: '/(app)/home' as const },
+	untrack: <T>(fn: () => T): T => fn(),
+	locals: {},
+	depends
+});
+const run = async () =>
+	(await load(eventFrom(event()))) as Exclude<Awaited<ReturnType<typeof load>>, void>;
 
 describe('(app) layout: sign-in only for a real auth failure', () => {
 	it('no usable capabilities (401 after refresh) -> redirect to sign-in with next', async () => {
@@ -67,7 +70,7 @@ describe('(app) layout: sign-in only for a real auth failure', () => {
 		readOperatorScope.mockReturnValueOnce({
 			state: 'valid',
 			scope: { id: 'u', slug: 'acme', display_name: 'Acme' }
-		} as never);
+		});
 		await expect(run()).resolves.toMatchObject({ inTenantContext: true });
 		readOperatorScope.mockReturnValueOnce({ state: 'invalid' });
 		await expect(run()).resolves.toMatchObject({ inTenantContext: false });
@@ -84,7 +87,7 @@ describe('(app) layout: sign-in only for a real auth failure', () => {
 		readOperatorScope.mockReturnValueOnce({
 			state: 'valid',
 			scope: { id: 'the-tenant-uuid', slug: 'acme', display_name: 'Acme' }
-		} as never);
+		});
 		const data = await run();
 		expect(data).toMatchObject({ scopeContext: 'fp-valid' });
 		expect(JSON.stringify(data)).not.toContain('the-tenant-uuid');
@@ -118,30 +121,32 @@ describe('(app) layout: re-runs when the ROUTE changes, not when only the search
 				}
 			});
 		loadCapabilities.mockResolvedValue({ person_id: 'p', effective_permissions: [] });
-		await (load as unknown as (e: never) => Promise<unknown>)({
-			cookies: {
-				get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
-				set: vi.fn(),
-				delete: vi.fn()
-			},
-			url: watch(url),
-			route: {
-				get id() {
-					tracked.route += 1;
-					return '/(app)/leads';
-				}
-			},
-			untrack: <T>(fn: () => T): T => {
-				untracked = true;
-				try {
-					return fn();
-				} finally {
-					untracked = false;
-				}
-			},
-			locals: {},
-			depends
-		} as never);
+		await load(
+			eventFrom({
+				cookies: cookiesFrom({
+					get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
+					set: vi.fn(),
+					delete: vi.fn()
+				}),
+				url: watch(url),
+				route: {
+					get id() {
+						tracked.route += 1;
+						return '/(app)/leads' as const;
+					}
+				},
+				untrack: <T>(fn: () => T): T => {
+					untracked = true;
+					try {
+						return fn();
+					} finally {
+						untracked = false;
+					}
+				},
+				locals: {},
+				depends
+			})
+		);
 		return tracked;
 	}
 
@@ -155,7 +160,7 @@ describe('(app) layout: re-runs when the ROUTE changes, not when only the search
 });
 
 describe('(app) layout: an operator who lost the scope permission is not stuck in a context', () => {
-	const VALID = { state: 'valid', scope: { id: 'u', slug: 's', display_name: 'd' } } as never;
+	const VALID = { state: 'valid', scope: { id: 'u', slug: 's', display_name: 'd' } };
 
 	it('drops the scope cookie when the capabilities no longer carry platform.tenants.view', async () => {
 		clearOperatorScope.mockClear();
@@ -182,18 +187,21 @@ describe('(app) layout: an operator who lost the scope permission is not stuck i
 
 describe('(app) layout: a dead scope cookie is cleared everywhere except in the scope tree', () => {
 	const runAt = (path: string) =>
-		(load as unknown as (e: never) => Promise<unknown>)({
-			cookies: {
-				get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
-				set: vi.fn(),
-				delete: vi.fn()
-			},
-			url: new URL(`http://x${path}`),
-			route: { id: '/(app)/x' },
-			untrack: <T>(fn: () => T): T => fn(),
-			locals: {},
-			depends
-		} as never);
+		load(
+			eventFrom({
+				cookies: cookiesFrom({
+					get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
+					set: vi.fn(),
+					delete: vi.fn()
+				}),
+				url: new URL(`http://x${path}`),
+				// @ts-expect-error a route that does not exist: only the path matters here
+				route: { id: '/(app)/x' },
+				untrack: <T>(fn: () => T): T => fn(),
+				locals: {},
+				depends
+			})
+		);
 
 	it.each([
 		['/operator/scope', false],

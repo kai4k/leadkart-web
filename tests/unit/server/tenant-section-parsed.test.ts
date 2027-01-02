@@ -16,6 +16,7 @@ vi.mock('#lib/server/scope.ts', () => ({
 }));
 
 import { saveTenantSection } from '../../../src/routes/(app)/settings/tenant/_tenant-settings-actions.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -25,21 +26,23 @@ beforeEach(() => {
 
 describe('saveTenantSection', () => {
 	it('PATCHes the parsed value: a field the schema does not know never travels', async () => {
-		await saveTenantSection('profile')({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: new URLSearchParams({
-					scope_context: 'none',
-					// every section form posts the version it was loaded at (a form without one is refused)
-					expected_version: '2',
-					legal_name: 'Acme',
-					display_name: 'A',
-					smuggled: 'x'
-				})
-			}),
-			cookies: { get: () => 'tok' },
-			route: { id: '/(app)/settings/tenant/profile' }
-		} as never);
+		await saveTenantSection('profile')(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: new URLSearchParams({
+						scope_context: 'none',
+						// every section form posts the version it was loaded at (a form without one is refused)
+						expected_version: '2',
+						legal_name: 'Acme',
+						display_name: 'A',
+						smuggled: 'x'
+					})
+				}),
+				cookies: cookiesFrom({ get: () => 'tok' }),
+				route: { id: '/(app)/settings/tenant/profile' as const }
+			})
+		);
 		expect(patchTenant).toHaveBeenCalledTimes(1);
 		const sent = patchTenant.mock.calls[0]![3] as Record<string, unknown>;
 		expect(sent).toEqual({ legal_name: 'Acme', display_name: 'A' });

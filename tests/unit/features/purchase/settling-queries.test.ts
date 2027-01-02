@@ -40,7 +40,7 @@ import { fakeDebitNote, fakeGoodsReceipt } from '../../../support/fake/vitest.ts
 type Opts = {
 	queryKey: readonly unknown[];
 	queryFn: (c: { signal: AbortSignal }) => Promise<unknown>;
-	refetchInterval: (q: never) => number | false;
+	refetchInterval: (q: unknown) => number | false;
 	enabled: boolean;
 };
 const signal = new AbortController().signal;
@@ -57,7 +57,8 @@ const CASES = [
 		name: 'receipt',
 		make: receiptQuery,
 		get: () => gw.getReceipt,
-		fake: (status: string) => fakeGoodsReceipt({ status: status as never }),
+		fake: (status: string) =>
+			fakeGoodsReceipt({ status: status as ReturnType<typeof fakeGoodsReceipt>['status'] }),
 		moving: 'pending',
 		done: 'received',
 		key: ['purchase', 'detail', 'receipt', 'r1'],
@@ -67,7 +68,8 @@ const CASES = [
 		name: 'cancelled receipt',
 		make: receiptQuery,
 		get: () => gw.getReceipt,
-		fake: (status: string) => fakeGoodsReceipt({ status: status as never }),
+		fake: (status: string) =>
+			fakeGoodsReceipt({ status: status as ReturnType<typeof fakeGoodsReceipt>['status'] }),
 		moving: 'cancelling',
 		done: 'cancelled',
 		key: ['purchase', 'detail', 'receipt', 'r1'],
@@ -77,7 +79,8 @@ const CASES = [
 		name: 'debit note',
 		make: debitNoteQuery,
 		get: () => gw.getDebitNote,
-		fake: (status: string) => fakeDebitNote({ status: status as never }),
+		fake: (status: string) =>
+			fakeDebitNote({ status: status as ReturnType<typeof fakeDebitNote>['status'] }),
 		moving: 'pending',
 		done: 'issued',
 		key: ['purchase', 'detail', 'debitNote', 'r1'],
@@ -87,10 +90,10 @@ const CASES = [
 
 describe.each(CASES)('the $name detail', (c) => {
 	async function read(o: Opts, status: string) {
-		if (!h.qc.getQueryCache().find({ queryKey: c.key as never }))
-			h.qc.setQueryData<unknown>(c.key as never, c.fake(status));
+		if (!h.qc.getQueryCache().find({ queryKey: c.key }))
+			h.qc.setQueryData<unknown>(c.key, c.fake(status));
 		c.get().mockResolvedValueOnce(c.fake(status));
-		h.qc.setQueryData<unknown>(c.key as never, await o.queryFn({ signal }));
+		h.qc.setQueryData<unknown>(c.key, await o.queryFn({ signal }));
 	}
 
 	// the kind's own idea of moving: pending is moving, whatever it settled to is not
@@ -98,13 +101,9 @@ describe.each(CASES)('the $name detail', (c) => {
 		c.make(() => 'r1');
 		const o = last();
 		await read(o, c.moving);
-		expect(
-			o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key as never }) as never)
-		).toBe(2000);
+		expect(o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key }))).toBe(2000);
 		await read(o, c.done);
-		expect(
-			o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key as never }) as never)
-		).toBe(false);
+		expect(o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key }))).toBe(false);
 	});
 
 	it('reads the document by its id, and nothing without one', () => {

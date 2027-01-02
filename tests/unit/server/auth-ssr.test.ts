@@ -70,15 +70,17 @@ describe('server render of the frame and the screens', () => {
 	])(
 		'a first paint after %s says the wait in words and leaves the button on (no script would ever turn it back on)',
 		(formErrorKey) => {
+			// not a literal at the prop: ActionData does not name the wait, the card reads it anyway
+			const form = {
+				values: { email: 'a@b.co' },
+				fieldKeys: {},
+				fieldMessages: {},
+				formErrorKey,
+				retryAfterSeconds: 90
+			};
 			const { body } = render(SigninForm, {
 				props: {
-					form: {
-						values: { email: 'a@b.co' },
-						fieldKeys: {},
-						fieldMessages: {},
-						formErrorKey,
-						retryAfterSeconds: 90
-					} as never
+					form
 				}
 			});
 			expect(body).toContain('90 seconds');

@@ -54,6 +54,7 @@ import ImpersonateModal from '#lib/features/operator/impersonation/components/Im
 import { createStepUp } from '#lib/features/auth/step-up.svelte.ts';
 import EnterScopeHost from '../stubs/EnterScopeHost.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -154,7 +155,7 @@ describe('ImpersonateModal', () => {
 			target,
 			props: {
 				open: true,
-				tenant: { id: 't-1', display_name: 'Acme' } as never,
+				tenant: fakeTenant({ id: 't-1', display_name: 'Acme' }, { lenient: true }),
 				onOpenChange: () => {}
 			}
 		});

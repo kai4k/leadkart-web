@@ -7,12 +7,12 @@ import { focusManager, QueryClient, QueryObserver } from '@tanstack/svelte-query
 
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown,
-	options: undefined as unknown as () => Record<string, unknown>
+	options: undefined as unknown as () => ConstructorParameters<typeof QueryObserver>[1]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	useQueryClient: () => h.qc,
-	createQuery: (fn: () => Record<string, unknown>) => {
+	createQuery: (fn: typeof h.options) => {
 		h.options = fn;
 		return {};
 	}
@@ -39,7 +39,7 @@ beforeEach(() => {
 	h.qc = qc;
 	gw.getUnreadCount.mockResolvedValue(2);
 	unreadCountQuery(() => true);
-	unsubscribe = new QueryObserver(qc, h.options() as never).subscribe(() => {});
+	unsubscribe = new QueryObserver(qc, h.options()).subscribe(() => {});
 });
 afterEach(() => {
 	unsubscribe();

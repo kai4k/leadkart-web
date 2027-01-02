@@ -1,5 +1,5 @@
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import { CalendarDate } from '@internationalized/date';
 import en from '../../../src/lib/i18n/locales/en.json';
 import DatePicker from '#lib/components/form/DatePicker.svelte';
@@ -22,9 +22,10 @@ afterEach(() => {
 
 const START = new CalendarDate(2026, 5, 10);
 
-function render(C: unknown, props: Record<string, unknown>) {
+function render<P extends Record<string, unknown>>(C: Component<P>, props: Partial<P> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(C as never, { target, props: { label: 'When', ...props } as never });
+	const all: Record<string, unknown> = { label: 'When', ...props };
+	component = mount(C, { target, props: all as P });
 	flushSync();
 }
 

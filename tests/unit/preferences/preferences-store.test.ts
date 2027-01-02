@@ -55,14 +55,16 @@ describe('createPreferences', () => {
 	});
 	it('ignores a value outside the enum', () => {
 		const { store, storage, el } = setup();
-		store.set({ mode: 'nope' as never });
+		// @ts-expect-error deliberately invalid mode
+		store.set({ mode: 'nope' });
 		expect(store.mode).toBe('light');
 		expect(el.getAttribute('data-mode')).toBeNull();
 		expect(storage.write).not.toHaveBeenCalled();
 	});
 	it('applies the valid keys of a mixed patch and drops the invalid ones', () => {
 		const { store, storage } = setup();
-		store.set({ mode: 'nope' as never, palette: 'ocean' });
+		// @ts-expect-error deliberately invalid mode
+		store.set({ mode: 'nope', palette: 'ocean' });
 		expect(store.palette).toBe('ocean');
 		expect(store.mode).toBe('light');
 		expect(storage.write).toHaveBeenCalledWith({ ...DEFAULT_PREFERENCES, palette: 'ocean' });

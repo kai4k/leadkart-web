@@ -2,10 +2,18 @@
 import {
 	checkCss,
 	parseRules,
-	propertiesFor
+	propertiesFor,
+	type MaterialLayer,
+	type Pair
 } from '../../../scripts/arch/check-token-contrast.mjs';
 
-export const pair = (over: object = {}) => ({ fg: 'fg', bg: 'bg', min: 4.5, label: 'p', ...over });
+export const pair = (over: Partial<Pair> = {}): Pair => ({
+	fg: 'fg',
+	bg: 'bg',
+	min: 4.5,
+	label: 'p',
+	...over
+});
 
 export const FIXED_AXES = {
 	palette: ['iris']
@@ -20,7 +28,9 @@ export const base = (
 	--bar-sat: 1; --bar-con: 1;
 	--scrim: light-dark(color-mix(in srgb, black 35%, transparent), color-mix(in srgb, black 55%, transparent));
 	${extra} }`;
-export const layer = (over: object = {}) => ({
+export const layer = (
+	over: Partial<MaterialLayer> & { solid?: boolean } = {}
+): MaterialLayer & { solid?: boolean } => ({
 	layer: 'bar',
 	fill: 'bar-fill',
 	surface: 'card',
@@ -28,14 +38,14 @@ export const layer = (over: object = {}) => ({
 	contrast: 'bar-con',
 	backdrops: ['#000', '#fff'],
 	text: ['text'],
-	marks: [] as string[],
+	marks: [],
 	...over
 });
-export const gate = (css: string, l: object, mode = 'light', transparency = 'glass') =>
+export const gate = (css: string, l: MaterialLayer, mode = 'light', transparency = 'glass') =>
 	checkCss([['f.css', css]], {
-		pairs: [pair()] as never,
-		axes: { ...FIXED_AXES, mode: [mode], transparency: [transparency] } as never,
-		layers: [l] as never
+		pairs: [pair()],
+		axes: { ...FIXED_AXES, mode: [mode], transparency: [transparency] },
+		layers: [l]
 	});
 export const propsFor = (css: string, transparency: string, mode = 'light') =>
 	propertiesFor(parseRules(css, 'f.css').rules, {

@@ -26,7 +26,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 
 import { createQueryClient } from '#lib/api/query-client.ts';
 import MemberEmploymentDialog from '#lib/features/users/components/MemberEmploymentDialog.svelte';
-import { fakeMember } from '../../support/fake/vitest.ts';
+import { fakeProfiledMember } from '../../support/profiled-member-fake.ts';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
@@ -45,14 +45,14 @@ afterEach(() => {
 describe('MemberEmploymentDialog', () => {
 	it('saves what the member already has, both fields together', async () => {
 		gw.setMemberEmployment.mockResolvedValue(null);
-		const member = fakeMember({
+		const member = fakeProfiledMember({
 			membership_id: ID,
 			joined_on: '2025-04-01',
 			employment_type: 'contract'
 		});
 		component = mount(MemberEmploymentDialog, {
 			target: document.body,
-			props: { open: true, onOpenChange: vi.fn(), member: member as never }
+			props: { open: true, onOpenChange: vi.fn(), member }
 		});
 		flushSync();
 		document.querySelector<HTMLFormElement>('#member-employment-form')!.requestSubmit();

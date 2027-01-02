@@ -192,7 +192,7 @@ describe('settingGroups', () => {
 		expect(fields.find((f) => f.option.key === 'credit.default_limit_paise')?.unit).toBe('paise');
 	});
 	it('reads a raw enum value as words', () => {
-		const option = {
+		const option: Parameters<typeof settingGroups>[0][number] = {
 			key: 'expiry.handling',
 			group: 'expiry',
 			in_use: true,
@@ -200,23 +200,22 @@ describe('settingGroups', () => {
 			options: ['partial_backorder'],
 			default: 'partial_backorder',
 			permission: 'manage'
-		} as never;
+		};
 		const field = settingGroups([option])[0]!.fields[0]!;
 		expect(field.choices.map((c) => c.label)).toEqual(['Partial backorder']);
 	});
 	// approvals design 2026-11-29: the per-tier limits render through the generic settings view-model
 	it('groups the approval limits as Limits, a discount in percent and a write-off in rupees', () => {
-		const option = (key: string, max: number) =>
-			({
-				key,
-				group: 'approvals',
-				in_use: true,
-				kind: 'int',
-				min: 0,
-				max,
-				default: 0,
-				permission: 'manage'
-			}) as never;
+		const option = (key: string, max: number): Parameters<typeof settingGroups>[0][number] => ({
+			key,
+			group: 'approvals',
+			in_use: true,
+			kind: 'int',
+			min: 0,
+			max,
+			default: 0,
+			permission: 'manage'
+		});
 		const [limits] = settingGroups([
 			option('approvals.discount_limit_bps.team_lead', 10_000),
 			option('approvals.write_off_limit_paise.manager', 1_125_899_906_842_624)

@@ -1,5 +1,5 @@
+import { type Component, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
 import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 import IdChip from '#lib/components/data/IdChip.svelte';
 import BackLink from '#lib/components/data/BackLink.svelte';
@@ -9,9 +9,12 @@ import { Trash2, Edit } from '#lib/icons/index.ts';
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(Component: unknown, props: Record<string, unknown>) {
+function render<P extends Record<string, unknown>>(
+	Component: Component<P>,
+	props: Partial<P> = {}
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Component as never, { target, props });
+	component = mount(Component, { target, props: props as P });
 	flushSync();
 }
 afterEach(() => {

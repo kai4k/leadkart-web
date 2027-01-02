@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ownPrincipal } from '#lib/server/principal.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
-const jar = (values: Record<string, string>) => ({ get: (n: string) => values[n] }) as never;
+const jar = (values: Record<string, string>) => cookiesFrom({ get: (n: string) => values[n] });
 const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = `${seg({ alg: 'none' })}.${seg({ sub: 'p1', tenant_id: 't1', membership_id: 'm1', exp: 4_000_000_000 })}.s`;
 

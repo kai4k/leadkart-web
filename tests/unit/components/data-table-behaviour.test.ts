@@ -1,3 +1,4 @@
+import type { RowData } from '@tanstack/svelte-table';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
@@ -6,6 +7,7 @@ import { createBulkSelection, createKeyboardListNav } from '#lib/hooks/index.ts'
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createFakeInfiniteQuery } from './fake-infinite-query.svelte.ts';
 import { drained, until } from '../helpers/wait.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 type Item = { id: string; name: string; rank?: number | null; label?: string };
 
@@ -19,9 +21,9 @@ const linkCell = createRawSnippet<[Item]>((row) => ({
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render<T extends RowData>(props: DataTableProps<T>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(DataTable as never, { target, props });
+	component = mount(DataTable<T>, { target, props });
 	flushSync();
 }
 afterEach(() => {
@@ -32,7 +34,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const base = (over: Record<string, unknown> = {}) => ({
+const base = (over: Record<string, unknown> = {}): DataTableProps<Item> => ({
 	columns: [{ id: 'name', header: 'Name', accessor: (r: Item) => r.name, cell: nameCell }],
 	data: [] as Item[],
 	getRowId: (r: Item) => r.id,
@@ -220,11 +222,11 @@ describe('DataTable keyboard: a key belongs to the control it is typed in', () =
 
 describe('DataTable focus follows the row, by id', () => {
 	it('a deleted focused row hands focus to its neighbour', async () => {
-		const props = reactiveProps<Record<string, unknown>>(
+		const props = reactiveProps<DataTableProps<Item>>(
 			base({ data: items(6), nav: createKeyboardListNav<Item>() })
 		);
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DataTable as never, { target, props });
+		component = mount(DataTable<Item>, { target, props });
 		flushSync();
 		const row = rows()[2]!;
 		row.focus();
@@ -237,11 +239,11 @@ describe('DataTable focus follows the row, by id', () => {
 	// load): WebKit scrolls a row focused in the same rendering update its node was moved in into view, preventScroll or
 	// not; a row focused a frame later stays where it is
 	it('a row moved from under focus is focused again in the next frame, not in the task that moved it', async () => {
-		const props = reactiveProps<Record<string, unknown>>(
+		const props = reactiveProps<DataTableProps<Item>>(
 			base({ data: items(6), nav: createKeyboardListNav<Item>() })
 		);
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DataTable as never, { target, props });
+		component = mount(DataTable<Item>, { target, props });
 		flushSync();
 		rows()[1]!.focus();
 		flushSync();
@@ -263,7 +265,7 @@ describe('DataTable focus follows the row, by id', () => {
 	// frame (a Tab from <body> lands on the row's checkbox) is theirs; only focus on nothing is restored
 	it('focus put on a control of the same row in between stays there', async () => {
 		const state = createBulkSelection<{ id: string }>();
-		const props = reactiveProps<Record<string, unknown>>(
+		const props = reactiveProps<DataTableProps<Item>>(
 			base({
 				data: items(6),
 				nav: createKeyboardListNav<Item>(),
@@ -271,7 +273,7 @@ describe('DataTable focus follows the row, by id', () => {
 			})
 		);
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DataTable as never, { target, props });
+		component = mount(DataTable<Item>, { target, props });
 		flushSync();
 		rows()[1]!.focus();
 		flushSync();
@@ -454,11 +456,11 @@ describe('DataTable paging', () => {
 	});
 
 	it('a page past the end after the data shrinks lands on the last page, and stays there when the data grows', async () => {
-		const props = reactiveProps<Record<string, unknown>>(
+		const props = reactiveProps<DataTableProps<Item>>(
 			base({ data: items(25), pagination: { mode: 'client', pageSize: 10 } })
 		);
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DataTable as never, { target, props });
+		component = mount(DataTable<Item>, { target, props });
 		flushSync();
 		target.querySelector<HTMLElement>('[aria-label="Next page"]')!.click();
 		flushSync();
@@ -497,10 +499,8 @@ describe('DataTable paging', () => {
 describe('DataTable cursor paging', () => {
 	function fakeList(hasNextPage: boolean) {
 		const query = createFakeInfiniteQuery({ hasNextPage });
-		return {
+		return fakeInfiniteList({
 			query,
-			sentinelRef: null as HTMLElement | null,
-			rootRef: null as HTMLElement | null,
 			items: items(3),
 			hasNextPage,
 			isFetchingNextPage: false,
@@ -508,7 +508,7 @@ describe('DataTable cursor paging', () => {
 			state: 'ready',
 			error: null,
 			isFetching: false
-		};
+		});
 	}
 
 	it('the load-more footer sits inside the scroll container, where its sentinel is clipped', () => {
@@ -539,14 +539,14 @@ describe('DataTable cursor paging', () => {
 		const list = fakeList(false);
 		const ok: DataTableProps<Item> = {
 			...base({ data: list.items }),
-			pagination: { mode: 'cursor', list: list as never },
+			pagination: { mode: 'cursor', list },
 			sorting: { mode: 'server', state: null, onChange: () => {} }
 		} as DataTableProps<Item>;
 		expect(ok).toBeDefined();
 		// @ts-expect-error a cursor list cannot sort the loaded rows on the client
 		const bad: DataTableProps<Item> = {
-			...(base({ data: list.items }) as unknown as DataTableProps<Item>),
-			pagination: { mode: 'cursor', list: list as never },
+			...base({ data: list.items }),
+			pagination: { mode: 'cursor', list },
 			sorting: { mode: 'client' }
 		};
 		expect(bad).toBeDefined();

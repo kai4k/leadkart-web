@@ -33,8 +33,6 @@ beforeEach(() => {
 	h.qc = new QueryClient();
 });
 
-type Run = { mutate: (vars: never) => Promise<void> };
-
 describe('tenant mutations', () => {
 	it('register shows its error in the drawer banner, so the global toast is skipped', () => {
 		const m = registerTenantMutation() as unknown as { options: { meta?: object } };
@@ -76,14 +74,10 @@ describe('tenant mutations', () => {
 
 		// Made inside the company's scope only (path-door-callers.test.ts): its tenant is a server load to refresh.
 		it.each([
-			[
-				'suspend',
-				(vars: never) => (suspendTenantMutation() as never as Run).mutate(vars),
-				{ id: 't1', reason: 'x' }
-			],
-			['activate', (vars: never) => (activateTenantMutation() as never as Run).mutate(vars), 't1']
-		])('%s refreshes the scope tree’s server-loaded tenant', async (_n, run, vars) => {
-			await run(vars as never);
+			['suspend', () => suspendTenantMutation().mutateAsync({ id: 't1', reason: 'x' })],
+			['activate', () => activateTenantMutation().mutateAsync('t1')]
+		])('%s refreshes the scope tree’s server-loaded tenant', async (_n, run) => {
+			await run();
 			expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 			expect(invalidated).toEqual([['tenants', 'list']]);
 		});

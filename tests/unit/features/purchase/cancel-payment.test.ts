@@ -28,9 +28,8 @@ vi.mock('#lib/features/users/index.ts', async () =>
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	session: {
-		canAny: (...p: string[]) =>
-			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
-		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		canAny: (...p: string[]) => p.some((x) => globalThis.__held.has(x)),
+		can: (x: string) => globalThis.__held.has(x),
 		principal: { membershipId: 'me' }
 	}
 }));
@@ -59,7 +58,7 @@ import {
 } from './purchase-queries-stand-in.ts';
 import { openDialog, shown, until } from '../../helpers/wait.ts';
 
-const g = globalThis as never as { __held: Set<string> };
+const g = globalThis;
 const hold = (...perms: string[]) => {
 	world.held = new Set(perms);
 	g.__held = world.held;
@@ -159,11 +158,11 @@ describe('cancelling a supplier payment', () => {
 
 	it('a cancelled payment is struck through in its list, with a Cancelled pill', () => {
 		const row = paymentRow(
-			fakePurchasePayment({ cancelled_at: '2026-12-11T10:00:00Z', on_account_paise: 100 }) as never
+			fakePurchasePayment({ cancelled_at: '2026-12-11T10:00:00Z', on_account_paise: 100 })
 		);
 		expect(row.struck).toBe(true);
 		expect(row.badge).toEqual({ label: 'Cancelled', variant: 'neutral' });
-		expect(paymentRow(fakePurchasePayment({ cancelled_at: null }) as never).struck).toBeUndefined();
+		expect(paymentRow(fakePurchasePayment({ cancelled_at: null })).struck).toBeUndefined();
 	});
 });
 

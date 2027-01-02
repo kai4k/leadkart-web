@@ -96,12 +96,15 @@ describe('requireRouteAccess', () => {
 	});
 });
 
+type ParentCaps = Awaited<
+	ReturnType<Parameters<typeof guardAppRoute>[0]['parent']>
+>['capabilities'];
+
 describe('guardAppRoute', () => {
-	const event = (id: string | null, c: unknown, inTenantContext = false) =>
-		({
-			route: { id },
-			parent: () => Promise.resolve({ capabilities: c, inTenantContext })
-		}) as never;
+	const event = (id: string | null, c: ParentCaps, inTenantContext = false) => ({
+		route: { id },
+		parent: () => Promise.resolve({ capabilities: c, inTenantContext })
+	});
 
 	it('resolves when the parent capabilities may see the route', async () => {
 		await expect(

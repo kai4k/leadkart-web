@@ -93,7 +93,7 @@ describe('settlingRefetch: the read budget counts from when the thing last start
 		const refetch = settlingRefetch<Thing>(moving);
 		// the first write creates the entry, as a first fetch would
 		qc.setQueryData(key, { status: 'moving' });
-		const query = () => qc.getQueryCache().find({ queryKey: key })!;
+		const query = () => qc.getQueryCache().find<Thing>({ queryKey: key })!;
 		/** One poll read: the queryFn runs, and its answer lands in the cache (what a fetch does). */
 		const read = async (value: Thing = { status: 'moving' }) => {
 			next.value = value;
@@ -101,7 +101,7 @@ describe('settlingRefetch: the read budget counts from when the thing last start
 		};
 		/** A write from outside a read (the answer of a send). */
 		const write = (value: Thing = { status: 'moving' }) => qc.setQueryData(key, value);
-		return { qc, read, write, delay: () => refetch(query() as never) };
+		return { qc, read, write, delay: () => refetch(query()) };
 	}
 
 	it('backs off by the reads it made while the thing moves, and stops after 20', async () => {
@@ -162,17 +162,17 @@ describe('settlingRefetch: a re-read that runs because the entry was invalidated
 		});
 		const refetch = settlingRefetch<Thing>((t) => t?.status === 'moving');
 		qc.setQueryData(key, { status: 'moving' });
-		const query = () => qc.getQueryCache().find({ queryKey: key })!;
+		const query = () => qc.getQueryCache().find<Thing>({ queryKey: key })!;
 		const read = async () =>
 			qc.setQueryData(key, await options.queryFn({ signal: new AbortController().signal }));
 		for (let i = 0; i < 16; i++) await read();
-		expect(refetch(query() as never)).toBe(settlingPollDelay(true, 16));
+		expect(refetch(query())).toBe(settlingPollDelay(true, 16));
 		// what `createResourceMutation` does on a 204: the written key is invalidated, and the detail is read again
 		await qc.invalidateQueries({ queryKey: key, refetchType: 'none' });
 		await read();
-		expect(refetch(query() as never)).toBe(2000);
+		expect(refetch(query())).toBe(2000);
 		await read();
-		expect(refetch(query() as never)).toBe(2000);
+		expect(refetch(query())).toBe(2000);
 	});
 
 	it('counts nothing for an entry that is gone', async () => {

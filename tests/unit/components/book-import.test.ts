@@ -3,12 +3,12 @@
  * is refused with its reason or opens Review (each sheet, its rows, its warnings, what it will do); Import runs every
  * sheet the person may import, Done counts each sheet and links the Import inbox, and the result downloads.
  */
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Done's links are checked by where they go: Kit's resolve, filled
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
-import { flushSync, mount, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
@@ -88,9 +88,9 @@ const RAW: RawBook = {
 	]
 };
 
-function render(may: string[]) {
+function render(may: ComponentProps<typeof BookImport>['may']) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(BookImport as never, {
+	component = mount(BookImport, {
 		target,
 		props: { may, back: { href: '/settings/tenant', label: 'Tenant Settings' } }
 	});

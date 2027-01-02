@@ -65,7 +65,7 @@ function order(over: Partial<OrderDto> = {}): OrderDto {
 		state: 'quotation_approved',
 		items: [line()],
 		...over
-	} as never);
+	});
 }
 
 describe('money', () => {
@@ -176,17 +176,16 @@ describe('money', () => {
 });
 
 describe('the discount against the caller’s limit', () => {
-	const discount = (bps: number, limit: number, approval?: Record<string, unknown>) =>
-		({
-			state: 'draft',
-			discount: { bps, limit_bps: limit, ...(approval ? { approval } : {}) }
-		}) as never;
+	type Quotation = Parameters<typeof discountTray>[0];
+	type Approval = NonNullable<Quotation['discount']>['approval'];
+	const discount = (bps: number, limit: number, approval?: Approval): Quotation => ({
+		state: 'draft',
+		discount: { bps, limit_bps: limit, ...(approval ? { approval } : {}) }
+	});
 
 	it('says nothing within the limit, or on a quotation that is closed', () => {
 		expect(discountTray(discount(500, 500))).toBeNull();
-		expect(
-			discountTray({ state: 'approved', discount: { bps: 800, limit_bps: 500 } } as never)
-		).toBeNull();
+		expect(discountTray({ state: 'approved', discount: { bps: 800, limit_bps: 500 } })).toBeNull();
 	});
 
 	it('asks for approval above it, and follows the request', () => {

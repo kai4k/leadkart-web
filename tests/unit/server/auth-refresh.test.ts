@@ -1,3 +1,4 @@
+import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	assertRefreshReachable,
@@ -8,6 +9,7 @@ import {
 	refreshTokens
 } from '#lib/server/auth-refresh.ts';
 import { clearAuthCookies, mustChangePassword } from '#lib/server/cookies.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const ok = (body: unknown) =>
 	new Response(JSON.stringify(body), {
@@ -80,23 +82,27 @@ describe('refreshTokens', () => {
 /** Stateful fake cookie jar that records every set/delete. */
 function statefulJar(initial: Record<string, string> = {}) {
 	const store = new Map(Object.entries(initial));
-	const sets: Array<{ name: string; value: string; opts: Record<string, unknown> }> = [];
+	const sets: Array<{
+		name: string;
+		value: string;
+		opts: NonNullable<Parameters<Cookies['set']>[2]>;
+	}> = [];
 	const deletes: string[] = [];
 	return {
 		store,
 		sets,
 		deletes,
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
-			set: (n: string, v: string, opts: Record<string, unknown>) => {
+			set: (n: string, v: string, opts: Parameters<Cookies['set']>[2]) => {
 				store.set(n, v);
-				sets.push({ name: n, value: v, opts });
+				sets.push({ name: n, value: v, opts: opts! });
 			},
 			delete: (n: string) => {
 				store.delete(n);
 				deletes.push(n);
 			}
-		} as never
+		})
 	};
 }
 
@@ -355,7 +361,8 @@ describe('endSession: the one way a session that is over is ended in the browser
 
 	it('a value outside the allow-list still ends the session and sets no notice', () => {
 		const j = statefulJar({ lk_access: 'a', lk_refresh: 'r', lk_csrf: 'c' });
-		endSession(j.api, 'made_up' as never);
+		// @ts-expect-error deliberately not a sign-out reason
+		endSession(j.api, 'made_up');
 		expect(j.store.size).toBe(0);
 		expect(j.sets).toEqual([]);
 	});

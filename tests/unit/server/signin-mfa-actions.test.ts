@@ -18,6 +18,7 @@ import {
 	MfaSecretResponse
 } from '#lib/api/generated/contract/auth.ts';
 import { fake } from '../../support/fake/vitest.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,21 +32,21 @@ const goError = (status: number, error: string, more: object = {}, headers = {})
 
 function jar(values: Record<string, string> = {}) {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		store,
 		get: (n: string) => store.get(n),
 		set: vi.fn((n: string, v: string) => void store.set(n, v)),
 		delete: vi.fn((n: string) => void store.delete(n)),
 		getAll: () => [],
 		serialize: () => ''
-	};
+	});
 }
 type Jar = ReturnType<typeof jar>;
 const form = (fields: Record<string, string>) =>
 	new Request('http://x/', { method: 'POST', body: new URLSearchParams(fields) });
 type Fail = { status: number; data: Record<string, unknown> };
-const run = (fn: unknown, event: object) =>
-	(fn as (e: never) => Promise<unknown>)(event as never) as Promise<unknown>;
+const run = async <E>(fn: (event: E) => unknown, event: Parameters<typeof eventFrom<E>>[0]) =>
+	await fn(eventFrom<E>(event));
 const asFail = (r: unknown) => r as Fail;
 const stubFetch = (impl: (url: string, init: RequestInit) => Promise<Response>) => {
 	const fn = vi.fn(impl);
@@ -91,7 +92,7 @@ const at = (cookies: Jar, fields?: Record<string, string>, url = 'http://x/signi
 describe('continueSignIn', () => {
 	it('maps 200, company choice, mfa_required, mfa_enrolment_required, 423, 429, 503 service_busy, mfa_code_invalid and mfa_challenge_expired', async () => {
 		const go = (resp: Response, cookies = jar()) =>
-			continueSignIn({ cookies: cookies as never, url: new URL('http://x/signin') }, resp, {
+			continueSignIn({ cookies, url: new URL('http://x/signin') }, resp, {
 				next: null
 			});
 
@@ -313,7 +314,7 @@ describe('setup', () => {
 
 	it('clearAuthCookies deletes lk_mfa', () => {
 		const cookies = parked();
-		clearAuthCookies(cookies as never);
+		clearAuthCookies(cookies);
 		expect(cookies.delete).toHaveBeenCalledWith('lk_mfa', { path: '/signin' });
 	});
 });

@@ -21,7 +21,7 @@ import {
 vi.setConfig({ testTimeout: 30_000 });
 
 const src = (p: string) => readFileSync(p, 'utf8');
-const toRgb = converter('rgb') as (c: never) => never;
+const toRgb = converter('rgb') as (c: unknown) => unknown;
 type Rules = Parameters<typeof propertiesFor>[0];
 const rules = (): Rules => {
 	let all: Array<Record<string, unknown>> = [];
@@ -31,21 +31,19 @@ const rules = (): Rules => {
 	}
 	return all as unknown as Rules;
 };
-const lum = (c: unknown) => wcagLuminance(toRgb(c as never));
+const lum = (c: unknown) => wcagLuminance(toRgb(c));
 
 describe('a. the light bar is a bright frosted sheet', () => {
 	it('over the page colour the bar composite is at least as light as the page, on every palette (light)', () => {
 		const all = rules();
 		const layer = {
-			...(MATERIAL_LAYERS as unknown as Array<{ layer: string }>).find(
-				(l) => l.layer === 'topbar'
-			)!,
+			...MATERIAL_LAYERS.find((l) => l.layer === 'topbar')!,
 			backdrops: ['background']
 		};
 		for (const palette of AXES.palette) {
 			const props = propertiesFor(all, { palette, mode: 'light', transparency: 'glass' });
 			const page = lum(resolveColor('background', props, 'light'));
-			for (const { color } of layerCorners(props, 'light', layer as never)) {
+			for (const { color } of layerCorners(props, 'light', layer)) {
 				const bar = lum(resolveColor('material-bar-fill', props, 'light', color));
 				expect(bar, palette).toBeGreaterThanOrEqual(page - 1e-9);
 			}

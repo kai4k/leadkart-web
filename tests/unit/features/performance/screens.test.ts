@@ -1,5 +1,5 @@
 /** Scorecards, leaderboard and growth, mounted over stubbed reads: what each shows, and what a filter writes. */
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake } from '../../../support/fake/vitest.ts';
 import { NotFoundError } from '#lib/api/api-errors.ts';
@@ -114,9 +114,9 @@ afterEach(() => {
 	h.goto.mockReset();
 });
 
-function show(Component: unknown, props: Record<string, unknown> = {}) {
+function show(screen: Component<never, object, string>, props: Record<string, unknown> = {}) {
 	const target = document.body.appendChild(document.createElement('div'));
-	component = mount(Component as never, { target, props });
+	component = mount(screen as Component<Record<string, unknown>>, { target, props });
 	flushSync();
 	return document.body.textContent ?? '';
 }
@@ -128,7 +128,7 @@ const metrics = (over: Record<string, number> = {}) =>
 		net_invoiced_paise: 200_000,
 		collected_paise: 50_000,
 		...over
-	} as never);
+	});
 
 describe('scorecards', () => {
 	const performance = (over: Record<string, unknown> = {}) =>
@@ -140,7 +140,7 @@ describe('scorecards', () => {
 			achieved: { calls: 10 },
 			achieved_bps: { calls: 5000 },
 			...over
-		} as never);
+		});
 	const node = (membership_id: string, name: string, left = false, over = {}) =>
 		fake(ScorecardNode, {
 			membership_id,
@@ -150,7 +150,7 @@ describe('scorecards', () => {
 			own: metrics(),
 			team: metrics(),
 			team_performance: performance(over)
-		} as never);
+		});
 	const member = (over: Record<string, unknown> = {}) =>
 		fake(MemberScorecard, {
 			basis: 'billed',
@@ -171,7 +171,7 @@ describe('scorecards', () => {
 				}))
 			},
 			...over
-		} as never);
+		});
 	const detail = (over: Record<string, unknown> = {}) => ({
 		id: 'a',
 		node: node('a', 'Asha Rao'),
@@ -187,7 +187,7 @@ describe('scorecards', () => {
 			basis: 'billed',
 			target_months: { from: '2026-12', to: '2026-12' },
 			nodes: [node('a', 'Asha Rao'), node('b', 'Gone Person', true)]
-		} as never);
+		});
 		const text = show(PerformanceApp);
 		expect(text).toContain('Asha Rao');
 		expect(text).not.toContain('Gone Person');
@@ -203,7 +203,7 @@ describe('scorecards', () => {
 					sales_achieved_bps: undefined
 				})
 			]
-		} as never);
+		});
 		const text = show(PerformanceApp);
 		expect(text).toContain('No target');
 		expect(text).not.toContain('0%');
@@ -213,7 +213,7 @@ describe('scorecards', () => {
 		h.cards = fake(Scorecards, {
 			target_months: undefined,
 			nodes: [node('a', 'Asha Rao'), { ...node('b', 'Bala Iyer'), depth: 1, reports_to: 'a' }]
-		} as never);
+		});
 		const text = show(PerformanceApp);
 		expect(text).toContain('Targets apply to whole months');
 		expect(text).not.toContain('No target ·');
@@ -226,7 +226,7 @@ describe('scorecards', () => {
 		h.state = { pane: { key: 'performance', id: 'a', depth: 1 } };
 		h.cards = fake(Scorecards, {
 			nodes: [node('a', 'Asha Rao'), { ...node('b', 'Bala Iyer'), depth: 1, reports_to: 'a' }]
-		} as never);
+		});
 		h.member = member();
 		show(PerformanceApp);
 		const button = (label: string) =>
@@ -269,7 +269,7 @@ describe('scorecards', () => {
 	it('a rooted member outside the scope still has the way back', () => {
 		const onRoot = vi.fn();
 		h.member = undefined;
-		h.memberError = new NotFoundError({ status: 404, title: 'x' } as never);
+		h.memberError = new NotFoundError('x');
 		show(MemberDetail, detail({ node: undefined, hasTeam: false, rooted: true, onRoot }));
 		[...document.querySelectorAll('button')].at(-1)!.click();
 		expect(onRoot).toHaveBeenCalledWith(null);
@@ -342,7 +342,7 @@ describe('growth', () => {
 			yoy_compared: compared,
 			mom_bps: changes(10_000),
 			yoy_bps: changes(null)
-		} as never);
+		});
 		const text = show(GrowthApp);
 		expect(text).toContain('2025-26');
 		expect(text).toContain('Sales (billed)');
@@ -357,7 +357,7 @@ describe('growth', () => {
 			rows: [month('2026-04', 100_000)],
 			compare_months: [month('2025-04', 50_000)],
 			period: { from: '2026-04-01', to: '2026-04-26' }
-		} as never);
+		});
 		show(GrowthApp);
 		const months = [...document.querySelectorAll('table')][0]!.querySelectorAll('tbody tr');
 		expect(months.length).toBe(1);
@@ -371,7 +371,7 @@ describe('growth', () => {
 			rows: [],
 			period: undefined,
 			financial_years: ['2026-27']
-		} as never);
+		});
 		const text = show(GrowthApp);
 		expect(document.querySelector('table')).toBeNull();
 		expect(text).toContain('Nothing is counted for this financial year yet.');

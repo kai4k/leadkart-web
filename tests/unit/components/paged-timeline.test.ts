@@ -9,6 +9,7 @@ import { attributionName } from '#lib/features/users/view-models-lifecycle.ts';
 import { assignmentEntry, type AssignmentRow } from '#lib/utils/timeline-entry.ts';
 import { fake } from '../../support/fake/vitest.ts';
 import { LeadAssignmentDto } from '../../../src/lib/api/generated/openapi-zod.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let target: HTMLElement;
@@ -30,7 +31,7 @@ const row = (over: Partial<AssignmentRow> = {}): AssignmentRow =>
 		assigned_at: '2026-11-25T09:00:00Z',
 		...over
 	});
-const names = new Map([
+const names: Parameters<typeof attributionName>[0] = new Map([
 	[U(10), { id: U(10), display_name: 'Ravi Kumar', status: 'left' }],
 	[U(11), { id: U(11), display_name: 'Asha Rao', status: 'active' }],
 	[U(12), { id: U(12), display_name: 'Bina Boss', status: 'active' }]
@@ -39,24 +40,23 @@ const names = new Map([
 function render(
 	state: 'pending' | 'error' | 'empty' | 'ready',
 	items: AssignmentRow[],
-	lookup: ReadonlyMap<string, unknown> = names
+	lookup: Parameters<typeof attributionName>[0] = names
 ) {
 	target = document.body.appendChild(document.createElement('div'));
-	const list = {
+	const list = fakeInfiniteList({
 		items,
 		state,
 		hasNextPage: false,
 		isFetchingNextPage: false,
 		truncated: false,
-		sentinelRef: null,
 		query: { error: state === 'error' ? new Error('boom') : null }
-	};
+	});
 	component = mount(PagedTimeline, {
 		target,
 		props: {
-			list: list as never,
+			list,
 			toEntry: (r: unknown) =>
-				assignmentEntry(r as AssignmentRow, (id) => attributionName(lookup as never, id)),
+				assignmentEntry(r as AssignmentRow, (id) => attributionName(lookup, id)),
 			icon: undefined,
 			noun: "this lead's history",
 			emptyTitle: 'No reassignments',

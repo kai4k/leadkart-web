@@ -52,7 +52,7 @@ afterEach(() => {
 
 function render(mayTypeRate: boolean, limitBps?: number) {
 	props = reactiveProps({ lines: [{ ...FORM_LINE }], limitBps, mayTypeRate });
-	component = mount(QuoteLinesEditor as never, { target, props });
+	component = mount(QuoteLinesEditor, { target, props });
 	flushSync();
 }
 const field = (label: string) =>

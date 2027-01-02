@@ -1,5 +1,5 @@
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 import TextareaField from '#lib/components/form/TextareaField.svelte';
 
@@ -13,9 +13,9 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof TextareaField>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(TextareaField, { target, props: props as never });
+	component = mount(TextareaField, { target, props });
 	flushSync();
 	return target.querySelector('textarea')!;
 }
@@ -122,7 +122,7 @@ describe('TextareaField singleLine (a reason Go refuses line breaks in)', () => 
 		});
 		component = mount(TextareaField, {
 			target,
-			props: { label: 'Reason', name: 'reason', value: '', singleLine: true } as never
+			props: { label: 'Reason', name: 'reason', value: '', singleLine: true }
 		});
 		flushSync();
 		const ta = target.querySelector('textarea')!;

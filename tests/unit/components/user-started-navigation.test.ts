@@ -82,7 +82,7 @@ beforeEach(() => {
 	Element.prototype.scrollIntoView = vi.fn();
 	dirty = false;
 	r = fakeRouter();
-	router.beforeNavigate = r.beforeNavigate as never;
+	router.beforeNavigate = r.beforeNavigate;
 	ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
 	// the page's form, with or without unsaved input
 	disposeGuard = guardInRoot(() => dirty);

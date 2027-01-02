@@ -2,7 +2,7 @@
  * PageHeader: the page's ONLY `<h1>`, with the breadcrumb trail on the end side (ending in the
  * current page), the description, a `meta` slot beside the title and an `actions` slot.
  */
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pageUrl = vi.hoisted(() => ({ value: new URL('http://localhost/settings/users') }));
@@ -18,8 +18,8 @@ import PageHeader from '#lib/layouts/PageHeader.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-const render = (props: Record<string, unknown>) => {
-	component = mount(PageHeader, { target, props: props as never });
+const render = (props: ComponentProps<typeof PageHeader>) => {
+	component = mount(PageHeader, { target, props });
 	flushSync();
 };
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));

@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 function render(n: TargetNode, range = { from: '2026-11', to: '2026-11' }, day = 20) {
-	component = mount(TargetDetail as never, {
+	component = mount(TargetDetail, {
 		target,
 		props: { node: n, range, calendar: { thisMonth: '2026-11', day } }
 	});

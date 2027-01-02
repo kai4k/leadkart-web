@@ -17,6 +17,7 @@ vi.mock('$app/server', () => ({
 import { correlationHandle, correlationIdFor } from '#lib/server/correlation.ts';
 import { goFetch } from '#lib/server/go-fetch.ts';
 import { goAuthFetch } from '#lib/server/proxy.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const EDGE_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -53,7 +54,7 @@ describe('correlationHandle', () => {
 	it('sets locals.correlationId and the x-correlation-id response header', async () => {
 		const event = { request: req(), locals: {} as Record<string, unknown> };
 		const response = await correlationHandle({
-			event: event as never,
+			event: eventFrom(event),
 			resolve: () => Promise.resolve(new Response('ok'))
 		});
 		expect(event.locals.correlationId).toMatch(UUID);
@@ -63,7 +64,7 @@ describe('correlationHandle', () => {
 	it('stamps an immutable response too (a redirect)', async () => {
 		const event = { request: req(), locals: {} as Record<string, unknown> };
 		const response = await correlationHandle({
-			event: event as never,
+			event: eventFrom(event),
 			resolve: () => Promise.resolve(Response.redirect('http://app/signin', 303))
 		});
 		expect(response.status).toBe(303);
@@ -93,11 +94,11 @@ describe('Go calls carry the id', () => {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
-	const jar = {
+	const jar = cookiesFrom({
 		get: (n: string) => (n === 'lk_access' ? 'token' : undefined),
 		set: () => {},
 		delete: () => {}
-	} as never;
+	});
 	const sentHeaders = () =>
 		new Headers((upstream.mock.calls[0]![1] as RequestInit).headers as HeadersInit);
 

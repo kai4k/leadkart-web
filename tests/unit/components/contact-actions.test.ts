@@ -1,15 +1,18 @@
 /** ContactActions (W3 lists 4, Task 3): two links on a number, nothing without one; WhatsApp through `waMeLink`. */
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import ContactActions from '#lib/components/data/ContactActions.svelte';
 import { waMeLink } from '#lib/utils/whatsapp.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render(
+	props: Partial<ComponentProps<typeof ContactActions>> &
+		Pick<ComponentProps<typeof ContactActions>, 'phone'>
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ContactActions as never, {
+	component = mount(ContactActions, {
 		target,
 		props: { name: 'Mahesh Agarwal', whatsappText: 'Hello Mahesh', ...props }
 	});

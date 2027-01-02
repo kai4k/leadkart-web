@@ -15,7 +15,7 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(DetailPane as never, {
+	component = mount(DetailPane, {
 		target,
 		props: { title: text('<span>Sunrise Pharma</span>'), children: text('<p>Body</p>'), ...props }
 	});

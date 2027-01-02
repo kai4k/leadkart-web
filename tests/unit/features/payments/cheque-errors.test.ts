@@ -1,11 +1,17 @@
+import {
+	type ApiErrorBody,
+	ApiError,
+	ConflictError,
+	describeError,
+	ValidationError
+} from '#lib/api/api-errors.ts';
 import { describe, expect, it } from 'vitest';
-import { ApiError, ConflictError, describeError, ValidationError } from '#lib/api/api-errors.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { onField } from '#lib/api/on-field.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 
-const answer = (status: number, body: unknown) =>
-	ApiError.fromResponse(new Response(null, { status }), body as never);
+const answer = (status: number, body: ApiErrorBody) =>
+	ApiError.fromResponse(new Response(null, { status }), body);
 
 describe('the cheque register error copy (RCV-I2, I3, I4, I6, I13)', () => {
 	it('has the words for each code', () => {

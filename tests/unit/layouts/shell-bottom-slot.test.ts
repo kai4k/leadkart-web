@@ -2,6 +2,7 @@
  * The shell's one bottom place: the tab bar holds it, the bulk-action bar takes it while rows are
  * selected and gives it back. Claims are counted, so two lists never strand it.
  */
+import { createRawSnippet } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -39,8 +40,8 @@ describe('shellBottomSlot', () => {
 
 	it('the latest claim draws the content', () => {
 		const slot = createShellBottomSlot();
-		const a = (() => {}) as never;
-		const b = (() => {}) as never;
+		const a = createRawSnippet(() => ({ render: () => '<p>a</p>' }));
+		const b = createRawSnippet(() => ({ render: () => '<p>b</p>' }));
 		const releaseA = slot.claim('bulk', a);
 		const releaseB = slot.claim('bulk', b);
 		expect(slot.content).toBe(b);

@@ -15,7 +15,7 @@ const request = (over: Record<string, unknown> = {}) =>
 		reason: 'Cover the Indore leads while Ravi is on leave',
 		state: 'pending',
 		...over
-	}) as never;
+	});
 
 describe('the boxes', () => {
 	it('my requests is what Go calls the requester role, the queue is the approver role', () => {

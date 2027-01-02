@@ -9,6 +9,7 @@ import {
 import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 import type { InfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { shown } from '../helpers/wait.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 type Bill = { id: string; party: string; amount: number; city: string };
 
@@ -49,13 +50,11 @@ function fakeSort(value = 'party:asc'): ListSort & { set: ReturnType<typeof vi.f
 }
 
 function fakeList(items: Bill[], hasNextPage = false): InfiniteList<Bill> {
-	return {
-		query: { isPending: false, isError: false, error: null, isFetching: false } as never,
+	return fakeInfiniteList({
+		query: { isPending: false, isError: false, error: null, isFetching: false },
 		meta: undefined,
-		sentinelRef: null,
-		rootRef: null,
 		items,
-		state: 'ready' as never,
+		state: 'ready',
 		error: null,
 		isFetching: false,
 		isFetchingNextPage: false,
@@ -64,7 +63,7 @@ function fakeList(items: Bill[], hasNextPage = false): InfiniteList<Bill> {
 		searching: false,
 		paused: false,
 		keepSearching: () => {}
-	};
+	});
 }
 
 describe('register helpers', () => {

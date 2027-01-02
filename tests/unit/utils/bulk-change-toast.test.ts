@@ -20,7 +20,7 @@ describe('shared bulk change helpers', () => {
 			toggle: (id: string) => void ticked.push(id)
 		};
 		keepSkipped(
-			selection as never,
+			selection,
 			[
 				{ id: 'a', code: 'unchanged' },
 				{ id: 'b', code: 'internal_error' }

@@ -3,21 +3,23 @@
  * nothing) and deletes the cookie whatever it held, so a reload shows nothing. It also drops any
  * parked company choice: arriving at sign-in abandons the half-finished one (review I-3).
  */
+import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import { load } from '../../../src/routes/(auth)/signin/+page.server.ts';
 import { SIGNIN_NOTICES } from '#lib/api/signin-notice.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
 function jar(values: Record<string, string> = {}) {
 	const store = new Map(Object.entries(values));
-	return {
+	return cookiesFrom({
 		store,
 		get: (n: string) => store.get(n),
 		set: vi.fn(),
-		delete: vi.fn((n: string, _opts: { path: string }) => void store.delete(n))
-	};
+		delete: vi.fn((n: string, _opts?: Parameters<Cookies['delete']>[1]) => void store.delete(n))
+	});
 }
 const run = (cookies: ReturnType<typeof jar>) =>
-	(load as (e: never) => unknown)({ cookies } as never) as { notice: string | null };
+	load(eventFrom({ cookies })) as { notice: string | null };
 /** What one visit deletes besides the notice: the parked company choice and second factor, always. */
 const CHOICE_DELETES = [
 	['lk_company_choice', { path: '/choose-company' }],

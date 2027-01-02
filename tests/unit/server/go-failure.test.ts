@@ -15,6 +15,7 @@ import { scopeFingerprint } from '#lib/server/scope.ts';
 import { caps } from '../../support/go-personas.ts';
 import { actions as profileActions } from '../../../src/routes/(app)/settings/account/profile/+page.server.ts';
 import { actions as newRoleActions } from '../../../src/routes/(app)/settings/roles/new/+page.server.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 /** A profile form as the page renders it: the values plus the context fingerprint of the signed-in person. */
 const profileBody = () =>
@@ -22,9 +23,10 @@ const profileBody = () =>
 		designation: 'a',
 		department: 'b',
 		status_message: 'c',
-		scope_context: scopeFingerprint({ state: 'none' }, {
-			get: (n: string) => (n === 'lk_access' ? 'tok' : undefined)
-		} as never)
+		scope_context: scopeFingerprint(
+			{ state: 'none' },
+			cookiesFrom({ get: (n: string) => (n === 'lk_access' ? 'tok' : undefined) })
+		)
 	});
 
 const RAW = 'pq: duplicate key value violates unique constraint "roles_name_key"';
@@ -95,7 +97,7 @@ describe('failFromGo: one banner KEY per status class, never English', () => {
 
 describe('actions that used to print Go detail raw', () => {
 	const cookies = (values: Record<string, string>) =>
-		({ get: (n: string) => values[n], set: vi.fn(), delete: vi.fn() }) as never;
+		cookiesFrom({ get: (n: string) => values[n], set: vi.fn(), delete: vi.fn() });
 	type Fail = {
 		status: number;
 		data: { formErrorKey?: string | null; fieldMessages?: Record<string, unknown> };
@@ -106,18 +108,20 @@ describe('actions that used to print Go detail raw', () => {
 			'fetch',
 			vi.fn(() => goError(500, { error: 'internal_error', detail: RAW }))
 		);
-		const r = (await (profileActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: new URLSearchParams({
-					designation: 'a',
-					department: 'b',
-					status_message: 'c',
-					scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
-				})
-			}),
-			cookies: cookies({ lk_access: 'tok' })
-		} as never)) as Fail;
+		const r = (await profileActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: new URLSearchParams({
+						designation: 'a',
+						department: 'b',
+						status_message: 'c',
+						scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
+					})
+				}),
+				cookies: cookies({ lk_access: 'tok' })
+			})
+		)) as Fail;
 		expect(r.status).toBe(500);
 		expect(r.data.formErrorKey).toBe('auth.errors.unexpected');
 		expect(JSON.stringify(r)).not.toContain('pq:');
@@ -126,15 +130,17 @@ describe('actions that used to print Go detail raw', () => {
 	it('profile: blank fields are sent as empty strings, never omitted (Go replaces the whole profile)', async () => {
 		const fetchFn = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
 		vi.stubGlobal('fetch', fetchFn);
-		const r = await (profileActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: new URLSearchParams({
-					scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
-				})
-			}),
-			cookies: cookies({ lk_access: 'tok' })
-		} as never);
+		const r = await profileActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: new URLSearchParams({
+						scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
+					})
+				}),
+				cookies: cookies({ lk_access: 'tok' })
+			})
+		);
 		expect(r).toEqual({ success: true });
 		const init = (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1];
 		expect(JSON.parse(String(init.body))).toEqual({
@@ -151,13 +157,15 @@ describe('actions that used to print Go detail raw', () => {
 				goError(422, { error: 'validation_failed', errors: { designation: ['too long'] } })
 			)
 		);
-		const r = (await (profileActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: profileBody()
-			}),
-			cookies: cookies({ lk_access: 'tok' })
-		} as never)) as Fail;
+		const r = (await profileActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: profileBody()
+				}),
+				cookies: cookies({ lk_access: 'tok' })
+			})
+		)) as Fail;
 		expect(r.status).toBe(422);
 		expect(r.data.fieldMessages).toEqual({ designation: 'too long' });
 	});
@@ -170,18 +178,20 @@ describe('actions that used to print Go detail raw', () => {
 			'fetch',
 			vi.fn(() => goError(409, { error: 'role_name_taken', detail: RAW }))
 		);
-		const r = (await (newRoleActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: new URLSearchParams({
-					name: 'Auditor',
-					hierarchy_level: '5',
-					scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
-				})
-			}),
-			cookies: cookies({ lk_access: 'tok' }),
-			route: { id: '/(app)/settings/roles/new' }
-		} as never)) as Fail;
+		const r = (await newRoleActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: new URLSearchParams({
+						name: 'Auditor',
+						hierarchy_level: '5',
+						scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
+					})
+				}),
+				cookies: cookies({ lk_access: 'tok' }),
+				route: { id: '/(app)/settings/roles/new' }
+			})
+		)) as Fail;
 		expect(r.status).toBe(409);
 		expect(r.data.formErrorKey).toBe('errors.code.role_name_taken');
 	});
@@ -194,53 +204,59 @@ describe('actions that used to print Go detail raw', () => {
 			'fetch',
 			vi.fn(() => goError(403, { error: 'insufficient_rank', detail: RAW }))
 		);
-		const r = (await (newRoleActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: new URLSearchParams({
-					name: 'Auditor',
-					hierarchy_level: '5',
-					scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
-				})
-			}),
-			cookies: cookies({ lk_access: 'tok' }),
-			route: { id: '/(app)/settings/roles/new' }
-		} as never)) as Fail;
+		const r = (await newRoleActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: new URLSearchParams({
+						name: 'Auditor',
+						hierarchy_level: '5',
+						scope_context: scopeFingerprint({ state: 'none' }, cookies({ lk_access: 'tok' }))
+					})
+				}),
+				cookies: cookies({ lk_access: 'tok' }),
+				route: { id: '/(app)/settings/roles/new' }
+			})
+		)) as Fail;
 		expect(r.data.formErrorKey).toBe('errors.code.insufficient_rank');
 	});
 });
 
 describe('form actions keep the form on an outage and share one 429 line', () => {
-	const cookies = {
+	const cookies = cookiesFrom({
 		get: (n: string) => (n === 'lk_access' ? 'tok' : undefined),
 		set: vi.fn(),
 		delete: vi.fn()
-	} as never;
+	});
 	type Out = { status: number; data: { values?: unknown; formErrorKey?: string } };
 	const profile = () =>
-		(profileActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: profileBody()
-			}),
-			cookies
-		} as never) as Promise<Out>;
+		profileActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: profileBody()
+				}),
+				cookies
+			})
+		) as Promise<Out>;
 	const newRole = () => {
 		capabilities.loadCapabilities.mockResolvedValue(
 			caps(['identity.roles.create'], { is_super_user: true, permissions: [] })
 		);
-		return (newRoleActions.default as (e: never) => Promise<unknown>)({
-			request: new Request('http://x/', {
-				method: 'POST',
-				body: new URLSearchParams({
-					name: 'Auditor',
-					hierarchy_level: '5',
-					scope_context: scopeFingerprint({ state: 'none' }, cookies)
-				})
-			}),
-			cookies,
-			route: { id: '/(app)/settings/roles/new' }
-		} as never) as Promise<Out>;
+		return newRoleActions.default(
+			eventFrom({
+				request: new Request('http://x/', {
+					method: 'POST',
+					body: new URLSearchParams({
+						name: 'Auditor',
+						hierarchy_level: '5',
+						scope_context: scopeFingerprint({ state: 'none' }, cookies)
+					})
+				}),
+				cookies,
+				route: { id: '/(app)/settings/roles/new' }
+			})
+		) as Promise<Out>;
 	};
 
 	it.each([

@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 const run = (m: unknown, vars: unknown) =>
-	(m as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	(m as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 describe('filling what an import left missing', () => {
 	it('a filled batch re-reads its medicine and "Complete your data"', async () => {

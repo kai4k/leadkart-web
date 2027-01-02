@@ -12,18 +12,21 @@ vi.mock('#lib/server/cookies.ts', () => ({
 
 import { load } from '../../../src/routes/print/[kind]/[id]/+page.server.ts';
 import { printOrder } from '../../support/print-order.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const id = '11111111-2222-4333-8444-555555555555';
 
 function call(opts: { kind?: string; query?: string; session?: boolean } = {}) {
 	const { kind = 'purchase-order', query = 'ctx=c1', session = true } = opts;
-	return load({
-		params: { kind, id },
-		url: new URL(`https://app.test/print/${kind}/${id}?${query}`),
-		cookies: { get: () => (session ? 'token' : undefined) },
-		locals: {},
-		setHeaders: () => {}
-	} as unknown as Parameters<typeof load>[0]) as Promise<unknown>;
+	return load(
+		eventFrom<Parameters<typeof load>[0]>({
+			params: { kind, id },
+			url: new URL(`https://app.test/print/${kind}/${id}?${query}`),
+			cookies: cookiesFrom({ get: () => (session ? 'token' : undefined) }),
+			locals: {},
+			setHeaders: () => {}
+		})
+	) as Promise<unknown>;
 }
 
 describe('load /print/[kind]/[id]', () => {

@@ -79,7 +79,7 @@ describe('the reads', () => {
 		const o = h.lists[0]!;
 		expect(o.read().queryKey).toEqual([...queryRoots.crmLeads, 'handover', 'leads', 'm1']);
 		expect(o.enabled!()).toBe(true);
-		await o.read().queryFn({ cursor: 'c2', signal } as never);
+		await o.read().queryFn({ cursor: 'c2', signal, client: new QueryClient() });
 		expect(gw.listLeadsOf).toHaveBeenCalledWith('m1', { cursor: 'c2' }, signal);
 		who = '';
 		expect(o.enabled!()).toBe(false);
@@ -101,8 +101,8 @@ describe('the reads', () => {
 	});
 });
 
-type Row = MutationObserver<unknown, Error, never>;
-const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+type Row = MutationObserver<unknown, Error, unknown>;
+const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars);
 
 describe('bulkAssignMutation', () => {
 	it('named leads go to Go as lead_ids', async () => {
@@ -136,15 +136,13 @@ describe('bulkAssignMutation', () => {
 		const m = bulkAssignMutation() as unknown as Row;
 		const moved = new ApiError(500);
 		gw.bulkAssign.mockResolvedValueOnce(done(500, 10)).mockRejectedValueOnce(moved);
-		await expect(m.mutate({ from: 'm1', to: 'm2', reason: 'x' } as never)).rejects.toBe(moved);
+		await expect(m.mutate({ from: 'm1', to: 'm2', reason: 'x' })).rejects.toBe(moved);
 		expect(movedBeforeError(moved)).toBe(500);
 		expect(invalidated).toContainEqual([...queryRoots.crmLeads]);
 
 		invalidated = [];
 		gw.bulkAssign.mockRejectedValueOnce(new ApiError(500));
-		await expect(m.mutate({ from: 'm1', to: 'm2', reason: 'x' } as never)).rejects.toBeInstanceOf(
-			ApiError
-		);
+		await expect(m.mutate({ from: 'm1', to: 'm2', reason: 'x' })).rejects.toBeInstanceOf(ApiError);
 		expect(invalidated).toEqual([]);
 	});
 });

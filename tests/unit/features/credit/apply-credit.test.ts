@@ -182,7 +182,7 @@ const application = (over: Record<string, unknown>) =>
 		reversed_by_id: undefined,
 		reason: '',
 		...over
-	} as never);
+	});
 const showList = (canUndo: boolean) =>
 	mountIn(CreditApplications, {
 		side: 'supplier',

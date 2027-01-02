@@ -96,7 +96,7 @@ afterEach(() => {
 
 function render(request: ReturnType<typeof fakeApproval>) {
 	h.data = request;
-	component = mount(ApprovalDetail as never, { target, props: { id: U(1) } });
+	component = mount(ApprovalDetail, { target, props: { id: U(1) } });
 	flushSync();
 }
 const button = (name: string) =>

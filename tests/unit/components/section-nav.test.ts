@@ -26,7 +26,7 @@ const items = [
 	{ href: '/settings/tenant/activity', label: 'Activity', count: 3 }
 ];
 const render = () => {
-	component = mount(SectionNav, { target, props: { items, label: 'Tenant sections' } as never });
+	component = mount(SectionNav, { target, props: { items, label: 'Tenant sections' } });
 	flushSync();
 };
 
@@ -92,7 +92,7 @@ describe('SectionNav: narrow', () => {
 	];
 	const renderMany = (items: typeof many, path = '/s/two') => {
 		pageUrl.value = new URL(`http://localhost${path}`);
-		component = mount(SectionNav, { target, props: { items, label: 'Sections' } as never });
+		component = mount(SectionNav, { target, props: { items, label: 'Sections' } });
 		flushSync();
 	};
 	const trigger = () => document.querySelector<HTMLButtonElement>('[data-section-nav-trigger]');

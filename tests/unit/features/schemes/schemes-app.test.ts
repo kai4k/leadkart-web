@@ -11,7 +11,7 @@ const RAVI = '0190a000-0000-7000-8000-000000000004';
 
 const h = vi.hoisted(() => ({
 	manage: true,
-	scheme: undefined as unknown,
+	scheme: undefined as ReturnType<typeof fakeScheme> | undefined,
 	update: vi.fn().mockResolvedValue(null),
 	toggle: vi.fn()
 }));
@@ -136,9 +136,9 @@ describe('SchemesApp', () => {
 
 	it('saves at the version the sheet was opened with, not one read since', async () => {
 		const props = reactiveProps({ open: true, onOpenChange: () => {}, scheme: h.scheme });
-		component = mount(SchemeFormSheet, { target: document.body, props: props as never });
+		component = mount(SchemeFormSheet, { target: document.body, props });
 		flushSync();
-		props.scheme = { ...(h.scheme as object), name: 'Renamed by someone else', version: 5 };
+		props.scheme = { ...h.scheme!, name: 'Renamed by someone else', version: 5 };
 		flushSync();
 		button('Save scheme')!.click();
 		await until(() => h.update.mock.calls.length > 0);

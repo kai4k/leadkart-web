@@ -14,12 +14,13 @@ vi.mock('#lib/server/scope.ts', () => ({ readOperatorScope, clearOperatorScope }
 
 import { load as settingsLoad } from '../../../src/routes/(app)/settings/tenant/+layout.server.ts';
 import { load as scopeLoad } from '../../../src/routes/(app)/operator/scope/+layout.server.ts';
+import { callWith, cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const TENANT = { id: 'scoped-id', slug: 'acme' };
-const cookies = {} as never;
+const cookies = cookiesFrom({});
 const denied = () => Promise.reject(redirect(303, '/home'));
-const run = (fn: unknown, parent: () => Promise<unknown>) =>
-	(fn as (e: never) => Promise<unknown>)({ cookies, parent } as never);
+const run = (fn: (event: never) => unknown, parent: () => Promise<object>) =>
+	callWith(fn, { cookies, parent });
 
 beforeEach(() => {
 	loadTenant.mockReset();

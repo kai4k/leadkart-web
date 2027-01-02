@@ -197,7 +197,7 @@ describe('cheques', () => {
 					{ number: '000002', cheque_date: '2027-02-10', amount_paise: 10_000 }
 				],
 				allocations: []
-			} as never)
+			})
 		).resolves.toEqual({ ids });
 		expect(urlOf(f)).toBe('/api/v1/orders/cheque-series');
 		expect(bodyOf(f).cheques).toHaveLength(2);
@@ -225,13 +225,13 @@ describe('cheques', () => {
 		[
 			'bounce',
 			'bounces',
-			() => gw.bounceCheque(ID, { reason: 'insufficient_funds' } as never, 'c1'),
+			() => gw.bounceCheque(ID, { reason: 'insufficient_funds' }, 'c1'),
 			{ reason: 'insufficient_funds' }
 		],
 		[
 			'return',
 			'returns',
-			() => gw.returnCheque(ID, { reason: 'Customer paid cash' } as never, 'c1'),
+			() => gw.returnCheque(ID, { reason: 'Customer paid cash' }, 'c1'),
 			{ reason: 'Customer paid cash' }
 		],
 		[
@@ -296,17 +296,17 @@ describe('deposit slips', () => {
 	it('making a slip answers the slip, the bare id or null', async () => {
 		const req = { bank_account_id: LEAD, cheque_ids: [ID] };
 		const f = answer(fakeDepositSlip({ id: ID }), 201);
-		await expect(gw.createDepositSlip(req as never)).resolves.toMatchObject({ id: ID });
+		await expect(gw.createDepositSlip(req)).resolves.toMatchObject({ id: ID });
 		expect(urlOf(f)).toBe('/api/v1/orders/deposit-slips');
 		answer({ id: ID }, 201);
-		await expect(gw.createDepositSlip(req as never)).resolves.toEqual({ id: ID });
+		await expect(gw.createDepositSlip(req)).resolves.toEqual({ id: ID });
 		answer(null, 204);
-		await expect(gw.createDepositSlip(req as never)).resolves.toBeNull();
+		await expect(gw.createDepositSlip(req)).resolves.toBeNull();
 	});
 
 	it('replaces a draft cheques with a PUT', async () => {
 		const f = answer(fakeDepositSlip({ id: ID }));
-		await gw.setSlipCheques(ID, { cheque_ids: [LEAD] } as never);
+		await gw.setSlipCheques(ID, { cheque_ids: [LEAD] });
 		expect(urlOf(f)).toBe(`/api/v1/orders/deposit-slips/${ID}/cheques`);
 		expect(initOf(f).method).toBe('PUT');
 		expect(bodyOf(f)).toEqual({ cheque_ids: [LEAD] });
@@ -314,15 +314,11 @@ describe('deposit slips', () => {
 
 	it.each([
 		['deposits', () => gw.depositSlip(ID, {}, 'c1'), {}],
-		[
-			'deposits',
-			() => gw.depositSlip(ID, { day: '2026-12-02' } as never, 'c1'),
-			{ day: '2026-12-02' }
-		],
+		['deposits', () => gw.depositSlip(ID, { day: '2026-12-02' }, 'c1'), { day: '2026-12-02' }],
 		['clearances', () => gw.clearSlip(ID, {}, 'c1'), {}],
 		[
 			'clearances',
-			() => gw.clearSlip(ID, { except_cheque_ids: [LEAD] } as never, 'c1'),
+			() => gw.clearSlip(ID, { except_cheque_ids: [LEAD] }, 'c1'),
 			{ except_cheque_ids: [LEAD] }
 		]
 	])(

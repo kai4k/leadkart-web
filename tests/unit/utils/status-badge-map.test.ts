@@ -19,7 +19,8 @@ describe('defineStatusMap', () => {
 	});
 
 	it('a null or empty value renders an em dash, neutral', () => {
-		expect(light(null as never)).toEqual({ label: '—', variant: 'neutral' });
+		// @ts-expect-error null is not a Light: the runtime value the map must survive
+		expect(light(null)).toEqual({ label: '—', variant: 'neutral' });
 		expect(light('' as Light)).toEqual({ label: '—', variant: 'neutral' });
 	});
 

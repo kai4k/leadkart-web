@@ -63,7 +63,8 @@ describe('tenantStatus (the one tenant-status map, keyed by the Go enum)', () =>
 	});
 
 	it('an unknown value renders raw in a neutral badge', () => {
-		expect(tenantStatus('quarantined' as never)).toEqual({
+		// @ts-expect-error a status Go does not send
+		expect(tenantStatus('quarantined')).toEqual({
 			label: 'quarantined',
 			variant: 'neutral'
 		});

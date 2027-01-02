@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleError } from '../../../src/hooks.server.ts';
+import { eventFrom } from '../../support/server-event-fakes.ts';
 
 const ID = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 let write: ReturnType<typeof vi.spyOn>;
@@ -13,17 +14,18 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const event = {
+const event = eventFrom<Parameters<typeof handleError>[0]['event']>({
 	locals: { correlationId: ID },
-	route: { id: '/(app)/leads/[[id]]' },
+	// @ts-expect-error a made-up route id: the log only copies it
+	route: { id: '/(app)/leads/[[id]]' as const },
 	url: new URL('http://app/leads/4a1f?q=asha@example.com')
-};
+});
 
 describe('handleError', () => {
 	it('handleError logs and returns the reference', async () => {
 		const err = new TypeError('cannot read properties of undefined');
 		err.stack = `TypeError: cannot read properties of undefined (asha@example.com)\n    at load (http://app/leads/4a1f?q=asha@example.com:1:2)`;
-		const answer = await handleError({ kind: 'unknown', error: err, event: event as never });
+		const answer = await handleError({ kind: 'unknown', error: err, event });
 		// Kit keeps its own status and message (500, "Internal Error"): the answer adds the reference only
 		expect(answer).toEqual({ reference: ID });
 		const lines = write.mock.calls.map(
@@ -50,7 +52,7 @@ describe('handleError', () => {
 		const answer = await handleError({
 			kind: 'app',
 			error: { status: 503, message: 'Could not reach the server' },
-			event: event as never
+			event
 		});
 		// Kit merges this over the error's own body: the page keeps its status and message and shows the reference
 		expect(answer).toEqual({ reference: ID });
@@ -69,7 +71,7 @@ describe('handleError', () => {
 		const answer = await handleError({
 			kind: 'app',
 			error: { status: 404, message: 'Could not load the lead' },
-			event: event as never
+			event
 		});
 		expect(answer).toBeUndefined();
 		expect(write).not.toHaveBeenCalled();
@@ -79,7 +81,7 @@ describe('handleError', () => {
 		await handleError({
 			kind: 'framework',
 			error: { status: 404, message: 'Not found: /x' },
-			event: { ...event, route: { id: null } } as never
+			event: { ...event, route: { id: null } }
 		});
 		const line = JSON.parse(String(write.mock.calls[0]![0])) as Record<string, unknown>;
 		expect(line.level).toBe('info');

@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 function open(lines = [{ product_id: P1, name: 'Amoxicillin 500', quantity: 10 }]) {
-	component = mount(ProductLinesSheet as never, {
+	component = mount(ProductLinesSheet, {
 		target,
 		props: { open: true, onOpenChange, member: 'Priya Nair', lines, onApply }
 	});

@@ -8,24 +8,27 @@ vi.mock('#lib/server/client-address.ts', () => ({ setClientAddress: forwarded.se
 
 import { load } from '../../../src/routes/d/[token]/+page.server.ts';
 import { printOrder } from '../../support/print-order.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const token = `${'Ab1_-'.repeat(8)}xyz`;
 const go = vi.fn<typeof fetch>();
 
-const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
+const cookies = cookiesFrom({ get: vi.fn(), set: vi.fn(), delete: vi.fn() });
 const setHeaders = vi.fn();
 
 function call(value = token) {
 	const url = new URL(`https://app.test/d/${value}`);
 	const headers = { cookie: 'lk_at=secret', authorization: 'Bearer secret' };
-	return load({
-		params: { token: value },
-		url,
-		request: new Request(url, { headers }),
-		cookies,
-		setHeaders,
-		getClientAddress: () => '203.0.113.7'
-	} as unknown as Parameters<typeof load>[0]) as Promise<unknown>;
+	return load(
+		eventFrom<Parameters<typeof load>[0]>({
+			params: { token: value },
+			url,
+			request: new Request(url, { headers }),
+			cookies,
+			setHeaders,
+			getClientAddress: () => '203.0.113.7'
+		})
+	) as Promise<unknown>;
 }
 
 describe('load /d/[token]', () => {

@@ -8,7 +8,7 @@ const text = createRawSnippet(() => ({ render: () => '<span>Active</span>' }));
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Badge as never, { target, props: { children: text, ...props } });
+	component = mount(Badge, { target, props: { children: text, ...props } });
 	flushSync();
 }
 afterEach(() => {

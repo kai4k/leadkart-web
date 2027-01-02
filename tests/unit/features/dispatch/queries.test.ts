@@ -38,7 +38,7 @@ import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
 type Opts = {
 	queryKey: readonly unknown[];
 	queryFn: (c: { signal: AbortSignal }) => Promise<unknown>;
-	refetchInterval: (q: never) => number | false;
+	refetchInterval: (q: unknown) => number | false;
 	enabled: boolean;
 };
 const signal = new AbortController().signal;
@@ -52,17 +52,16 @@ beforeEach(() => {
 	h.queries = [];
 });
 
-const note = (status: string) => fakeConsignmentNote({ order_id: ORDER, status: status as never });
+type Status = ReturnType<typeof fakeConsignmentNote>['status'];
+const note = (status: Status) => fakeConsignmentNote({ order_id: ORDER, status });
 
 /** One poll read: the queryFn runs and its answer lands in the cache, as a fetch does. */
-async function read(o: Opts, status: string) {
+async function read(o: Opts, status: Status) {
 	if (!h.qc.getQueryCache().find({ queryKey: key })) h.qc.setQueryData(key, note(status));
-	gw.getConsignmentNote.mockResolvedValueOnce(
-		fakeConsignmentNote({ order_id: ORDER, status: status as never })
-	);
+	gw.getConsignmentNote.mockResolvedValueOnce(fakeConsignmentNote({ order_id: ORDER, status }));
 	h.qc.setQueryData(key, await o.queryFn({ signal }));
 }
-const poll = (o: Opts) => o.refetchInterval(h.qc.getQueryCache().find({ queryKey: key }) as never);
+const poll = (o: Opts) => o.refetchInterval(h.qc.getQueryCache().find({ queryKey: key }));
 
 describe('consignmentNoteQuery', () => {
 	it('reads the note by its id, and nothing without one', () => {

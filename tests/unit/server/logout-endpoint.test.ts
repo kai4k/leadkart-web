@@ -17,15 +17,16 @@ const log = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/log.ts', () => ({ log }));
 
 import { POST } from '../../../src/routes/auth/logout/+server.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
 function jar(initial: Record<string, string>) {
 	const store = new Map(Object.entries(initial));
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
 		delete: vi.fn((n: string) => void store.delete(n)),
 		has: (n: string) => store.has(n)
-	};
+	});
 }
 
 function call(opts: { header?: string; field?: string | null; cookie?: string; json?: boolean }) {
@@ -47,7 +48,7 @@ function call(opts: { header?: string; field?: string | null; cookie?: string; j
 	const request = new Request('http://x/auth/logout', { method: 'POST', headers, body });
 	return {
 		cookies,
-		result: (POST as (e: never) => Promise<Response>)({ request, cookies } as never)
+		result: POST(eventFrom({ request, cookies }))
 	};
 }
 
@@ -114,7 +115,7 @@ describe('POST /auth/logout', () => {
 			headers: { 'x-csrf-token': 'wrong', 'content-type': 'application/x-www-form-urlencoded' },
 			body: new URLSearchParams({ csrf: 'tok' })
 		});
-		const resp = await (POST as (e: never) => Promise<Response>)({ request, cookies } as never);
+		const resp = await POST(eventFrom({ request, cookies }));
 		expect(resp.status).toBe(403);
 	});
 

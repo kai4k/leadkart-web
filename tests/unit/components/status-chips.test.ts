@@ -21,7 +21,7 @@ function render(props: Record<string, unknown>) {
 		onChange: vi.fn(),
 		...props
 	});
-	component = mount(StatusChips as never, { target, props: reactive });
+	component = mount(StatusChips, { target, props: reactive });
 	flushSync();
 	return reactive;
 }

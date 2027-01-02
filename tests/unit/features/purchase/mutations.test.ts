@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 const run = (make: () => unknown, vars: unknown) =>
-	(make() as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	(make() as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 describe('a change to one document', () => {
 	it('places the answer in its detail and re-reads the lists, not the other documents of its own kind', async () => {

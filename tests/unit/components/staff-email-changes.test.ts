@@ -3,12 +3,13 @@
  * `/operator/email-change-requests/{id?}` (Go's notification link). It lists every pending request and narrows by who
  * decides it; a request is a link; one asked for by link that is not (or no longer) in the queue says so.
  */
+import type { InfiniteListState } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
-	state: 'ready' as string,
+	state: 'ready' as InfiniteListState,
 	hasNextPage: false,
 	approverAsked: [] as Array<string | undefined>,
 	byId: { data: undefined as unknown, error: null as unknown, isPending: true, isError: false },
@@ -16,25 +17,24 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
-	staffEmailChangeList: (_enabled: () => boolean, getApprover: () => string | undefined) => ({
-		query: { isPending: false, isError: false, error: null },
-		get items() {
-			h.approverAsked.push(getApprover());
-			return h.items;
-		},
-		get state() {
-			return h.state;
-		},
-		get hasNextPage() {
-			return h.hasNextPage;
-		},
-		isFetching: false,
-		isFetchingNextPage: false,
-		sentinelRef: null,
-		rootRef: null,
-		error: null,
-		truncated: false
-	}),
+	staffEmailChangeList: (_enabled: () => boolean, getApprover: () => string | undefined) =>
+		fakeInfiniteList({
+			query: { isPending: false, isError: false, error: null },
+			get items() {
+				h.approverAsked.push(getApprover());
+				return h.items;
+			},
+			get state(): InfiniteListState {
+				return h.state;
+			},
+			get hasNextPage() {
+				return h.hasNextPage;
+			},
+			isFetching: false,
+			isFetchingNextPage: false,
+			error: null,
+			truncated: false
+		}),
 	staffEmailChangeQuery: (_id: () => string, enabled: () => boolean) => ({
 		get data() {
 			h.byIdEnabled = enabled;
@@ -73,6 +73,7 @@ import { NotFoundError, ValidationError } from '#lib/api/api-errors.ts';
 import { emailChangeRow } from '#lib/features/email-change-requests/staff-email-change-exports.ts';
 import StaffEmailChanges from '#lib/features/operator/people/components/StaffEmailChanges.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 // the page hands in the row and the pane (`email-change-requests/staff-email-change-exports.ts`); the pane here only names its request
 const pane = createRawSnippet((args: () => { request: { id: string } }) => ({

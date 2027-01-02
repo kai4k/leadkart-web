@@ -26,7 +26,8 @@ describe('413 file_too_large', () => {
 		for (const max of [undefined, -1, 1.5, '5']) {
 			const err = ApiError.fromResponse(res(413), {
 				error: 'file_too_large',
-				max_bytes: max as never
+				// @ts-expect-error a string max_bytes is one of the unusable values
+				max_bytes: max
 			});
 			expect(err).toBeInstanceOf(FileTooLargeError);
 			expect((err as FileTooLargeError).maxBytes).toBeUndefined();

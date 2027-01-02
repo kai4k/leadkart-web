@@ -3,6 +3,7 @@ import { actions as mustChangeActions } from '../../../src/routes/(app)/must-cha
 import { actions as securityActions } from '../../../src/routes/(app)/settings/account/security/+page.server.ts';
 import { fieldText, readFailure } from '#lib/utils/form-failure.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
+import { cookiesFrom, callWith } from '../../support/server-event-fakes.ts';
 
 // These tests are about how Go's answers map to form copy. That the form comes from the page of the
 // SAME person and context is the subject of self-service-actions.test.ts, with the real scope code:
@@ -35,13 +36,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const cookies = () => {
 	const store = new Map([['lk_access', 'tok']]);
-	return {
+	return cookiesFrom({
 		get: (n: string) => store.get(n),
 		set: vi.fn(),
 		delete: vi.fn(),
 		getAll: () => [],
 		serialize: () => ''
-	} as never;
+	});
 };
 
 const form = (fields: Record<string, string>) =>
@@ -52,8 +53,6 @@ const form = (fields: Record<string, string>) =>
 
 type Fail = { status: number; data: Record<string, unknown> };
 const asFail = (r: unknown) => r as Fail;
-const call = (fn: unknown, event: object) => (fn as (e: never) => Promise<unknown>)(event as never);
-
 const NEW_PW = 'Sh1ny.NewOne.Strong!';
 
 /** The sentence the form shows under a field: the catalogue through the one reader, as the page does. */
@@ -95,7 +94,7 @@ describe.each([
 	) => {
 		const fetchFn = vi.fn(() => goError(status, code, errors));
 		vi.stubGlobal('fetch', fetchFn);
-		return call(action, {
+		return callWith(action, {
 			request: form(body),
 			cookies: cookies(),
 			url: new URL('http://x/')

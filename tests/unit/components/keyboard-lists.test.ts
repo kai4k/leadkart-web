@@ -2,8 +2,8 @@
  * Keyboard-first (W3 lists spec §5, 3.17): the keys of a list, a record and a form, one registry for the sheet.
  * Keys never fire inside a text field, except Ctrl/Cmd+Enter and Escape.
  */
+import { type ComponentProps, createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import ListHost from './keyboard-list-host.svelte';
 import DetailPane from '#lib/components/layout/DetailPane.svelte';
 import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
@@ -131,7 +131,7 @@ describe('DetailPane keys', () => {
 		const log = vi.fn();
 		const edit = vi.fn();
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(DetailPane as never, {
+		component = mount(DetailPane, {
 			target,
 			props: {
 				title: text('<span>Sunrise Pharma</span>'),
@@ -171,7 +171,7 @@ describe('single-key shortcuts off (WCAG 2.1.4)', () => {
 
 		const edit = vi.fn();
 		const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
-		component = mount(DetailPane as never, {
+		component = mount(DetailPane, {
 			target,
 			props: {
 				title: text('<span>Sunrise Pharma</span>'),
@@ -215,7 +215,7 @@ describe('form keys', () => {
 			render: () => '<div><input aria-label="Add a medicine" data-testid="adder" /></div>'
 		}));
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(LineItemsEditor as never, {
+		component = mount(LineItemsEditor<{ label: string; qty: number; rate: number }>, {
 			target,
 			props: reactiveProps({
 				lines,
@@ -244,17 +244,20 @@ describe('form keys', () => {
 });
 
 describe('the shortcut registry', () => {
-	let hostProps: { shown: boolean; props: Record<string, unknown> };
-	function host(child?: unknown, props: Record<string, unknown> = {}) {
+	let hostProps: ComponentProps<typeof ShortcutsHost>;
+	function host(
+		child?: ComponentProps<typeof ShortcutsHost>['child'],
+		props: Record<string, unknown> = {}
+	) {
 		target = document.body.appendChild(document.createElement('div'));
 		let registry!: ShortcutRegistry;
 		hostProps = reactiveProps({
-			child: child as never,
+			child,
 			props,
 			shown: true,
 			expose: (r: ShortcutRegistry) => (registry = r)
 		});
-		component = mount(ShortcutsHost, { target, props: hostProps as never });
+		component = mount(ShortcutsHost, { target, props: hostProps });
 		flushSync();
 		return registry;
 	}
@@ -308,7 +311,7 @@ describe('the shortcut registry', () => {
 	describe("LineItemsEditor Enter that is not the editor's", () => {
 		function mountEditor() {
 			target = document.body.appendChild(document.createElement('div'));
-			component = mount(LineItemsEditor as never, {
+			component = mount(LineItemsEditor<{ label: string; qty: number; rate: number }>, {
 				target,
 				props: reactiveProps({
 					lines: [{ label: 'Paracip 500', qty: 1, rate: 10 }],

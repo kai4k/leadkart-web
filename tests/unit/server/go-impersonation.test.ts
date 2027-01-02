@@ -7,7 +7,7 @@
  * at Go (best effort, the operator's token) live here too.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isRedirect, type Cookies } from '@sveltejs/kit';
+import { isRedirect } from '@sveltejs/kit';
 
 const request = vi.hoisted(() => ({ url: new URL('http://app/settings/users?status=active') }));
 vi.mock('$app/server', () => ({
@@ -26,6 +26,7 @@ import {
 } from '#lib/server/go-fetch.ts';
 import { setOperatorScope } from '#lib/server/scope.ts';
 import { fakeImpersonationSession } from '../../support/fake/vitest.ts';
+import { cookiesFrom } from '../../support/server-event-fakes.ts';
 
 const OPERATOR = '00000000-0000-4000-8000-00000000a001';
 const SESSION = '00000000-0000-4000-8000-00000000c001';
@@ -45,11 +46,11 @@ function jar(values: Record<string, string>) {
 	const store = new Map(Object.entries(values));
 	return {
 		store,
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
 			set: (n: string, v: string) => void store.set(n, v),
 			delete: (n: string) => void store.delete(n)
-		} as unknown as Cookies
+		})
 	};
 }
 

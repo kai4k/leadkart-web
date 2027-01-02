@@ -2,6 +2,7 @@
  * Dispatch transitions (ADR 0074): the note fills its detail (a 204 re-reads it); the lists, the order (Go moves it)
  * are re-read. The stock moves when the saga settles (X4E-4), so only the settle re-reads it.
  */
+import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
 import { ConflictError } from '#lib/api/api-errors.ts';
@@ -62,8 +63,7 @@ describe.each([
 		{ id: 'n1', reason: 'Shop shut', commandId: 'c1' }
 	]
 ])('%s', (_name, make, gwFn, vars) => {
-	const run = () =>
-		(make() as unknown as MutationObserver<unknown, Error, never>).mutate(vars as never);
+	const run = () => (make() as unknown as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 	it('fills the detail and re-reads the lists and its own order, never every cached order (FA-M10)', async () => {
 		const note = { id: 'n1', order_id: 'o1', status: 'dispatched' };
@@ -93,7 +93,7 @@ describe.each([
 
 describe('a note that settles', () => {
 	it('re-reads the lists, its order and the stock', () => {
-		dispatchSettled(h.qc, { id: 'n1', order_id: 'o1' } as never);
+		dispatchSettled(h.qc, fakeConsignmentNote({ id: 'n1', order_id: 'o1' }, { lenient: true }));
 		expect(invalidated).toContainEqual(['dispatch', 'list']);
 		expect(invalidated).toContainEqual(['orders', 'order-list']);
 		expect(invalidated).toContainEqual(['orders', 'order', 'o1']);
@@ -109,8 +109,8 @@ describe('a dispatch answered 409 (dispatch_in_progress, a note that moved meanw
 		gw.markDispatched.mockRejectedValue(
 			new ConflictError(undefined, undefined, 'dispatch_in_progress')
 		);
-		await (markDispatchedMutation() as unknown as MutationObserver<unknown, Error, never>)
-			.mutate({ id: 'n1', docket: 'D-1', commandId: 'c1' } as never)
+		await (markDispatchedMutation() as unknown as MutationObserver<unknown, Error, unknown>)
+			.mutate({ id: 'n1', docket: 'D-1', commandId: 'c1' })
 			.catch(() => undefined);
 		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
 	});
@@ -128,8 +128,8 @@ describe('a step pressed on a note withdrawn meanwhile (409 invalid_status_trans
 		]
 	])('%s reads the note again, which then offers nothing', async (_name, make, gwFn, vars) => {
 		gwFn.mockRejectedValue(new ConflictError(undefined, undefined, 'invalid_status_transition'));
-		await (make() as unknown as MutationObserver<unknown, Error, never>)
-			.mutate(vars as never)
+		await (make() as unknown as MutationObserver<unknown, Error, unknown>)
+			.mutate(vars)
 			.catch(() => undefined);
 		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
 	});
@@ -138,9 +138,7 @@ describe('a step pressed on a note withdrawn meanwhile (409 invalid_status_trans
 describe('saving an e-way bill', () => {
 	const vars = { id: 'n1', body: { number: '123456789012' } };
 	const run = () =>
-		(recordEwayBillMutation() as unknown as MutationObserver<unknown, Error, never>).mutate(
-			vars as never
-		);
+		(recordEwayBillMutation() as unknown as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
 	it('fills the detail and re-reads the lists, not the order', async () => {
 		const note = { id: 'n1', order_id: 'o1' };

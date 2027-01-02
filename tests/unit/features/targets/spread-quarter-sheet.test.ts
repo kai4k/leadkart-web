@@ -59,7 +59,7 @@ beforeEach(() => {
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	h.boards = { '2026-11': board('2026-11', 4), '2026-12': board('2026-12', 9) };
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(SpreadQuarterSheet as never, {
+	component = mount(SpreadQuarterSheet, {
 		target,
 		props: {
 			open: true,

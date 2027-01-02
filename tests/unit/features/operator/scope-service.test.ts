@@ -10,6 +10,7 @@
  * (`scopeChangedElsewhere`) decides own versus foreign.
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient } from '@tanstack/svelte-query';
 
 const nav = vi.hoisted(() => ({ goto: vi.fn(), invalidate: vi.fn() }));
 vi.mock('$app/navigation', () => nav);
@@ -25,19 +26,16 @@ import type * as ScopeModule from '#lib/api/operator-scope.ts';
 import type * as ServiceModule from '#lib/features/operator/scope/service.ts';
 
 const calls: string[] = [];
-const qc = () =>
-	({
-		removeQueries: vi.fn(() => void calls.push('removeInactive')),
-		resetQueries: vi.fn(() => {
-			calls.push('reset');
-			return Promise.resolve();
-		}),
-		clear: vi.fn(() => void calls.push('clear'))
-	}) as never as {
-		removeQueries: ReturnType<typeof vi.fn>;
-		resetQueries: ReturnType<typeof vi.fn>;
-		clear: ReturnType<typeof vi.fn>;
-	};
+const qc = () => {
+	const client = new QueryClient();
+	vi.spyOn(client, 'removeQueries').mockImplementation(() => void calls.push('removeInactive'));
+	vi.spyOn(client, 'resetQueries').mockImplementation(() => {
+		calls.push('reset');
+		return Promise.resolve();
+	});
+	vi.spyOn(client, 'clear').mockImplementation(() => void calls.push('clear'));
+	return client;
+};
 
 /** A BroadcastChannel registry: a message reaches the OTHER objects of the same name, never the sender. */
 class FakeChannel {
@@ -106,7 +104,7 @@ describe('enterTenantContext (tenants list and command palette share it)', () =>
 		gw.enterScope.mockResolvedValue('fp-a');
 		const client = qc();
 		await service.enterTenantContext(
-			client as never,
+			client,
 			{ slug: 'acme', reason: 'Customer support request' },
 			'operator/scope/profile'
 		);
@@ -127,7 +125,7 @@ describe('enterTenantContext (tenants list and command palette share it)', () =>
 		const client = qc();
 		await expect(
 			service.enterTenantContext(
-				client as never,
+				client,
 				{ slug: 'acme', reason: 'Data correction' },
 				'operator/scope/settings'
 			)
@@ -142,7 +140,7 @@ describe('exit', () => {
 		const { service } = await tab();
 		gw.exitScope.mockResolvedValue('fp-none');
 		const client = qc();
-		await service.exitTenantContext(client as never);
+		await service.exitTenantContext(client);
 		expect(calls).toEqual(['removeInactive', 'invalidate', 'reset', 'goto']);
 		expect(nav.goto).toHaveBeenCalledWith('/operator/tenants', { replace: true });
 		expect(reload).not.toHaveBeenCalled();
@@ -159,7 +157,7 @@ describe('exit', () => {
 	it('the session guard leaves through the same two steps', async () => {
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-none' });
-		await scope.leaveTenantContext(qc() as never);
+		await scope.leaveTenantContext(qc());
 		expect(del).toHaveBeenCalledWith('/operator/scope', undefined, expect.anything());
 		expect(calls).toEqual(['removeInactive', 'invalidate', 'reset']);
 	});
@@ -171,9 +169,9 @@ describe('the other tabs of the browser', () => {
 		const theirs = qc();
 		const mineTab = await tab();
 		const otherTab = await tab(); // a second tab is a second copy of the module (its own channel object)
-		const stop = otherTab.scope.listenForScopeChanges(theirs as never);
+		const stop = otherTab.scope.listenForScopeChanges(theirs);
 		del.mockResolvedValue({ scope_context: 'fp-none' });
-		await mineTab.scope.leaveTenantContext(mine as never);
+		await mineTab.scope.leaveTenantContext(mine);
 		expect(theirs.clear).toHaveBeenCalledTimes(1);
 		expect(reload).toHaveBeenCalledTimes(1);
 		// Only the changing tab re-ran its layout.
@@ -186,9 +184,9 @@ describe('the other tabs of the browser', () => {
 	it('a tab does not follow its own announcement', async () => {
 		const { scope } = await tab();
 		const a = qc();
-		const stopA = scope.listenForScopeChanges(a as never);
+		const stopA = scope.listenForScopeChanges(a);
 		del.mockResolvedValue({ scope_context: 'fp-none' });
-		await scope.leaveTenantContext(a as never);
+		await scope.leaveTenantContext(a);
 		await Promise.resolve();
 		expect(a.resetQueries).toHaveBeenCalledTimes(1); // once, from its own call
 		expect(reload).not.toHaveBeenCalled();
@@ -199,10 +197,10 @@ describe('the other tabs of the browser', () => {
 		const mineTab = await tab();
 		const otherTab = await tab();
 		const theirs = qc();
-		const stop = otherTab.scope.listenForScopeChanges(theirs as never);
+		const stop = otherTab.scope.listenForScopeChanges(theirs);
 		stop();
 		del.mockResolvedValue({ scope_context: 'fp-none' });
-		await mineTab.scope.leaveTenantContext(qc() as never);
+		await mineTab.scope.leaveTenantContext(qc());
 		await Promise.resolve();
 		expect(reload).not.toHaveBeenCalled();
 		expect(theirs.clear).not.toHaveBeenCalled();
@@ -211,16 +209,16 @@ describe('the other tabs of the browser', () => {
 	it('announcements that arrive in a burst reload once', async () => {
 		const { scope } = await tab();
 		const client = qc();
-		expect(scope.scopeChangedElsewhere(client as never, 'announcement')).toBe(true);
-		expect(scope.scopeChangedElsewhere(client as never, 'announcement')).toBe(false);
-		expect(scope.scopeChangedElsewhere(client as never, 'refusal')).toBe(false);
+		expect(scope.scopeChangedElsewhere(client, 'announcement')).toBe(true);
+		expect(scope.scopeChangedElsewhere(client, 'announcement')).toBe(false);
+		expect(scope.scopeChangedElsewhere(client, 'refusal')).toBe(false);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
 	it('a sign-in or sign-out announces too, and the other tabs reload', async () => {
 		const mineTab = await tab();
 		const otherTab = await tab();
-		const stop = otherTab.scope.listenForScopeChanges(qc() as never);
+		const stop = otherTab.scope.listenForScopeChanges(qc());
 		mineTab.scope.announceContextChange();
 		expect(reload).toHaveBeenCalledTimes(1);
 		stop();
@@ -231,7 +229,7 @@ describe('a refusal this tab did not cause', () => {
 	it('reloads (a refused call says the page is behind the cookie)', async () => {
 		const { scope } = await tab();
 		const client = qc();
-		expect(scope.scopeChangedElsewhere(client as never, 'refusal')).toBe(true);
+		expect(scope.scopeChangedElsewhere(client, 'refusal')).toBe(true);
 		expect(client.clear).toHaveBeenCalledTimes(1);
 		expect(reload).toHaveBeenCalledTimes(1);
 		expect(nav.invalidate).not.toHaveBeenCalled();
@@ -243,7 +241,7 @@ describe('a refusal this tab did not cause', () => {
 		reload.mockImplementationOnce(
 			() => void written.push(sessionStorage.getItem('lk_reload_reason'))
 		);
-		scope.scopeChangedElsewhere(qc() as never, 'refusal');
+		scope.scopeChangedElsewhere(qc(), 'refusal');
 		expect(reload).toHaveBeenCalledWith('/leads?page=2');
 		expect(JSON.parse(written[0] ?? 'null')).toMatchObject({ reason: 'context' });
 	});
@@ -251,7 +249,7 @@ describe('a refusal this tab did not cause', () => {
 	it('a sign-in or sign-out elsewhere leaves the "session" reason', async () => {
 		const mineTab = await tab();
 		const otherTab = await tab();
-		otherTab.scope.listenForScopeChanges(qc() as never);
+		otherTab.scope.listenForScopeChanges(qc());
 		mineTab.scope.announceContextChange('session');
 		expect(JSON.parse(sessionStorage.getItem('lk_reload_reason') ?? 'null')).toMatchObject({
 			reason: 'session'
@@ -262,17 +260,17 @@ describe('a refusal this tab did not cause', () => {
 		vi.useFakeTimers();
 		try {
 			const { scope } = await tab();
-			expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
-			expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(false);
+			expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
+			expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(false);
 			vi.advanceTimersByTime(6_000);
 			// The flag is NOT cleared by the stall (a slow navigation would land without its toast):
 			// it expires by its own timestamp, and it is not evidence that THIS document came from a reset.
 			expect(sessionStorage.getItem('lk_reload_reason')).not.toBeNull();
 			const hard = await import('#lib/api/hard-reset.ts');
 			expect(hard.resetPending()).toBe(true);
-			expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(false);
+			expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(false);
 			vi.advanceTimersByTime(61_000);
-			expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(false);
+			expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(false);
 			expect(hard.takeReloadReason()).toBeNull();
 			const block = await import('#lib/api/reset-block.svelte.ts');
 			block.resetBlock.clear();
@@ -284,55 +282,51 @@ describe('a refusal this tab did not cause', () => {
 
 	it('pageshow (back-forward restore after a cancelled reset) releases it', async () => {
 		const { scope } = await tab();
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 		window.dispatchEvent(new Event('pageshow'));
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 	});
 
 	it("is ignored while this tab's own change is in flight: a refetch between the POST and the commit is not 'another tab'", async () => {
 		const { scope } = await tab();
 		const client = qc();
 		let during: boolean | undefined;
-		const watch = scope.createCommittedContext(client as never);
+		const watch = scope.createCommittedContext(client);
 		watch.observe('fp-a');
 		del.mockImplementation(() => {
-			during = scope.scopeChangedElsewhere(client as never, 'refusal');
+			during = scope.scopeChangedElsewhere(client, 'refusal');
 			return Promise.resolve({ scope_context: 'fp-none' });
 		});
 		nav.invalidate.mockImplementation(() => {
 			// between the answer and the layout's commit: a refetch sent with the old context is OUR change's
-			expect(scope.scopeChangedElsewhere(client as never, 'refusal', 'context', 'fp-a')).toBe(
-				false
-			);
+			expect(scope.scopeChangedElsewhere(client, 'refusal', 'context', 'fp-a')).toBe(false);
 			return Promise.resolve();
 		});
-		await scope.leaveTenantContext(client as never);
+		await scope.leaveTenantContext(client);
 		expect(during).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
 		// ... once the layout has committed the expected fingerprint the same refusal IS foreign again.
 		expect(watch.observe('fp-none')).toBe(false);
-		expect(scope.scopeChangedElsewhere(client as never, 'refusal', 'context', 'fp-none')).toBe(
-			true
-		);
+		expect(scope.scopeChangedElsewhere(client, 'refusal', 'context', 'fp-none')).toBe(true);
 	});
 
 	it("an announcement that arrives while this tab's own change is in flight reloads once it has committed", async () => {
 		const { scope } = await tab();
 		const client = qc();
 		del.mockImplementation(() => {
-			scope.scopeChangedElsewhere(client as never, 'announcement');
+			scope.scopeChangedElsewhere(client, 'announcement');
 			expect(reload).not.toHaveBeenCalled();
 			return Promise.resolve({ scope_context: 'fp-none' });
 		});
-		await scope.leaveTenantContext(client as never);
+		await scope.leaveTenantContext(client);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
 	it('a failed own change clears the in-flight flag', async () => {
 		const { scope } = await tab();
 		del.mockRejectedValue(new Error('offline'));
-		await expect(scope.leaveTenantContext(qc() as never)).rejects.toThrow();
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+		await expect(scope.leaveTenantContext(qc())).rejects.toThrow();
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 	});
 });
 
@@ -341,12 +335,12 @@ describe('a hard reset that must not happen', () => {
 		vi.stubGlobal('navigator', { onLine: false });
 		const { scope } = await tab();
 		const block = await import('#lib/api/reset-block.svelte.ts');
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(false);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
 		expect(block.resetBlock.kind).toBe('offline');
 		expect(sessionStorage.getItem('lk_reload_reason')).toBeNull();
 		vi.stubGlobal('navigator', { onLine: true });
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 	});
 
 	it('a page that is itself the result of a reset does not reset again: error state, no reload', async () => {
@@ -361,7 +355,7 @@ describe('a hard reset that must not happen', () => {
 		expect(hard.takeReloadReason()).toBe('context');
 		expect(sessionStorage.getItem('lk_reload_reason')).toBeNull();
 		// ... and the loop stop still knows this document came from a reset.
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(false);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
 		expect(block.resetBlock.kind).toBe('loop');
 	});
@@ -378,7 +372,7 @@ describe('a hard reset that must not happen', () => {
 		const hard = await import('#lib/api/hard-reset.ts');
 		const block = await import('#lib/api/reset-block.svelte.ts');
 		hard.takeReloadReason();
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-a')).toBe(false);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-a')).toBe(false);
 		expect(block.resetBlock.kind).toBe('loop');
 		expect(reload).not.toHaveBeenCalled();
 	});
@@ -389,13 +383,13 @@ describe('a hard reset that must not happen', () => {
 		const hard = await import('#lib/api/hard-reset.ts');
 		hard.takeReloadReason();
 		hard.contextAccepted();
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-a')).toBe(true);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-a')).toBe(true);
 	});
 
 	it('a refusal for another context than the one that reloaded the page is a new change', async () => {
 		landed('fp-a');
 		const { scope } = await tab();
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-b')).toBe(true);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-b')).toBe(true);
 	});
 
 	it('unavailable storage: the reset still happens, with nothing to show', async () => {
@@ -406,7 +400,7 @@ describe('a hard reset that must not happen', () => {
 		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(boom);
 		vi.spyOn(Storage.prototype, 'getItem').mockImplementation(boom);
 		try {
-			expect(scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+			expect(scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 			expect(reload).toHaveBeenCalledTimes(1);
 		} finally {
 			vi.restoreAllMocks();
@@ -430,7 +424,7 @@ describe('a hard reset that must not happen', () => {
 describe('the layout commits a context (item: a page never keeps its state when its context moves)', () => {
 	it('the first commit is remembered; the same fingerprint again is nothing', async () => {
 		const { scope } = await tab();
-		const watch = scope.createCommittedContext(qc() as never);
+		const watch = scope.createCommittedContext(qc());
 		expect(watch.observe('fp-a')).toBe(false);
 		expect(watch.observe('fp-a')).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
@@ -439,7 +433,7 @@ describe('the layout commits a context (item: a page never keeps its state when 
 	it('a different fingerprint with no own change in flight (a capabilities refresh, any layout run) hard-resets: no in-place follow', async () => {
 		const { scope } = await tab();
 		const client = qc();
-		const watch = scope.createCommittedContext(client as never);
+		const watch = scope.createCommittedContext(client);
 		watch.observe('fp-a');
 		expect(watch.observe('fp-b')).toBe(true);
 		expect(client.clear).toHaveBeenCalledTimes(1);
@@ -450,13 +444,13 @@ describe('the layout commits a context (item: a page never keeps its state when 
 	it('an own enter / exit commits a different fingerprint in place, as before: remembered, no reset', async () => {
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-b' });
-		const watch = scope.createCommittedContext(qc() as never);
+		const watch = scope.createCommittedContext(qc());
 		watch.observe('fp-a');
 		nav.invalidate.mockImplementation(() => {
 			expect(watch.observe('fp-b')).toBe(false); // the layout commits while the change is in flight
 			return Promise.resolve();
 		});
-		await scope.leaveTenantContext(qc() as never);
+		await scope.leaveTenantContext(qc());
 		expect(reload).not.toHaveBeenCalled();
 		// ... and the new fingerprint is now the baseline.
 		expect(watch.observe('fp-b')).toBe(false);
@@ -477,10 +471,10 @@ describe('a reset another tab asked for is never mistaken for a loop', () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		try {
 			const first = await tab();
-			expect(first.scope.scopeChangedElsewhere(qc() as never, 'announcement')).toBe(true);
+			expect(first.scope.scopeChangedElsewhere(qc(), 'announcement')).toBe(true);
 			vi.setSystemTime(Date.now() + 2_000);
 			const second = await landAfterReset();
-			expect(second.scope.scopeChangedElsewhere(qc() as never, 'announcement')).toBe(true);
+			expect(second.scope.scopeChangedElsewhere(qc(), 'announcement')).toBe(true);
 			const block = await import('#lib/api/reset-block.svelte.ts');
 			expect(block.resetBlock.kind).toBeNull();
 			expect(reload).toHaveBeenCalledTimes(2);
@@ -491,23 +485,23 @@ describe('a reset another tab asked for is never mistaken for a loop', () => {
 
 	it('a refusal on a page an announcement just reset is a real change: it resets too', async () => {
 		const first = await tab();
-		first.scope.scopeChangedElsewhere(qc() as never, 'announcement');
+		first.scope.scopeChangedElsewhere(qc(), 'announcement');
 		const second = await landAfterReset();
-		expect(second.scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+		expect(second.scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 		expect(reload).toHaveBeenCalledTimes(2);
 	});
 
 	it('resets that refusals start still stop at the second one: the banner, and no third reload', async () => {
 		const first = await tab();
-		expect(first.scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(true);
+		expect(first.scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(true);
 		const second = await landAfterReset();
 		const block = await import('#lib/api/reset-block.svelte.ts');
-		expect(second.scope.scopeChangedElsewhere(qc() as never, 'refusal')).toBe(false);
+		expect(second.scope.scopeChangedElsewhere(qc(), 'refusal')).toBe(false);
 		expect(block.resetBlock.kind).toBe('loop');
 		expect(reload).toHaveBeenCalledTimes(1);
 		// the announcement of a third change is still followed (it can never be a loop)
 		block.resetBlock.clear();
-		expect(second.scope.scopeChangedElsewhere(qc() as never, 'announcement')).toBe(true);
+		expect(second.scope.scopeChangedElsewhere(qc(), 'announcement')).toBe(true);
 		expect(reload).toHaveBeenCalledTimes(2);
 	});
 });
@@ -517,11 +511,11 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 		const { scope } = await tab();
 		gw.exitScope.mockResolvedValue('fp-b');
 		del.mockResolvedValue({ scope_context: 'fp-b' });
-		const watch = scope.createCommittedContext(qc() as never);
+		const watch = scope.createCommittedContext(qc());
 		watch.observe('fp-a');
 		// the scope invalidate is superseded: it settles with nothing committed ...
 		nav.invalidate.mockResolvedValue(undefined);
-		await scope.leaveTenantContext(qc() as never);
+		await scope.leaveTenantContext(qc());
 		// ... and the superseding load (a capabilities refresh) commits the new context afterwards
 		expect(watch.observe('fp-b')).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
@@ -531,14 +525,14 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-a' }); // what the BFF answered for OUR change
 		const client = qc();
-		const watch = scope.createCommittedContext(client as never);
+		const watch = scope.createCommittedContext(client);
 		watch.observe('fp-none');
 		nav.invalidate.mockImplementation(() => {
 			// another tab moved the cookie to B before the layout re-ran: the layout commits B
 			expect(watch.observe('fp-b')).toBe(true);
 			return Promise.resolve();
 		});
-		await scope.leaveTenantContext(client as never);
+		await scope.leaveTenantContext(client);
 		expect(reload).toHaveBeenCalledWith('/leads?page=2');
 		expect(client.clear).toHaveBeenCalledTimes(1);
 	});
@@ -546,10 +540,10 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 	it('a foreign change landing inside the window is not absorbed: any value but the expected one resets', async () => {
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-a' });
-		const watch = scope.createCommittedContext(qc() as never);
+		const watch = scope.createCommittedContext(qc());
 		watch.observe('fp-none');
 		nav.invalidate.mockResolvedValue(undefined);
-		await scope.leaveTenantContext(qc() as never); // answered, not yet committed
+		await scope.leaveTenantContext(qc()); // answered, not yet committed
 		expect(watch.observe('fp-b')).toBe(true);
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
@@ -560,9 +554,9 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 			const { scope } = await tab();
 			del.mockResolvedValue({ scope_context: 'fp-a' });
 			nav.invalidate.mockResolvedValue(undefined);
-			const watch = scope.createCommittedContext(qc() as never);
+			const watch = scope.createCommittedContext(qc());
 			watch.observe('fp-none');
-			await scope.leaveTenantContext(qc() as never);
+			await scope.leaveTenantContext(qc());
 			vi.setSystemTime(Date.now() + 60_000);
 			expect(watch.observe('fp-a')).toBe(false);
 			expect(reload).not.toHaveBeenCalled();
@@ -577,10 +571,10 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 		del.mockResolvedValue({ scope_context: 'fp-a' });
 		nav.invalidate.mockImplementation(() => {
 			// the call has answered; the layout has not committed yet: another tab announces a change
-			expect(scope.scopeChangedElsewhere(client as never, 'announcement')).toBe(true);
+			expect(scope.scopeChangedElsewhere(client, 'announcement')).toBe(true);
 			return Promise.resolve();
 		});
-		await scope.leaveTenantContext(client as never);
+		await scope.leaveTenantContext(client);
 		expect(reload).toHaveBeenCalledTimes(1);
 		expect(client.clear).toHaveBeenCalledTimes(1);
 	});
@@ -589,30 +583,30 @@ describe("this tab's own change is recognised by the fingerprint the BFF answere
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-a' });
 		nav.invalidate.mockResolvedValue(undefined);
-		const watch = scope.createCommittedContext(qc() as never);
+		const watch = scope.createCommittedContext(qc());
 		watch.observe('fp-none');
-		await scope.leaveTenantContext(qc() as never);
+		await scope.leaveTenantContext(qc());
 		watch.observe('fp-a');
 		// sent before this tab's change: stale by our own doing
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-none')).toBe(false);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-none')).toBe(false);
 		// sent with the context our change produced: somebody else moved it since
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-a')).toBe(true);
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-a')).toBe(true);
 	});
 
 	it('once the re-run is over, a change that never committed does not swallow later refusals', async () => {
 		const { scope } = await tab();
 		del.mockResolvedValue({ scope_context: 'fp-a' });
 		nav.invalidate.mockResolvedValue(undefined);
-		scope.createCommittedContext(qc() as never).observe('fp-none');
-		await scope.leaveTenantContext(qc() as never);
-		expect(scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-none')).toBe(true);
+		scope.createCommittedContext(qc()).observe('fp-none');
+		await scope.leaveTenantContext(qc());
+		expect(scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-none')).toBe(true);
 	});
 
 	it('a reset declined while offline keeps its context for the retry', async () => {
 		const { scope } = await tab();
 		const { resetBlock } = await import('#lib/api/reset-block.svelte.ts');
 		vi.stubGlobal('navigator', { onLine: false });
-		scope.scopeChangedElsewhere(qc() as never, 'refusal', 'context', 'fp-a');
+		scope.scopeChangedElsewhere(qc(), 'refusal', 'context', 'fp-a');
 		expect(resetBlock.retry.context).toBe('fp-a');
 	});
 });

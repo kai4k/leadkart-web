@@ -10,6 +10,7 @@ const assertCsrf = vi.hoisted(() => vi.fn((): Response | null => null));
 vi.mock('#lib/server/csrf.ts', () => ({ assertCsrf }));
 
 import { POST } from '../../../src/routes/api/auth/step-up/+server.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const go = vi.fn<typeof fetch>();
 
@@ -21,19 +22,21 @@ afterEach(() => vi.unstubAllGlobals());
 
 function post(body: unknown = { code: '123456' }, access: string | null = 'token') {
 	const jar = new Map<string, string>(access === null ? [] : [['lk_access', access]]);
-	const cookies = {
+	const cookies = cookiesFrom({
 		get: (n: string) => jar.get(n),
 		set: vi.fn((n: string, v: string) => void jar.set(n, v)),
 		delete: vi.fn()
-	};
-	const response = POST({
-		request: new Request('http://x/api/auth/step-up', {
-			method: 'POST',
-			body: JSON.stringify(body)
-		}),
-		cookies,
-		locals: {}
-	} as never);
+	});
+	const response = POST(
+		eventFrom({
+			request: new Request('http://x/api/auth/step-up', {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+			cookies,
+			locals: {}
+		})
+	);
 	return { response, cookies };
 }
 

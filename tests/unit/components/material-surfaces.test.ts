@@ -2,8 +2,8 @@
  * G5: the overlay primitives sit on the milk material. Each content element is `material-milk` and no longer
  * `bg-popover`; the scrim is `bg-scrim`; the dialog still has its modal layer; no shadow or ring of its own.
  */
+import { type ComponentProps, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { mount, unmount } from 'svelte';
 import MaterialHost from '../stubs/MaterialHost.svelte';
 import { shown } from '../helpers/wait.ts';
 
@@ -14,17 +14,17 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-async function open(which: string) {
+async function open(which: ComponentProps<typeof MaterialHost>['which']) {
 	component = mount(MaterialHost, {
 		target: document.body.appendChild(document.createElement('div')),
-		props: { which } as never
+		props: { which }
 	});
 	await shown(`[data-slot="${which}-content"]`);
 }
 const slot = (name: string) => document.querySelector<HTMLElement>(`[data-slot="${name}"]`);
 
 describe('the milk material on the overlay primitives', () => {
-	it.each([
+	it.each<[Parameters<typeof open>[0], string, string | undefined]>([
 		['dialog', 'dialog-content', 'dialog-overlay'],
 		['sheet', 'sheet-content', 'sheet-overlay'],
 		['alert-dialog', 'alert-dialog-content', 'alert-dialog-overlay'],

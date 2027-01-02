@@ -2,6 +2,8 @@
  * The batch and movement registers (W3 lists, rows L10a and L10b): every filter and sort is a Go query parameter, the
  * sorts are Go's own, and a hand-edited URL value Go would refuse is read as absent.
  */
+import { fake } from '../../../support/fake/vitest.ts';
+import { capabilitiesSchema } from '#lib/features/auth/schemas.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -105,7 +107,7 @@ describe('the register params', () => {
 
 describe('the section nav', () => {
 	const caps = (...permissions: string[]) =>
-		({ effective_permissions: permissions, is_super_user: false }) as never;
+		fake(capabilitiesSchema, { effective_permissions: permissions, is_super_user: false });
 
 	it('offers the registers only to a stock reader', () => {
 		const labels = (...held: string[]) => stockViews(caps(...held)).map((v) => v.label);

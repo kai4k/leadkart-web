@@ -1,13 +1,13 @@
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import Pagination from '#lib/components/data/Pagination.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof Pagination>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(Pagination as never, { target, props });
+	component = mount(Pagination, { target, props });
 	flushSync();
 }
 afterEach(() => {

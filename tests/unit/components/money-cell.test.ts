@@ -2,8 +2,8 @@
  * MoneyCell: a whole-rupee field over integer paise. The cell shows rupees, reports paise (or null when emptied),
  * is named by its row for a screen reader, and never rewrites text that is not an amount.
  */
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 
 let target: HTMLElement;
@@ -14,9 +14,9 @@ afterEach(() => {
 	target?.remove();
 });
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof MoneyCell>) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(MoneyCell as never, { target, props });
+	component = mount(MoneyCell, { target, props });
 	flushSync();
 	return target.querySelector<HTMLInputElement>('input')!;
 }

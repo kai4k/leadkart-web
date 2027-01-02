@@ -3,13 +3,14 @@
  * Go's next page; an empty leavers level renders nothing; a level that failed offers to try again; a member opens
  * through `onOpen` (RW3-M10).
  */
+import type { InfiniteListState } from '#lib/hooks/use-infinite-list.svelte.ts';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 
 type Level = { status: string; filters: Record<string, string | undefined> };
 const h = vi.hoisted(() => ({
 	asked: [] as Level[],
-	levels: new Map<string, { items: unknown[]; state: string; hasNextPage: boolean }>(),
+	levels: new Map<string, { items: unknown[]; state: InfiniteListState; hasNextPage: boolean }>(),
 	nextPage: vi.fn(),
 	refetch: vi.fn()
 }));
@@ -21,14 +22,12 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		h.asked.push(params);
 		const level = () =>
 			h.levels.get(keyOf(params)) ?? { items: [], state: 'empty', hasNextPage: false };
-		return {
+		return fakeInfiniteList({
 			query: { error: new Error('down'), fetchNextPage: h.nextPage, refetch: h.refetch },
-			sentinelRef: null,
-			rootRef: null,
 			get items() {
 				return level().items;
 			},
-			get state() {
+			get state(): InfiniteListState {
 				return level().state;
 			},
 			error: null,
@@ -38,13 +37,14 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 				return level().hasNextPage;
 			},
 			truncated: false
-		};
+		});
 	},
 	memberNamesQuery: () => ({ data: new Map() })
 }));
 
 import OrgTreeNode from '#lib/features/users/components/OrgTreeNode.svelte';
 import { fakeMember } from '../../support/fake/vitest.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000004${String(n).padStart(2, '0')}`;
 const person = (n: number, first: string, last: string) =>
@@ -64,12 +64,15 @@ const REP = person(2, 'Sana', 'Shah');
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let onOpen: ReturnType<typeof vi.fn>;
-function render(level: Record<string, unknown>, empty: string | null = 'Nobody here.') {
-	onOpen = vi.fn();
+let onOpen: ReturnType<typeof vi.fn<(membershipId: string) => void>>;
+function render(
+	level: ComponentProps<typeof OrgTreeNode>['level'],
+	empty: string | null = 'Nobody here.'
+) {
+	onOpen = vi.fn<(membershipId: string) => void>();
 	component = mount(OrgTreeNode, {
 		target,
-		props: { level, openId: null, onOpen, empty } as never
+		props: { level, openId: null, onOpen, empty }
 	});
 	flushSync();
 }

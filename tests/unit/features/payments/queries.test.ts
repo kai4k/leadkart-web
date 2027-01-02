@@ -221,11 +221,11 @@ function run(make: () => unknown, vars: unknown) {
 		invalidated.push([...(f?.queryKey ?? [])]);
 		return Promise.resolve();
 	});
-	const observer = make() as MutationObserver<unknown, Error, never>;
+	const observer = make() as MutationObserver<unknown, Error, unknown>;
 	return {
 		observer,
 		invalidated,
-		go: () => observer.mutate(vars as never)
+		go: () => observer.mutate(vars)
 	};
 }
 

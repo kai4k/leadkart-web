@@ -17,9 +17,12 @@ vi.mock('#lib/server/principal.ts', () => ({
 vi.mock('$app/server', () => ({ getRequestEvent: () => ({ setHeaders }) }));
 
 import { load } from '../../../src/routes/(app)/settings/account/profile/+page.server.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const run = async () =>
-	load({ cookies: { get: () => 'tok' }, parent: () => Promise.resolve({}) } as never);
+	load(
+		eventFrom({ cookies: cookiesFrom({ get: () => 'tok' }), parent: () => Promise.resolve({}) })
+	);
 
 const answer = (status: number, headers: Record<string, string> = {}) =>
 	new Response(JSON.stringify({ error: 'x' }), {

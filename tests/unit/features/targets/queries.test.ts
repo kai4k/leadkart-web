@@ -135,8 +135,8 @@ describe('the grid save', () => {
 		}
 	};
 	const run = () =>
-		(saveTargetsMutation('Saved') as unknown as MutationObserver<unknown, Error, never>).mutate(
-			vars as never
+		(saveTargetsMutation('Saved') as unknown as MutationObserver<unknown, Error, unknown>).mutate(
+			vars
 		);
 
 	it('writes the month board it answers; re-reads the quarter, each member history and the Home', async () => {
@@ -182,9 +182,9 @@ describe('the grid save', () => {
 describe('the quarter spread', () => {
 	const months = ['2026-11', '2026-12'];
 	const run = (vars = { membershipId: M, totalPaise: 1_000_001, months, versions: [4, 9] }) =>
-		(spreadQuarterMutation('Spread') as unknown as MutationObserver<unknown, Error, never>).mutate(
-			vars as never
-		);
+		(
+			spreadQuarterMutation('Spread') as unknown as MutationObserver<unknown, Error, unknown>
+		).mutate(vars);
 
 	it('splits evenly (the remainder in the last month) and sends each month at the version the sheet showed', async () => {
 		gw.saveMonths.mockResolvedValue(board('2026-11', '2026-12'));

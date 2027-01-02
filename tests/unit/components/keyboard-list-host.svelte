@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 	/** A selectable ListPane with a search box and a create action: the keys a list answers to. */
 	import ListPane from '#lib/components/data/ListPane.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
@@ -21,19 +22,20 @@
 	const selection = createBulkSelection<Item>();
 	// svelte-ignore state_referenced_locally
 	expose(selection);
-	const list = $derived({
-		items,
-		state: 'ready',
-		hasNextPage: false,
-		isFetchingNextPage: false,
-		truncated: false,
-		sentinelRef: null,
-		query: { error: null, refetch: () => {} }
-	});
+	const list = $derived(
+		fakeInfiniteList({
+			items,
+			state: 'ready',
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			truncated: false,
+			query: { error: null, refetch: () => {} }
+		})
+	);
 </script>
 
 <ListPane
-	list={list as never}
+	{list}
 	app="leads"
 	title="Leads"
 	noun="leads"

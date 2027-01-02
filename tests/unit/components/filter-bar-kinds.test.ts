@@ -1,5 +1,6 @@
+import { fakeUrlFilters } from '../../support/url-filters-fake.ts';
+import { type Component, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
 
 const pageState = vi.hoisted(() => ({
 	page: {
@@ -34,7 +35,7 @@ function fakeFilters(initial: Filters = {}) {
 		clearValue: vi.fn()
 	};
 	return {
-		urlFilters: {
+		urlFilters: fakeUrlFilters({
 			get filters() {
 				return state.filters;
 			},
@@ -49,7 +50,7 @@ function fakeFilters(initial: Filters = {}) {
 			hasActive: false,
 			clearFilter: vi.fn(),
 			...calls
-		},
+		}),
 		calls
 	};
 }
@@ -69,9 +70,12 @@ const FIELDS: FilterBarField[] = [
 
 let component: ReturnType<typeof mount> | undefined;
 let target: HTMLElement;
-function render(component_: unknown, props: Record<string, unknown>) {
+function render<P extends Record<string, unknown>>(
+	component_: Component<P>,
+	props: Partial<P> = {}
+) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(component_ as never, { target, props });
+	component = mount(component_, { target, props: props as P });
 	flushSync();
 }
 afterEach(() => {

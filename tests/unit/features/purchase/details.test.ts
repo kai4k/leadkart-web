@@ -18,14 +18,13 @@ vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	session: {
-		canAny: (...p: string[]) =>
-			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
-		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		canAny: (...p: string[]) => p.some((x) => globalThis.__held.has(x)),
+		can: (x: string) => globalThis.__held.has(x),
 		get capabilities() {
-			return (globalThis as never as { __caps?: object }).__caps;
+			return globalThis.__caps;
 		},
 		get principal() {
-			return { membershipId: (globalThis as never as { __me: string }).__me };
+			return { membershipId: globalThis.__me };
 		}
 	}
 }));
@@ -93,7 +92,7 @@ import {
 } from './purchase-queries-stand-in.ts';
 import { openDialog, until } from '../../helpers/wait.ts';
 
-const g = globalThis as never as { __held: Set<string>; __me: string };
+const g = globalThis;
 const hold = (...perms: string[]) => {
 	world.held = new Set(perms);
 	g.__held = world.held;
@@ -109,12 +108,12 @@ const ID = '00000000-0000-4000-8000-000000000001';
 const ME = '00000000-0000-4000-8000-0000000000ee';
 const OTHER = '00000000-0000-4000-8000-0000000000dd';
 const PurchaseLedgerEntry = PurchaseLedgerPage.shape.items.element;
-const orderLine = (over: Record<string, unknown> = {}) => fake(PurchaseOrderLine, over as never);
+const orderLine = (over: Record<string, unknown> = {}) => fake(PurchaseOrderLine, over);
 
 describe('purchase order', () => {
-	const order = (state: string) =>
+	const order = (state: ReturnType<typeof fakePurchaseOrder>['state']) =>
 		fakePurchaseOrder({
-			state: state as never,
+			state,
 			number: 'PO-9',
 			supplier_name: 'Alpha Labs',
 			lines: [
@@ -249,7 +248,7 @@ describe('supplier bill', () => {
 			created_by_membership_id: OTHER,
 			lines: [],
 			...over
-		} as never);
+		});
 
 	it('shows what is owing and offers pay and return to the right people', () => {
 		world.data.bill = bill();
@@ -408,10 +407,10 @@ describe('supplier bill', () => {
 	});
 
 	it('is listed struck through with a Cancelled pill, never as Paid', () => {
-		const row = billRow(cancelled(true) as never);
+		const row = billRow(cancelled(true));
 		expect(row.struck).toBe(true);
 		expect(row.badge).toEqual({ label: 'Cancelled', variant: 'neutral' });
-		expect(billRow(bill({ status: 'live' }) as never).struck).toBeUndefined();
+		expect(billRow(bill({ status: 'live' })).struck).toBeUndefined();
 	});
 
 	it('shows IGST between states and CGST with SGST within', () => {
@@ -461,7 +460,7 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 			cancelled_at: null,
 			missing_fields: [],
 			...over
-		} as never);
+		});
 
 	it('shows the bill from the old books and what is still owed', () => {
 		world.data.openingPayable = opening();
@@ -539,7 +538,7 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 			outstanding_paise: 0,
 			cancelled_at: '2026-12-30T10:00:00Z',
 			cancel_reason: 'Wrong supplier'
-		} as never);
+		});
 		hold(P.purchaseSuppliersImport);
 		const root = mountIn(OpeningPayableDetail, { id: ID });
 		expect(root.textContent).toContain('Cancelled');

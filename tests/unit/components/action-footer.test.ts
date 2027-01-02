@@ -15,7 +15,7 @@ const children = createRawSnippet(() => ({
 
 function render(props: Record<string, unknown> = {}) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ActionFooter as never, { target, props: { children, ...props } });
+	component = mount(ActionFooter, { target, props: { children, ...props } });
 	flushSync();
 }
 afterEach(() => {

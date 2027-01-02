@@ -5,13 +5,16 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
 import { load } from '../../../src/routes/+page.server.ts';
+import { eventFrom, cookiesFrom } from '../../support/server-event-fakes.ts';
 
-function run(access: string | undefined, refreshOutcome?: string): unknown {
+function run(access: string | undefined, refreshOutcome?: App.Locals['refreshOutcome']): unknown {
 	try {
-		(load as (e: never) => unknown)({
-			cookies: { get: (n: string) => (n === 'lk_access' ? access : undefined) },
-			locals: { refreshOutcome }
-		} as never);
+		load(
+			eventFrom({
+				cookies: cookiesFrom({ get: (n: string) => (n === 'lk_access' ? access : undefined) }),
+				locals: { refreshOutcome }
+			})
+		);
 	} catch (e) {
 		return e;
 	}
@@ -21,7 +24,7 @@ function run(access: string | undefined, refreshOutcome?: string): unknown {
 describe('root page load', () => {
 	it('a signed-in caller goes to Home', () => {
 		const thrown = run('token');
-		expect(isRedirect(thrown as never)).toBe(true);
+		expect(isRedirect(thrown)).toBe(true);
 		expect(thrown).toMatchObject({ status: 307, location: '/home' });
 	});
 
@@ -31,7 +34,7 @@ describe('root page load', () => {
 
 	it('a refresh outage is a 503, not a sign-out', () => {
 		const thrown = run(undefined, 'unavailable');
-		expect(isHttpError(thrown as never)).toBe(true);
+		expect(isHttpError(thrown)).toBe(true);
 		expect(thrown).toMatchObject({ status: 503 });
 	});
 });

@@ -445,11 +445,13 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 	});
 
 	it("Go's invoice_total_mismatch lands on the invoice total field, in words", () => {
-		const err = ApiError.fromResponse(new Response(null, { status: 422 }), {
+		// a variable, not a literal: ApiErrorBody does not name these two fields of Go's body
+		const body = {
 			error: 'invoice_total_mismatch',
 			invoice_total_paise: 100_000,
 			computed_total_paise: 101_500
-		} as never);
+		};
+		const err = ApiError.fromResponse(new Response(null, { status: 422 }), body);
 		const out = onField(err, { invoice_total_mismatch: 'invoice_total_rupees' });
 		expect(out).toBeInstanceOf(ValidationError);
 		expect((out as ValidationError).fields).toEqual({

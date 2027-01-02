@@ -20,27 +20,27 @@ vi.mock('#lib/features/imports/read-file.ts', async (importOriginal) => ({
 	readSpreadsheet: vi.fn()
 }));
 vi.mock('#lib/features/imports/queries.ts', () => ({
-	pastImportsList: () => ({
-		query: { isPending: false, isError: false, error: null },
-		meta: undefined,
-		sentinelRef: null,
-		rootRef: null,
-		items: [],
-		state: 'ready',
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	})
+	pastImportsList: () =>
+		fakeInfiniteList({
+			query: { isPending: false, isError: false, error: null },
+			meta: undefined,
+			items: [],
+			state: 'ready',
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		})
 }));
 
 import { ImportWizard } from '#lib/features/imports/imports-screens.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
-import { keyedTable, perRowKind } from '../features/imports/fake-kind.ts';
+import { keyedTable, perRowKind, type KeyedRow } from '../features/imports/fake-kind.ts';
 import { INBOX_PATHS } from '#lib/features/imports/inbox/paths.ts';
 import { COMPLETE_YOUR_DATA } from '#lib/features/imports/workbook/workbook-pages.ts';
 import { until } from '../helpers/wait.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -70,7 +70,7 @@ const link = (name: string) =>
 async function reviewing() {
 	const { kind, send } = perRowKind();
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ImportWizard as never, {
+	component = mount(ImportWizard<KeyedRow>, {
 		target,
 		props: { kind, back: { href: '/people', label: 'People' } }
 	});

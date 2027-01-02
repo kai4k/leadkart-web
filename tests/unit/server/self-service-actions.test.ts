@@ -5,12 +5,14 @@
  * code, the session first (renewal pending keeps the form, no session signs in) and then the page's
  * context fingerprint, which is bound to the person; nothing reaches Go on a mismatch.
  */
+import type { Cookies } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actions as mustChangeActions } from '../../../src/routes/(app)/must-change-password/+page.server.ts';
 import { actions as profileActions } from '../../../src/routes/(app)/settings/account/profile/+page.server.ts';
 import { actions as securityActions } from '../../../src/routes/(app)/settings/account/security/+page.server.ts';
 import { scopeFingerprint, setOperatorScope } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_FIELD } from '#lib/api/scope-header.ts';
+import { cookiesFrom, callWith } from '../../support/server-event-fakes.ts';
 
 const X = 'person-xxxx';
 const Y = 'person-yyyy';
@@ -22,19 +24,19 @@ const accessFor = (person: string) =>
 
 function jar(init: Record<string, string>) {
 	const store = new Map(Object.entries(init));
-	return {
+	return cookiesFrom({
 		store,
 		get: (n: string) => store.get(n),
 		set: (n: string, v: string) => void store.set(n, v),
 		delete: (n: string) => void store.delete(n),
 		getAll: () => [],
 		serialize: () => ''
-	};
+	});
 }
 
 const signedInAs = (person: string, extra: Record<string, string> = {}) =>
 	jar({ lk_access: accessFor(person), lk_csrf: 'c', ...extra });
-const fpFor = (person: string) => scopeFingerprint({ state: 'none' }, signedInAs(person) as never);
+const fpFor = (person: string) => scopeFingerprint({ state: 'none' }, signedInAs(person));
 
 const form = (fields: Record<string, string>) =>
 	new Request('http://x/', { method: 'POST', body: new URLSearchParams(fields) });
@@ -43,17 +45,15 @@ const NEW_PW = 'Sh1ny.NewOne.Strong!';
 
 interface Case {
 	name: string;
-	run: (cookies: unknown, context: string | null) => Promise<unknown>;
+	run: (cookies: Cookies, context: string | null) => Promise<unknown>;
 }
 const withContext = (fields: Record<string, string>, context: string | null) =>
 	form(context === null ? fields : { ...fields, [SCOPE_CONTEXT_FIELD]: context });
-const call = (fn: unknown, event: object) => (fn as (e: never) => Promise<unknown>)(event as never);
-
 const CASES: Case[] = [
 	{
 		name: 'must-change-password',
 		run: (cookies, context) =>
-			call(mustChangeActions.default, {
+			callWith(mustChangeActions.default, {
 				request: withContext(
 					{ current_password: 'Old.Pass.123!', new_password: NEW_PW, confirm: NEW_PW },
 					context
@@ -65,7 +65,7 @@ const CASES: Case[] = [
 	{
 		name: 'profile',
 		run: (cookies, context) =>
-			call(profileActions.default, {
+			callWith(profileActions.default, {
 				request: withContext(
 					{ designation: 'Lead', department: 'Ops', status_message: '' },
 					context
@@ -76,7 +76,7 @@ const CASES: Case[] = [
 	{
 		name: 'security changePassword',
 		run: (cookies, context) =>
-			call(securityActions.changePassword, {
+			callWith(securityActions.changePassword, {
 				request: withContext(
 					{ current_password: 'Old.Pass.123!', new_password: NEW_PW, confirm_password: NEW_PW },
 					context
@@ -119,7 +119,7 @@ describe.each(CASES)('$name is bound to the person the page shows', ({ run }) =>
 	it('refuses a form rendered in own context once another tab entered a tenant', async () => {
 		const cookies = signedInAs(X);
 		setOperatorScope(
-			cookies as never,
+			cookies,
 			{ id: TENANT, slug: 'acme', display_name: 'Acme' },
 			'Customer support request'
 		);
@@ -152,7 +152,7 @@ describe.each(CASES)('$name is bound to the person the page shows', ({ run }) =>
 // lane OW: a member's own mobile is kept, never admin-set (it names them the owner of nothing until an admin saves it)
 describe('profile: the member’s own mobile', () => {
 	const submit = (fields: Record<string, string>) =>
-		call(profileActions.default, {
+		callWith(profileActions.default, {
 			request: withContext(
 				{ designation: 'Lead', department: 'Ops', status_message: '', ...fields },
 				fpFor(X)

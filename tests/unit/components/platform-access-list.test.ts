@@ -32,21 +32,20 @@ const h = vi.hoisted(() => ({
 	setQuery: vi.fn()
 }));
 vi.mock('#lib/features/operator/audit/queries.ts', () => ({
-	platformAccessInfiniteQuery: (getFilters: () => { tenant: string | null }) => ({
-		get items() {
-			h.lastTenant = getFilters().tenant;
-			return h.items;
-		},
-		query: { isPending: false, isError: false, error: null, refetch: vi.fn() },
-		sentinelRef: null,
-		rootRef: null,
-		state: 'ready',
-		error: null,
-		isFetching: false,
-		hasNextPage: false,
-		isFetchingNextPage: false,
-		truncated: false
-	})
+	platformAccessInfiniteQuery: (getFilters: () => { tenant: string | null }) =>
+		fakeInfiniteList({
+			get items() {
+				h.lastTenant = getFilters().tenant;
+				return h.items;
+			},
+			query: { isPending: false, isError: false, error: null, refetch: vi.fn() },
+			state: 'ready',
+			error: null,
+			isFetching: false,
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			truncated: false
+		})
 }));
 vi.mock('#lib/features/operator/tenants/index.ts', () => ({
 	createCompanyPicker: () => ({
@@ -60,6 +59,7 @@ vi.mock('#lib/features/operator/tenants/index.ts', () => ({
 import PlatformAccessList from '#lib/features/operator/audit/components/PlatformAccessList.svelte';
 import { fakePlatformAccess } from '../../support/fake/vitest.ts';
 import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/combobox.ts';
+import { fakeInfiniteList } from '../../support/infinite-list-fake.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

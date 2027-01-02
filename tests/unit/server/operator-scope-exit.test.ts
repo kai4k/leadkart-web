@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DELETE } from '../../../src/routes/api/operator/scope/+server.ts';
 import { scopeFingerprint, setOperatorScope, type OperatorScope } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
+import { cookiesFrom, eventFrom } from '../../support/server-event-fakes.ts';
 
 const PERSON = 'person-aaaa';
 const TENANT_A: OperatorScope = {
@@ -26,29 +27,34 @@ function newJar(extra: Record<string, string> = { lk_access: access(PERSON) }) {
 	const store = new Map<string, string>([['lk_csrf', 'csrf-1'], ...Object.entries(extra)]);
 	return {
 		store,
-		api: {
+		api: cookiesFrom({
 			get: (n: string) => store.get(n),
 			set: (n: string, v: string) => void store.set(n, v),
 			delete: (n: string) => void store.delete(n)
-		}
+		})
 	};
 }
 const fp = (reading: Parameters<typeof scopeFingerprint>[0], jar = newJar()) =>
-	scopeFingerprint(reading, jar.api as never);
+	scopeFingerprint(reading, jar.api);
 
 const exit = (jar: ReturnType<typeof newJar>, context?: string) =>
-	DELETE({
-		request: new Request('http://app/api/operator/scope', {
-			method: 'DELETE',
-			headers: { 'x-csrf-token': 'csrf-1', ...(context ? { [SCOPE_CONTEXT_HEADER]: context } : {}) }
-		}),
-		cookies: jar.api
-	} as never);
+	DELETE(
+		eventFrom({
+			request: new Request('http://app/api/operator/scope', {
+				method: 'DELETE',
+				headers: {
+					'x-csrf-token': 'csrf-1',
+					...(context ? { [SCOPE_CONTEXT_HEADER]: context } : {})
+				}
+			}),
+			cookies: jar.api
+		})
+	);
 
 describe('DELETE /api/operator/scope', () => {
 	it('ends the context for the tab that shows it', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_A, REASON);
+		setOperatorScope(jar.api, TENANT_A, REASON);
 		const res = await exit(jar, fp({ state: 'valid', scope: TENANT_A, reason: REASON }, jar));
 		expect(res.status).toBe(200);
 		expect(jar.store.has('lk_op_tenant')).toBe(false);
@@ -58,7 +64,7 @@ describe('DELETE /api/operator/scope', () => {
 
 	it('refuses a tab showing another context (409 scope_changed) and keeps the cookie', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_B, REASON); // another tab entered B
+		setOperatorScope(jar.api, TENANT_B, REASON); // another tab entered B
 		const res = await exit(jar, fp({ state: 'valid', scope: TENANT_A, reason: REASON }, jar)); // this tab shows A
 		expect(res.status).toBe(409);
 		expect(await res.json()).toMatchObject({ error: 'scope_changed' });
@@ -67,7 +73,7 @@ describe('DELETE /api/operator/scope', () => {
 
 	it('refuses a call with no fingerprint', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_A, REASON);
+		setOperatorScope(jar.api, TENANT_A, REASON);
 		expect((await exit(jar)).status).toBe(409);
 		expect(jar.store.has('lk_op_tenant')).toBe(true);
 	});
@@ -94,26 +100,30 @@ describe('an ended session on the scope endpoint', () => {
 	it('is reported as one (401 session_expired), not as a CSRF problem, when no session cookie is left', async () => {
 		const jar = newJar({}); // the rejected refresh deleted every cookie, lk_csrf included
 		jar.store.delete('lk_csrf');
-		const res = await DELETE({
-			request: new Request('http://app/api/operator/scope', {
-				method: 'DELETE',
-				headers: { 'x-csrf-token': 'stale' }
-			}),
-			cookies: jar.api
-		} as never);
+		const res = await DELETE(
+			eventFrom({
+				request: new Request('http://app/api/operator/scope', {
+					method: 'DELETE',
+					headers: { 'x-csrf-token': 'stale' }
+				}),
+				cookies: jar.api
+			})
+		);
 		expect(res.status).toBe(401);
 		expect(await res.json()).toMatchObject({ error: 'session_expired' });
 	});
 
 	it('with a session cookie a bad CSRF token is still a 403 first', async () => {
 		const jar = newJar();
-		const res = await DELETE({
-			request: new Request('http://app/api/operator/scope', {
-				method: 'DELETE',
-				headers: { 'x-csrf-token': 'wrong' }
-			}),
-			cookies: jar.api
-		} as never);
+		const res = await DELETE(
+			eventFrom({
+				request: new Request('http://app/api/operator/scope', {
+					method: 'DELETE',
+					headers: { 'x-csrf-token': 'wrong' }
+				}),
+				cookies: jar.api
+			})
+		);
 		expect(res.status).toBe(403);
 	});
 });

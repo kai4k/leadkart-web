@@ -5,7 +5,7 @@
  * covers a press sent again.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient, held: new Set<string>() }));
@@ -52,7 +52,7 @@ const held = (over: Partial<Held> = {}): Held =>
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let order: { id: string; state: string; held_money?: Held };
+let order: ComponentProps<typeof CancelOrderDialog>['order'];
 const refused = (status: number, body: Record<string, unknown>) =>
 	ApiError.fromResponse(new Response(null, { status }), body);
 
@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 const open = () => {
-	component = mount(CancelOrderDialog as never, {
+	component = mount(CancelOrderDialog, {
 		target,
 		props: reactiveProps({ order, open: true, onOpenChange: vi.fn() })
 	});
