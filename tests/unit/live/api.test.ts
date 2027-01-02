@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { commandPerCall, goApi, retryAfterOf, scopeContextIn } from '../../live/api.ts';
+import {
+	answered,
+	commandPerCall,
+	goApi,
+	retryAfterOf,
+	retryOptions,
+	scopeContextIn,
+	type Api
+} from '../../live/api.ts';
 
 /**
  * The context fingerprint a page holds, read from the layout data SvelteKit inlines in the server's HTML: the page's
@@ -139,5 +147,14 @@ describe('commandPerCall', () => {
 		expect(sent).toHaveLength(2);
 		expect(sent[0]).toMatch(/^[0-9a-f-]{36}$/);
 		expect(sent[1]).not.toBe(sent[0]);
+	});
+});
+
+describe('answered refusals', () => {
+	it('carry the status and code, so no caller reads them back from the message', async () => {
+		const api: Api = () => Promise.resolve({ status: 404, body: { error: 'user_not_found' } });
+		await expect(
+			answered(api, 'POST', '/x', {}, retryOptions({ sleep: () => Promise.resolve() }))
+		).rejects.toMatchObject({ status: 404, code: 'user_not_found' });
 	});
 });

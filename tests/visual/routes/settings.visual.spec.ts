@@ -4,6 +4,7 @@ import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../../e2e/helpers/fake-jwt';
 import { NO_LEAVER_REPORTS } from '../../e2e/helpers/member-reads';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression — /settings/* surfaces.
@@ -29,7 +30,7 @@ for (const vp of VIEWPORTS) {
 				permissions: ['identity.profile.update']
 			});
 			await page.goto('/settings/account/profile');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-account-profile`, vp.name);
 		});
@@ -40,7 +41,7 @@ for (const vp of VIEWPORTS) {
 				permissions: ['identity.profile.update']
 			});
 			await page.goto('/settings/account/security');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-account-security`, vp.name);
 		});
@@ -51,7 +52,7 @@ for (const vp of VIEWPORTS) {
 				permissions: ['identity.profile.update']
 			});
 			await page.goto('/settings/account/sessions');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-account-sessions`, vp.name);
 		});
@@ -71,7 +72,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/tenant/profile');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-tenant-profile`, vp.name);
 		});
@@ -90,7 +91,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/tenant/statutory');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-tenant-statutory`, vp.name);
 		});
@@ -109,7 +110,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/tenant/contact');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-tenant-contact`, vp.name);
 		});
@@ -128,7 +129,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/tenant/preferences');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-tenant-preferences`, vp.name);
 		});
@@ -154,7 +155,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/users');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-users-empty`, vp.name);
 		});
@@ -198,7 +199,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/users');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-users-populated`, vp.name);
 		});
@@ -217,7 +218,7 @@ for (const vp of VIEWPORTS) {
 				]
 			});
 			await page.goto('/settings/roles');
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			await stabilise(page);
 			await expectShots(page, `settings-roles-empty`, vp.name);
 		});

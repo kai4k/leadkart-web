@@ -6,6 +6,7 @@ import { mintScopeCookie } from './helpers/scope-cookie';
 import { fakeTenantDto, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { appOrigin } from './helpers/worker-ports';
+import { pageSettled } from './helpers/page-settled-waits';
 
 /**
  * Server-side capability guards (requireCapability in +page.server.ts).
@@ -105,7 +106,7 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 		context
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		const lookupsBefore = (await listMockCalls()).filter(
 			(c) => c.path === '/api/v1/tenants'
 		).length;
@@ -151,8 +152,7 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 			(await listMockCalls()).filter((c) => c.path === `/api/v1/tenants/${OTHER_TENANT_ID}`).length;
 		// the sign-in's landing on /home has finished (WebKit may still be loading it when the URL already reads
 		// /home, and its navigation would interrupt the one below)
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 		const before = await tenantLoads();
 		await page.goto('/operator/scope/profile');
 		await page.waitForURL(/\/home$/);

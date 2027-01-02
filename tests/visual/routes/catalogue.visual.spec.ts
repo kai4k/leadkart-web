@@ -3,6 +3,7 @@ import { expect, test } from '../../e2e/helpers/servers';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 import { PREFERENCE_VALUES } from '../../../src/lib/features/preferences/schema';
 import { CATALOGUE_SECTIONS, catalogueSection } from '../../e2e/helpers/styleguide-sections';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression: the design-system catalogue (`/styleguide`, plan Task 12).
@@ -28,7 +29,7 @@ async function shootSections(
 	// a dozen shots of the heaviest page in one test: three times the default budget
 	test.slow();
 	await page.goto('/styleguide');
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page);
 	await stabilise(page);
 	for (const name of sections) {
 		await test.step(name, async () => {

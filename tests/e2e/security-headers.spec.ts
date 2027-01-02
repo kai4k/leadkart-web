@@ -3,6 +3,7 @@ import { registerMock, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { fakeLead, fakeRole } from '../support/fake/playwright';
+import { pageSettled } from './helpers/page-settled-waits';
 
 /**
  * Security headers + CSP. Any CSP refusal (console message, pageerror, or a
@@ -62,8 +63,7 @@ async function watchViolations(page: Page) {
 		 */
 		async assertClean(label: string) {
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-			await page.evaluate(() => new Promise(requestAnimationFrame));
-			await page.waitForLoadState('networkidle');
+			await pageSettled(page);
 			expect(violations, `CSP violations on ${label}`).toEqual([]);
 		}
 	};

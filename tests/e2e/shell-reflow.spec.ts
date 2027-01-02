@@ -11,6 +11,7 @@ import {
 	tabbarOf,
 	visit
 } from './helpers/shell';
+import { animationsEnded } from './helpers/page-settled-waits';
 
 /**
  * Reflow of the real shell (Pebble World, spec 9 "Reflow" and Task 18): at 360, 768, 1093 x 614, 1280 x 720
@@ -168,7 +169,7 @@ test.describe('a dock kept up by its handle never covers the last control (full 
 			await handle.click();
 			await expect(handle).toHaveAttribute('aria-pressed', 'true');
 			await page.mouse.move(c.width / 2, 10); // away from the dock
-			await page.waitForTimeout(400); // the slide
+			await animationsEnded(page); // the slide
 			const last = await ringBox(page, 'last');
 			expect(last).not.toBeNull();
 			const g = last!.ring;

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { flushSync, mount, unmount } from 'svelte';
 import BulkActionBar, { type BulkAction } from '#lib/components/data/BulkActionBar.svelte';
 import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
@@ -106,9 +107,10 @@ describe('BulkActionBar: the confirm dialog belongs to the selection', () => {
 describe('BulkActionBar: one row, the actions that do not fit go under More', () => {
 	// the bar reads its own width against the --container-bulk-* tokens (rem), in one place for the buttons and the menu
 	function renderFour(width: number) {
-		document.documentElement.style.setProperty('--container-bulk-2', '23rem');
-		document.documentElement.style.setProperty('--container-bulk-3', '30.5rem');
-		document.documentElement.style.setProperty('--container-bulk-4', '36rem');
+		for (const [, name, value] of readFileSync('src/styles/tokens.css', 'utf8').matchAll(
+			/(--container-bulk-\d):\s*([^;]+);/g
+		))
+			document.documentElement.style.setProperty(name!, value!);
 		document.documentElement.style.fontSize = '16px';
 		vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
 			width,

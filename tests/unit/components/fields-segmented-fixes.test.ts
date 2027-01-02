@@ -42,7 +42,6 @@ describe('I-F3 border-field is not claimed where it is a no-op', () => {
 	it('fieldSurface and fieldFrame draw the edge with the trough, not border-field', () => {
 		expect(words(fieldSurface)).not.toContain('border-field');
 		expect(words(fieldFrame)).not.toContain('border-field');
-		expect(src('components/ui/field/field-surface.ts')).not.toMatch(/the real border/);
 	});
 });
 
@@ -140,11 +139,13 @@ describe('N-M4 one checkbox box recipe, used by the checkbox and the FilterBar c
 	);
 });
 
-describe('M-F1 the date segment explains its focus: background', () => {
-	it('carries a comment saying it marks the active segment and the ring stays focus-visible', () => {
-		expect(src('components/ui/date-field/date-field-segment.svelte')).toMatch(
-			/active segment[\s\S]{0,200}focus-visible/i
-		);
+describe('M-F1 the active date segment', () => {
+	it('is filled on any focus, and ringed on keyboard focus', () => {
+		expect(
+			classTokens(
+				src('components/ui/date-field/date-field-segment.svelte').replace(/<!--[\s\S]*?-->/g, '')
+			)
+		).toEqual(expect.arrayContaining(['focus:bg-primary-soft', 'focus-visible:ring-2']));
 	});
 });
 

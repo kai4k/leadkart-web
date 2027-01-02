@@ -1,5 +1,6 @@
 import { expectAccessible } from './helpers/axe';
 import { expect, test, type Page } from './helpers/test';
+import { framesPainted, animationsEnded } from './helpers/page-settled-waits';
 
 /**
  * DataTable on /data-table-bench: 1,000 seeded rows, eight columns, client sorting, multi selection, row links
@@ -206,7 +207,7 @@ test('column widths do not move while the body scrolls', async ({ page }) => {
 	const first = await widths();
 	for (const top of [900, 4000, 12000, 30000]) {
 		await scroller(page).evaluate((el, y) => el.scrollTo(0, y), top);
-		await page.waitForTimeout(80);
+		await framesPainted(page);
 		expect(await widths()).toEqual(first);
 	}
 });
@@ -369,7 +370,8 @@ for (const [query, focus, neighbour, label] of [
 		await expect(page.locator(`tbody tr[data-row-id="${focus}"]`)).toHaveCount(0);
 		await expect.poll(() => focusedRow(page)).toBe(neighbour);
 		// it stays there: focus is not dropped to <body> a moment later
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
+		await framesPainted(page);
 		expect(await focusedRow(page)).toBe(neighbour);
 	});
 }
@@ -385,7 +387,7 @@ for (const [query, label] of [
 		await page.locator('tbody tr[data-row-id="r-5"]').focus();
 		for (let i = 0; i < 4; i++) {
 			await page.keyboard.press('Enter');
-			await page.waitForTimeout(150);
+			await framesPainted(page);
 			expect(await focusedRow(page), `after reorder ${i + 1}`).toBe('r-5');
 			expect(await scroller(page).evaluate((el) => el.scrollTop)).toBe(0);
 		}

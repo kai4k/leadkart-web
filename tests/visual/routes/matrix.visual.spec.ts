@@ -6,6 +6,7 @@ import { PREFERENCE_VALUES, type Preferences } from '../../../src/lib/features/p
 import { fakeUserDto } from '../../e2e/helpers/fake-jwt';
 import { memberReads, NO_LEAVER_REPORTS } from '../../e2e/helpers/member-reads';
 import { homeSummary } from '../../support/home-fixtures';
+import { pageSettled } from '../../e2e/helpers/page-settled-waits';
 
 /**
  * Visual regression: the pairwise preference matrix (plan Task 30, spec section 8).
@@ -69,7 +70,7 @@ const USER_DETAIL: Anchor = {
 			.getByRole('button', { name: /Alice Anderson/ })
 			.click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page);
 	},
 	mocks: [
 		{ method: 'GET', path: `/api/v1/users/${MEMBER.membership_id}`, status: 200, body: MEMBER },
@@ -93,7 +94,7 @@ async function shoot(
 	await setPreferencesCookie(page, prefs);
 	if (before) await before();
 	await page.goto(anchor.path);
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page);
 	await anchor.open?.(page);
 	await stabilise(page);
 	await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, ...SNAPSHOT_OPTIONS });

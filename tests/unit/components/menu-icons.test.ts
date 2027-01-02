@@ -1,49 +1,44 @@
 /**
  * A10 (plan G5): icons are all or none per menu group. A menu group is the run of items between separators or
  * inside one group element; a group that mixes iconned and plain items reads as ragged on glass.
- * Read from the source of each menu that exists today (UserMenu), so a later item cannot slip in unnoticed.
+ * Read from the source of every component that draws a menu item, so a new menu cannot slip in unnoticed.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from '../helpers/source-files.ts';
 
-const MENUS = ['src/lib/layouts/UserMenu.svelte', 'src/lib/components/data/RowActionsMenu.svelte'];
+const ITEM = /<(Dropdown|DropdownMenu)\.Item\b[\s\S]*?<\/\1\.Item>/g;
+const BOUNDARY = /<\/?(?:Dropdown|DropdownMenu)\.(?:Menu|Content|Group|Separator)\b/;
 
-/**
- * The items of each group of one menu source: split at separators and group boundaries. Items a snippet draws
- * before the menu (UserMenu's account entries, rendered by iteration) are one group of their own.
- */
-function groups(src: string): string[][] {
-	const menu = src.slice(src.indexOf('<Dropdown.Menu'), src.indexOf('</Dropdown.Menu>'));
-	const drawnBeforeMenu = src.slice(0, src.indexOf('<Dropdown.Menu'));
-	return [
-		drawnBeforeMenu,
-		...menu.split(
-			/<Dropdown\.Separator|<\/?Dropdown\.Group|<\/?DropdownMenu\.Group|<DropdownMenu\.Separator/
-		)
-	]
-		.map((part) =>
-			[...part.matchAll(/<Dropdown\.Item[\s\S]*?<\/Dropdown\.Item>/g)].map((m) => m[0])
-		)
+/** The items of each group of one component: split at menu, separator and group boundaries. */
+const groups = (src: string): string[][] =>
+	src
+		.split(BOUNDARY)
+		.map((part) => [...part.matchAll(ITEM)].map((m) => m[0]))
 		.filter((g) => g.length > 0);
-}
+
+const ragged = (src: string) =>
+	groups(src).filter((g) => {
+		const withIcon = g.filter((item) => /<Icon\b|<\w+Icon\b/.test(item)).length;
+		return withIcon > 0 && withIcon < g.length;
+	});
+
+const MENUS = sourceFiles('src', { match: /\.svelte$/ }).filter(
+	(file) => groups(readFileSync(file, 'utf8')).length > 0
+);
 
 describe('menu groups: icons all or none', () => {
+	it('finds the menus', () => {
+		expect(MENUS.length).toBeGreaterThan(5);
+	});
 	it.each(MENUS)('%s', (file) => {
-		const gs = groups(readFileSync(file, 'utf8'));
-		expect(gs.length).toBeGreaterThan(0);
-		for (const g of gs) {
-			const withIcon = g.filter((item) => /<Icon\b|<\w+Icon\b/.test(item)).length;
-			expect(
-				withIcon === 0 || withIcon === g.length,
-				`${file}: ${withIcon} of ${g.length} items have an icon`
-			).toBe(true);
-		}
+		expect(ragged(readFileSync(file, 'utf8'))).toEqual([]);
 	});
 	it('the grouping reads a mixed group as mixed (self-test)', () => {
-		const src =
-			'<Dropdown.Menu><Dropdown.Item><Icon icon={A} />a</Dropdown.Item><Dropdown.Item>b</Dropdown.Item></Dropdown.Menu>';
-		const [g] = groups(src);
-		const withIcon = g.filter((item) => /<Icon\b/.test(item)).length;
-		expect(withIcon > 0 && withIcon < g.length).toBe(true);
+		const item = (inner: string) => `<Dropdown.Item>${inner}</Dropdown.Item>`;
+		const mixed = item('<Icon icon={A} />a') + item('b');
+		expect(ragged(`<Dropdown.Menu>${mixed}</Dropdown.Menu>`)).toHaveLength(1);
+		const apart = `${item('<Icon icon={A} />a')}<Dropdown.Separator />${item('b')}`;
+		expect(ragged(`<Dropdown.Menu>${apart}</Dropdown.Menu>`)).toEqual([]);
 	});
 });

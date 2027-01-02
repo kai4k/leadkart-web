@@ -62,7 +62,7 @@ import {
 	world,
 	button
 } from '../purchase/purchase-queries-stand-in.ts';
-import { until } from '../../helpers/wait.ts';
+import { until, drained } from '../../helpers/wait.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const CUSTOMER = { lead_id: id(500), name: 'Sharma Medicals' };
@@ -228,11 +228,11 @@ describe('record receipt sheet', () => {
 		amount('500');
 		world.rejects.recordReceipt = new Error('lost');
 		await submit(() => expect(sentTo('recordReceipt')).toHaveLength(1));
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		await submit(() => expect(sentTo('recordReceipt')).toHaveLength(2));
 		const ids = world.commandIds.recordReceipt!;
 		expect(ids[0]).toBe(ids[1]);
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		amount('600');
 		await submit(() => expect(sentTo('recordReceipt')).toHaveLength(3));
 		expect(world.commandIds.recordReceipt![2]).toBe(ids[0]);

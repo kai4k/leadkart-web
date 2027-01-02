@@ -128,6 +128,7 @@ import {
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
 import { ApiError } from '#lib/api/api-errors.ts';
+import { drained } from '../../helpers/wait.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // 10 packs at ₹125 and 18% GST: ₹1,475 in all (the bill's money is generated from its lines)
@@ -584,7 +585,7 @@ describe('what the order waits for by event', () => {
 		again()[1]!.click();
 		await vi.waitFor(() => expect(retries.token.mutateAsync).toHaveBeenCalledTimes(2));
 		answerA();
-		await new Promise((r) => setTimeout(r, 0));
+		await drained();
 		again()[1]!.click();
 		await vi.waitFor(() => expect(retries.token.mutateAsync).toHaveBeenCalledTimes(3));
 		const calls = retries.token.mutateAsync.mock.calls as unknown as Array<[{ commandId: string }]>;

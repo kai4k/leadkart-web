@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
-import { scrollSettled } from './helpers/page-settled-waits';
+import { scrollSettled, animationsEnded } from './helpers/page-settled-waits';
 import { tabBarMore } from './helpers/shell';
 import { MORE_SHEET_APPS, TAB_BAR_KEYS } from './helpers/dock-apps';
 
@@ -238,7 +238,7 @@ test.describe('the phone tab bar', () => {
 		page
 	}) => {
 		const shape = async () => {
-			await page.waitForTimeout(250);
+			await animationsEnded(page);
 			return tabbar(page).evaluate((bar) => ({
 				bar: JSON.stringify(bar.getBoundingClientRect()),
 				items: [...bar.querySelectorAll('nav a, nav button')].map((e) =>
@@ -386,7 +386,7 @@ test.describe('the bulk bar takes the tab bar’s place', () => {
 	}) => {
 		await open(page, '?bar=1&app=orders');
 		const expectBudget = async (label: string) => {
-			await page.waitForTimeout(300);
+			await animationsEnded(page);
 			const names = await liveFilteredLayers(page);
 			const c = await countFilteredLayers(page);
 			test.info().annotations.push({

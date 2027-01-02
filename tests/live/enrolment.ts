@@ -287,10 +287,10 @@ const switchOff = async (
 		);
 	} catch (err) {
 		// duck-typed: an `Error` from another realm (jsdom) is not `instanceof Error`
-		const message = String((err as { message?: unknown } | undefined)?.message ?? err);
-		if (/answered (405|404(?! user_not_found))/.test(message))
+		const { status, code, message } = asRecord(err);
+		if (status === 405 || (status === 404 && code !== 'user_not_found'))
 			throw new SwitchOffRouteError(
-				`${message}: the switch-off route is gone, update the live suite`
+				`${String(message)}: the switch-off route is gone, update the live suite`
 			);
 		throw err;
 	}
@@ -433,6 +433,7 @@ export async function enrolStaff(
 			)
 		).body
 	);
+	// Go answers the id alone when it cannot read the created user back
 	const membershipId = created.membership_id ?? created.id;
 	if (typeof membershipId !== 'string')
 		throw new Error(`POST /api/v1/users answered no id for ${key}`);

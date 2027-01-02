@@ -3,6 +3,7 @@ import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserErrorInput } from '#lib/utils/error-reporter.ts';
 import type * as HooksModule from '../../../src/hooks.client';
+import { settledAfter } from '../helpers/wait.ts';
 
 vi.mock('#lib/i18n/index.ts', () => ({ initI18n: () => {}, readDocumentLocale: () => 'en' }));
 vi.mock('svelte-i18n', () => ({ waitLocale: () => Promise.resolve() }));
@@ -137,11 +138,12 @@ describe('the window listeners (init)', () => {
 
 	it('ignore ResizeObserver-loop and cross-origin "Script error." noise (review M9)', async () => {
 		await hooks.init();
-		fire({ message: 'ResizeObserver loop completed with undelivered notifications.' });
-		fire({ message: 'ResizeObserver loop limit exceeded' });
-		fire({ message: 'Script error.' });
-		fire({ message: 'Script error.', error: null });
-		await new Promise((r) => setTimeout(r, 0));
+		await settledAfter(() => {
+			fire({ message: 'ResizeObserver loop completed with undelivered notifications.' });
+			fire({ message: 'ResizeObserver loop limit exceeded' });
+			fire({ message: 'Script error.' });
+			fire({ message: 'Script error.', error: null });
+		});
 		// noise loads nothing; the next real error is the first report
 		expect(loads.count).toBe(0);
 		const error = new Error('real');

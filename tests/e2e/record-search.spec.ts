@@ -3,6 +3,7 @@ import { fake } from '../support/fake/playwright.ts';
 import { expect, test } from './helpers/test';
 import { registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { pageSettled } from './helpers/page-settled-waits';
 
 const ID = '019f3000-0000-7000-8000-000000000001';
 
@@ -26,12 +27,10 @@ test('Cmd+K finds a record by keyboard and opens it', async ({ page }) => {
 		})
 	});
 	await page.goto('/home');
-	await expect(page.locator('button[aria-label="Search ⌘K"]')).toBeVisible();
+	await pageSettled(page);
 	const dialog = page.getByRole('dialog');
-	await expect(async () => {
-		await page.keyboard.press('ControlOrMeta+k');
-		await expect(dialog).toBeVisible({ timeout: 1000 });
-	}).toPass();
+	await page.keyboard.press('ControlOrMeta+k');
+	await expect(dialog).toBeVisible();
 	await dialog.getByRole('combobox', { name: 'Search' }).fill('ORD/25');
 	await expect(dialog.getByRole('option', { name: /ORD\/25-26\/0007/ })).toBeVisible();
 	await page.keyboard.press('Enter');

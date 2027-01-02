@@ -3,10 +3,9 @@
  * base64url-encoded JWTs (no signature verification — the decoder
  * only reads the payload segment).
  *
- * These tests pin the contract: any future leadkart-go change to the
- * `Claims` struct in `internal/identity/app/jwt/jwt.go` that renames
- * a custom claim (tenant_id, membership_id, …) breaks here, surfacing
- * the wire-shape drift before the SPA fails to mount in production.
+ * The claim names are typed here by hand: these tests do not see a rename in
+ * Go's `Claims` struct (`internal/identity/app/jwt/jwt.go`); the live suite's
+ * sign-in does.
  */
 import { describe, expect, it } from 'vitest';
 import { decodeJwtPrincipal, JwtDecodeError } from '#lib/api/jwt.ts';

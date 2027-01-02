@@ -89,28 +89,32 @@ async function run(seed: number, withCalendar: boolean) {
 		const onSeg = active?.hasAttribute?.('data-segment');
 		let label: string;
 		if (x < 0.07) {
-			// a value set from outside (a form reset or a loaded record) replaces whatever was typed
-			// (an outside value equal to the one already held cannot be seen as a change by any bound field: skipped)
-			const set = pick(
-				['2025-08-07', '2024-02-29', '1999-12-31', ''].filter((v) => v !== hidden().value)
-			);
+			// a value set from outside (a form reset or a loaded record) replaces whatever was typed; one equal to the
+			// value already held is no change to a bound field, so what is on screen stays
+			const set = pick(['2025-08-07', '2024-02-29', '1999-12-31', '']);
+			const same = set === hidden().value;
+			const shown = () =>
+				segs()
+					.map((e) => (e as HTMLInputElement).value)
+					.join('/');
+			const before = shown();
 			target.querySelector<HTMLButtonElement>('[data-testid="set"]')!.dataset.to = set;
 			target.querySelector<HTMLButtonElement>('[data-testid="set"]')!.click();
 			flushSync();
 			label = `outside set ${set}`;
-			// what was set is what is shown and emitted
 			expect(hidden().value, label).toBe(set);
-			expect(
-				segs()
-					.map((e) => (e as HTMLInputElement).value)
-					.join('/'),
-				label
-			).toBe(set ? set.split('-').reverse().join('/') : '//');
+			expect(shown(), label).toBe(same ? before : set ? set.split('-').reverse().join('/') : '//');
 		} else if (withCalendar && x < 0.22) {
-			(target.querySelector('button[aria-label^="Open calendar"]') as HTMLButtonElement).click();
+			const trigger = target.querySelector<HTMLButtonElement>(
+				'button[aria-label^="Open calendar"]'
+			)!;
+			trigger.click();
 			flushSync();
 			await vi.waitFor(() => expect(days().length).toBeGreaterThan(27));
 			const sub = r();
+			// only a pick of another day closes the popover: a dropdown step keeps it, and so does picking the selected day
+			// again (the calendar clears the date)
+			let closes = false;
 			if (sub < 0.4) {
 				const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Month"]')!;
 				sel.value = String(1 + Math.floor(r() * 12));
@@ -125,20 +129,18 @@ async function run(seed: number, withCalendar: boolean) {
 				label = 'calendar year dropdown';
 			} else {
 				const inMonth = days().filter((d) => !d.hasAttribute('data-outside-month'));
-				pick(inMonth).click();
+				const day = pick(inMonth);
+				closes = !day.hasAttribute('data-selected');
+				day.click();
 				flushSync();
 				label = 'calendar pick';
 			}
-			// a pick closes the popover, except picking the selected day again (the calendar clears it): close it by hand
-			await vi
-				.waitFor(() => expect(days()).toHaveLength(0), { timeout: 250 })
-				.catch(async () => {
-					(
-						target.querySelector('button[aria-label^="Open calendar"]') as HTMLButtonElement
-					).click();
-					flushSync();
-					await vi.waitFor(() => expect(days()).toHaveLength(0));
-				});
+			if (!closes) {
+				expect(days().length, `${label} leaves the calendar open`).toBeGreaterThan(27);
+				trigger.click();
+				flushSync();
+			}
+			await vi.waitFor(() => expect(days(), label).toHaveLength(0));
 			segs()[Math.floor(r() * 3)]!.focus();
 		} else if (!onSeg) {
 			label = 'refocus';

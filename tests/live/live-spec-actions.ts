@@ -20,6 +20,7 @@ import {
 	type Allowed4xx,
 	type Diagnostics
 } from './diagnostics.ts';
+import { trackRequests } from '../e2e/helpers/page-settled-waits';
 
 /** Where each spec file's own person's cookies are kept, one file per spec file (gitignored). */
 export { sessionState };
@@ -82,6 +83,10 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
 }
 
 export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
+	context: async ({ context }, use) => {
+		trackRequests(context);
+		await use(context);
+	},
 	// every test's browser is its own client for Go's per-address rate limit
 	// oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function uses from its first parameter
 	extraHTTPHeaders: async ({}, use) => {

@@ -4,7 +4,12 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
-import { animationsEnded, pointerOffDock, scrollSettled } from './helpers/page-settled-waits';
+import {
+	animationsEnded,
+	pointerOffDock,
+	scrollSettled,
+	requestsAnswered
+} from './helpers/page-settled-waits';
 import { useWidestFace, WIDEST_NAME_EM } from './helpers/fonts';
 
 /**
@@ -946,7 +951,7 @@ test.describe('dock', () => {
 		await open(page, '?apps=few');
 		await page.keyboard.press('g');
 		await page.keyboard.press('t');
-		await page.waitForTimeout(300);
+		await requestsAnswered(page);
 		await expect(page).not.toHaveURL(/app=team/);
 		await expect(page.locator('[data-screen="home"]')).toBeVisible();
 	});
@@ -956,7 +961,7 @@ test.describe('dock', () => {
 		const field = page.getByRole('textbox', { name: 'Typing test' });
 		await field.focus();
 		await page.keyboard.type('gt?');
-		await page.waitForTimeout(300);
+		await requestsAnswered(page);
 		await expect(field).toHaveValue('gt?');
 		await expect(page).not.toHaveURL(/app=team/);
 		await expect(page.getByRole('dialog')).toHaveCount(0);
