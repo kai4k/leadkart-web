@@ -1,5 +1,6 @@
 <!-- src/lib/features/users/components/CreateUserDrawer.svelte -->
 <script lang="ts">
+	import { ConflictError } from '#lib/api/api-errors.ts';
 	import { passwordPolicyHint, type PolicyRules } from '#lib/utils/password-policy.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { oneShot } from '#lib/utils/one-shot.ts';
@@ -24,12 +25,12 @@
 		 */
 		passwordPolicy?: PolicyRules;
 		/**
-		 * Offered only to a caller who may bring a member back: when the person is an inactive member already (409
-		 * `user_already_member`, which names no member) the sheet says so and this takes them to the inactive members,
-		 * searched by the email typed, where the member pane's own Reactivate lives (one flow; the pane says why when this
-		 * caller may not bring that member back). Absent: the refusal promises no action.
+		 * Offered only to a caller who may bring a member back: when the person is a member already (409
+		 * `user_already_member`, which names the membership) the sheet says so and this opens their record, where
+		 * Reactivate lives (the pane says why when this caller may not bring that member back). Absent: the refusal
+		 * promises no action.
 		 */
-		onReturning?: (email: string) => void;
+		onReturning?: (membershipId: string) => void;
 	};
 
 	let { open = $bindable(false), onOpenChange, passwordPolicy, onReturning }: Props = $props();
@@ -38,6 +39,9 @@
 	type Added = ReturnType<typeof createUserOutcome>;
 
 	const mutation = createUserMutation();
+	const alreadyMember = $derived(
+		mutation.error instanceof ConflictError ? mutation.error.memberId : undefined
+	);
 	// Who the new member may report to: a member still with the company (a switched-off one may manage) found by Go's
 	// directory search as the name is typed, never the whole company read on open (RW3-M4). Go decides rank and depth
 	// (`manager_not_eligible`).
@@ -81,9 +85,9 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		{#if onReturning && form.bannerCode === 'user_already_member'}
+		{#if onReturning && alreadyMember && form.bannerCode === 'user_already_member'}
 			<div class="cluster">
-				<Button type="button" variant="secondary" onclick={() => onReturning(form.values.email)}>
+				<Button type="button" variant="secondary" onclick={() => onReturning(alreadyMember)}>
 					Find them in Team
 				</Button>
 			</div>

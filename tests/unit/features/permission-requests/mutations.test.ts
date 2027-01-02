@@ -54,7 +54,7 @@ describe.each([
 ])('%s', (_name, make, gwFn, vars) => {
 	const run = () => (make() as unknown as MutationObserver<unknown, Error, unknown>).mutate(vars);
 
-	it('the request fills its detail, which is not refetched; the lists and the queue are', async () => {
+	it('the request fills its detail, which is not refetched; the lists are', async () => {
 		const request = { id: 'p1', state: 'approved' };
 		gwFn.mockResolvedValue(request);
 		await run();
@@ -62,7 +62,6 @@ describe.each([
 		expect(invalidated).not.toContainEqual(['permission-requests']);
 		expect(invalidated).not.toContainEqual(['permission-requests', 'detail', 'p1']);
 		expect(invalidated).toContainEqual(['permission-requests', 'list']);
-		expect(invalidated).toContainEqual(['permission-requests', 'queue-item']);
 	});
 
 	it('204 (null): the detail is re-read too', async () => {

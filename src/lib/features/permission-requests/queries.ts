@@ -5,14 +5,8 @@
  *   role=requester (default) — the caller's own history
  *   role=approver           — the caller's approval queue
  */
-import {
-	createQuery,
-	useQueryClient,
-	type InfiniteData,
-	type QueryClient
-} from '@tanstack/svelte-query';
+import { createQuery } from '@tanstack/svelte-query';
 import type { LoadTransport } from '#lib/api/bff-client.ts';
-import type { Page } from '#lib/api/pagination.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { paramsKey, type RequestListParams } from '#lib/components/data/request-list-config.ts';
@@ -29,18 +23,16 @@ const permissionRequestsKeys = {
 	box: (role: ListRole) => [...permissionRequestsKeys.lists(), role] as const,
 	list: (role: ListRole, params: RequestListParams) =>
 		[...permissionRequestsKeys.box(role), ...paramsKey(params)] as const,
-	detail: (id: string) => [...permissionRequestsKeys.all, 'detail', id] as const,
-	queueItems: () => [...permissionRequestsKeys.all, 'queue-item'] as const,
-	queueItem: (id: string) => [...permissionRequestsKeys.queueItems(), id] as const
+	detail: (id: string) => [...permissionRequestsKeys.all, 'detail', id] as const
 };
 
 /**
  * What a decision changes (ADR 0074: it answers the request as GET returns it, or 204 `null`): the answer
- * fills the detail (a 204 re-reads it), and every list and the approver-queue copy re-read.
+ * fills the detail (a 204 re-reads it), and every list re-reads.
  */
 const decisionCache = {
 	writes: (id: string, request: unknown) => [[permissionRequestsKeys.detail(id), request]] as const,
-	invalidate: () => [permissionRequestsKeys.lists(), permissionRequestsKeys.queueItems()]
+	invalidate: () => [permissionRequestsKeys.lists()]
 };
 
 /** One box's list read: its key and its page read (the list, and the first screen a load reads). */
@@ -76,37 +68,6 @@ export function permissionRequestDetailQuery(getId: () => string) {
 			enabled: Boolean(id)
 		};
 	});
-}
-
-/**
- * The request as the approver queue lists it (null = not listed: no say over it). Only fetched once
- * the detail says it is a pending request someone else submitted; this is where `can_approve` lives.
- * A request opened from the "Awaiting my decision" box is already on a loaded page of that list, so
- * it is taken from there; only a request opened another way (a notification link) scans the queue.
- */
-export function permissionRequestQueueItemQuery(getId: () => string, getEnabled: () => boolean) {
-	const qc = useQueryClient();
-	return createQuery(() => {
-		const id = getId();
-		return {
-			queryKey: permissionRequestsKeys.queueItem(id),
-			queryFn: ({ signal }: { signal: AbortSignal }) =>
-				Promise.resolve(loadedInQueue(qc, id) ?? api.findInApproverQueue(id, signal)),
-			enabled: Boolean(id) && getEnabled()
-		};
-	});
-}
-
-/** The request on a page of the approver queue already in the cache, if any. */
-function loadedInQueue(qc: QueryClient, id: string): PermissionRequestDto | undefined {
-	const queues = qc.getQueriesData<InfiniteData<Page<PermissionRequestDto>>>({
-		queryKey: permissionRequestsKeys.box('approver')
-	});
-	for (const page of queues.flatMap(([, queue]) => queue?.pages ?? [])) {
-		const hit = page.items.find((r) => r.id === id);
-		if (hit) return hit;
-	}
-	return undefined;
 }
 
 export function createPermissionRequestMutation() {

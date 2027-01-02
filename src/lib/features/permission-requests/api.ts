@@ -6,13 +6,7 @@
 import type { RequestListParams } from '#lib/components/data/request-list-config.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { api, type LoadTransport } from '#lib/api/bff-client.ts';
-import {
-	cursorQuery,
-	nextPage,
-	toPage,
-	type CursorParams,
-	type Page
-} from '#lib/api/pagination.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	listPermissionRequestsResponseSchema,
 	permissionRequestDtoSchema,
@@ -40,33 +34,6 @@ export async function listPermissionRequests(
 		via
 	});
 	return { ...toPage(res, 'requests'), meta: { sort: res.sort } };
-}
-
-/** Pages the approver queue may span before the search gives up (100 requests a page). */
-const MAX_QUEUE_PAGES = 10;
-
-/**
- * The request as the caller's approver queue lists it, or null when it is not listed. `can_approve`
- * is present only on the queue, so this is how the detail page learns whether APPROVING is offered
- * (denying needs no scan). Stops at the first page that holds it; the paging follows the shared
- * cursor rule (`nextPage`: a cursor that repeats ends the search).
- */
-export async function findInApproverQueue(
-	id: string,
-	signal?: AbortSignal
-): Promise<PermissionRequestDto | null> {
-	let cursor: string | undefined;
-	const seen = new Set<string>();
-	for (let i = 0; i < MAX_QUEUE_PAGES; i += 1) {
-		const page = await listPermissionRequests({ role: 'approver', cursor, page_size: 100 }, signal);
-		const hit = page.items.find((r) => r.id === id);
-		if (hit) return hit;
-		const next = nextPage(page, seen);
-		if (next.cursor === undefined) return null;
-		seen.add(next.cursor);
-		cursor = next.cursor;
-	}
-	return null;
 }
 
 export function getPermissionRequest(

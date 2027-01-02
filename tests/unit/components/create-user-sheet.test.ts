@@ -317,13 +317,17 @@ describe('Add user: the typed password does not outlive the request', () => {
 	// review M7 (BFF 5l: "offer Reactivate on that member"): the drawer hands the caller to the inactive list, where the
 	// member pane's own Reactivate lives; only a caller the page says may bring a member back is offered it
 	describe('409 user_already_member', () => {
+		const MEMBER = '00000000-0000-4000-8000-0000000000c1';
 		const submit = () => {
 			document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
 			flushSync();
 		};
 		const returning = async (extra: Partial<ComponentProps<typeof CreateUserDrawer>> = {}) => {
 			gw.createUser.mockRejectedValue(
-				ApiError.fromResponse(new Response(null, { status: 409 }), { error: 'user_already_member' })
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: 'user_already_member',
+					membership_id: MEMBER
+				})
 			);
 			mountDrawer(extra);
 			fill('email', 'new@example.com');
@@ -341,11 +345,11 @@ describe('Add user: the typed password does not outlive the request', () => {
 				(b) => b.textContent?.trim() === 'Find them in Team'
 			);
 
-		it('offers the way to the member to a caller who may reactivate, with the email typed (the page searches by it)', async () => {
+		it('opens the member Go named', async () => {
 			const onReturning = vi.fn();
 			await returning({ onReturning });
 			show()!.click();
-			expect(onReturning).toHaveBeenCalledExactlyOnceWith('new@example.com');
+			expect(onReturning).toHaveBeenCalledExactlyOnceWith(MEMBER);
 		});
 
 		// review N1: the offer follows the error on screen, never a flag left from an earlier refusal
