@@ -348,7 +348,7 @@ export function listScheduleClasses(signal?: AbortSignal): Promise<ScheduleClass
 /** Answers `request_id` while a second person has to approve it, else `movement_id` (done at once). */
 export const reverseMovement = (movementId: string, reason: string, commandId: string) =>
 	api.postJson(
-		`/v1/inventory/movements/${encodeURIComponent(movementId)}/reversals`,
+		`/v1/inventory/movements/${seg(movementId)}/reversals`,
 		{ reason },
 		ReverseMovementResponse,
 		{ headers: commandHeader(commandId) }
