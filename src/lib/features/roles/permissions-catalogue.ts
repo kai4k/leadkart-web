@@ -441,6 +441,12 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Create and change free quantity schemes',
 		group: 'orders'
 	},
+	{ name: 'orders.price_lists.read', description: 'View price lists', group: 'orders' },
+	{
+		name: 'orders.price_lists.write',
+		description: 'Create and change price lists',
+		group: 'orders'
+	},
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.payments.export', description: 'Download payments as a file', group: 'orders' },
