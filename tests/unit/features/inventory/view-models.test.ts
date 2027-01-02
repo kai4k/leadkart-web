@@ -401,6 +401,16 @@ describe('the ledger', () => {
 		expect(movementLine(m({ type: 'customer_return', quantity: 5 }), nameOf).change).toBe('+5');
 	});
 
+	it('a cancelled customer return says so and takes the stock out again', () => {
+		const back = movementLine(m({ type: 'customer_return_reversal', quantity: 5 }), nameOf);
+		expect([back.label, back.change]).toEqual(['Customer return cancelled', '−5']);
+		const held = movementLine(
+			m({ type: 'customer_return_quarantine_reversal', quantity: 5 }),
+			nameOf
+		);
+		expect([held.label, held.change]).toEqual(['Held-back return cancelled', '5']);
+	});
+
 	it('an adjustment reads + or - by its direction; its quantity stays positive (C-6)', () => {
 		expect(
 			movementLine(m({ type: 'adjustment', quantity: 4, direction: 'up' }), nameOf).change

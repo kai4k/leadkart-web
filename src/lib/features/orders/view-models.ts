@@ -2,6 +2,7 @@
  * Pure view-model helpers for the orders and quotations screens: DTO in, render-ready shape out. No fetch, no DOM,
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
+import { noteSign } from '#lib/utils/debit-note-sign.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type {
 	TableCell,
@@ -250,13 +251,15 @@ const itemName = (i: Pick<LineItem, 'description' | 'sku'>): string => i.descrip
  */
 export function creditLineChoices(
 	invoice: Pick<Invoice, 'items'>,
-	notes: ReadonlyArray<Pick<CreditNote, 'lines'>>
+	notes: ReadonlyArray<Pick<CreditNote, 'lines' | 'kind' | 'reversed'>>
 ): CreditLineChoice[] {
 	const credited = new Map<number, number>();
 	// packs already returned, by line, `line:batch`, and `line:free`
 	const returned = new Map<string, number>();
 	const add = (key: string, qty: number) => returned.set(key, (returned.get(key) ?? 0) + qty);
-	for (const l of notes.flatMap((n) => n.lines)) {
+	// a reversed note and the debit note that took it back credit and return nothing
+	const standing = notes.filter((n) => !n.reversed && n.kind !== 'debit_note');
+	for (const l of standing.flatMap((n) => n.lines)) {
 		credited.set(l.line, (credited.get(l.line) ?? 0) + l.taxable_value_paise);
 		for (const r of l.returns) {
 			add(`${l.line}:${r.batch_id}`, r.qty);
@@ -352,10 +355,11 @@ export const CREDIT_NOTE_COLUMNS: readonly TableColumn[] = [
 ];
 
 export const creditNoteRows = (
-	note: Pick<CreditNote, 'lines'>,
+	note: Pick<CreditNote, 'lines' | 'kind'>,
 	items: ReadonlyArray<Pick<LineItem, 'description' | 'sku'>>
 ): TableCell[][] =>
 	note.lines.map((l) => {
+		const money = (paise: number) => formatMoney(noteSign(note) * paise);
 		const item = items[l.line];
 		return [
 			{
@@ -366,10 +370,10 @@ export const creditNoteRows = (
 				].join(' · ')
 			},
 			formatBps(l.gst_rate_bps),
-			formatMoney(l.taxable_value_paise),
-			formatMoney(l.cgst_paise),
-			formatMoney(l.sgst_paise),
-			formatMoney(l.igst_paise)
+			money(l.taxable_value_paise),
+			money(l.cgst_paise),
+			money(l.sgst_paise),
+			money(l.igst_paise)
 		];
 	});
 
@@ -383,13 +387,21 @@ export const creditNoteFooter = (
 		| 'igst_paise'
 		| 'round_off_paise'
 		| 'amount_paise'
+		| 'kind'
 	>
-): TableFooterRow[] => [
-	{ label: 'Taxable value', value: formatMoney(n.taxable_value_paise) },
-	...headRows(n),
-	...roundOffRow(n.round_off_paise),
-	{ label: 'Total', value: formatMoney(n.amount_paise), strong: true }
-];
+): TableFooterRow[] => {
+	const sign = noteSign(n);
+	return [
+		{ label: 'Taxable value', value: formatMoney(sign * n.taxable_value_paise) },
+		...headRows({
+			cgst_paise: sign * n.cgst_paise,
+			sgst_paise: sign * n.sgst_paise,
+			igst_paise: sign * n.igst_paise
+		}),
+		...roundOffRow(sign * n.round_off_paise),
+		{ label: 'Total', value: formatMoney(sign * n.amount_paise), strong: true }
+	];
+};
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {

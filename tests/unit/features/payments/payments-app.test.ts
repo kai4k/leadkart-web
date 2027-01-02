@@ -45,6 +45,7 @@ vi.mock(
 vi.mock('#lib/features/orders/index.ts', async () => ({
 	CREDIT_STATE_LABEL: {},
 	customerAccountQuery: () => ({ data: undefined }),
+	loadCreditNoteReversal: () => import('../../stubs/PropsJson.svelte'),
 	customerAccountsList: (await import('./queries-double.ts')).queriesDouble.customerAccountsList,
 	setCustomerAccountMutation: () => ({ reset: () => {}, mutateAsync: async () => {} })
 }));

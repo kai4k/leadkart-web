@@ -26,6 +26,7 @@ vi.mock(
 );
 vi.mock('#lib/features/orders/index.ts', async () => ({
 	loadCreditNoteRestock: () => import('../../stubs/PropsJson.svelte'),
+	loadCreditNoteReversal: () => import('../../stubs/PropsJson.svelte'),
 	CREDIT_STATE_LABEL: (await import('#lib/features/orders/credit-copy.ts')).CREDIT_STATE_LABEL,
 	customerAccountQuery: () => ({
 		get data() {
@@ -171,14 +172,15 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		render(OpeningDetail);
 		click('Record receipt');
 		await until(() =>
-			expect(probe()).toMatchObject({
+			expect(probes().find((p) => p.prefill)).toMatchObject({
 				open: true,
 				customer: { lead_id: LEAD },
 				prefill: { amountPaise: 70_000, target: { kind: 'opening', id: ID } }
 			})
 		);
-		expect(probe().prefill.orderId).toBeUndefined();
-		expect(probe().earmarkOrderId).toBeUndefined();
+		const sheet = probes().find((p) => p.prefill);
+		expect(sheet.prefill.orderId).toBeUndefined();
+		expect(sheet.earmarkOrderId).toBeUndefined();
 	});
 
 	it('a credit note issued against it can be printed', async () => {
@@ -210,10 +212,31 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		await until(() =>
 			expect(
 				probes()
-					.filter((p) => p.note)
+					.filter((p) => p.note && !p.opening)
 					.map((p) => p.note.id)
 			).toEqual([U(9)])
 		);
+	});
+
+	it.each([
+		['not_due', 1],
+		['cancelled', 0]
+	] as const)('a credit note on a %s bill can be taken back: %s', async (status, offered) => {
+		state.opening = owed({
+			status,
+			credit_notes: [
+				fake(CreditNoteDto, {
+					id: U(9),
+					kind: 'credit_note',
+					lines: [fake(CreditNoteLineDto, { line: 0, returns: [] })],
+					restock: undefined
+				})
+			]
+		});
+		render(OpeningDetail);
+		// the print button is lazy too: once it is there, so is every loader's component
+		await until(() => expect(button('Print')).toBeDefined());
+		await until(() => expect(probes().filter((p) => p.opening)).toHaveLength(offered));
 	});
 
 	it('says the credit applied to it and what it applied to other bills, never a list of payments', () => {

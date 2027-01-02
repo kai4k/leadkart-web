@@ -106,7 +106,7 @@ const sales = {
 	filters: [
 		select('kind', 'Kind', [
 			['invoice', 'Invoice'],
-			['credit_note', 'Credit note']
+			['credit_note', 'Credit or debit note']
 		]),
 		{
 			key: 'place_of_supply',

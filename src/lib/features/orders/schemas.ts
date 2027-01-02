@@ -36,6 +36,7 @@ import {
 	ListWriteOffsResponse,
 	PostWriteOffResponse,
 	RecordPaymentResponse,
+	ReverseCreditNoteResponse,
 	type QuotationDiscount,
 	QuotationPricingRulesDto,
 	type WriteOffDto,
@@ -257,6 +258,7 @@ export const writeOffFormSchema = z.object({
 
 export const createdIdResponseSchema = CreatedIdResponse;
 export const recordPaymentResponseSchema = RecordPaymentResponse;
+export const reverseCreditNoteResponseSchema = ReverseCreditNoteResponse;
 export const postWriteOffResponseSchema = PostWriteOffResponse;
 export type PostWriteOffResult = z.output<typeof PostWriteOffResponse>;
 export const listWriteOffsSchema = ListWriteOffsResponse;

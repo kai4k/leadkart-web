@@ -30,6 +30,7 @@ import {
 	listWriteOffsSchema,
 	postWriteOffResponseSchema,
 	recordPaymentResponseSchema,
+	reverseCreditNoteResponseSchema,
 	type PostWriteOffResult,
 	type WriteOff,
 	invoiceOrderResponseSchema,
@@ -372,6 +373,19 @@ export const retryRestock = (creditNoteId: string, commandId: string) =>
 				{ headers: commandHeader(commandId) }
 			)
 		)
+	);
+
+/** Take back a credit note with a customer debit note; returned goods leave stock first (Go then answers `waiting`). */
+export const reverseCreditNote = (
+	creditNoteId: string,
+	req: { reason: string },
+	commandId: string
+) =>
+	api.postResource(
+		`/v1/orders/credit-notes/${seg(creditNoteId)}/reversals`,
+		req,
+		reverseCreditNoteResponseSchema,
+		{ headers: commandHeader(commandId) }
 	);
 
 /** A short (or stalled) order's stock, asked of Inventory again (`orders.orders.manage`). */

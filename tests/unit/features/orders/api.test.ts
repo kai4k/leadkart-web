@@ -21,6 +21,7 @@ import {
 	reverseWriteOff,
 	requestDiscountApproval,
 	retryRestock,
+	reverseCreditNote,
 	retryStockReservation
 } from '#lib/features/orders/api.ts';
 import type { ApiError } from '#lib/api/api-errors.ts';
@@ -206,5 +207,15 @@ describe('the goods of a credit note tried again', () => {
 		const f = answer(null, 204);
 		await expect(retryRestock(U(7), 'c7')).resolves.toBeNull();
 		expect(urlOf(f)).toContain(`/v1/orders/credit-notes/${U(7)}/restocks/retry`);
+	});
+});
+
+describe('a credit note taken back', () => {
+	it('posts the reason to the note, under the command id', async () => {
+		const f = answer({ waiting: true }, 202);
+		await expect(reverseCreditNote(U(7), { reason: 'Wrong bill' }, 'c8')).resolves.toEqual({
+			waiting: true
+		});
+		expect(urlOf(f)).toContain(`/v1/orders/credit-notes/${U(7)}/reversals`);
 	});
 });

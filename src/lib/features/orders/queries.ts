@@ -6,7 +6,7 @@
  * answers something other than the record (a payment, an invoice, an approval) invalidates every read it changes.
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-import { restockAwaited } from '#lib/utils/restock-wait.ts';
+import { noteStockAwaited } from '#lib/utils/restock-wait.ts';
 import { createSettlingQuery, settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
@@ -184,7 +184,7 @@ export function invoiceQuery(getId: () => string, enabled: () => boolean) {
 export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
 	const qc = useQueryClient();
 	const refetchInterval = settlingRefetch<CreditNote[]>(
-		(notes) => notes?.some(restockAwaited) ?? false
+		(notes) => notes?.some(noteStockAwaited) ?? false
 	);
 	return createQuery(() => ({
 		...settlingDetailOptions<CreditNote[]>({
@@ -425,6 +425,16 @@ export function reverseWriteOffMutation() {
 			api.reverseWriteOff(v.id, v.writeOffId, v.req, v.commandId),
 		invalidate: (v) => [...orderRecords(v.id), queryRoots.approvals],
 		successToast: 'Write-off reversed',
+		inlineErrors: true
+	});
+}
+
+export function reverseCreditNoteMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: { reason: string }; commandId: string }) =>
+			api.reverseCreditNote(v.id, v.req, v.commandId),
+		invalidate: () => [queryRoots.orders, queryRoots.payments],
+		successToast: 'Credit note reversal started',
 		inlineErrors: true
 	});
 }

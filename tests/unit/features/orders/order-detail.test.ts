@@ -87,6 +87,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	postWriteOffMutation: mutation,
 	reverseWriteOffMutation: () => retries.unwriteOff,
 	reverseRefundMutation: () => retries.unrefund,
+	reverseCreditNoteMutation: mutation,
 	confirmOrderMutation: () => retries.confirm,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),

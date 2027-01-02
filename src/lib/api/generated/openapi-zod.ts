@@ -616,6 +616,8 @@ import { CreditNoteReturnDto } from './contract/schema/CreditNoteReturnDto';
 import { MintCreditNoteRequest } from './contract/schema/MintCreditNoteRequest';
 import { MintOpeningCreditNoteRequest } from './contract/schema/MintOpeningCreditNoteRequest';
 import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
+import { ReverseCreditNoteRequest } from './contract/schema/ReverseCreditNoteRequest';
+import { ReverseCreditNoteResponse } from './contract/schema/ReverseCreditNoteResponse';
 import { PaymentDto } from './contract/schema/PaymentDto';
 import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
 import { ReceivableDto } from './contract/schema/ReceivableDto';
@@ -1359,6 +1361,8 @@ export {
 	MintCreditNoteRequest,
 	MintOpeningCreditNoteRequest,
 	MintCreditNoteResponse,
+	ReverseCreditNoteRequest,
+	ReverseCreditNoteResponse,
 	PaymentDto,
 	ListPaymentsResponse,
 	ReceivableDto,
@@ -2145,6 +2149,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		method: 'post',
 		path: '/api/v1/orders/credit-notes/:creditNoteId/restocks/retry',
 		response: CreditNoteDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/credit-notes/:creditNoteId/reversals',
+		response: ReverseCreditNoteResponse
 	},
 	{
 		method: 'get',

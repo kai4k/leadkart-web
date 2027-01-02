@@ -11,7 +11,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { fetchEveryPage, MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
-import { restockAwaited } from '#lib/utils/restock-wait.ts';
+import { noteStockAwaited } from '#lib/utils/restock-wait.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -118,7 +118,7 @@ export function openingReceivableQuery(getId: () => string) {
 		queryKey: paymentsKeys.opening,
 		read: (id, signal) => api.getOpeningReceivable(id, signal),
 		statusOf: () => undefined,
-		isMoving: (r) => r?.credit_notes.some(restockAwaited) ?? false,
+		isMoving: (r) => r?.credit_notes.some(noteStockAwaited) ?? false,
 		onSettle: () => {}
 	});
 }

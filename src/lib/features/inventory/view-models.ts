@@ -308,6 +308,8 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 	customer_return: { label: 'Returned by a customer', variant: 'success' },
 	customer_return_quarantine: { label: 'Returned, held back', variant: 'warning' },
 	maker_return_reversal: { label: 'Return cancelled', variant: 'neutral' },
+	customer_return_reversal: { label: 'Customer return cancelled', variant: 'neutral' },
+	customer_return_quarantine_reversal: { label: 'Held-back return cancelled', variant: 'neutral' },
 	reversal: { label: 'Reversed', variant: 'neutral' }
 };
 
@@ -366,7 +368,8 @@ const OUTFLOW: ReadonlySet<MovementType> = new Set([
 	'write_off',
 	'return_to_maker',
 	'purchase_reversal',
-	'rebatch_out'
+	'rebatch_out',
+	'customer_return_reversal'
 ]);
 const INFLOW: ReadonlySet<MovementType> = new Set(['inbound', 'rebatch_in', 'customer_return']);
 const MINUS = '−';

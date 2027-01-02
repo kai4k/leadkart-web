@@ -117,6 +117,8 @@ export { CreditNoteReturnDto } from './schema/CreditNoteReturnDto';
 export { MintCreditNoteRequest } from './schema/MintCreditNoteRequest';
 export { MintOpeningCreditNoteRequest } from './schema/MintOpeningCreditNoteRequest';
 export { MintCreditNoteResponse } from './schema/MintCreditNoteResponse';
+export { ReverseCreditNoteRequest } from './schema/ReverseCreditNoteRequest';
+export { ReverseCreditNoteResponse } from './schema/ReverseCreditNoteResponse';
 export { PaymentDto } from './schema/PaymentDto';
 export { ListPaymentsResponse } from './schema/ListPaymentsResponse';
 export { ReceivableDto } from './schema/ReceivableDto';

@@ -13,6 +13,7 @@ export const StatementEntryDto = /*#__PURE__*/ z.object({
 		'opening',
 		'credit_note',
 		'cancellation_note',
+		'debit_note',
 		'cheque_payment',
 		'refund',
 		'refund_reversal',

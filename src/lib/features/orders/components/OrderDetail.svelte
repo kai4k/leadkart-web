@@ -95,7 +95,9 @@
 	import DispatchGateTray from './DispatchGateTray.svelte';
 	import OrderMoney from './OrderMoney.svelte';
 	import OrderSettlement from './OrderSettlement.svelte';
+	import { noteSign } from '#lib/utils/debit-note-sign.ts';
 	import CreditNoteRestock from './CreditNoteRestock.svelte';
+	import CreditNoteReversal from './CreditNoteReversal.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PickAnotherBatch from './PickAnotherBatch.svelte';
@@ -513,16 +515,18 @@
 						{#snippet children(notes)}
 							{#each notes as note (note.id)}
 								<ListRow>
-									{#snippet title()}Credit note {note.number_display}{/snippet}
+									{#snippet title()}{note.kind === 'debit_note' ? 'Debit note' : 'Credit note'}
+										{note.number_display}{/snippet}
 									{#snippet sub()}{note.reason}{/snippet}
-									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
+									{#snippet amount()}{formatMoney(noteSign(note) * note.amount_paise)}{/snippet}
 								</ListRow>
 								<CreditNoteRestock {note} />
+								<CreditNoteReversal {note} />
 								<LazyComponent
 									load={loadDocumentActions}
 									props={{
 										source: { kind: 'credit-note' as const, id: note.id },
-										title: 'Credit note',
+										title: note.kind === 'debit_note' ? 'Debit note' : 'Credit note',
 										number: note.number_display,
 										recipientPhone: invoice.data?.buyer.phone_e164,
 										canShare: true
@@ -530,7 +534,9 @@
 								/>
 								<!-- the note by line and head, as Go worked it out on the invoice's place of supply -->
 								<LinesTable
-									heading="Lines of credit note {note.number_display}"
+									heading="Lines of {note.kind === 'debit_note'
+										? 'debit'
+										: 'credit'} note {note.number_display}"
 									hideHeading
 									testId="credit-note-lines"
 									columns={CREDIT_NOTE_COLUMNS}

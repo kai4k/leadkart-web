@@ -16994,6 +16994,8 @@ export interface paths {
 						| 'customer_return'
 						| 'customer_return_quarantine'
 						| 'maker_return_reversal'
+						| 'customer_return_reversal'
+						| 'customer_return_quarantine_reversal'
 						| 'reversal'
 					)[];
 					product_id?: string;
@@ -18737,7 +18739,9 @@ export interface paths {
 						| 'rebatch_in'
 						| 'customer_return'
 						| 'customer_return_quarantine'
-						| 'maker_return_reversal';
+						| 'maker_return_reversal'
+						| 'customer_return_reversal'
+						| 'customer_return_quarantine_reversal';
 					/**
 					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
@@ -19918,7 +19922,9 @@ export interface paths {
 						| 'rebatch_in'
 						| 'customer_return'
 						| 'customer_return_quarantine'
-						| 'maker_return_reversal';
+						| 'maker_return_reversal'
+						| 'customer_return_reversal'
+						| 'customer_return_quarantine_reversal';
 				};
 				header?: {
 					/**
@@ -34887,7 +34893,7 @@ export interface paths {
 					customer_id?: string;
 					/** @description A member among the sellers the caller can see */
 					seller_id?: string;
-					/** @description `credit_note` includes cancellation notes */
+					/** @description `credit_note` includes cancellation notes and customer debit notes */
 					kind?: 'invoice' | 'credit_note';
 					/** @description GST state code */
 					place_of_supply?: string;
@@ -35001,7 +35007,7 @@ export interface paths {
 					customer_id?: string;
 					/** @description A member among the sellers the caller can see */
 					seller_id?: string;
-					/** @description `credit_note` includes cancellation notes */
+					/** @description `credit_note` includes cancellation notes and customer debit notes */
 					kind?: 'invoice' | 'credit_note';
 					/** @description GST state code */
 					place_of_supply?: string;
@@ -45197,6 +45203,159 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/credit-notes/{creditNoteId}/reversals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Reverse a wrong credit note with a customer debit note
+		 * @description The note and its history stay; a debit note of the same figures, numbered in its own series, takes its money
+		 *     effect back. A note on an opening bill was priced from typed figures, so only a SuperAdmin reverses it (then
+		 *     enters a corrected one). A note that took goods back first asks Inventory to take them out again: 202 while
+		 *     that is waiting, and the note reads the refusal if the goods are no longer there. 404 `credit_note_not_found`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description Command id (UUID) of a route that moves money or stock. A signed-in caller without it is
+					 *     refused: 400 `idempotency.command_id_required`. The id is booked in the same database
+					 *     transaction as the command and does not expire. A repeat within the 24 h replay window is
+					 *     answered with the first 2xx; any other repeat of a committed command is
+					 *     409 `idempotency.already_applied` (saved already: read the records before entering it again).
+					 *     A request that failed books nothing. These routes save in one transaction; a second one is
+					 *     refused with 500 `idempotency.second_write` (a server defect: read the records).
+					 */
+					'X-Command-Id': components['parameters']['XCommandIdRequired'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					creditNoteId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ReverseCreditNoteRequest'];
+				};
+			};
+			responses: {
+				/** @description The customer debit note */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ReverseCreditNoteResponse'];
+					};
+				};
+				/** @description The returned goods are still to leave stock */
+				202: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ReverseCreditNoteResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description `super_admin_required`, or the permission is missing */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `credit_note_not_reversible`, `credit_note_already_reversed`, `credit_note_goods_pending` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -80860,6 +81019,8 @@ export interface components {
 				| 'customer_return'
 				| 'customer_return_quarantine'
 				| 'maker_return_reversal'
+				| 'customer_return_reversal'
+				| 'customer_return_quarantine_reversal'
 				| 'reversal';
 			/**
 			 * Format: int64
@@ -83339,6 +83500,7 @@ export interface components {
 				| 'opening'
 				| 'credit_note'
 				| 'cancellation_note'
+				| 'debit_note'
 				| 'cheque_payment'
 				| 'refund'
 				| 'refund_reversal'
@@ -83735,6 +83897,15 @@ export interface components {
 			/** Format: uuid */
 			credit_note_id: string;
 			number_display: string;
+		};
+		ReverseCreditNoteRequest: {
+			reason: string;
+		};
+		ReverseCreditNoteResponse: {
+			/** Format: uuid */
+			debit_note_id?: string;
+			number_display?: string;
+			waiting: boolean;
 		};
 		PaymentDto: {
 			/** Format: uuid */
@@ -84598,6 +84769,7 @@ export interface components {
 		 *     within one), for GSTR-1 table 9B. `amount_paise` = taxable + heads + round-off; `round_off_paise`
 		 *     is non-zero only on the note that credits the last of the invoice (it takes what is left of the
 		 *     invoice's round-off, so the notes add up to the invoice to the paisa).
+		 *     A `debit_note` reverses a credit note: its amounts are that note's, negated.
 		 */
 		CreditNoteDto: {
 			/** Format: uuid */
@@ -84615,7 +84787,14 @@ export interface components {
 			/** @description gapless, e.g. CDN/26-27/00001 (the company prefix, the short financial year, at most 16 characters) */
 			number_display: string;
 			/** @enum {string} */
-			kind: 'credit_note' | 'cancellation_note';
+			kind: 'credit_note' | 'cancellation_note' | 'debit_note';
+			/**
+			 * Format: uuid
+			 * @description on a debit note: the credit note it reverses
+			 */
+			reverses_credit_note_id?: string;
+			/** @description a debit note has taken this credit note back */
+			reversed?: boolean;
 			reason: string;
 			/** Format: int64 */
 			taxable_value_paise: number;
@@ -84646,6 +84825,13 @@ export interface components {
 			restocked_at?: string;
 			/** @description waited past the stall time: POST /orders/credit-notes/{creditNoteId}/restocks/retry */
 			stalled: boolean;
+			/**
+			 * Format: date-time
+			 * @description present while a reversal waits for the goods to leave stock
+			 */
+			reversal_requested_at?: string;
+			/** @description why Inventory would not take the goods out again; the reversal can be asked for once more */
+			reversal_refusal?: string;
 		};
 		CreditNoteDetailDto: components['schemas']['CreditNoteDto'] & {
 			/** @description The document the note credits. */
@@ -84665,8 +84851,11 @@ export interface components {
 			/** Format: uuid */
 			product_id: string;
 			hsn_code: string;
-			/** @enum {integer} */
-			gst_rate_bps: 0 | 500 | 1800 | 4000;
+			/**
+			 * @description 1200 and 2800 only on a note against an older opening bill
+			 * @enum {integer}
+			 */
+			gst_rate_bps: 0 | 500 | 1200 | 1800 | 2800 | 4000;
 			/** Format: int64 */
 			taxable_value_paise: number;
 			/** Format: int64 */

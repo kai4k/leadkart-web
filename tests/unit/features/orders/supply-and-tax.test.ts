@@ -211,6 +211,65 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		expect(creditLineChoices(invoice, [full]).map((c) => c.value)).toEqual(['0']);
 	});
 
+	it('offers again what a reversed credit note had credited and taken back', () => {
+		const B = '00000000-0000-4000-8000-0000000000b4';
+		const shipped = {
+			items: [
+				fakeOrderLine({
+					...items[0]!,
+					free_quantity: 0,
+					batches: [
+						{
+							batch_id: B,
+							batch_number: 'GH78',
+							manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
+							expiry_month: '2027-10',
+							mrp_paise: 15_000,
+							quantity: 10
+						}
+					]
+				})
+			]
+		};
+		const reversed = fakeCreditNote({
+			reversed: true,
+			lines: [
+				{
+					...noteLine(0, 125_000),
+					returns: [{ batch_id: B, qty: 10, condition: 'saleable' as const, free: false }]
+				}
+			]
+		});
+		const debit = fakeCreditNote({
+			kind: 'debit_note',
+			reversed: false,
+			lines: [noteLine(0, -125_000)]
+		});
+		expect(creditLineChoices(shipped, [reversed, debit]).map((c) => [c.value, c.qty])).toEqual([
+			['0', 10],
+			[`0:${B}`, 10]
+		]);
+	});
+
+	it("prints a debit note's figures as what is owed again, not as Go's negatives", () => {
+		const debit = fakeCreditNote({
+			kind: 'debit_note',
+			lines: [noteLine(0, -25_000)],
+			taxable_value_paise: -25_000,
+			cgst_paise: -2_250,
+			sgst_paise: -2_250,
+			igst_paise: 0,
+			round_off_paise: 0,
+			amount_paise: -29_500
+		});
+		expect(creditNoteRows(debit, [])[0]![2]).toBe('₹250.00');
+		expect(creditNoteFooter(debit).at(-1)).toEqual({
+			label: 'Total',
+			value: '₹295.00',
+			strong: true
+		});
+	});
+
 	it('offers a return of each shipped batch, and sends the batches returned without a typed value', () => {
 		const B = '00000000-0000-4000-8000-0000000000b1';
 		// inside the factory call: the generator fills the rest of the batch

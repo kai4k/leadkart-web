@@ -23,7 +23,8 @@
 		loadRecordReceiptSheet
 	} from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
-	import { loadCreditNoteRestock } from '#lib/features/orders/index.ts';
+	import { loadCreditNoteRestock, loadCreditNoteReversal } from '#lib/features/orders/index.ts';
+	import { noteSign } from '#lib/utils/debit-note-sign.ts';
 	import { restockAwaited } from '#lib/utils/restock-wait.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
@@ -125,7 +126,7 @@
 							items={[
 								{
 									label: n.number_display,
-									value: `${formatMoney(n.amount_paise)} · ${formatDate(n.issued_at)} · ${n.reason}`
+									value: `${formatMoney(noteSign(n) * n.amount_paise)} · ${formatDate(n.issued_at)} · ${n.reason}`
 								}
 							]}
 						/>
@@ -133,12 +134,15 @@
 							load={loadDocumentActions}
 							props={{
 								source: { kind: 'credit-note' as const, id: n.id },
-								title: 'Credit note',
+								title: n.kind === 'debit_note' ? 'Debit note' : 'Credit note',
 								number: n.number_display,
 								recipientPhone: r.customer_phone_e164,
 								canShare: true
 							}}
 						/>
+						{#if !cancelled}
+							<LazyComponent load={loadCreditNoteReversal} props={{ note: n, opening: true }} />
+						{/if}
 						{#if restockAwaited(n)}
 							<LazyComponent load={loadCreditNoteRestock} props={{ note: n }} />
 						{/if}

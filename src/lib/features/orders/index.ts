@@ -13,6 +13,7 @@ export {
 export { creditNotesQuery, invoiceQuery, orderQuery } from './queries';
 export const loadCreditNoteSheet = () => import('./components/CreditNoteSheet.svelte');
 export const loadCreditNoteRestock = () => import('./components/CreditNoteRestock.svelte');
+export const loadCreditNoteReversal = () => import('./components/CreditNoteReversal.svelte');
 export type { CustomerAccountRow } from './schemas';
 export { CREDIT_STATE_LABEL } from './credit-copy';
 /** The Payments app records a payment on an invoice's order with the same dialog the order detail uses. */
