@@ -60,7 +60,9 @@ import {
 	type PricingRules,
 	type QuotationDto,
 	type ReviseQuotationBody,
-	type SetCustomerAccountBody
+	type SetCustomerAccountBody,
+	pickingListSchema,
+	type PickingLine
 } from './schemas';
 
 type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
@@ -111,6 +113,18 @@ export async function listPayments(orderId: string, signal?: AbortSignal): Promi
 /** An in-scope order with no invoice yet is 404 `invoice_not_found`; the screen reads that as "none yet". */
 export const getInvoice = (orderId: string, signal?: AbortSignal): Promise<Invoice> =>
 	api.get(`/v1/orders/orders/${seg(orderId)}/invoice`, invoiceSchema, { signal });
+
+/** The batches to take off the shelf for a confirmed or packed order. */
+export async function listPickingLines(
+	orderId: string,
+	signal?: AbortSignal
+): Promise<PickingLine[]> {
+	return (
+		await api.get(`/v1/inventory/orders/${seg(orderId)}/picking-lines`, pickingListSchema, {
+			signal
+		})
+	).items;
+}
 
 /** The credit notes minted against an order's invoice, oldest first (none before the invoice). */
 export async function listCreditNotes(

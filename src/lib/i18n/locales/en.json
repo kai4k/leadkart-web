@@ -1958,6 +1958,7 @@
 			"post:/orders/orders/{}/credit-notes": "Issued a credit note for an order",
 			"put:/sales-targets": "Saved sales targets for several months",
 			"put:/sales-targets/{}": "Saved a month's sales targets",
+			"post:/orders/credit-notes/{}/reversals": "Took back a credit note",
 			"post:/orders/orders/{}/write-offs": "Wrote off part of an order's balance",
 			"post:/orders/orders/{}/write-offs/{}/reversals": "Reversed a write-off",
 			"post:/orders/orders/{}/payments/{}/reversals": "Took back a refund recorded by mistake",

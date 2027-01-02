@@ -52,6 +52,7 @@
 		invoiceQuery,
 		orderQuery,
 		paymentsQuery,
+		pickingListQuery,
 		retryOrderCancellationMutation,
 		retryStockReleaseMutation,
 		writeOffsQuery
@@ -71,6 +72,8 @@
 		orderActions,
 		orderStateVariant,
 		orderPaid,
+		PICKING_COLUMNS,
+		pickingRows,
 		placeOfSupplyText,
 		TAX_SUMMARY_COLUMNS,
 		taxSummaryRows,
@@ -135,6 +138,12 @@
 	const writeOffs = writeOffsQuery(
 		() => id,
 		() => invoiced && canSeeInvoice
+	);
+	// the shelf list matters between the reservation and the dispatch
+	const canPick = $derived(canManage || session.canAny(P.inventoryStockRead));
+	const picking = pickingListQuery(
+		() => id,
+		() => (orderState === 'confirmed' || orderState === 'packed') && canPick
 	);
 	// What is due is Go's receivable once invoiced (APR-I9); unknown to this caller, the screen says nothing and
 	// pre-fills nothing.
@@ -450,6 +459,18 @@
 				rows={lineTableRows(order.items)}
 				footer={lineTableFooter(order)}
 			/>
+
+			{#if (order.state === 'confirmed' || order.state === 'packed') && picking.data?.length}
+				<section class="stack stack-tight" aria-label="Picking list" data-testid="picking-list">
+					<h3 class="h6">Picking list</h3>
+					<LinesTable
+						heading="Picking list"
+						hideHeading
+						columns={PICKING_COLUMNS}
+						rows={pickingRows(picking.data)}
+					/>
+				</section>
+			{/if}
 
 			{#if canSeePayments}
 				<OrderMoney

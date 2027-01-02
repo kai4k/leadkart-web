@@ -38,6 +38,7 @@ const q = vi.hoisted(() => ({
 	payments: undefined as unknown,
 	invoice: undefined as unknown,
 	creditNotes: undefined as unknown,
+	picking: undefined as unknown,
 	// the order's write-offs (they count as settled in what is due)
 	writeOffs: undefined as unknown,
 	paymentsEnabled: [] as boolean[],
@@ -84,6 +85,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	invoiceQuery: () => q.invoice,
 	creditNotesQuery: () => q.creditNotes,
 	writeOffsQuery: () => q.writeOffs,
+	pickingListQuery: () => q.picking,
 	postWriteOffMutation: mutation,
 	reverseWriteOffMutation: () => retries.unwriteOff,
 	reverseRefundMutation: () => retries.unrefund,
@@ -165,6 +167,7 @@ beforeEach(() => {
 	q.invoice = ready(fakeInvoice({ id: U(30), order_id: U(10), items: [] }));
 	q.creditNotes = ready([]);
 	q.writeOffs = ready([]);
+	q.picking = ready([]);
 	q.paymentsEnabled = [];
 	q.invoiceError = null;
 	q.packError = null;
@@ -194,6 +197,28 @@ function render() {
 }
 const section = (name: string) => target.querySelector(`[data-testid="order-${name}"]`);
 const text = () => target.textContent ?? '';
+
+describe('the picking list', () => {
+	const held1 = {
+		product_name: 'Amox 500',
+		batch_number: 'B7',
+		expiry_date: '2028-03-31T00:00:00Z',
+		quantity: 12
+	};
+
+	it('lists the batches to take off the shelf for a confirmed order', () => {
+		q.order = ready(order('confirmed'));
+		q.picking = ready([held1]);
+		render();
+		expect(target.querySelector('[data-testid="picking-list"]')?.textContent).toContain('Batch B7');
+	});
+
+	it('is not shown once the order is dispatched', () => {
+		q.picking = ready([held1]);
+		render();
+		expect(target.querySelector('[data-testid="picking-list"]')).toBeNull();
+	});
+});
 
 describe('payments', () => {
 	it('are never read by a caller without orders.payments.read', () => {
