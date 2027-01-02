@@ -33098,13 +33098,14 @@ export interface paths {
 		 * Credit note for goods returned against an opening bill
 		 * @description Goods billed before the books began here came back. An opening bill has no invoice lines, so each
 		 *     line names the product, its batch, the units, their condition and the taxable value credited per
-		 *     unit. The line is taxed on the product's HSN and GST rate and the states recorded now; the note
+		 *     unit. The line is taxed at the GST rate the old bill charged (`gst_rate_bps`) on the states recorded now, with
+		 *     the product's HSN; the note
 		 *     takes a number in the credit-note series. The notes on one bill never add up to more than its
 		 *     `bill_amount_paise`, or `open_paise` when the old books had no bill amount. The goods go back to
 		 *     stock: saleable units to their batch, expired or damaged ones (and any past the printed expiry) to
 		 *     quarantine. The note reduces what the bill still owes and is listed on the opening receivable
 		 *     (`credit_notes`); it has no printed document and `GET /orders/credit-notes/{id}` answers 404.
-		 *     Outside the caller's lead scope: 404 `opening_receivable_not_found`. Gate `orders.orders.manage`.
+		 *     Outside the caller's lead scope: 404 `opening_receivable_not_found`. The value and rate are typed from the old books, so the gate is `orders.write_offs.approve`.
 		 */
 		post: {
 			parameters: {
@@ -81240,6 +81241,12 @@ export interface components {
 				 * @description taxable value credited per unit, before tax
 				 */
 				unit_taxable_paise: number;
+				/**
+				 * Format: int32
+				 * @description GST rate the old bill charged, in basis points
+				 * @enum {integer}
+				 */
+				gst_rate_bps: 0 | 500 | 1800 | 4000;
 			}[];
 		};
 		CreditNoteReturnDto: {
