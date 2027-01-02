@@ -837,7 +837,7 @@ export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({
 	id: n.id,
 	title: join(n.number, n.supplier_name),
 	sub: RETURN_REASON_LABEL[n.reason] ?? n.reason,
-	meta: formatDate(n.created_at),
+	meta: formatDate(n.note_date),
 	amount: formatMoney(n.amount_paise),
 	badge: n.status === 'issued' ? creditTone(n) : debitNoteStatus(n.status)
 });

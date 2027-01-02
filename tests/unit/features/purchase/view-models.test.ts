@@ -1,3 +1,4 @@
+import { formatDate } from '#lib/utils/format.ts';
 /**
  * Purchase view-models: the tones a state wears, the one row shape every list shares, the filters a section offers, the
  * forms' starting values and their bodies for Go (paise, ISO dates, blanks left out), and the money steps (oldest bill
@@ -200,6 +201,10 @@ describe('rows: one shape for every list', () => {
 		});
 		expect(debitNoteRow(credited).badge.label).toBe('Credited');
 		expect(debitNoteRow(credited).sub).toBe('Damaged');
+		expect(
+			debitNoteRow({ ...credited, note_date: '2026-03-31', created_at: '2026-04-02T05:00:00Z' })
+				.meta
+		).toBe(formatDate('2026-03-31'));
 		const waiting = row(PurchaseDebitNotePage, {
 			status: 'issued',
 			reason: 'expired',
