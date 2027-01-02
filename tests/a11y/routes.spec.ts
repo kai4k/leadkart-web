@@ -1825,7 +1825,7 @@ function defineRoutes() {
 		test('price lists — empty', async ({ page }) => {
 			await signInAsTier(page, {
 				...TENANT_CRM,
-				permissions: [...TENANT_CRM.permissions, 'orders.price_lists.read']
+				permissions: [...(TENANT_CRM.permissions ?? []), 'orders.price_lists.read']
 			});
 			await registerMocks([
 				{
