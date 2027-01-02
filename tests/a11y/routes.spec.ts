@@ -1822,6 +1822,23 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('price lists — empty', async ({ page }) => {
+			await signInAsTier(page, {
+				...TENANT_CRM,
+				permissions: [...TENANT_CRM.permissions, 'orders.price_lists.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/price-lists',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/orders/price-lists');
+			await expectClean(page, 'main');
+		});
+
 		test('payments — an overdue invoice open beside the Due list', async ({ page }) => {
 			const invoice = fakeReceivable(
 				{
