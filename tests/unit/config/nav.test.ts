@@ -71,6 +71,7 @@ const OWN_ALL_TENANT_PAGES = [
 	// each app's Import inbox (the workbook importer's held rows), by its import permission
 	'/leads/import-inbox',
 	'/leads/rules',
+	'/leads/settings',
 	'/orders',
 	'/invoices',
 	'/payments',
@@ -297,6 +298,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads/calls',
 				'/leads/import-inbox',
 				'/leads/rules',
+				'/leads/settings',
 				'/orders',
 				'/invoices',
 				'/payments',

@@ -95,6 +95,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
 			'src/lib/features/leave/**',
+			'src/lib/features/leads/settings/**',
 			'src/lib/features/tasks/**',
 			'src/lib/features/notifications/**',
 			DEV

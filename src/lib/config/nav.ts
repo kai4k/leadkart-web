@@ -475,6 +475,14 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.crmDistributionRulesManage, P.crmLeadsAssign)
 	},
+	// Go: PUT /crm/lead-settings needs crm.lead_settings.manage (every lead reader may GET it, for the lead form).
+	leadsSettings: {
+		href: '/leads/settings',
+		label: 'Lead settings',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.crmLeadSettingsManage)
+	},
 	// Go: POST /crm/leads/bulk and /crm/follow-ups/bulk need crm.leads.import: the leads workbook import page.
 	leadsImport: {
 		href: '/leads/import',
@@ -1197,7 +1205,14 @@ export const APPS: readonly App[] = [
 		key: 'leads',
 		label: 'Leads',
 		context: 'both',
-		routes: ['leads', 'leadsCalls', 'leadsImport', 'leadsImportInbox', 'leadsRules'],
+		routes: [
+			'leads',
+			'leadsCalls',
+			'leadsImport',
+			'leadsImportInbox',
+			'leadsRules',
+			'leadsSettings'
+		],
 		phonePriority: 90,
 		// each create is the app's own button's rule (LeadsApp: ACTION.leadManage), landing with ?new=1 (createNewParam)
 		create: [{ label: 'New lead', href: '/leads/all?new=1', access: anyOf(...ACTION.leadManage) }]

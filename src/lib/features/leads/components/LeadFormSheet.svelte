@@ -6,12 +6,13 @@
 	import { resolve } from '$app/paths';
 	import { ConflictError } from '#lib/api/api-errors.ts';
 	import { onField } from '#lib/api/on-field.ts';
-	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';
+	import { FormSheet, Select, TagInput, TextField } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 	import { gstinPan, gstinStateCode } from '#lib/utils/indian-formats.ts';
 	import { createLeadMutation, updateLeadMutation } from '../queries';
+	import { leadSettingsQuery } from '../settings/queries';
 	import { createLeadSchema, type CrmLeadDto, type LeadChannel } from '../schemas';
 	import {
 		BUSINESS_TYPE_LABEL,
@@ -36,6 +37,13 @@
 	const create = createLeadMutation();
 	const update = updateLeadMutation();
 	useResetOnChange(() => open, create, update);
+
+	const settings = leadSettingsQuery();
+	const customFields = $derived(
+		(settings.data?.custom_fields ?? []).flatMap((f) =>
+			f.id && f.active ? [{ id: f.id, label: f.label }] : []
+		)
+	);
 
 	const businessTypes = profileOptions(BUSINESS_TYPE_LABEL);
 	const medicineSystems = profileOptions(MEDICINE_SYSTEM_LABEL);
@@ -91,7 +99,9 @@
 		email: lead?.email ?? '',
 		drug_licence_numbers: lead?.drug_licence_numbers ?? '',
 		channel: (lead?.channel ?? '') as LeadChannel | '',
-		campaign: lead?.campaign ?? ''
+		campaign: lead?.campaign ?? '',
+		tags: [...(lead?.tags ?? [])],
+		custom_fields: { ...lead?.custom_fields }
 	})}
 	{onSubmit}
 	formId="lead-form"
@@ -192,6 +202,26 @@
 				error={form.errors.campaign}
 			/>
 		</div>
+		<TagInput
+			label="Tags"
+			name="tags"
+			maxTags={20}
+			bind:value={() => form.values.tags ?? [], (tags) => (form.values.tags = tags)}
+			error={form.errors.tags}
+		/>
+		{#each customFields as field (field.id)}
+			<TextField
+				label={field.label}
+				name={`custom_fields.${field.id}`}
+				maxlength={200}
+				bind:value={
+					() => form.values.custom_fields?.[field.id] ?? '',
+					(typed) =>
+						(form.values.custom_fields = { ...form.values.custom_fields, [field.id]: typed })
+				}
+				error={form.errors[`custom_fields.${field.id}`]}
+			/>
+		{/each}
 		<fieldset class="stack stack-tight">
 			<legend class="label text-foreground">Billing details</legend>
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

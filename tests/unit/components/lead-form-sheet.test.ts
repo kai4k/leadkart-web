@@ -11,6 +11,9 @@ vi.mock('$app/paths', () => ({
 	resolve: (route: string, p: { id?: string } = {}) => route.replace('[id=uuid]', p.id ?? '')
 }));
 const m = vi.hoisted(() => ({ error: null as unknown }));
+vi.mock('#lib/features/leads/settings/queries.ts', () => ({
+	leadSettingsQuery: () => ({ data: undefined })
+}));
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	duplicateCheckQuery: () => ({ data: undefined }),
 	createLeadMutation: () => ({

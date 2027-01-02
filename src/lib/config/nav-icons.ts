@@ -116,6 +116,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	leadsCalls: Phone,
 	leadsImportInbox: Inbox,
 	leadsRules: Repeat,
+	leadsSettings: Settings,
 	paymentsImport: Coins,
 	paymentsImportCustomers: Coins,
 	paymentsImportOpenBills: Coins,
