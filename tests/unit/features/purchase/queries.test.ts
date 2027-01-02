@@ -55,6 +55,7 @@ const gw = vi.hoisted(() => ({
 	supplierOptions: vi.fn(),
 	materialOptions: vi.fn(),
 	itc04: vi.fn(),
+	reorderSuggestions: vi.fn(),
 	askItc04Export: vi.fn(),
 	exportPurchaseOrders: vi.fn(),
 	exportGoodsReceipts: vi.fn(),
@@ -155,6 +156,13 @@ describe('a section list', () => {
 			dispose();
 		}
 	);
+
+	it('the reorder suggestions say when Go listed only part of them', async () => {
+		gw.reorderSuggestions.mockResolvedValue({ items: [], truncated: true });
+		const { dispose } = inRoot(() => sectionRows.reorder());
+		expect(await lastInfinite().queryFn({ signal })).toMatchObject({ meta: { truncated: true } });
+		dispose();
+	});
 
 	it('a changed filter is another key, so the list reads again', () => {
 		let q = 'a';

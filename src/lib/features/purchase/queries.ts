@@ -230,10 +230,10 @@ export const sectionRows: Readonly<
 	reorder: (f) =>
 		rowsList(
 			'reorder',
-			async (_params, signal) => ({
-				items: await api.reorderSuggestions(signal),
-				has_more: false
-			}),
+			async (_params, signal) => {
+				const { items, truncated } = await api.reorderSuggestions(signal);
+				return { items, has_more: false, meta: { truncated } };
+			},
 			reorderRow,
 			f
 		),
@@ -401,7 +401,7 @@ export const reorderQuery = (getId: () => string) =>
 	createQuery(() => ({
 		queryKey: purchaseKeys.reorder(),
 		queryFn: ({ signal }) => api.reorderSuggestions(signal),
-		select: (items) => items.find((i) => i.item_id === getId()) ?? null
+		select: ({ items }) => items.find((i) => i.item_id === getId()) ?? null
 	}));
 
 export const itc04Query = (getRange: () => { from: string; to: string } | null) =>

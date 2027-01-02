@@ -14,7 +14,7 @@ import type * as TanstackQuery from '@tanstack/svelte-query';
  *
  * `createMutation` returns the bare observer (`mutate()` is the promise, `options` is readable)
  * plus the binding's `mutateAsync` and a REACTIVE `isPending`, so a component under test sees the
- * button disable while the call is in flight. Anything else (a fake `createQuery`) goes in `overrides`.
+ * button disable while the call is in flight, and a reactive `error`. Anything else (a fake `createQuery`) goes in `overrides`.
  */
 export function withRealMutations(
 	actual: typeof TanstackQuery,
@@ -30,8 +30,10 @@ export function withRealMutations(
 		createMutation: (options: () => never) => {
 			const observer = new actual.MutationObserver(qc(), options());
 			let pending = $state(false);
+			let error = $state.raw<Error | null>(null);
 			const unsubscribe = observer.subscribe((result) => {
 				pending = result.isPending;
+				error = result.error;
 			});
 			// like the real binding: a component that goes away takes its observer with it (an `inlineErrors`
 			// failure that lands later then toasts); outside a component there is nothing to tie it to
@@ -41,6 +43,7 @@ export function withRealMutations(
 				/* not in a component's setup */
 			}
 			Object.defineProperty(observer, 'isPending', { get: () => pending });
+			Object.defineProperty(observer, 'error', { get: () => error });
 			// like the real binding: `mutateAsync` REJECTS on failure even where `mutate` swallows it
 			const rejecting = observer.mutate.bind(observer);
 			if (opts.swallowRejections) {

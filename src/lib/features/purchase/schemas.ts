@@ -129,7 +129,9 @@ const reorderItemSchema = z
 		last_received_on: z.string().optional()
 	})
 	.passthrough();
-export const reorderSchema = z.object({ items: z.array(reorderItemSchema) }).passthrough();
+export const reorderSchema = z
+	.object({ items: z.array(reorderItemSchema), truncated: z.boolean() })
+	.passthrough();
 export type ReorderSuggestion = z.output<typeof reorderItemSchema>;
 
 export const debitNoteSchema = PurchaseDebitNote;

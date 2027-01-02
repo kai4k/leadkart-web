@@ -127,6 +127,14 @@ describe('the list', () => {
 		expect(links[1]!.textContent).not.toContain('₹');
 	});
 
+	it('says when Go listed only part of what needs ordering', () => {
+		hold(...ALL_READ);
+		world.data.rows = [row(ID)];
+		world.data.meta = { truncated: true };
+		const root = mountIn(PurchaseApp, { section: 'reorder' });
+		expect(root.textContent).toContain('More items need ordering than are listed here');
+	});
+
 	it('says what the section is for when it is empty', () => {
 		hold(...ALL_READ);
 		world.data.rows = [];

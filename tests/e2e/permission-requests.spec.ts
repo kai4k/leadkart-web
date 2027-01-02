@@ -197,9 +197,9 @@ test.describe('Permission requests — approver flow', () => {
 				method: 'GET',
 				path: `/api/v1/permission-requests/${otherUserReq.id}`,
 				status: 200,
-				body: otherUserReq
+				// Go says on the request itself whether the caller may approve it
+				body: { ...otherUserReq, can_approve: true }
 			},
-			// The approver queue is where Go says what the caller may do with it.
 			{
 				method: 'GET',
 				path: '/api/v1/permission-requests',

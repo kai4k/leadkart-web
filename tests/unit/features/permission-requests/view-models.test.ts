@@ -62,33 +62,23 @@ describe("decisionControls (from the server's answer; no client-side rank logic)
 			{ id: 'r1', state: 'pending', requester_membership_id: 'someone-else', ...over },
 			{ lenient: true }
 		);
-	const queued = (can_approve: boolean) =>
-		fakePermissionRequest({ id: 'r1', can_approve }, { lenient: true });
 
-	it('Deny for every pending request the caller did not submit (Go shows the detail only to the requester or someone who may deny); Approve only when the queue says can_approve', () => {
-		expect(decisionControls(req(), 'me', queued(true))).toEqual({
+	it('Deny for every pending request the caller did not submit (Go shows the detail only to the requester or someone who may deny); Approve only when Go says can_approve', () => {
+		expect(decisionControls(req({ can_approve: true }), 'me')).toEqual({
 			canDeny: true,
 			canApprove: true
 		});
-		expect(decisionControls(req(), 'me', queued(false))).toEqual({
+		expect(decisionControls(req({ can_approve: false }), 'me')).toEqual({
 			canDeny: true,
 			canApprove: false
 		});
-	});
-
-	it('Deny needs no queue scan: the queue being unknown or not listing it removes Approve only', () => {
-		expect(decisionControls(req(), 'me', null)).toEqual({ canDeny: true, canApprove: false });
-		expect(decisionControls(req(), 'me', undefined)).toEqual({ canDeny: true, canApprove: false });
+		expect(decisionControls(req(), 'me')).toEqual({ canDeny: true, canApprove: false });
 	});
 
 	it("nothing for a settled request or the caller's own", () => {
-		expect(decisionControls(req({ state: 'approved' }), 'me', queued(true))).toEqual({
-			canDeny: false,
-			canApprove: false
-		});
-		expect(decisionControls(req({ requester_membership_id: 'me' }), 'me', queued(true))).toEqual({
-			canDeny: false,
-			canApprove: false
-		});
+		const settled = req({ state: 'approved', can_approve: true });
+		const own = req({ requester_membership_id: 'me', can_approve: true });
+		expect(decisionControls(settled, 'me')).toEqual({ canDeny: false, canApprove: false });
+		expect(decisionControls(own, 'me')).toEqual({ canDeny: false, canApprove: false });
 	});
 });
