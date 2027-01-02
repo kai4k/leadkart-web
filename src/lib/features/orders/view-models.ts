@@ -242,16 +242,23 @@ export interface CreditLineChoice {
 const itemName = (i: Pick<LineItem, 'description' | 'sku'>): string => i.description || i.sku;
 
 /**
- * The invoice's lines with what each still stands for in taxable value: the line less what the notes already issued
- * credited on it. A line credited in full is not offered. Go stays the judge (a line past it is 422).
+ * The invoice's lines with what each still stands for in taxable value (the line less what the notes already issued
+ * credited on it), and each shipped batch with the packs not yet returned. Returned goods stay offered after the value
+ * is used up: they still go back to stock. Go stays the judge (a line past either is 422).
  */
 export function creditLineChoices(
 	invoice: Pick<Invoice, 'items'>,
 	notes: ReadonlyArray<Pick<CreditNote, 'lines'>>
 ): CreditLineChoice[] {
 	const credited = new Map<number, number>();
-	for (const l of notes.flatMap((n) => n.lines))
+	const returned = new Map<string, number>();
+	for (const l of notes.flatMap((n) => n.lines)) {
 		credited.set(l.line, (credited.get(l.line) ?? 0) + l.taxable_value_paise);
+		for (const r of l.returns) {
+			const key = `${l.line}:${r.batch_id}`;
+			returned.set(key, (returned.get(key) ?? 0) + r.qty);
+		}
+	}
 	return invoice.items.flatMap((item, line) => {
 		const value: CreditLineChoice = {
 			value: String(line),
@@ -261,15 +268,14 @@ export function creditLineChoices(
 			rate_paise: item.unit_sale_paise,
 			open_paise: item.quantity * item.unit_sale_paise - (credited.get(line) ?? 0)
 		};
-		if (value.open_paise <= 0) return [];
-		const returns = (item.batches ?? []).map((b) => ({
-			...value,
-			value: `${line}:${b.batch_id}`,
-			label: `${itemName(item)} · return batch ${b.batch_number} (${b.quantity} shipped)`,
-			batch_id: b.batch_id,
-			qty: b.quantity
-		}));
-		return [value, ...returns];
+		const returns = (item.batches ?? []).flatMap((b) => {
+			const key = `${line}:${b.batch_id}`;
+			const qty = b.quantity - (returned.get(key) ?? 0);
+			if (qty <= 0) return [];
+			const label = `${itemName(item)} · return batch ${b.batch_number} (${b.quantity} shipped)`;
+			return [{ ...value, value: key, label, batch_id: b.batch_id, qty }];
+		});
+		return value.open_paise > 0 ? [value, ...returns] : returns;
 	});
 }
 
@@ -287,23 +293,21 @@ export const creditLineForm = (c: CreditLineChoice): CreditNoteLineForm => ({
 });
 
 /**
- * Go's body: the reason, and each invoice line once (Go refuses a line named twice) with its taxable value in paise and
- * the batches its goods came back from. Lines go in the order of their first row (`creditSentRow`).
+ * Go's body: the reason, and each invoice line once (Go refuses a line named twice) with either its taxable value in
+ * paise or the batches its goods came back from: returned units carry their own value, and Go refuses a typed one
+ * beside them. Lines go in the order of their first row (`creditSentRow`).
  */
 export function toCreditNoteBody(v: CreditNoteForm): MintCreditNoteBody {
-	const lines = new Map<
-		number,
-		MintCreditNoteBody['lines'][number] & { taxable_value_paise: number }
-	>();
+	const lines = new Map<number, MintCreditNoteBody['lines'][number]>();
 	for (const l of v.lines) {
-		const sent = lines.get(l.line) ?? { line: l.line, taxable_value_paise: 0 };
-		sent.taxable_value_paise += rupeesToPaise(l.value_rupees);
+		const sent = lines.get(l.line) ?? { line: l.line };
 		if (l.batch_id)
 			(sent.returns ??= []).push({
 				batch_id: l.batch_id,
 				qty: l.packs ?? 0,
 				condition: l.condition
 			});
+		else sent.taxable_value_paise = rupeesToPaise(l.value_rupees);
 		lines.set(l.line, sent);
 	}
 	return { reason: v.reason, lines: [...lines.values()] };

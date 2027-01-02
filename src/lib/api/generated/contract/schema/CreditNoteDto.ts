@@ -15,7 +15,7 @@ export const CreditNoteDto = /*#__PURE__*/ z
 		number_display: /*#__PURE__*/ z.string(),
 		kind: /*#__PURE__*/ z.enum(['credit_note', 'cancellation_note']),
 		reason: /*#__PURE__*/ z.string(),
-		taxable_value_paise: /*#__PURE__*/ z.number().int().gte(1),
+		taxable_value_paise: /*#__PURE__*/ z.number().int().gte(0),
 		cgst_paise: /*#__PURE__*/ z.number().int().gte(0),
 		sgst_paise: /*#__PURE__*/ z.number().int().gte(0),
 		igst_paise: /*#__PURE__*/ z.number().int().gte(0),

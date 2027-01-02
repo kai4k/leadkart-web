@@ -206,10 +206,9 @@ export type PackOrderForm = z.output<typeof packOrderSchema>;
 
 /**
  * One row a credit note credits, as the form holds it (GOR-I6): the invoice line (0-based in `InvoiceDto.items`), what
- * it is and still stands for (shown, never sent) and the value credited before GST, in rupees. A row with a `batch_id`
- * is goods returned from that batch: its packs and their condition go to stock, and the packs at the line's sale rate
- * fill the value (`qty` is then what that batch shipped). A row without one corrects the value only. Go works out the
- * line's heads.
+ * it is and still stands for (shown, never sent). A row with a `batch_id` is goods returned from that batch: its packs
+ * and their condition go to stock and Go values the units (`qty` is then the packs of that batch not yet returned). A
+ * row without one corrects the value only, typed before GST in rupees. Go works out the line's heads.
  */
 const creditNoteLineSchema = z
 	.object({
@@ -221,9 +220,13 @@ const creditNoteLineSchema = z
 		batch_id: z.string().optional(),
 		condition: z.enum(['saleable', 'expired', 'damaged']),
 		packs: z.number().int().min(0).optional(),
-		value_rupees: rupees
+		value_rupees: z.number().min(0).max(10_000_000)
 	})
-	.refine((l) => !l.batch_id || (l.packs ?? 0) > 0, { path: ['packs'], message: 'form.required' });
+	.refine((l) => !l.batch_id || (l.packs ?? 0) > 0, { path: ['packs'], message: 'form.required' })
+	.refine((l) => l.batch_id || l.value_rupees > 0, {
+		path: ['value_rupees'],
+		message: 'form.required'
+	});
 export type CreditNoteLineForm = z.output<typeof creditNoteLineSchema>;
 
 export const creditNoteFormSchema = z.object({
