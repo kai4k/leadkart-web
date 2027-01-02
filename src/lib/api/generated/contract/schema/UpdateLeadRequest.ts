@@ -35,6 +35,8 @@ export const UpdateLeadRequest = /*#__PURE__*/ z
 		drug_licence_numbers: /*#__PURE__*/ z.string().max(200),
 		contact_person: /*#__PURE__*/ z.string().max(200),
 		email: /*#__PURE__*/ z.string().max(254),
-		pan_number: /*#__PURE__*/ z.string()
+		pan_number: /*#__PURE__*/ z.string(),
+		tags: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).max(20),
+		custom_fields: /*#__PURE__*/ z.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.string())
 	})
 	.partial();

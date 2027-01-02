@@ -1,0 +1,11 @@
+/**
+ * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
+ *
+ * The `CreateCampaignResponse` schema of leadkart-go/api/openapi.yaml.
+ * Written by scripts/openapi/generate-zod.mjs.
+ */
+import { z } from 'zod';
+
+export const CreateCampaignResponse = /*#__PURE__*/ z
+	.object({ id: /*#__PURE__*/ z.string().uuid() })
+	.passthrough();
