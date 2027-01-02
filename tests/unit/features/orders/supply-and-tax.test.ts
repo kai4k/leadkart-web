@@ -211,7 +211,7 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		expect(creditLineChoices(invoice, [full]).map((c) => c.value)).toEqual(['0']);
 	});
 
-	it('offers a return of each shipped batch, and sends one line with the value and the batches returned', () => {
+	it('offers a return of each shipped batch, and sends the batches returned without a typed value', () => {
 		const B = '00000000-0000-4000-8000-0000000000b1';
 		// inside the factory call: the generator fills the rest of the batch
 		const shipped = {
@@ -234,7 +234,7 @@ describe('a credit note by line and head (GOR-I6)', () => {
 				)
 			]
 		};
-		const [value, back] = creditLineChoices(shipped, []);
+		const [, back] = creditLineChoices(shipped, []);
 		expect([back!.value, back!.label, back!.qty]).toEqual([
 			`0:${B}`,
 			'Amoxil 500 · return batch AB12 (6 shipped)',
@@ -243,15 +243,13 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		const form = {
 			reason: 'Returned',
 			lines: [
-				{ ...creditLineForm(value!), value_rupees: 10 },
-				{ ...creditLineForm(back!), packs: 2, value_rupees: 250 },
-				{ ...creditLineForm(back!), packs: 1, condition: 'damaged' as const, value_rupees: 125 }
+				{ ...creditLineForm(back!), packs: 2 },
+				{ ...creditLineForm(back!), packs: 1, condition: 'damaged' as const }
 			]
 		};
 		expect(toCreditNoteBody(form).lines).toEqual([
 			{
 				line: 0,
-				taxable_value_paise: 38_500,
 				returns: [
 					{ batch_id: B, qty: 2, condition: 'saleable' },
 					{ batch_id: B, qty: 1, condition: 'damaged' }
@@ -259,6 +257,43 @@ describe('a credit note by line and head (GOR-I6)', () => {
 			}
 		]);
 		expect(creditSentRow(form, 0)).toBe(0);
+	});
+
+	it('still offers a return where the value is used up, and only the packs not yet returned', () => {
+		const B = '00000000-0000-4000-8000-0000000000b2';
+		const shipped = {
+			items: [
+				fakeOrderLine(
+					{
+						...items[1]!,
+						batches: [
+							{
+								batch_id: B,
+								batch_number: 'CD34',
+								manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
+								expiry_month: '2027-10',
+								mrp_paise: 6_000,
+								quantity: 4
+							}
+						]
+					},
+					{ seed: 'credit-line-written-off' }
+				)
+			]
+		};
+		const issued = (qty: number) =>
+			fakeCreditNote({
+				lines: [
+					{
+						...noteLine(0, 20_000),
+						returns: [{ batch_id: B, qty, condition: 'saleable' as const }]
+					}
+				]
+			});
+		expect(creditLineChoices(shipped, [issued(1)]).map((c) => [c.value, c.qty])).toEqual([
+			[`0:${B}`, 3]
+		]);
+		expect(creditLineChoices(shipped, [issued(4)])).toEqual([]);
 	});
 
 	it('sends each picked line and its value in paise, never a rate, a head or an amount', () => {

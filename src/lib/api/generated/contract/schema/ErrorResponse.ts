@@ -23,6 +23,7 @@ export const ErrorResponse = /*#__PURE__*/ z
 		reason: /*#__PURE__*/ z.string().optional(),
 		current_version: /*#__PURE__*/ z.number().int().optional(),
 		membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		membership_status: /*#__PURE__*/ z.enum(['active', 'inactive']).optional(),
 		period: /*#__PURE__*/ z.string().optional(),
 		product_id: /*#__PURE__*/ z.string().uuid().optional(),
 		company_choice_token: /*#__PURE__*/ z.string().optional(),

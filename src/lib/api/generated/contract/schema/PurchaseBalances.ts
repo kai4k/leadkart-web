@@ -19,6 +19,7 @@ export const PurchaseBalances = /*#__PURE__*/ z
 					qty_sent: /*#__PURE__*/ z.number().int(),
 					qty_returned: /*#__PURE__*/ z.number().int(),
 					qty_consumed: /*#__PURE__*/ z.number().int(),
+					qty_lost: /*#__PURE__*/ z.number().int(),
 					balance: /*#__PURE__*/ z.number().int(),
 					oldest_challan_date: /*#__PURE__*/ z.string().optional()
 				})

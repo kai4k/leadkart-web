@@ -214,3 +214,53 @@ describe('what a line still stands for is known before a line is offered (FWR-I3
 		);
 	});
 });
+
+describe('returned goods are valued by their units, never by a typed value', () => {
+	const B = U(40);
+	const shipped = () =>
+		fakeInvoice({
+			id: U(30),
+			order_id: U(10),
+			items: [
+				fakeOrderLine({
+					description: 'Amoxil 500',
+					quantity: 10,
+					unit_sale_paise: 12_500,
+					batches: [
+						{
+							batch_id: B,
+							batch_number: 'AB12',
+							manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
+							expiry_month: '2027-10',
+							mrp_paise: 15_000,
+							quantity: 10
+						}
+					]
+				})
+			]
+		});
+	const offered = () => [...adder()!.options].map((o) => o.value).filter(Boolean);
+
+	it('a return row asks for packs, sends no value, and the line takes no typed value beside it', async () => {
+		render(ready(shipped()));
+		addLine(`0:${B}`);
+		expect(labelled('Value credited, before GST')).toBeNull();
+		expect(offered()).toEqual([`0:${B}`]);
+		typeInto(labelled('Packs returned')!, '2');
+		typeInto(document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!, 'Returned');
+		await submit(() => expect(h.sent).toHaveLength(1));
+		expect(h.sent[0]).toMatchObject({
+			id: U(10),
+			req: {
+				reason: 'Returned',
+				lines: [{ line: 0, returns: [{ batch_id: B, qty: 2, condition: 'saleable' }] }]
+			}
+		});
+	});
+
+	it('a line with a typed value offers no return beside it', () => {
+		render(ready(shipped()));
+		addLine('0');
+		expect(adder() === null ? [] : offered()).toEqual([]);
+	});
+});
