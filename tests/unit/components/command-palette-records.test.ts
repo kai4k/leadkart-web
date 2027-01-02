@@ -128,7 +128,7 @@ describe('the command palette record search', () => {
 
 	it('says more matched than the directory search lists', async () => {
 		who.platform = true;
-		asked.tenants = [fake(TenantDto, { id: 't1', display_name: 'Ravi Pharma' })];
+		asked.tenants = [fake(TenantDto, { display_name: 'Ravi Pharma' })];
 		await type('ravi');
 		await until(() => expect(text()).toContain('type more to narrow'));
 	});
