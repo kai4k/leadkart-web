@@ -28,6 +28,8 @@ export const OrderLineItemDto = /*#__PURE__*/ z
 		display_quantity: /*#__PURE__*/ z.number().int().optional(),
 		scheme_discount_paise: /*#__PURE__*/ z.number().int().optional(),
 		rate_overridden: /*#__PURE__*/ z.boolean().optional(),
+		price_source: /*#__PURE__*/ z.string().optional(),
+		pts_rate_missing: /*#__PURE__*/ z.boolean().optional(),
 		batches: /*#__PURE__*/ z
 			.array(
 				/*#__PURE__*/ z
