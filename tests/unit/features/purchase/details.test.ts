@@ -318,6 +318,21 @@ describe('supplier bill', () => {
 		expect(button(root, 'Pay this bill')).toBeUndefined();
 	});
 
+	it('accepts the version the checker was asked about, not one read while the dialog was open', () => {
+		const held = bill({ review: 'needs_review', version: 4 });
+		world.data.bill = held;
+		hold(P.purchaseBillsAcceptVariance);
+		const root = mountIn(BillDetail, { id: ID });
+		button(root, 'Accept the difference')!.click();
+		flushSync();
+		held.version = 5; // read again behind the open dialog
+		button(
+			document.querySelector<HTMLElement>('[role="alertdialog"]')!,
+			'Accept the difference'
+		)!.click();
+		expect(sentTo('acceptVariance')).toEqual([{ id: ID, version: 4 }]);
+	});
+
 	it('a bill held for its rate says why, cannot be paid, and is released by the checker', () => {
 		world.data.bill = bill({ review: 'needs_review', version: 4 });
 		hold(P.purchasePaymentsRecord, P.purchaseBillsManage, P.purchaseBillsAcceptVariance);

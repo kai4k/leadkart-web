@@ -55,6 +55,8 @@
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
+	// the version on screen when the checker was asked; one read since is refused by Go (409 version_conflict)
+	let askedVersion = 0;
 	// releasing a held bill is the checker's step: its own permission, and never the member who entered it (Go: 403
 	// own_bill)
 	const mayAccept = (b: PurchaseBillDto) =>
@@ -205,7 +207,8 @@
 					variant="secondary"
 					description="The bill is accepted as it was entered. This cannot be undone."
 					loading={accept.isPending}
-					onConfirm={() => void submitAccept({ id, version: b.version }).catch(() => {})}
+					onOpen={() => (askedVersion = b.version)}
+					onConfirm={() => void submitAccept({ id, version: askedVersion }).catch(() => {})}
 				/>
 			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
