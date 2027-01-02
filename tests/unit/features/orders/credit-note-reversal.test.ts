@@ -31,7 +31,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({ reverseCreditNoteMutation: (
 import CreditNoteReversal from '#lib/features/orders/components/CreditNoteReversal.svelte';
 import { P } from '#lib/features/auth/index.ts';
 import type { CreditNote } from '#lib/features/orders/schemas.ts';
-import { fakeCreditNote } from '../../../support/fake/vitest.ts';
+import { fakeCreditNote, fakeCreditNoteRestock } from '../../../support/fake/vitest.ts';
 import { until } from '../../helpers/wait.ts';
 
 const note = (over: Partial<CreditNote> = {}) =>
@@ -110,14 +110,17 @@ describe('reversing a credit note', () => {
 		expect(button()).toBeDefined();
 	});
 
-	const restock = {
-		requested_at: '2027-01-02T10:00:00Z',
-		restocked_at: '2027-01-02T10:00:00Z',
-		stalled: false
-	};
+	const restock = (over: Partial<NonNullable<CreditNote['restock']>>) =>
+		fakeCreditNoteRestock({
+			restocked_at: '2027-01-02T10:00:00Z',
+			stalled: false,
+			reversal_requested_at: undefined,
+			reversal_refusal: undefined,
+			...over
+		});
 
 	it('says it is waiting for the goods to leave stock', () => {
-		render(note({ restock: { ...restock, reversal_requested_at: '2027-01-02T11:00:00Z' } }));
+		render(note({ restock: restock({ reversal_requested_at: '2027-01-02T11:00:00Z' }) }));
 		expect(button()).toBeUndefined();
 		expect(host.textContent).toContain('Waiting for the returned goods to leave stock');
 	});
@@ -126,7 +129,7 @@ describe('reversing a credit note', () => {
 		['stock_moved', 'have moved since they came back'],
 		['batch_not_found', 'batch no longer exists']
 	])('says why it was refused (%s) and offers it again', (reversal_refusal, said) => {
-		render(note({ restock: { ...restock, reversal_refusal } }));
+		render(note({ restock: restock({ reversal_refusal }) }));
 		expect(host.textContent).toContain(said);
 		expect(button()).toBeDefined();
 	});

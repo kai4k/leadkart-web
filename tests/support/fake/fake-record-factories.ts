@@ -17,6 +17,7 @@ import {
 	ConsignmentNoteDto,
 	ApprovalDto,
 	CreditNoteDto,
+	CreditNoteRestockDto,
 	ReceiptDto,
 	HeldMoneyDto,
 	CancellationDto,
@@ -428,6 +429,8 @@ export const fakeCreditNote = factory(CreditNoteDto, {
 	hints: { ...DOC('CN'), kind: () => 'credit_note' },
 	refine: creditNoteMoney
 });
+/** The goods a credit note takes back, and how far their movement has got. */
+export const fakeCreditNoteRestock = factory(CreditNoteRestockDto);
 export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
 /** What a create answers (`201 { id, number }`): the new record's id and its number as people say it. */
 export const fakeCreatedNumber = factory(CreatedNumberResponse, {
