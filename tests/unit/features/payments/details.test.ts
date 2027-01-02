@@ -53,7 +53,9 @@ vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
 import { ApiError, NotFoundError } from '#lib/api/api-errors.ts';
 import {
 	ChequeAllocationDto,
+	CreditNoteDto,
 	ChequeReturnDto,
+	CreditNoteLineDto,
 	DepositSlipChequeDto,
 	PaymentReminderDto
 } from '#lib/api/generated/openapi-zod.ts';
@@ -176,6 +178,22 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		);
 		expect(probe().prefill.orderId).toBeUndefined();
 		expect(probe().earmarkOrderId).toBeUndefined();
+	});
+
+	it('a credit note issued against it can be printed', async () => {
+		state.opening = owed({
+			credit_notes: [
+				fake(CreditNoteDto, {
+					id: U(9),
+					kind: 'credit_note',
+					lines: [fake(CreditNoteLineDto, { line: 0, returns: [] })]
+				})
+			]
+		});
+		render(OpeningDetail);
+		await until(() =>
+			expect(button('Print')?.getAttribute('href')).toContain(`credit-note/${U(9)}`)
+		);
 	});
 
 	it('says the credit applied to it and what it applied to other bills, never a list of payments', () => {
