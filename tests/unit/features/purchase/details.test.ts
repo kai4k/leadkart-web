@@ -1278,6 +1278,7 @@ describe('job work overview', () => {
 					qty_sent: 10,
 					qty_returned: 2,
 					qty_consumed: 3,
+					qty_lost: 0,
 					balance: 5,
 					oldest_challan_date: '2026-11-01'
 				}

@@ -463,7 +463,8 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{ name: 'orders.write_offs.manage', description: 'Write off an unpaid balance', group: 'orders' },
 	{
 		name: 'orders.write_offs.approve',
-		description: 'Approve a write-off above the requester’s limit',
+		description:
+			'Approve a write-off above the requester’s limit, and record returns against opening bills',
 		group: 'orders'
 	},
 	{

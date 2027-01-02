@@ -8,6 +8,7 @@
  * (paise).
  */
 import { z } from 'zod';
+import { slabFromText } from '#lib/utils/gst-slabs.ts';
 import type { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import {
 	type BounceChequeRequest,
@@ -73,7 +74,9 @@ export const openingReturnFormSchema = z.object({
 				label: z.string(),
 				qty: z.number({ error: 'form.required' }).int().min(1, 'form.required'),
 				condition: z.enum(['saleable', 'expired', 'damaged']),
-				unit_value_rupees: z.number({ error: 'form.required' }).positive('form.required')
+				unit_value_rupees: z.number({ error: 'form.required' }).positive('form.required'),
+				// a select holds text: empty until the rate printed on the old bill is chosen
+				gst_rate: z.string().refine((v) => slabFromText(v) !== undefined, 'form.required')
 			})
 		)
 		.min(1, 'form.required')

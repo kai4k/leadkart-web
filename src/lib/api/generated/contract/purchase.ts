@@ -46,6 +46,7 @@ export { PurchaseMaterial } from './schema/PurchaseMaterial';
 export { PurchaseMaterialPage } from './schema/PurchaseMaterialPage';
 export { PurchaseMaterialOptions } from './schema/PurchaseMaterialOptions';
 export { PurchaseMovementPage } from './schema/PurchaseMovementPage';
+export { PurchaseBillVersionRequest } from './schema/PurchaseBillVersionRequest';
 export { PurchaseReasonRequest } from './schema/PurchaseReasonRequest';
 export { PurchaseOrderLineRequest } from './schema/PurchaseOrderLineRequest';
 export { PurchaseOrderRequest } from './schema/PurchaseOrderRequest';

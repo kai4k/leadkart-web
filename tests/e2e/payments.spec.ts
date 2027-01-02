@@ -309,7 +309,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		]);
 		await open(page, `/payments/due/opening/${OPENING}`, [
 			...WRITE,
-			'orders.orders.manage',
+			'orders.write_offs.approve',
 			...STOCK_READ
 		]);
 		await page.getByRole('button', { name: 'Record a return' }).click();
@@ -320,6 +320,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		await sheet.getByLabel(/^Batch of/).selectOption(stockId(11));
 		await sheet.getByLabel('Packs returned').fill('3');
 		await sheet.getByLabel('Value of one pack, before GST').fill('12.50');
+		await sheet.getByLabel('GST rate on the bill').selectOption('500');
 		await sheet.getByLabel('Reason').fill('Unsold');
 		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
 		await expect(sheet).toBeHidden();
@@ -334,7 +335,8 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 					batch_id: stockId(11),
 					qty: 3,
 					condition: 'saleable',
-					unit_taxable_paise: 1250
+					unit_taxable_paise: 1250,
+					gst_rate_bps: 500
 				}
 			]
 		});

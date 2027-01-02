@@ -2012,6 +2012,7 @@
 			"post:/purchase/goods-receipts/{}/cancellations": "Cancelled a goods receipt",
 			"post:/purchase/goods-receipts/{}/cancellations/retry": "Retried a goods receipt cancellation",
 			"post:/purchase/bills": "Entered a supplier bill",
+			"put:/purchase/bills/{}": "Edited a held supplier bill",
 			"post:/purchase/bill-previews": "Checked a supplier bill's totals",
 			"post:/purchase/bills/{}/variance-acceptances": "Accepted a bill's rate difference",
 			"post:/purchase/payments": "Recorded a supplier payment",
