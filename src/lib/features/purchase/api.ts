@@ -205,6 +205,12 @@ export const retryReceipt = (id: string, commandId: string): Promise<GoodsReceip
 		headers: commandHeader(commandId)
 	});
 
+/** Gives up on a stalled receipt, or a stalled cancel of one, that Inventory never answered. */
+export const abandonReceipt = (id: string, commandId: string): Promise<GoodsReceipt | null> =>
+	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/abandonments`, {}, receiptSchema, {
+		headers: commandHeader(commandId)
+	});
+
 /**
  * Cancels a received, unbilled receipt: it reads `cancelling` while the packing material and the stock are taken back
  * out, then `cancelled`. 409 `receipt_billed`, `material_used`, `cancel_in_progress`, `already_cancelled`.
@@ -358,6 +364,25 @@ export const retryDebitNote = (id: string, commandId: string): Promise<DebitNote
 	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/retry`, {}, debitNoteSchema, {
 		headers: commandHeader(commandId)
 	});
+/** Gives up on a stalled return that Inventory never answered (409 `not_pending` once it has). */
+export const abandonDebitNote = (id: string, commandId: string): Promise<DebitNote | null> =>
+	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/abandonments`, {}, debitNoteSchema, {
+		headers: commandHeader(commandId)
+	});
+/** Cancels an issued return: 409 `debit_note_credit_applied` while its credit is set against a bill. */
+export const cancelDebitNote = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<DebitNote | null> =>
+	api.postResource(
+		`/v1/purchase/debit-notes/${seg(id)}/cancellations`,
+		{ reason },
+		debitNoteSchema,
+		{
+			headers: commandHeader(commandId)
+		}
+	);
 export const recordCreditNote = (
 	id: string,
 	body: CreditNoteBody,
@@ -385,6 +410,32 @@ export const receiveChallan = (
 	api.postResource(`/v1/purchase/job-work-challans/${seg(id)}/receipts`, body, challanSchema, {
 		headers: commandHeader(commandId)
 	});
+/** Cancels a challan nothing has come back on (409 `job_work_has_receipts`): the material returns to store. */
+export const cancelChallan = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<Challan | null> =>
+	api.postResource(
+		`/v1/purchase/job-work-challans/${seg(id)}/cancellations`,
+		{ reason },
+		challanSchema,
+		{
+			headers: commandHeader(commandId)
+		}
+	);
+export const cancelChallanReceipt = (
+	id: string,
+	receiptNo: number,
+	reason: string,
+	commandId: string
+): Promise<Challan | null> =>
+	api.postResource(
+		`/v1/purchase/job-work-challans/${seg(id)}/receipts/${receiptNo}/cancellations`,
+		{ reason },
+		challanSchema,
+		{ headers: commandHeader(commandId) }
+	);
 export const jobWorkBalances = async (signal?: AbortSignal): Promise<JobWorkBalance[]> =>
 	(await api.get('/v1/purchase/job-work-balances', balancesSchema, { signal })).items;
 export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<Itc04> =>

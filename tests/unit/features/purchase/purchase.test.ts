@@ -624,6 +624,7 @@ const returnNote = (
 	supplier_id: U(1),
 	bill_id: '',
 	reason,
+	reason_text: '',
 	lines: [
 		{
 			product_id: U(2),

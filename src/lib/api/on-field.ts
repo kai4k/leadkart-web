@@ -20,7 +20,6 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	invalid_batch: 'form.errors.invalidBatch',
 	batch_not_from_supplier: 'form.errors.batchNotFromSupplier',
 	bill_line_required: 'form.errors.billLineRequired',
-	credit_note_recorded: 'form.errors.creditNoteRecorded',
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',
 	// a reference already on another payment
 	payment_duplicate_reference: 'form.errors.paymentDuplicateReference',

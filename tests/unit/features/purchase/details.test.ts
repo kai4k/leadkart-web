@@ -762,7 +762,10 @@ describe('supplier payment', () => {
 describe('return to supplier', () => {
 	it('awaiting credit: the manager records the supplier’s credit note', async () => {
 		world.data.debitNote = fakeDebitNote({
+			status: 'issued',
 			supplier_credit_ref: '',
+			supplier_credit_date: undefined,
+			supplier_credit_paise: undefined,
 			number: 'DN-5',
 			lines: [],
 			bill_id: undefined
@@ -776,10 +779,19 @@ describe('return to supplier', () => {
 		input.value = 'CN-77';
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
+		enterDate(dateGroups(dialog)[0]!, '05012027');
+		fill(dialog, 'amount_rupees', '2700.50');
 		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
 		await until(() =>
 			expect(sentTo('recordCreditNote')).toEqual([
-				{ id: ID, body: { supplier_credit_ref: 'CN-77' } }
+				{
+					id: ID,
+					body: {
+						supplier_credit_ref: 'CN-77',
+						credit_note_date: '2027-01-05',
+						amount_paise: 270050
+					}
+				}
 			])
 		);
 	});
@@ -815,6 +827,7 @@ describe('return to supplier', () => {
 		expect(root.textContent).toContain('Credited');
 		expect(root.textContent).toContain('CN-1');
 		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+		expect(button(root, "Correct supplier's credit note")).toBeDefined();
 		expect(root.querySelector('a[href*="/purchase/bills/"]')).not.toBeNull();
 	});
 });
@@ -938,7 +951,8 @@ describe('job-work challan', () => {
 					challan_ref: 'W-1',
 					fg_description: 'Tablets',
 					fg_qty: 90,
-					lines: []
+					lines: [],
+					cancelled_at: null
 				})
 			]
 		});
@@ -1414,5 +1428,150 @@ describe('job work overview', () => {
 		button(again, 'Export table 4 (CSV)')!.click();
 		flushSync();
 		expect(again.textContent).toContain('GSTIN');
+	});
+});
+
+/** Answer the reason dialog that is open and press its confirm button. */
+const confirmWithReason = async (confirm: string, reason: string) => {
+	const dialog = await openDialog(confirm);
+	const box = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+	box.value = reason;
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	await until(() => expect(button(dialog, confirm)!.disabled).toBe(false));
+	button(dialog, confirm)!.click();
+};
+
+describe('corrections (PBI-87b)', () => {
+	const note = (over: Record<string, unknown> = {}) =>
+		fakeDebitNote({ supplier_credit_ref: '', lines: [], bill_id: undefined, ...over });
+
+	it('a stalled receipt or return can be stopped from waiting, after asking', async () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'pending',
+			stalled: true,
+			lines: [],
+			bills: []
+		});
+		hold(P.purchaseReceiptsManage);
+		let root = mountIn(ReceiptDetail, { id: ID });
+		button(root, 'Stop waiting')!.click();
+		button(await openDialog('Stop waiting?'), 'Stop waiting')!.click();
+		await until(() => expect(sentTo('abandonReceipt')).toEqual([{ id: ID }]));
+		cleanup();
+		world.data.debitNote = note({ status: 'pending', stalled: true });
+		hold(P.purchaseBillsManage);
+		root = mountIn(DebitNoteDetail, { id: ID });
+		button(root, 'Stop waiting')!.click();
+		button(await openDialog('Stop waiting?'), 'Stop waiting')!.click();
+		await until(() => expect(sentTo('abandonDebitNote')).toEqual([{ id: ID }]));
+	});
+
+	it('an issued return shows its date and words, and is cancelled with a reason', async () => {
+		world.data.debitNote = note({
+			status: 'issued',
+			note_date: '2026-12-15',
+			reason_text: 'Crushed cartons'
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Crushed cartons');
+		expect(root.textContent).toContain('15 Dec 2026');
+		button(root, 'Cancel return')!.click();
+		await confirmWithReason('Cancel return', 'Entered twice');
+		await until(() =>
+			expect(sentTo('cancelDebitNote')).toEqual([{ id: ID, reason: 'Entered twice' }])
+		);
+	});
+
+	it('a cancelled return says why and offers no step', () => {
+		world.data.debitNote = note({
+			status: 'cancelled',
+			cancelled_at: '2026-12-20T09:30:00Z',
+			cancel_reason: 'Entered twice'
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.querySelector('[data-testid="debit-note-status"]')?.textContent?.trim()).toBe(
+			'Cancelled'
+		);
+		expect(root.textContent).toContain('Entered twice');
+		expect(button(root, 'Cancel return')).toBeUndefined();
+		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+	});
+
+	const receipt = (over: Record<string, unknown> = {}) =>
+		fake(PurchaseChallanReceipt, {
+			receipt_no: 1,
+			received_on: '2026-12-02',
+			challan_ref: 'W-1',
+			fg_description: '',
+			fg_qty: 0,
+			lines: [],
+			cancelled_at: null,
+			cancel_reason: '',
+			...over
+		});
+
+	it('a challan is cancelled only once nothing has come back on it', async () => {
+		world.data.challan = fakeChallan({ state: 'open', lines: [], receipts: [receipt()] });
+		hold(P.purchaseJobworkManage);
+		let root = mountIn(ChallanDetail, { id: ID });
+		expect(button(root, 'Cancel challan')).toBeUndefined();
+		cleanup();
+		world.data.challan = fakeChallan({
+			state: 'open',
+			lines: [],
+			receipts: [receipt({ cancelled_at: '2026-12-03T09:00:00Z', cancel_reason: 'wrong' })],
+			cancelled_at: null
+		});
+		root = mountIn(ChallanDetail, { id: ID });
+		button(root, 'Cancel challan')!.click();
+		await confirmWithReason('Cancel challan', 'Wrong worker');
+		await until(() =>
+			expect(sentTo('cancelChallan')).toEqual([{ id: ID, reason: 'Wrong worker' }])
+		);
+	});
+
+	it('one job-work receipt is cancelled with a reason; a cancelled one offers nothing and says why', async () => {
+		world.data.challan = fakeChallan({
+			state: 'open',
+			lines: [],
+			receipts: [
+				receipt(),
+				receipt({
+					receipt_no: 2,
+					cancelled_at: '2026-12-03T09:00:00Z',
+					cancel_reason: 'Counted twice'
+				})
+			]
+		});
+		hold(P.purchaseJobworkManage);
+		const root = mountIn(ChallanDetail, { id: ID });
+		expect(root.textContent).toContain('Counted twice');
+		expect(button(root, 'Cancel receipt #2')).toBeUndefined();
+		button(root, 'Cancel receipt #1')!.click();
+		await confirmWithReason('Cancel receipt #1', 'Wrong quantity');
+		await until(() =>
+			expect(sentTo('cancelChallanReceipt')).toEqual([
+				{ id: ID, receiptNo: 1, reason: 'Wrong quantity' }
+			])
+		);
+	});
+
+	it('a cancelled challan says so and offers no step', () => {
+		world.data.challan = fakeChallan({
+			state: 'cancelled',
+			lines: [],
+			receipts: [],
+			cancelled_at: '2026-12-03T09:00:00Z',
+			cancel_reason: 'Wrong worker'
+		});
+		hold(P.purchaseJobworkManage);
+		const root = mountIn(ChallanDetail, { id: ID });
+		expect(root.textContent).toContain('Cancelled');
+		expect(root.textContent).toContain('Wrong worker');
+		expect(root.textContent).not.toContain('Still out');
+		expect(button(root, 'Receive from job worker')).toBeUndefined();
+		expect(button(root, 'Cancel challan')).toBeUndefined();
 	});
 });

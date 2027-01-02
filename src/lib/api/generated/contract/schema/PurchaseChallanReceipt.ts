@@ -17,6 +17,8 @@ export const PurchaseChallanReceipt = /*#__PURE__*/ z
 		lines: /*#__PURE__*/ z.array(PurchaseChallanReceiptLine),
 		fg_description: /*#__PURE__*/ z.string(),
 		fg_qty: /*#__PURE__*/ z.number().int(),
-		grn_id: /*#__PURE__*/ z.string().uuid().optional()
+		grn_id: /*#__PURE__*/ z.string().uuid().optional(),
+		cancelled_at: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		cancel_reason: /*#__PURE__*/ z.string()
 	})
 	.passthrough();

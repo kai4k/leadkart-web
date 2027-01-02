@@ -18,6 +18,7 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
@@ -26,6 +27,7 @@
 	import {
 		cancelReceiptMutation,
 		receiptQuery,
+		abandonReceiptMutation,
 		retryReceiptCancelMutation,
 		retryReceiptMutation
 	} from '../queries';
@@ -55,6 +57,9 @@
 	const submitRetry = createRowSubmit(again, () => query.data);
 	const submitCancel = createCommandSubmit(cancel, () => cancelling.open);
 	const submitCancelRetry = createRowSubmit(againCancel, () => query.data);
+
+	const abandon = abandonReceiptMutation();
+	const submitAbandon = createRowSubmit(abandon, () => query.data);
 
 	const cancelWith = async (reason: string) => {
 		await submitCancel({ id, reason });
@@ -152,8 +157,8 @@
 				stalled={c.moving ? c.stalled : g.stalled}
 				canRetry={retry || retryCancel}
 				waiting={c.moving ? c.waiting : 'The stock comes in once the receipt is confirmed.'}
-				error={again.error ?? againCancel.error}
-				errorFallback="The receipt could not be sent again. Try again."
+				error={again.error ?? againCancel.error ?? abandon.error}
+				errorFallback="That did not go through. Try again."
 			/>
 
 			<DescriptionList items={facts(g)} />
@@ -189,6 +194,17 @@
 		</DetailPane>
 
 		{#snippet receiptFooter()}
+			{#if retry || retryCancel}
+				<ConfirmButton
+					variant="ghost"
+					label="Stop waiting"
+					description={retry
+						? 'The receipt fails and nothing comes into stock; book the goods again.'
+						: 'The cancel stops where it is; check the stock and receive the goods again if needed.'}
+					loading={abandon.isPending}
+					onConfirm={() => tryAgain(submitAbandon)}
+				/>
+			{/if}
 			{#if retry}
 				<Button loading={again.isPending} onclick={() => tryAgain(submitRetry)}>Try again</Button>
 			{:else if retryCancel}

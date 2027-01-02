@@ -687,6 +687,7 @@ describe('forms: what Go is sent', () => {
 			supplier_id: U(1),
 			bill_id: '',
 			reason: 'damaged',
+			reason_text: '',
 			lines: [line({ product_id: U(2), batch_id: U(3), qty: 2, rate_rupees: 5 })]
 		});
 		expect(stock.bill_id).toBeUndefined();
@@ -695,6 +696,7 @@ describe('forms: what Go is sent', () => {
 			supplier_id: U(1),
 			bill_id: U(4),
 			reason: 'short',
+			reason_text: '',
 			lines: [line({ bill_line_no: 2, qty: 3, rate_rupees: 9 })]
 		});
 		expect(short.lines).toEqual([{ bill_line_no: 2, qty: 3 }]);
@@ -702,6 +704,7 @@ describe('forms: what Go is sent', () => {
 			supplier_id: U(1),
 			bill_id: U(4),
 			reason: 'rate_difference',
+			reason_text: '',
 			lines: [line({ bill_line_no: 1, rate_rupees: 1.25 })]
 		});
 		expect(rate.lines).toEqual([{ bill_line_no: 1, qty: 1, rate_paise: 125 }]);

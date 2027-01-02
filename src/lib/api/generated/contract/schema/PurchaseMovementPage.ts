@@ -12,7 +12,14 @@ export const PurchaseMovementPage = /*#__PURE__*/ z
 			/*#__PURE__*/ z
 				.object({
 					id: /*#__PURE__*/ z.string().uuid(),
-					kind: /*#__PURE__*/ z.enum(['receipt', 'job_work_out', 'job_work_in', 'adjustment']),
+					kind: /*#__PURE__*/ z.enum([
+						'receipt',
+						'job_work_out',
+						'job_work_in',
+						'adjustment',
+						'job_work_out_undone',
+						'job_work_in_undone'
+					]),
 					quantity: /*#__PURE__*/ z.number().int(),
 					on_hand_after: /*#__PURE__*/ z.number().int(),
 					reference: /*#__PURE__*/ z.string(),

@@ -20,8 +20,9 @@ export const PurchaseDebitNotePage = /*#__PURE__*/ z
 					reason: /*#__PURE__*/ z.string(),
 					supplier_credit_ref: /*#__PURE__*/ z.string(),
 					amount_paise: /*#__PURE__*/ z.number().int(),
+					note_date: /*#__PURE__*/ z.string(),
 					created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-					status: /*#__PURE__*/ z.enum(['pending', 'issued', 'failed']),
+					status: /*#__PURE__*/ z.enum(['pending', 'issued', 'failed', 'cancelled']),
 					stalled: /*#__PURE__*/ z.boolean(),
 					failure: /*#__PURE__*/ PurchaseDebitNoteFailure.optional()
 				})

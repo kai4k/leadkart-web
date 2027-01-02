@@ -9,7 +9,13 @@
 	 */
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { onField } from '#lib/api/on-field.ts';
-	import { FormSheet, Select, type LineColumn } from '#lib/components/form/index.ts';
+	import {
+		DatePicker,
+		FormSheet,
+		Select,
+		TextareaField,
+		type LineColumn
+	} from '#lib/components/form/index.ts';
 	import LineAdder from '#lib/components/form/LineAdder.svelte';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { QueryState } from '#lib/components/feedback/index.ts';
@@ -100,6 +106,8 @@
 		supplier_id: bill?.supplier_id ?? '',
 		bill_id: bill?.id ?? '',
 		reason: 'expired' as const,
+		note_date: '',
+		reason_text: '',
 		lines: []
 	})}
 	onSubmit={async (v) => {
@@ -181,6 +189,21 @@
 				}
 			}
 			error={form.errors.reason}
+		/>
+		<DatePicker
+			label="Note date"
+			name="note_date"
+			hint="Today when left empty"
+			bind:valueString={() => form.values.note_date ?? '', (v) => (form.values.note_date = v)}
+			error={form.errors.note_date}
+		/>
+		<TextareaField
+			label="Details"
+			name="reason_text"
+			maxlength={500}
+			hint="Printed on the debit note; the reason above is used when empty"
+			bind:value={form.values.reason_text}
+			error={form.errors.reason_text}
 		/>
 		<LineItemsEditor
 			bind:lines={form.values.lines}

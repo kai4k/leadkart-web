@@ -13,7 +13,8 @@ export const PurchaseReceiptFailure = /*#__PURE__*/ z
 			'product_inactive',
 			'batch_mismatch',
 			'batch_expired',
-			'invalid_batch'
+			'invalid_batch',
+			'abandoned'
 		]),
 		line_no: /*#__PURE__*/ z.number().int().gte(1).optional(),
 		field: /*#__PURE__*/ z.string().optional(),
