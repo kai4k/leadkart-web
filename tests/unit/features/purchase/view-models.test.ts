@@ -50,7 +50,8 @@ import {
 	toSupplierBody,
 	varianceNote,
 	WARNING_COPY,
-	LEDGER_LABEL
+	LEDGER_LABEL,
+	creditNoteTaxRows
 } from '#lib/features/purchase/view-models.ts';
 import {
 	PurchaseChallanLine,
@@ -864,5 +865,28 @@ describe('the supplier ledger', () => {
 	it('names the reversal of a cancelled bill or payment', () => {
 		expect(LEDGER_LABEL.bill_cancellation).toBe('Bill cancelled');
 		expect(LEDGER_LABEL.payment_cancellation).toBe('Payment cancelled');
+	});
+});
+
+describe("the supplier's credit note form", () => {
+	it('a correction starts from the recorded tax, the unclaimable share added back to its rate', () => {
+		const row = { gst_rate_bps: 1800, cgst_paise: 0, sgst_paise: 0, itc_ineligible: false };
+		expect(
+			creditNoteTaxRows({
+				lines: [],
+				supplier_credit_tax: [
+					{ ...row, taxable_paise: 60000, igst_paise: 10800 },
+					{ ...row, taxable_paise: 40000, igst_paise: 7200, itc_ineligible: true }
+				]
+			})
+		).toEqual([
+			{
+				gst_rate_bps: 1800,
+				taxable_rupees: 1000,
+				cgst_rupees: 0,
+				sgst_rupees: 0,
+				igst_rupees: 180
+			}
+		]);
 	});
 });

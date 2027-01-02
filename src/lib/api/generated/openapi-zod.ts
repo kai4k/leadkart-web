@@ -733,7 +733,9 @@ import { PurchasePaymentPage } from './contract/schema/PurchasePaymentPage';
 import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
 import { PurchaseDebitNoteLineRequest } from './contract/schema/PurchaseDebitNoteLineRequest';
 import { PurchaseDebitNoteRequest } from './contract/schema/PurchaseDebitNoteRequest';
+import { PurchaseCreditNoteTaxRequest } from './contract/schema/PurchaseCreditNoteTaxRequest';
 import { PurchaseCreditNoteRequest } from './contract/schema/PurchaseCreditNoteRequest';
+import { PurchaseCreditNoteTax } from './contract/schema/PurchaseCreditNoteTax';
 import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
 import { PurchaseDebitNotePage } from './contract/schema/PurchaseDebitNotePage';
 import { PurchaseChallanLineRequest } from './contract/schema/PurchaseChallanLineRequest';
@@ -1476,7 +1478,9 @@ export {
 	PurchaseDebitNoteLine,
 	PurchaseDebitNoteLineRequest,
 	PurchaseDebitNoteRequest,
+	PurchaseCreditNoteTaxRequest,
 	PurchaseCreditNoteRequest,
+	PurchaseCreditNoteTax,
 	PurchaseDebitNote,
 	PurchaseDebitNotePage,
 	PurchaseChallanLineRequest,

@@ -67057,8 +67057,8 @@ export interface paths {
 		};
 		/**
 		 * Purchase register
-		 * @description Every live bill dated in the period, one row per GST rate, and every issued debit note raised in it, negative,
-		 *     in date order. A cancelled bill or debit note stays, with a reversal row on the day it was cancelled.
+		 * @description Every live bill dated in the period, one row per GST rate, and every debit note whose supplier credit note is
+		 *     dated in it, negative, with the credit note's own figures, in date order. A debit note still awaiting the credit note is not listed. A cancelled bill or debit note stays, with a reversal row on the day it was cancelled.
 		 *     A bill held for review is listed and flagged. The caller's own company only
 		 *     (`403 tenant_scope_not_supported` inside an operator scope).
 		 */
@@ -67640,8 +67640,8 @@ export interface paths {
 		};
 		/**
 		 * ITC summary by month
-		 * @description For each month of the period with a bill or debit note: the bills' taxable value, the eligible tax by head,
-		 *     the tax reversed by debit notes and the net input tax credit. The caller's own company only
+		 * @description For each month of the period with a bill or supplier credit note: the bills' taxable value, the eligible tax by head,
+		 *     the tax reversed by suppliers' credit notes on debit notes and the net input tax credit. The caller's own company only
 		 *     (`403 tenant_scope_not_supported` inside an operator scope).
 		 */
 		get: {
@@ -68602,7 +68602,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `validation_failed` (`errors.supplier_credit_ref`, `errors.credit_note_date`: required or in_future; `errors.amount_paise`: positive), `supplier_credit_ref_too_long`, `supplier_credit_ref_invalid_characters`, `invalid_debit_note` */
+				/** @description `validation_failed` (`errors.supplier_credit_ref`, `errors.credit_note_date`: required or in_future; `errors.amount_paise`: positive; `errors.tax`: required, duplicate, invalid, not_on_note, above_rate or total_mismatch), `supplier_credit_ref_too_long`, `supplier_credit_ref_invalid_characters`, `invalid_debit_note` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -78232,7 +78232,7 @@ export interface components {
 		ImportNote: {
 			field: string;
 			/**
-			 * @description `no_member`: no current member holds the customer's `owner_mobile` or `owner_email` yet (`original` masked: `****NNNN`, `r***@domain`); the customer waits unowned and is assigned when one does. `owner_conflict`: `owner_mobile` names another member than `owner_email`, which won.
+			 * @description `mapped_to_other` (follow-ups): the outcome is none of the catalogue's; the call landed as other, `original` quoting it. `next_step_waiting_for_owner` (leads, staff import): the note or follow-up is written when the lead is given an owner. `defaulted` (leads): a lost row gave no reason and landed with a stand-in. `lead_terminal` (leads): a lost lead takes no follow-up. `no_member`: no current member holds the customer's `owner_mobile` or `owner_email` yet (`original` masked: `****NNNN`, `r***@domain`); the customer waits unowned and is assigned when one does. `owner_conflict`: `owner_mobile` names another member than `owner_email`, which won.
 			 * @enum {string}
 			 */
 			code:
@@ -78250,7 +78250,11 @@ export interface components {
 				| 'not_whole'
 				| 'not_applicable'
 				| 'no_member'
-				| 'owner_conflict';
+				| 'owner_conflict'
+				| 'mapped_to_other'
+				| 'next_step_waiting_for_owner'
+				| 'defaulted'
+				| 'lead_terminal';
 			/** @description The value as the file had it (absent for a value with invalid characters). */
 			original?: string;
 			/** @description `phone_shared_blanked`: the workbook row that kept the value (an earlier row of this import). Absent when a record kept it (`record_id`). */
@@ -86230,7 +86234,7 @@ export interface components {
 			reason: 'expired' | 'damaged' | 'short' | 'rate_difference';
 			/**
 			 * Format: date
-			 * @description The day the note is dated, today when left out; never in the future or before the bill date. The purchase register and ITC summary read it.
+			 * @description The day the note is dated, today when left out; never in the future or before the bill date.
 			 */
 			note_date?: string;
 			/** @description Printed after the reason */
@@ -86246,6 +86250,33 @@ export interface components {
 			 * @description The supplier's credit-note total; recorded only, it moves no balance and may differ from the debit note
 			 */
 			amount_paise: number;
+			/** @description The credit note's value and tax by GST rate, as printed on it. The purchase register and ITC summary reverse these, dated by `credit_note_date`. Taxable value plus tax must equal `amount_paise` within 100 paise (the credit note's round-off). */
+			tax: components['schemas']['PurchaseCreditNoteTaxRequest'][];
+		};
+		PurchaseCreditNoteTaxRequest: {
+			/** @description A rate on the debit note, once each */
+			gst_rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+		};
+		PurchaseCreditNoteTax: {
+			gst_rate_bps: number;
+			/** Format: int64 */
+			taxable_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** @description The share of lines whose input tax could not be claimed, so none is reversed */
+			itc_ineligible: boolean;
 		};
 		PurchaseDebitNote: {
 			/** Format: uuid */
@@ -86267,6 +86298,8 @@ export interface components {
 			supplier_credit_date?: string;
 			/** Format: int64 */
 			supplier_credit_paise?: number;
+			/** @description Absent until the supplier's credit note is recorded */
+			supplier_credit_tax?: components['schemas']['PurchaseCreditNoteTax'][];
 			/** Format: date */
 			note_date: string;
 			reason_text: string;
