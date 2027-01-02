@@ -252,7 +252,8 @@ describe('the copy of the new codes', () => {
 			'invalid_batch',
 			'batch_not_from_supplier',
 			'bill_line_required',
-			'credit_note_recorded',
+			'debit_note_credit_applied',
+			'job_work_has_receipts',
 			'receipt_mismatch',
 			'period_too_large',
 			'date_in_future'
@@ -270,7 +271,6 @@ describe('the copy of the new codes', () => {
 		lands('invalid_batch', 'lines', 'form.errors.invalidBatch');
 		lands('batch_not_from_supplier', 'lines', 'form.errors.batchNotFromSupplier');
 		lands('bill_line_required', 'lines', 'form.errors.billLineRequired');
-		lands('credit_note_recorded', 'supplier_credit_ref', 'form.errors.creditNoteRecorded');
 		lands('date_in_future', 'received_on', 'form.errors.dateInFuture');
 	});
 

@@ -16,7 +16,7 @@ export const PurchaseChallanPage = /*#__PURE__*/ z
 					job_worker_id: /*#__PURE__*/ z.string().uuid(),
 					job_worker_name: /*#__PURE__*/ z.string(),
 					challan_date: /*#__PURE__*/ z.string(),
-					state: /*#__PURE__*/ z.enum(['open', 'closed']),
+					state: /*#__PURE__*/ z.enum(['open', 'closed', 'cancelled']),
 					value_paise: /*#__PURE__*/ z.number().int(),
 					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})

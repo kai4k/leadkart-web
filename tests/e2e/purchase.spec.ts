@@ -606,10 +606,17 @@ test.describe('Purchase: packing material, returns and job work', () => {
 			.getByRole('button', { name: "Record supplier's credit note" })
 			.click();
 		await page.getByLabel(/Credit note number/).fill('CN-77');
-		await page.getByRole('button', { name: 'Record credit note' }).click();
+		const creditDate = page.getByRole('group', { name: /Credit note date/ });
+		await creditDate.getByRole('spinbutton').first().click();
+		await page.keyboard.type('01012027');
+		await page.getByRole('button', { name: 'Save credit note' }).click();
 		await expect(detail.getByText('Credited').first()).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/credit-notes') && c.body);
-		expect(JSON.parse(sent?.body ?? '{}')).toEqual({ supplier_credit_ref: 'CN-77' });
+		expect(JSON.parse(sent?.body ?? '{}')).toEqual({
+			supplier_credit_ref: 'CN-77',
+			credit_note_date: '2027-01-01',
+			amount_paise: 2874000
+		});
 	});
 
 	test('what a job worker returns is recorded against the challan, line by line', async ({

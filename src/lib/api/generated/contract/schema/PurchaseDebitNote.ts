@@ -17,6 +17,10 @@ export const PurchaseDebitNote = /*#__PURE__*/ z
 		bill_id: /*#__PURE__*/ z.string().uuid().optional(),
 		reason: /*#__PURE__*/ z.enum(['expired', 'damaged', 'short', 'rate_difference']),
 		supplier_credit_ref: /*#__PURE__*/ z.string(),
+		supplier_credit_date: /*#__PURE__*/ z.string().optional(),
+		supplier_credit_paise: /*#__PURE__*/ z.number().int().optional(),
+		note_date: /*#__PURE__*/ z.string(),
+		reason_text: /*#__PURE__*/ z.string(),
 		lines: /*#__PURE__*/ z.array(PurchaseDebitNoteLine),
 		taxable_paise: /*#__PURE__*/ z.number().int().optional(),
 		cgst_paise: /*#__PURE__*/ z.number().int().optional(),
@@ -27,8 +31,10 @@ export const PurchaseDebitNote = /*#__PURE__*/ z
 		unapplied_paise: /*#__PURE__*/ z.number().int().gte(0),
 		version: /*#__PURE__*/ z.number().int().optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		status: /*#__PURE__*/ z.enum(['pending', 'issued', 'failed']),
+		status: /*#__PURE__*/ z.enum(['pending', 'issued', 'failed', 'cancelled']),
 		stalled: /*#__PURE__*/ z.boolean(),
-		failure: /*#__PURE__*/ PurchaseDebitNoteFailure.optional()
+		failure: /*#__PURE__*/ PurchaseDebitNoteFailure.optional(),
+		cancelled_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		cancel_reason: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

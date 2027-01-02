@@ -437,6 +437,8 @@ export const debitNoteFormSchema = z
 		supplier_id: z.string().min(1, 'form.required'),
 		bill_id: z.string(),
 		reason: z.enum(['expired', 'damaged', 'short', 'rate_difference']),
+		note_date: optionalDate,
+		reason_text: z.string().trim().max(500),
 		lines: z.array(debitNoteLineFormSchema).min(1, 'form.required')
 	})
 	.superRefine((v, ctx) => {
@@ -447,7 +449,11 @@ export const debitNoteFormSchema = z
 		ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.returnLine' });
 	});
 
-export const creditNoteFormSchema = z.object({ supplier_credit_ref: requiredText(100) });
+export const creditNoteFormSchema = z.object({
+	supplier_credit_ref: requiredText(100),
+	credit_note_date: requiredDate,
+	amount_rupees: z.number().positive('form.required').max(100_000_000)
+});
 
 const challanLineFormSchema = z.object({
 	material_id: z.string().min(1),

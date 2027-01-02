@@ -2709,6 +2709,16 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'get', path: '/api/v1/purchase/debit-notes/:noteId', response: PurchaseDebitNote },
 	{
 		method: 'post',
+		path: '/api/v1/purchase/debit-notes/:noteId/abandonments',
+		response: PurchaseDebitNote
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/debit-notes/:noteId/cancellations',
+		response: PurchaseDebitNote
+	},
+	{
+		method: 'post',
 		path: '/api/v1/purchase/debit-notes/:noteId/credit-notes',
 		response: PurchaseDebitNote
 	},
@@ -2727,6 +2737,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{
 		method: 'get',
 		path: '/api/v1/purchase/goods-receipts/:receiptId',
+		response: PurchaseGoodsReceipt
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/goods-receipts/:receiptId/abandonments',
 		response: PurchaseGoodsReceipt
 	},
 	{
@@ -2769,7 +2784,17 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	},
 	{
 		method: 'post',
+		path: '/api/v1/purchase/job-work-challans/:challanId/cancellations',
+		response: PurchaseChallan
+	},
+	{
+		method: 'post',
 		path: '/api/v1/purchase/job-work-challans/:challanId/receipts',
+		response: PurchaseChallan
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/job-work-challans/:challanId/receipts/:receiptId/cancellations',
 		response: PurchaseChallan
 	},
 	{

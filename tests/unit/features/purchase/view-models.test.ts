@@ -1,3 +1,4 @@
+import { formatDate } from '#lib/utils/format.ts';
 /**
  * Purchase view-models: the tones a state wears, the one row shape every list shares, the filters a section offers, the
  * forms' starting values and their bodies for Go (paise, ISO dates, blanks left out), and the money steps (oldest bill
@@ -200,6 +201,10 @@ describe('rows: one shape for every list', () => {
 		});
 		expect(debitNoteRow(credited).badge.label).toBe('Credited');
 		expect(debitNoteRow(credited).sub).toBe('Damaged');
+		expect(
+			debitNoteRow({ ...credited, note_date: '2026-03-31', created_at: '2026-04-02T05:00:00Z' })
+				.meta
+		).toBe(formatDate('2026-03-31'));
 		const waiting = row(PurchaseDebitNotePage, {
 			status: 'issued',
 			reason: 'expired',
@@ -687,6 +692,7 @@ describe('forms: what Go is sent', () => {
 			supplier_id: U(1),
 			bill_id: '',
 			reason: 'damaged',
+			reason_text: '',
 			lines: [line({ product_id: U(2), batch_id: U(3), qty: 2, rate_rupees: 5 })]
 		});
 		expect(stock.bill_id).toBeUndefined();
@@ -695,6 +701,7 @@ describe('forms: what Go is sent', () => {
 			supplier_id: U(1),
 			bill_id: U(4),
 			reason: 'short',
+			reason_text: '',
 			lines: [line({ bill_line_no: 2, qty: 3, rate_rupees: 9 })]
 		});
 		expect(short.lines).toEqual([{ bill_line_no: 2, qty: 3 }]);
@@ -702,6 +709,7 @@ describe('forms: what Go is sent', () => {
 			supplier_id: U(1),
 			bill_id: U(4),
 			reason: 'rate_difference',
+			reason_text: '',
 			lines: [line({ bill_line_no: 1, rate_rupees: 1.25 })]
 		});
 		expect(rate.lines).toEqual([{ bill_line_no: 1, qty: 1, rate_paise: 125 }]);

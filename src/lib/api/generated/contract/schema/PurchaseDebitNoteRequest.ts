@@ -12,6 +12,8 @@ export const PurchaseDebitNoteRequest = /*#__PURE__*/ z
 		supplier_id: /*#__PURE__*/ z.string().uuid(),
 		bill_id: /*#__PURE__*/ z.string().uuid().optional(),
 		reason: /*#__PURE__*/ z.enum(['expired', 'damaged', 'short', 'rate_difference']),
+		note_date: /*#__PURE__*/ z.string().optional(),
+		reason_text: /*#__PURE__*/ z.string().max(500).optional(),
 		lines: /*#__PURE__*/ z.array(PurchaseDebitNoteLineRequest).min(1).max(100)
 	})
 	.passthrough();

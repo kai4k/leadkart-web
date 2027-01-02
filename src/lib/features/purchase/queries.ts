@@ -603,6 +603,13 @@ export const retryReceiptCancelMutation = () =>
 		'Sent again',
 		{ rereadOnError: true }
 	);
+export const abandonReceiptMutation = () =>
+	changing(
+		'receipt',
+		(v: { id: string; commandId: string }) => api.abandonReceipt(v.id, v.commandId),
+		'Stopped waiting',
+		{ rereadOnError: true }
+	);
 export const postBillMutation = () =>
 	creating(
 		'bill',
@@ -667,6 +674,21 @@ export const recordCreditNoteMutation = () =>
 			api.recordCreditNote(v.id, v.body, v.commandId),
 		'Credit note recorded'
 	);
+export const abandonDebitNoteMutation = () =>
+	changing(
+		'debitNote',
+		(v: { id: string; commandId: string }) => api.abandonDebitNote(v.id, v.commandId),
+		'Stopped waiting',
+		{ rereadOnError: true }
+	);
+export const cancelDebitNoteMutation = () =>
+	changing(
+		'debitNote',
+		(v: { id: string; reason: string; commandId: string }) =>
+			api.cancelDebitNote(v.id, v.reason, v.commandId),
+		'Return cancelled',
+		{ rereadOnError: true }
+	);
 /** An opening bill's number, added once; "Complete your data", which counts it, is re-read too. */
 export const fillOpeningPayableBillNumberMutation = () =>
 	createResourceMutation({
@@ -706,6 +728,22 @@ export const receiveChallanMutation = () =>
 		'Job-work receipt recorded'
 	);
 
+export const cancelChallanMutation = () =>
+	changing(
+		'challan',
+		(v: { id: string; reason: string; commandId: string }) =>
+			api.cancelChallan(v.id, v.reason, v.commandId),
+		'Challan cancelled',
+		{ rereadOnError: true }
+	);
+export const cancelChallanReceiptMutation = () =>
+	changing(
+		'challan',
+		(v: { id: string; receiptNo: number; reason: string; commandId: string }) =>
+			api.cancelChallanReceipt(v.id, v.receiptNo, v.reason, v.commandId),
+		'Receipt cancelled',
+		{ rereadOnError: true }
+	);
 /**
  * A bill worked out before it is saved. A POST that only reads, so it is a query and invalidates nothing. Each body has
  * its own key, so a slow answer for earlier figures lands on those figures, never on newer ones; the answer carries the

@@ -583,7 +583,8 @@ const RECEIPT_STATUS: Readonly<Record<ReceiptStatus, Tone>> = {
 const DEBIT_NOTE_STATUS: Readonly<Record<DebitNoteStatus, Tone>> = {
 	pending: PENDING,
 	issued: { label: 'Issued', variant: 'success' },
-	failed: FAILED
+	failed: FAILED,
+	cancelled: { label: 'Cancelled', variant: 'neutral' }
 };
 /** A goods receipt's saga state: Pending until Stock takes the goods in, then Received or Failed. */
 export const receiptStatus = (status: string): Tone =>
@@ -696,9 +697,11 @@ export function debitNoteFailure(note: Pick<DebitNote, 'failure'>): {
 }
 
 export const challanTone = (state: string): Tone =>
-	state === 'closed'
-		? { label: 'Closed', variant: 'success' }
-		: { label: 'Open', variant: 'warning' };
+	state === 'cancelled'
+		? { label: 'Cancelled', variant: 'neutral' }
+		: state === 'closed'
+			? { label: 'Closed', variant: 'success' }
+			: { label: 'Open', variant: 'warning' };
 
 export const activeTone = (active: boolean): Tone =>
 	active ? { label: 'Active', variant: 'success' } : { label: 'Inactive', variant: 'neutral' };
@@ -717,7 +720,9 @@ export const MOVEMENT_LABEL: Readonly<Record<string, string>> = {
 	receipt: 'Goods in',
 	job_work_out: 'Sent to job worker',
 	job_work_in: 'Back from job worker',
-	adjustment: 'Adjustment'
+	adjustment: 'Adjustment',
+	job_work_out_undone: 'Job work cancelled',
+	job_work_in_undone: 'Job-work receipt cancelled'
 };
 export const LEDGER_LABEL: Readonly<Record<string, string>> = {
 	bill: 'Bill',
@@ -726,6 +731,7 @@ export const LEDGER_LABEL: Readonly<Record<string, string>> = {
 	// a cancelled bill or payment stays in its period; its reversal is a row of its own
 	bill_cancellation: 'Bill cancelled',
 	payment_cancellation: 'Payment cancelled',
+	debit_note_cancellation: 'Return cancelled',
 	// the old books (lane OA): an open bill, and a payment never set against a bill (a debit: money on account)
 	opening_bill: 'Opening bill',
 	opening_on_account: 'On-account payment'
@@ -831,7 +837,7 @@ export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({
 	id: n.id,
 	title: join(n.number, n.supplier_name),
 	sub: RETURN_REASON_LABEL[n.reason] ?? n.reason,
-	meta: formatDate(n.created_at),
+	meta: formatDate(n.note_date),
 	amount: formatMoney(n.amount_paise),
 	badge: n.status === 'issued' ? creditTone(n) : debitNoteStatus(n.status)
 });
@@ -1255,6 +1261,8 @@ export const toDebitNoteBody = (f: Form<typeof debitNoteFormSchema>): DebitNoteB
 	supplier_id: f.supplier_id,
 	bill_id: blank(f.bill_id),
 	reason: f.reason,
+	note_date: blank(f.note_date ?? ''),
+	reason_text: blank(f.reason_text),
 	lines: f.lines.map((l) =>
 		returnTakesStock(f.reason)
 			? { product_id: blank(l.product_id), batch_id: blank(l.batch_id), qty: l.qty }

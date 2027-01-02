@@ -7,7 +7,7 @@
 	 */
 	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
-	import { onField } from '#lib/api/on-field.ts';
+	import { onFieldNames } from '#lib/api/on-field.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -20,14 +20,22 @@
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { FormDialog, TextField } from '#lib/components/form/index.ts';
+	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
+	import { DatePicker, FormDialog, NumberInput, TextField } from '#lib/components/form/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import { debitNoteQuery, recordCreditNoteMutation, retryDebitNoteMutation } from '../queries';
+	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+	import {
+		abandonDebitNoteMutation,
+		cancelDebitNoteMutation,
+		debitNoteQuery,
+		recordCreditNoteMutation,
+		retryDebitNoteMutation
+	} from '../queries';
 	import { creditNoteFormSchema, type DebitNote } from '../schemas';
 	import {
 		canRetrySettling,
@@ -36,6 +44,7 @@
 		debitNoteStatus,
 		RETURN_REASON_LABEL
 	} from '../view-models';
+	import ReasonAction from './ReasonAction.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
@@ -52,10 +61,27 @@
 	const again = retryDebitNoteMutation();
 	const submitAgain = createRowSubmit(again, () => query.data);
 
+	const abandon = abandonDebitNoteMutation();
+	const submitAbandon = createRowSubmit(abandon, () => query.data);
+	const cancel = cancelDebitNoteMutation();
+	const cancelling = createDialogState();
+	useResetOnChange(() => cancelling.open, cancel);
+	const submitCancel = createCommandSubmit(cancel, () => cancelling.open);
+	const cancelWith = async (reason: string) => {
+		await submitCancel({ id, reason });
+	};
+
 	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
 	async function tryAgain() {
 		try {
 			await submitAgain({ id });
+		} catch {
+			/* said in the tray */
+		}
+	}
+	async function stopWaiting() {
+		try {
+			await submitAbandon({ id });
 		} catch {
 			/* said in the tray */
 		}
@@ -85,7 +111,24 @@
 			label: "Supplier's credit note",
 			value: n.supplier_credit_ref || 'Not received yet',
 			mono: Boolean(n.supplier_credit_ref)
-		}
+		},
+		...(n.supplier_credit_date
+			? [{ label: 'Credit note date', value: formatDate(n.supplier_credit_date) }]
+			: []),
+		...(n.supplier_credit_paise
+			? [{ label: 'Credit note amount', value: formatMoney(n.supplier_credit_paise) }]
+			: []),
+		{ label: 'Details', value: n.reason_text, span: 2, multiline: true },
+		...(n.cancelled_at
+			? [
+					{
+						label: 'Cancelled',
+						value: `${formatDateTime(n.cancelled_at)}: ${n.cancel_reason ?? ''}`,
+						span: 2 as const,
+						multiline: true
+					}
+				]
+			: [])
 	];
 	const linked = (n: DebitNote) =>
 		n.bill_id
@@ -102,7 +145,7 @@
 <QueryState {query} noun="return" notFound="This return doesn't exist or you don't have access.">
 	{#snippet children(n)}
 		{@const status = debitNoteStatus(n.status)}
-		{@const mayCredit = mayManage && n.status === 'issued' && !n.supplier_credit_ref}
+		{@const mayCredit = mayManage && n.status === 'issued'}
 		{@const retry = mayManage && canRetrySettling(n)}
 		<!-- Go's own figure: what an issued note that names no bill still holds to apply (0 for any other) -->
 		{@const canApply = mayRecord && n.unapplied_paise > 0}
@@ -111,7 +154,7 @@
 			footer={mayCredit || retry || canApply || n.status === 'issued' ? noteFooter : undefined}
 		>
 			{#snippet title()}{n.number} · {n.supplier_name}{/snippet}
-			{#snippet meta()}<p>Return to supplier · {formatDate(n.created_at)}</p>{/snippet}
+			{#snippet meta()}<p>Return to supplier · {formatDate(n.note_date)}</p>{/snippet}
 			{#snippet badge()}
 				<Badge variant={status.variant} data-testid="debit-note-status">{status.label}</Badge>
 				{#if n.status === 'issued'}
@@ -127,8 +170,8 @@
 				stalled={n.stalled}
 				canRetry={retry}
 				waiting="The goods go back once the return is confirmed."
-				error={again.error}
-				errorFallback="The return could not be sent again. Try again."
+				error={again.error ?? abandon.error}
+				errorFallback="That did not go through. Try again."
 			/>
 
 			<DescriptionList items={facts(n)} />
@@ -177,14 +220,34 @@
 				/>
 			{/if}
 			{#if retry}
+				<ConfirmButton
+					variant="ghost"
+					label="Stop waiting"
+					description="The return fails and the supplier's bill owes again. Use this only when it cannot be confirmed."
+					loading={abandon.isPending}
+					onConfirm={stopWaiting}
+				/>
 				<Button loading={again.isPending} onclick={tryAgain}>Try again</Button>
 			{:else if mayCredit}
-				<Button variant={canApply ? 'secondary' : 'primary'} onclick={() => dialog.show()}>
-					Record supplier's credit note
+				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel return</Button>
+				<Button
+					variant={canApply || n.supplier_credit_ref ? 'secondary' : 'primary'}
+					onclick={() => dialog.show()}
+				>
+					{n.supplier_credit_ref ? 'Correct' : 'Record'} supplier's credit note
 				</Button>
 			{/if}
 			{#if canApply}<Button onclick={() => apply.show()}>Apply credit</Button>{/if}
 		{/snippet}
+
+		<ReasonAction
+			bind:open={cancelling.open}
+			onOpenChange={cancelling.onOpenChange}
+			title="Cancel return {n.number}"
+			description="For a return entered wrongly. The supplier is owed again and the goods come back into quarantine; the note stays on record as cancelled."
+			confirmLabel="Cancel return"
+			onConfirm={cancelWith}
+		/>
 
 		<LazyComponent
 			load={loadApplyCreditSheet}
@@ -210,15 +273,19 @@
 	bind:open={dialog.open}
 	onOpenChange={dialog.onOpenChange}
 	title="Supplier's credit note"
-	description="The number on the credit note the supplier sent for this return."
-	submitLabel="Record credit note"
+	description="The credit note the supplier sent for this return. It is kept on record and does not change what is owed."
+	submitLabel="Save credit note"
 	schema={creditNoteFormSchema}
-	initial={() => ({ supplier_credit_ref: '' })}
-	onSubmit={async (v) => {
+	initial={() => ({
+		supplier_credit_ref: query.data?.supplier_credit_ref ?? '',
+		credit_note_date: query.data?.supplier_credit_date ?? '',
+		amount_rupees: paiseToRupees(query.data?.supplier_credit_paise || query.data?.amount_paise || 0)
+	})}
+	onSubmit={async ({ amount_rupees, ...v }) => {
 		try {
-			await submitCredit({ id, body: v });
+			await submitCredit({ id, body: { ...v, amount_paise: rupeesToPaise(amount_rupees) } });
 		} catch (e) {
-			throw onField(e, { credit_note_recorded: 'supplier_credit_ref' });
+			throw onFieldNames(e, { amount_paise: 'amount_rupees' });
 		}
 	}}
 	formId="credit-note-form"
@@ -231,6 +298,23 @@
 			required
 			bind:value={form.values.supplier_credit_ref}
 			error={form.errors.supplier_credit_ref}
+		/>
+		<DatePicker
+			label="Credit note date"
+			name="credit_note_date"
+			required
+			bind:valueString={form.values.credit_note_date}
+			error={form.errors.credit_note_date}
+		/>
+		<NumberInput
+			label="Amount"
+			name="amount_rupees"
+			prefix="₹"
+			min={0}
+			precision={2}
+			required
+			bind:value={form.values.amount_rupees}
+			error={form.errors.amount_rupees}
 		/>
 	{/snippet}
 </FormDialog>

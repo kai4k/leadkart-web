@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const PurchaseDebitNoteFailure = /*#__PURE__*/ z
 	.object({
-		code: /*#__PURE__*/ z.enum(['batch_not_found', 'not_quarantined']),
+		code: /*#__PURE__*/ z.enum(['batch_not_found', 'not_quarantined', 'abandoned']),
 		batch_id: /*#__PURE__*/ z.string().uuid().optional(),
 		failed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
