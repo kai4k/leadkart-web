@@ -9,7 +9,7 @@ import type {
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { formatBps, formatMoney } from '#lib/utils/format.ts';
+import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { documentNumber, serverSearchText } from '#lib/utils/search-text.ts';
@@ -31,6 +31,7 @@ import {
 	type OrderState,
 	type PackOrderForm,
 	type Payment,
+	type PickingLine,
 	type QuotationDiscount,
 	type QuotationDto,
 	type QuotationLineForm,
@@ -819,3 +820,14 @@ export const SETTLEMENT_FAILURE_TEXT: Readonly<Record<string, string>> = {
 	refund_exceeds_credit: 'more was asked than is left',
 	refund_duplicate_reference: 'this reference is already used'
 };
+
+export const PICKING_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'Qty', figure: true }
+];
+
+export const pickingRows = (lines: readonly PickingLine[]): TableCell[][] =>
+	lines.map((l) => [
+		{ text: l.product_name, sub: `Batch ${l.batch_number} · Exp ${formatDate(l.expiry_date)}` },
+		l.quantity
+	]);

@@ -39,6 +39,7 @@ const ordersKeys = {
 	invoice: (id: string) => [...root, 'invoice', id] as const,
 	creditNotes: (id: string) => [...root, 'credit-notes', id] as const,
 	writeOffs: (id: string) => [...root, 'write-offs', id] as const,
+	picking: (id: string) => [...root, 'picking', id] as const,
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
@@ -176,6 +177,15 @@ export function invoiceQuery(getId: () => string, enabled: () => boolean) {
 				throw err;
 			}
 		},
+		enabled: enabled() && Boolean(getId())
+	}));
+}
+
+/** What the packer takes off the shelf; read again whenever the order's writes invalidate its root. */
+export function pickingListQuery(getId: () => string, enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.picking(getId()),
+		queryFn: ({ signal }) => api.listPickingLines(getId(), signal),
 		enabled: enabled() && Boolean(getId())
 	}));
 }

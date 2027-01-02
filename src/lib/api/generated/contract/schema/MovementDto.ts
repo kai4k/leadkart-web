@@ -28,6 +28,8 @@ export const MovementDto = /*#__PURE__*/ z
 			'customer_return',
 			'customer_return_quarantine',
 			'maker_return_reversal',
+			'customer_return_reversal',
+			'customer_return_quarantine_reversal',
 			'reversal'
 		]),
 		quantity: /*#__PURE__*/ z.number().int(),

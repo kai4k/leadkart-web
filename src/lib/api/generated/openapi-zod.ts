@@ -479,6 +479,8 @@ import { AddBatchRequest } from './contract/schema/AddBatchRequest';
 import { FillBatchRequest } from './contract/schema/FillBatchRequest';
 import { AddBatchResponse } from './contract/schema/AddBatchResponse';
 import { FefoBatchesResponse } from './contract/schema/FefoBatchesResponse';
+import { PickingLineDto } from './contract/schema/PickingLineDto';
+import { PickingListResponse } from './contract/schema/PickingListResponse';
 import { ListBatchesResponse } from './contract/schema/ListBatchesResponse';
 import { BatchRegisterRowDto } from './contract/schema/BatchRegisterRowDto';
 import { ListBatchRegisterResponse } from './contract/schema/ListBatchRegisterResponse';
@@ -641,6 +643,8 @@ import { CreditNoteReturnDto } from './contract/schema/CreditNoteReturnDto';
 import { MintCreditNoteRequest } from './contract/schema/MintCreditNoteRequest';
 import { MintOpeningCreditNoteRequest } from './contract/schema/MintOpeningCreditNoteRequest';
 import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
+import { ReverseCreditNoteRequest } from './contract/schema/ReverseCreditNoteRequest';
+import { ReverseCreditNoteResponse } from './contract/schema/ReverseCreditNoteResponse';
 import { PaymentDto } from './contract/schema/PaymentDto';
 import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
 import { ReceivableDto } from './contract/schema/ReceivableDto';
@@ -1249,6 +1253,8 @@ export {
 	FillBatchRequest,
 	AddBatchResponse,
 	FefoBatchesResponse,
+	PickingLineDto,
+	PickingListResponse,
 	ListBatchesResponse,
 	BatchRegisterRowDto,
 	ListBatchRegisterResponse,
@@ -1411,6 +1417,8 @@ export {
 	MintCreditNoteRequest,
 	MintOpeningCreditNoteRequest,
 	MintCreditNoteResponse,
+	ReverseCreditNoteRequest,
+	ReverseCreditNoteResponse,
 	PaymentDto,
 	ListPaymentsResponse,
 	ReceivableDto,
@@ -2019,6 +2027,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	},
 	{
 		method: 'get',
+		path: '/api/v1/inventory/orders/:orderId/picking-lines',
+		response: PickingListResponse
+	},
+	{
+		method: 'get',
 		path: '/api/v1/inventory/product-categories',
 		response: ListProductCategoriesResponse
 	},
@@ -2226,6 +2239,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		method: 'post',
 		path: '/api/v1/orders/credit-notes/:creditNoteId/restocks/retry',
 		response: CreditNoteDetailDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/credit-notes/:creditNoteId/reversals',
+		response: ReverseCreditNoteResponse
 	},
 	{
 		method: 'get',

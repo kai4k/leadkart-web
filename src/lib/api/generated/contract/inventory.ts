@@ -42,6 +42,8 @@ export { AddBatchRequest } from './schema/AddBatchRequest';
 export { FillBatchRequest } from './schema/FillBatchRequest';
 export { AddBatchResponse } from './schema/AddBatchResponse';
 export { FefoBatchesResponse } from './schema/FefoBatchesResponse';
+export { PickingLineDto } from './schema/PickingLineDto';
+export { PickingListResponse } from './schema/PickingListResponse';
 export { ListBatchesResponse } from './schema/ListBatchesResponse';
 export { BatchRegisterRowDto } from './schema/BatchRegisterRowDto';
 export { ListBatchRegisterResponse } from './schema/ListBatchRegisterResponse';

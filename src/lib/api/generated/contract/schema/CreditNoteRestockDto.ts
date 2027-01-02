@@ -10,6 +10,8 @@ export const CreditNoteRestockDto = /*#__PURE__*/ z
 	.object({
 		requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		restocked_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
-		stalled: /*#__PURE__*/ z.boolean()
+		stalled: /*#__PURE__*/ z.boolean(),
+		reversal_requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		reversal_refusal: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

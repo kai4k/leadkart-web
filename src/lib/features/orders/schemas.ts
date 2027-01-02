@@ -41,6 +41,7 @@ import {
 	type WriteOffDto,
 	ApplicableSchemesResponse
 } from '#lib/api/generated/contract/orders.ts';
+import { PickingListResponse } from '#lib/api/generated/contract/inventory.ts';
 
 /** The free-quantity schemes a customer may take on each of the quoted products. */
 export const applicableSchemesSchema = ApplicableSchemesResponse;
@@ -110,6 +111,10 @@ export const PAYMENT_METHODS = RecordPaymentRequest.shape.method.options;
 /** `GET /orders/orders/{id}/credit-notes`: what was minted, newest first. */
 export type CreditNote = z.output<typeof CreditNoteDto>;
 export const listCreditNotesSchema = ListCreditNotesResponse;
+
+/** `GET /inventory/orders/{id}/picking-lines`: what the order holds now, by batch. */
+export type PickingLine = z.output<typeof PickingListResponse>['items'][number];
+export const pickingListSchema = PickingListResponse;
 
 /**
  * Go's customer search starts at three characters (LB-10), not the two of every other search box; the rest of the
