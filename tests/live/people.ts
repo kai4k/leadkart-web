@@ -139,6 +139,8 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	credit: 'impersonation',
 	// makes a lead and its reminder as the company (an impersonation session), then reschedules and finishes it
 	'follow-ups': 'impersonation',
+	// impersonates a company of its own, made by global setup, so the lead list holds only its leads
+	'lead-list-filters': 'impersonation',
 	// imports the company's leads workbook as the company's Administrator (assigning it needs ownership)
 	'leads-import': 'ownership',
 	// sets the company's advance rule, then orders as the company (an impersonation session)
