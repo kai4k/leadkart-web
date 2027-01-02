@@ -35,4 +35,5 @@ export const preferencesSchema = ListNotificationPreferencesResponse.extend({
 export type NotificationPreferenceDto = z.output<typeof preferencesSchema>['items'][number];
 
 export const unreadCountSchema = UnreadCountResponse;
+export type UnreadCount = z.output<typeof unreadCountSchema>;
 export const markAllReadSchema = MarkAllReadResponse;

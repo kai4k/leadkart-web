@@ -301,55 +301,53 @@ const ROW_WIDGETS: Builders = {
 	// The four opt-in lists a manager adds (Customize): each figure opens the list behind it.
 	team_follow_ups: (d, t) => ({
 		title: t('home.teamFollowUps.title'),
-		meta: t('home.teamFollowUps.meta', { count: d.total ?? 0 }),
-		rows: (d.members ?? []).map((m) => ({
-			id: m.person_id ?? '',
-			person: m.name ?? '',
-			title: m.name ?? '',
-			amount: String(m.count ?? 0),
+		meta: t('home.teamFollowUps.meta', { count: d.total }),
+		rows: d.members.map((m) => ({
+			id: m.person_id,
+			person: m.name,
+			title: m.name,
+			amount: String(m.count),
 			drill: m.drill
 		})),
 		empty: t('home.teamFollowUps.empty'),
-		footer: d.drill ? { action: viewAll(t, d.drill, t('home.teamFollowUps.title')) } : undefined
+		footer: { action: viewAll(t, d.drill, t('home.teamFollowUps.title')) }
 	}),
 	hot_not_called: (d, t) => ({
 		title: t('home.hotNotCalled.title'),
-		meta: t('home.hotNotCalled.meta', { count: d.count ?? 0 }),
-		rows: (d.items ?? []).map((l) => ({
-			id: l.id ?? '',
+		meta: t('home.hotNotCalled.meta', { count: d.count }),
+		rows: d.items.map((l) => ({
+			id: l.id,
 			app: 'leads' as const,
-			title: l.name ?? '',
-			sub: [l.city, l.stage && leadStageLabel(l.stage)].filter(Boolean).join(' · '),
+			title: l.name,
+			sub: [l.city, leadStageLabel(l.stage)].filter(Boolean).join(' · '),
 			path: l.id
 		})),
 		empty: t('home.hotNotCalled.empty'),
-		footer: d.drill
-			? { action: viewAll(t, d.drill, t('home.hotNotCalled.title'), { count: d.count ?? 0 }) }
-			: undefined
+		footer: { action: viewAll(t, d.drill, t('home.hotNotCalled.title'), { count: d.count }) }
 	}),
 	team_activity: (d, t) => ({
 		title: t('home.teamActivity.title'),
 		meta: t('home.teamActivity.meta'),
-		rows: (d.members ?? []).map((m) => ({
-			id: m.person_id ?? '',
-			person: m.name ?? '',
-			title: m.name ?? '',
-			sub: t('home.teamActivity.row', { calls: m.calls ?? 0, connected: m.connected ?? 0 }),
+		rows: d.members.map((m) => ({
+			id: m.person_id,
+			person: m.name,
+			title: m.name,
+			sub: t('home.teamActivity.row', { calls: m.calls, connected: m.connected }),
 			drill: m.drill
 		})),
 		empty: t('home.teamActivity.empty'),
-		footer: d.drill ? { action: viewAll(t, d.drill, t('home.teamActivity.title')) } : undefined
+		footer: { action: viewAll(t, d.drill, t('home.teamActivity.title')) }
 	}),
 	// The web has no leaderboard report yet, so the card opens nothing.
 	leaderboard: (d, t) => ({
 		title: t('home.leaderboard.title'),
-		meta: d.me?.rank ? t('home.leaderboard.me', { rank: d.me.rank, of: d.of ?? 0 }) : undefined,
-		rows: (d.entries ?? []).map((e) => ({
-			id: e.person_id ?? String(e.rank),
-			person: e.name ?? '',
-			title: e.name ?? '',
-			sub: t('home.leaderboard.rank', { rank: e.rank ?? 0 }),
-			amount: formatMoneyShort(e.value_paise ?? 0)
+		meta: d.me ? t('home.leaderboard.me', { rank: d.me.rank, of: d.of }) : undefined,
+		rows: d.entries.map((e) => ({
+			id: e.person_id,
+			person: e.name,
+			title: e.name,
+			sub: t('home.leaderboard.rank', { rank: e.rank }),
+			amount: formatMoneyShort(e.value_paise)
 		})),
 		empty: t('home.leaderboard.empty')
 	})

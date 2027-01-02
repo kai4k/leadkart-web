@@ -59,16 +59,17 @@ import {
 	type DebitNoteRow,
 	type GoodsReceipt,
 	type Itc04,
-	type JobWorkBalance,
+	type JobWorkBalances,
 	type LedgerEntry,
 	type Material,
 	type MaterialBody,
 	type FillOpeningBillNumberBody,
 	type OpeningPayable,
 	type MaterialMovement,
-	type MaterialOption,
+	type MaterialOptions,
 	type MaterialRow,
 	type OrderBody,
+	type OrderEditBody,
 	type OrderRow,
 	type PayableRow,
 	type PaymentBody,
@@ -81,7 +82,7 @@ import {
 	type ReceiptRow,
 	type Supplier,
 	type SupplierBody,
-	type SupplierOption,
+	type SupplierOptions,
 	type SupplierPayment,
 	type SupplierRow
 } from './schemas';
@@ -112,8 +113,8 @@ export const listSuppliers = (p: Params = {}, s?: AbortSignal): Promise<Page<Sup
 	listPage('/v1/purchase/suppliers', supplierPageSchema, p, s);
 export const getSupplier = (id: string, signal?: AbortSignal): Promise<Supplier> =>
 	api.get(`/v1/purchase/suppliers/${seg(id)}`, supplierSchema, { signal });
-export const supplierOptions = async (signal?: AbortSignal): Promise<SupplierOption[]> =>
-	(await api.get('/v1/purchase/suppliers/options', supplierOptionsSchema, { signal })).items;
+export const supplierOptions = (signal?: AbortSignal, q?: string): Promise<SupplierOptions> =>
+	api.get('/v1/purchase/suppliers/options', supplierOptionsSchema, { query: { q }, signal });
 export const createSupplier = (body: SupplierBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/suppliers', body, createdSchema);
 export const updateSupplier = (id: string, body: SupplierBody): Promise<Supplier | null> =>
@@ -135,8 +136,8 @@ export const listMaterials = (p: Params = {}, s?: AbortSignal): Promise<Page<Mat
 	listPage('/v1/purchase/materials', materialPageSchema, p, s);
 export const getMaterial = (id: string, signal?: AbortSignal): Promise<Material> =>
 	api.get(`/v1/purchase/materials/${seg(id)}`, materialSchema, { signal });
-export const materialOptions = async (signal?: AbortSignal): Promise<MaterialOption[]> =>
-	(await api.get('/v1/purchase/materials/options', materialOptionsSchema, { signal })).items;
+export const materialOptions = (signal?: AbortSignal, q?: string): Promise<MaterialOptions> =>
+	api.get('/v1/purchase/materials/options', materialOptionsSchema, { query: { q }, signal });
 export const createMaterial = (body: MaterialBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/materials', body, createdSchema);
 export const updateMaterial = (id: string, body: MaterialBody): Promise<Material | null> =>
@@ -175,7 +176,7 @@ export const createOrderOnce = (body: OrderBody, commandId: string): Promise<Cre
 			headers: commandHeader(commandId)
 		})
 	);
-export const editOrder = (id: string, body: OrderBody): Promise<PurchaseOrderDto | null> =>
+export const editOrder = (id: string, body: OrderEditBody): Promise<PurchaseOrderDto | null> =>
 	api.patchResource(`/v1/purchase/orders/${seg(id)}`, body, orderSchema);
 /** `draft` -> `placed`. There is no approval step: placing needs only `purchase.orders.manage`. */
 export const placeOrder = (id: string): Promise<PurchaseOrderDto | null> =>
@@ -436,8 +437,8 @@ export const cancelChallanReceipt = (
 		challanSchema,
 		{ headers: commandHeader(commandId) }
 	);
-export const jobWorkBalances = async (signal?: AbortSignal): Promise<JobWorkBalance[]> =>
-	(await api.get('/v1/purchase/job-work-balances', balancesSchema, { signal })).items;
+export const jobWorkBalances = (signal?: AbortSignal): Promise<JobWorkBalances> =>
+	api.get('/v1/purchase/job-work-balances', balancesSchema, { signal });
 export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<Itc04> =>
 	api.get('/v1/purchase/job-work-returns', itc04Schema, { query: { from, to }, signal });
 /** Asks Go to make one table of the return as a CSV file (one table per file, so the table is always named). */

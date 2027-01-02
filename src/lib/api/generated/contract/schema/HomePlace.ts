@@ -13,5 +13,4 @@ export const HomePlace = /*#__PURE__*/ z
 		name: /*#__PURE__*/ z.string(),
 		value_paise: /*#__PURE__*/ z.number().int()
 	})
-	.partial()
 	.passthrough();

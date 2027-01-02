@@ -47,7 +47,10 @@
 	<h2 class="h5">Job work</h2>
 
 	<QueryState query={balances} noun="job-work balances">
-		{#snippet children(rows)}
+		{#snippet children({ items: rows, truncated })}
+			{#if truncated}
+				<p class="caption text-muted-foreground" role="status">More is out than is listed here.</p>
+			{/if}
 			{#if rows.length === 0}
 				<p class="text-muted-foreground text-sm">Nothing is out with a job worker.</p>
 			{:else}

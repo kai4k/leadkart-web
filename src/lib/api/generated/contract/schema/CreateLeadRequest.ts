@@ -16,6 +16,20 @@ export const CreateLeadRequest = /*#__PURE__*/ z.object({
 	pincode: /*#__PURE__*/ z.string(),
 	business_type: /*#__PURE__*/ z.enum(['PCD', 'ThirdParty']).optional(),
 	medicine_system: /*#__PURE__*/ z.enum(['Allopathic', 'Ayurvedic']).optional(),
+	channel: /*#__PURE__*/ z
+		.enum([
+			'',
+			'walk_in',
+			'phone',
+			'whatsapp',
+			'website',
+			'referral',
+			'exhibition',
+			'field',
+			'other'
+		])
+		.optional(),
+	campaign: /*#__PURE__*/ z.string().max(80).optional(),
 	assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 	gstin: /*#__PURE__*/ z.string().optional(),
 	address_line1: /*#__PURE__*/ z.string().max(200).optional(),

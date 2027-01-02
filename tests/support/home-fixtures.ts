@@ -204,6 +204,7 @@ const owner: HomeWidgets = {
 	},
 	top_products: {
 		period: '2026-11',
+		drill: { app: 'products' },
 		items: [
 			{ id: uid(701), label: 'Paracip 500', value_paise: rupees(410000), of_paise: null },
 			{ id: uid(702), label: 'Azee 250', value_paise: rupees(360000), of_paise: null },
@@ -214,6 +215,7 @@ const owner: HomeWidgets = {
 	},
 	team_performance: {
 		period: '2026-11',
+		drill: { app: 'users' },
 		items: [
 			{
 				person_id: uid(801),
@@ -233,6 +235,7 @@ const owner: HomeWidgets = {
 	},
 	sales_target: {
 		period: '2026-11',
+		drill: { app: 'reports' },
 		day: 24,
 		days: 30,
 		sold_paise: rupees(1840000),
@@ -242,6 +245,7 @@ const owner: HomeWidgets = {
 	},
 	orders_month: {
 		period: '2026-11',
+		drill: { app: 'orders' },
 		total: 87,
 		by_state: [
 			{ state: 'quotation_approved', count: 18 },
@@ -344,6 +348,7 @@ const rep: HomeWidgets = {
 	},
 	target: {
 		period: '2026-11',
+		drill: { app: 'reports' },
 		sold_paise: rupees(510000),
 		target_paise: rupees(650000),
 		days_left: 6
@@ -407,6 +412,7 @@ const accounts: HomeWidgets = {
 		bounced_open: { count: 1, paise: rupees(12500) }
 	},
 	collections: {
+		drill: { app: 'payments' },
 		today_paise: rupees(12000),
 		week_paise: rupees(461000),
 		days: [

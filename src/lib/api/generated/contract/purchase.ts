@@ -50,6 +50,7 @@ export { PurchaseBillVersionRequest } from './schema/PurchaseBillVersionRequest'
 export { PurchaseReasonRequest } from './schema/PurchaseReasonRequest';
 export { PurchaseOrderLineRequest } from './schema/PurchaseOrderLineRequest';
 export { PurchaseOrderRequest } from './schema/PurchaseOrderRequest';
+export { PurchaseOrderEditRequest } from './schema/PurchaseOrderEditRequest';
 export { PurchaseOrderLine } from './schema/PurchaseOrderLine';
 export { PurchaseOrder } from './schema/PurchaseOrder';
 export { PurchaseOrderRow } from './schema/PurchaseOrderRow';

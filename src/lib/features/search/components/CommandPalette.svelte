@@ -143,6 +143,11 @@
 			{:else if !hasHits}
 				<Command.Empty>No matches.</Command.Empty>
 			{:else}
+				{#if query.data?.tenants_has_more || query.data?.persons_has_more}
+					<p class="caption text-muted-foreground p-4">
+						More matched than are listed: type more to narrow.
+					</p>
+				{/if}
 				{#if tenants.length > 0}
 					<Command.Group heading="Tenants">
 						{#each tenants as t (t.id)}

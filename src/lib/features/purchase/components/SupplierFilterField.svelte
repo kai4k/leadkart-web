@@ -2,13 +2,13 @@
 	/** SupplierFilterField: a report's supplier filter (a `member` field of `FilterBar`), over the whole supplier list. */
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import { Combobox } from '#lib/components/form/index.ts';
-	import { supplierOptionsQuery } from '../queries';
+	import { createSupplierPicker } from '../supplier-picker.svelte.ts';
 
 	let { label, value, onValueChange, onName }: MemberFieldProps = $props();
 
-	const suppliers = supplierOptionsQuery();
+	const picker = createSupplierPicker();
 	// inactive ones stay: an old period has their bills
-	const options = $derived((suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name })));
+	const options = $derived(picker.rows.map((s) => ({ value: s.id, label: s.name })));
 	const id = $derived(value[0] ?? '');
 	$effect(() => {
 		const name = options.find((o) => o.value === id)?.label;
@@ -23,5 +23,6 @@
 	value={id}
 	clearable
 	onValueChange={(next) => onValueChange(next ? [next] : [])}
-	loading={suppliers.isFetching}
+	onInput={picker.truncated ? picker.setQuery : undefined}
+	loading={picker.isFetching}
 />

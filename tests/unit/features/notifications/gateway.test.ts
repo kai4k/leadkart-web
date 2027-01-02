@@ -53,7 +53,7 @@ describe('reads', () => {
 	it('the badge is one read of the count', async () => {
 		const f = vi.fn().mockResolvedValue(json({ unread_count: 7 }));
 		vi.stubGlobal('fetch', f);
-		expect(await getUnreadCount()).toBe(7);
+		expect(await getUnreadCount()).toEqual({ unread_count: 7 });
 		expect(url(f).pathname).toBe('/api/v1/notifications/unread-count');
 		expect(f).toHaveBeenCalledTimes(1);
 	});

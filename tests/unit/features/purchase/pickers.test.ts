@@ -15,6 +15,10 @@ const seen = vi.hoisted(() => ({
 				rows: (d: unknown[]) => unknown[];
 		  }),
 	materials: [] as unknown[],
+	suppliers: [] as unknown[],
+	found: [] as unknown[],
+	truncated: false,
+	asked: '',
 	materialsPending: false,
 	materialsError: false,
 	productHits: [] as unknown[],
@@ -28,10 +32,17 @@ vi.mock('#lib/hooks/use-typeahead.svelte.ts', () => ({
 }));
 vi.mock('#lib/features/inventory/queries.ts', () => ({ productSearchQuery: () => ({}) }));
 vi.mock('#lib/features/inventory/queries', () => ({ productSearchQuery: () => ({}) }));
-vi.mock('#lib/features/purchase/queries.ts', () => ({
-	materialOptionsQuery: () => ({
+// the whole list is read once; `q` is Go's own search, which alone finds what is past the listed 500
+const optionsRead = vi.hoisted(() => (listed: () => unknown[]) => {
+	return (enabled: () => boolean = () => true, q?: () => string) => ({
 		get data() {
-			return seen.materials;
+			if (!q) return { items: listed(), truncated: seen.truncated };
+			if (!enabled()) return undefined;
+			seen.asked = q();
+			return { items: seen.found, truncated: false };
+		},
+		get isPending() {
+			return false;
 		},
 		get isFetching() {
 			return seen.materialsPending;
@@ -39,20 +50,15 @@ vi.mock('#lib/features/purchase/queries.ts', () => ({
 		get isError() {
 			return seen.materialsError;
 		}
-	})
+	});
+});
+vi.mock('#lib/features/purchase/queries.ts', () => ({
+	materialOptionsQuery: optionsRead(() => seen.materials),
+	supplierOptionsQuery: optionsRead(() => seen.suppliers)
 }));
 vi.mock('#lib/features/purchase/queries', () => ({
-	materialOptionsQuery: () => ({
-		get data() {
-			return seen.materials;
-		},
-		get isFetching() {
-			return seen.materialsPending;
-		},
-		get isError() {
-			return seen.materialsError;
-		}
-	})
+	materialOptionsQuery: optionsRead(() => seen.materials),
+	supplierOptionsQuery: optionsRead(() => seen.suppliers)
 }));
 vi.mock('#lib/features/inventory/index.ts', () => ({
 	createProductPicker: () => ({
@@ -74,6 +80,7 @@ vi.mock('#lib/features/inventory/index.ts', () => ({
 
 import { createProductPicker } from '#lib/features/inventory/product-picker.svelte.ts';
 import { createItemPicker } from '#lib/features/purchase/item-picker.svelte.ts';
+import { createSupplierPicker } from '#lib/features/purchase/supplier-picker.svelte.ts';
 import { fakeProduct } from '../../../support/fake/vitest.ts';
 import { SECTION_VIEWS } from '#lib/features/purchase/components/sections.ts';
 import { SECTIONS } from '#lib/features/purchase/view-models.ts';
@@ -89,6 +96,10 @@ beforeEach(() => {
 	seen.productHits = [
 		fakeProduct({ id: HIT, name: 'Cough Syrup', gst_rate_bps: 1800, hsn_code: '3004' })
 	];
+	seen.suppliers = [{ id: 's1', name: 'Alpha Packers', is_active: true }];
+	seen.found = [];
+	seen.truncated = false;
+	seen.asked = '';
 	seen.materialsPending = false;
 	seen.materialsError = false;
 	seen.query = '';
@@ -145,6 +156,44 @@ describe('the item picker', () => {
 		expect(picker.options[0]).toMatchObject({ value: HIT });
 		kind = 'material';
 		expect(picker.options[0]).toMatchObject({ value: 'm1' });
+		dispose();
+	});
+});
+
+describe('a list Go cut short', () => {
+	const zeta = { id: 'z9', name: 'Zeta', unit: 'pcs', quantity_on_hand: 1, is_active: true };
+
+	it('asks Go for a packing material past the listed ones, keeping the listed matches', () => {
+		seen.truncated = true;
+		seen.found = [zeta];
+		const { value: picker, dispose } = inRoot(() => createItemPicker(() => 'material'));
+		picker.setQuery('ca');
+		expect(picker.options.map((o) => o.value)).toEqual(['m1', 'z9']);
+		expect(seen.asked).toBe('ca');
+		expect(picker.find('z9')).toEqual({ kind: 'material', id: 'z9', label: 'Zeta' });
+		dispose();
+	});
+
+	it('asks Go nothing while the list is whole, or under two characters', () => {
+		const { value: picker, dispose } = inRoot(() => createItemPicker(() => 'material'));
+		picker.setQuery('zet');
+		expect(picker.options).toEqual([]);
+		seen.truncated = true;
+		picker.setQuery('z');
+		expect(picker.options).toEqual([]);
+		expect(seen.asked).toBe('');
+		dispose();
+	});
+
+	it('finds a supplier past the listed ones the same way', () => {
+		seen.truncated = true;
+		seen.found = [{ id: 's9', name: 'Zeta Foils', is_active: true }];
+		const { value: picker, dispose } = inRoot(() => createSupplierPicker());
+		expect(picker.rows.map((r) => r.id)).toEqual(['s1']);
+		picker.setQuery('ze');
+		expect(picker.rows.map((r) => r.id)).toEqual(['s9']);
+		expect(seen.asked).toBe('ze');
+		expect(picker.truncated).toBe(true);
 		dispose();
 	});
 });

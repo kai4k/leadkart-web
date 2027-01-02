@@ -11,17 +11,18 @@ import {
 	preferencesSchema,
 	unreadCountSchema,
 	type NotificationDto,
-	type NotificationPreferenceDto
+	type NotificationPreferenceDto,
+	type UnreadCount
 } from './schemas.ts';
 
 /** One keyset page of the inbox, newest first (Go leaves the dismissed ones out unless `include=dismissed` is asked). */
 export async function listNotifications(
-	params: CursorParams = {},
+	params: CursorParams & { category?: string[] } = {},
 	signal?: AbortSignal
 ): Promise<Page<NotificationDto>> {
 	return toPage(
 		await api.get('/v1/notifications', listNotificationsResponseSchema, {
-			query: cursorQuery(params),
+			query: { ...cursorQuery(params), category: params.category },
 			signal
 		}),
 		'items'
@@ -29,9 +30,8 @@ export async function listNotifications(
 }
 
 /** The badge: one cheap read. */
-export async function getUnreadCount(signal?: AbortSignal): Promise<number> {
-	const body = await api.get('/v1/notifications/unread-count', unreadCountSchema, { signal });
-	return body.unread_count;
+export function getUnreadCount(signal?: AbortSignal): Promise<UnreadCount> {
+	return api.get('/v1/notifications/unread-count', unreadCountSchema, { signal });
 }
 
 export function markNotificationRead(id: string): Promise<void> {

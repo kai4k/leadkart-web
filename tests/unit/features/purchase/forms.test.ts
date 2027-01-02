@@ -177,19 +177,25 @@ beforeEach(() => {
 	g.__batchesPending = false;
 	g.__batchesError = undefined;
 	g.__receiptError = undefined;
-	world.data.supplierOptions = [
-		{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
-		{ id: 'inactive-1', name: 'Gone Ltd', kind: 'other', is_active: false }
-	];
-	world.data.materialOptions = [
-		fakePurchaseMaterial({
-			id: ITEM,
-			name: 'Carton 5ply',
-			unit: 'pcs',
-			quantity_on_hand: 50,
-			is_active: true
-		})
-	];
+	world.data.supplierOptions = {
+		truncated: false,
+		items: [
+			{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
+			{ id: 'inactive-1', name: 'Gone Ltd', kind: 'other', is_active: false }
+		]
+	};
+	world.data.materialOptions = {
+		truncated: false,
+		items: [
+			fakePurchaseMaterial({
+				id: ITEM,
+				name: 'Carton 5ply',
+				unit: 'pcs',
+				quantity_on_hand: 50,
+				is_active: true
+			})
+		]
+	};
 	globalThis.__products = [
 		fakeProduct({ id: ITEM, name: 'Cough Syrup 100ml', gst_rate_bps: 1800, hsn_code: '3004' })
 	];
@@ -415,6 +421,7 @@ describe('purchase order form', () => {
 			state: 'draft',
 			supplier_id: SUP,
 			number: 'PO-3',
+			version: 7,
 			notes: '',
 			lines: [
 				fake(PurchaseOrderLine, {
@@ -437,6 +444,8 @@ describe('purchase order form', () => {
 				{
 					id: order.id,
 					body: expect.objectContaining({
+						// the version the form was opened on; Go refuses a save over a newer one
+						expected_version: 7,
 						supplier_id: SUP,
 						lines: [expect.objectContaining({ item_id: ITEM, ordered_qty: 10, rate_paise: 250 })]
 					})
@@ -1471,10 +1480,13 @@ describe('what a form does with less than it asked for', () => {
 			'Loading suppliers'
 		);
 		cleanup();
-		world.data.supplierOptions = [
-			{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
-			{ id: GONE, name: 'Gone Ltd', kind: 'other', is_active: false }
-		];
+		world.data.supplierOptions = {
+			truncated: false,
+			items: [
+				{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
+				{ id: GONE, name: 'Gone Ltd', kind: 'other', is_active: false }
+			]
+		};
 		open(PaymentFormSheet, { supplierId: GONE });
 		const offered = document.querySelector('select[name="supplier_id"]')!.textContent;
 		expect(offered).toContain('Gone Ltd');

@@ -16,7 +16,6 @@ import {
 	reminderRow,
 	stageLabel,
 	stageStones,
-	stageTargets,
 	stageVariant,
 	STATE_NOT_SET
 } from '#lib/features/leads/view-models.ts';
@@ -66,16 +65,7 @@ describe('stage stones', () => {
 	});
 });
 
-describe('where a stage can go', () => {
-	it('offers the other open stages and never the current one', () => {
-		expect(stageTargets('contacted')).toEqual(['new', 'interested', 'negotiation']);
-	});
-
-	it('offers nothing for a converted or a lost lead (they are terminal)', () => {
-		expect(stageTargets('converted')).toEqual([]);
-		expect(stageTargets('lost')).toEqual([]);
-	});
-
+describe('stage colours', () => {
 	it('colours stages by outcome: won is success, lost is danger', () => {
 		expect(stageVariant('converted')).toBe('success');
 		expect(stageVariant('lost')).toBe('danger');

@@ -10,6 +10,8 @@ import { SearchTenantHit } from './SearchTenantHit';
 
 export const SearchResponse = /*#__PURE__*/ z
 	.object({
+		persons_has_more: /*#__PURE__*/ z.boolean(),
+		tenants_has_more: /*#__PURE__*/ z.boolean(),
 		persons: /*#__PURE__*/ z.array(SearchPersonHit),
 		tenants: /*#__PURE__*/ z.array(SearchTenantHit),
 		has_partial: /*#__PURE__*/ z.boolean()

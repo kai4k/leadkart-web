@@ -8,6 +8,7 @@ import { flushSync, mount, unmount } from 'svelte';
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
 	partial: false,
+	cut: false,
 	asked: [] as string[],
 	perms: [] as string[]
 }));
@@ -16,7 +17,8 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 	personsList: (getQuery: () => string) =>
 		fakeInfiniteList({
 			get query() {
-				return { data: { pages: [{ items: h.items, has_more: false, partial: h.partial }] } };
+				const last = { items: h.items, has_more: false, partial: h.partial, meta: { cut: h.cut } };
+				return { data: { pages: [last] } };
 			},
 			get items() {
 				h.asked.push(getQuery());
@@ -130,12 +132,13 @@ describe('PeopleApp views (SectionNav, from nav.ts)', () => {
 });
 
 describe('PeopleApp', () => {
-	it('says a search that returned its most people may have left some out', () => {
+	it('says more people matched only when Go says so, not because the list is full', () => {
 		const note = 'A search lists at most 20 people';
-		h.items = Array.from({ length: 19 }, (_, i) => hit(i));
+		h.items = Array.from({ length: 20 }, (_, i) => hit(i));
+		h.cut = false;
 		open({}, 'person');
 		expect(document.body.textContent).not.toContain(note);
-		h.items = Array.from({ length: 20 }, (_, i) => hit(i));
+		h.cut = true;
 		open({}, 'person');
 		expect(document.body.textContent).toContain(note);
 	});

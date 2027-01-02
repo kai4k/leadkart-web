@@ -3,8 +3,8 @@
  *
  * The badge is ONE cheap read (`unread-count`): it is read again every minute while the tab is open and visible (not
  * while it is hidden), when the tab regains focus once stale (fresh for 30 s), when the person navigates once stale
- * (`NotificationBell`), and after every mark-read / mark-all / dismiss. A count that rises since the last read also
- * reads the inbox list again when the inbox is open (a closed one is only marked stale: the next open reads it fresh).
+ * (`NotificationBell`), and after every mark-read / mark-all / dismiss. A newest notice (`latest_id`) that changed
+ * since the last read also reads the inbox list again when the inbox is open (a closed one is only marked stale).
  * The list is read only while the inbox is open (the panel mounts it), a keyset page at a time.
  *
  * Marking read and dismissing answer 204 and mark-all answers a count: the answer is deterministic, so a write
@@ -17,7 +17,8 @@ import { queryRoots } from '#lib/api/query-keys.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api.ts';
-import type { NotificationDto } from './schemas.ts';
+import { categoriesOf, type NoticeGroup } from './notification-categories.ts';
+import type { NotificationDto, UnreadCount } from './schemas.ts';
 import { withAllRead, withNoticeState, type InboxPages } from './inbox-cache.ts';
 
 const notificationKeys = {
@@ -36,14 +37,15 @@ export function unreadCountQuery(getEnabled: () => boolean) {
 	return createQuery(() => ({
 		queryKey: notificationKeys.count(),
 		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			const before = qc.getQueryData<number>(notificationKeys.count());
-			const count = await api.getUnreadCount(signal);
+			const before = qc.getQueryData<UnreadCount>(notificationKeys.count());
+			const now = await api.getUnreadCount(signal);
 			// something new arrived: the open inbox shows it (a closed one has no observer, so it is only marked stale)
-			if (before !== undefined && count > before) {
+			if (before && now.latest_id !== before.latest_id) {
 				void qc.invalidateQueries({ queryKey: notificationKeys.list() });
 			}
-			return count;
+			return now;
 		},
+		select: (body: UnreadCount) => body.unread_count,
 		enabled: getEnabled(),
 		// the bell reads `isStale` only from its navigation callback, which property tracking would never see change
 		notifyOnChangeProps: 'all',
@@ -53,14 +55,20 @@ export function unreadCountQuery(getEnabled: () => boolean) {
 	}));
 }
 
-/** Every page of the inbox, newest first, loaded as the panel scrolls. */
-export function inboxList(): InfiniteList<NotificationDto> {
+/** Every page of the inbox (or of one kind of it), newest first, loaded as the panel scrolls. */
+export function inboxList(
+	getKind: () => NoticeGroup | null = () => null
+): InfiniteList<NotificationDto> {
 	// Go's list leaves dismissed notices out by default (INB-C1), so every row of a page is one to show
 	return createInfiniteList<NotificationDto>({
-		read: () => ({
-			queryKey: notificationKeys.list(),
-			queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal)
-		})
+		read: () => {
+			const kind = getKind();
+			const category = kind ? categoriesOf(kind) : undefined;
+			return {
+				queryKey: kind ? [...notificationKeys.list(), kind] : notificationKeys.list(),
+				queryFn: ({ cursor, signal }) => api.listNotifications({ cursor, category }, signal)
+			};
+		}
 	});
 }
 

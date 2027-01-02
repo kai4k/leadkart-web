@@ -330,6 +330,12 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	licence_expiry: entry(ShieldCheck, 'notifications.category.licence_expiry', 'account')
 };
 
+/** The categories of one kind: what the inbox asks Go for when that chip is on. */
+export const categoriesOf = (group: NoticeGroup): string[] =>
+	Object.entries(CATEGORIES)
+		.filter(([, e]) => e.group === group)
+		.map(([category]) => category);
+
 /** A category this build does not know: a bell, a generic name, no link. */
 const GENERIC: CategoryEntry = {
 	icon: Bell,

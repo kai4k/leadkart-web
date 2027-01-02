@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
 	list: {
 		data: undefined as undefined | { sessions: unknown[] },
 		isError: false,
+		dataUpdatedAt: 0,
 		refetch: vi.fn()
 	},
 	listEnabled: [] as boolean[],
@@ -163,13 +164,24 @@ describe('End', () => {
 });
 
 describe('the expiry', () => {
-	it("re-reads the capabilities when the held session's expiry passes (the BFF's cookie is gone by then)", () => {
-		vi.useFakeTimers({ now: new Date('2026-12-11T10:00:00Z') });
-		h.list.data = { sessions: [session(HELD, 'ticket 4412', '2026-12-11T10:30:00Z')] };
+	it('times the expiry from the seconds left when the list was read, not from this clock', () => {
+		vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') });
+		h.list.dataUpdatedAt = Date.now();
+		h.list.data = {
+			sessions: [{ ...session(HELD, 'ticket 4412'), expires_in_seconds: 30 * 60 }]
+		};
 		render();
 		vi.advanceTimersByTime(29 * 60_000);
 		expect(h.refreshCapabilities).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(2 * 60_000);
 		expect(h.refreshCapabilities).toHaveBeenCalledTimes(1);
+	});
+
+	it('reads the sessions again when the tab wakes: its timers slept with it', () => {
+		vi.useFakeTimers({ now: new Date('2026-12-11T10:00:00Z') });
+		render();
+		vi.setSystemTime(new Date('2026-12-11T11:00:00Z'));
+		window.dispatchEvent(new Event('focus'));
+		expect(h.list.refetch).toHaveBeenCalledTimes(1);
 	});
 });

@@ -33,22 +33,29 @@ export function limitSearchBytes(q: string, max = 100): string {
 	return out;
 }
 
-/** What a person search found. `has_partial`: Go gave up on the query after its time limit, so people may be missing. */
-export type PersonSearchResult = { persons: SearchPersonHit[]; has_partial: boolean };
+/**
+ * What a person search found. `has_partial`: Go gave up on the query after its time limit, so people may be missing.
+ * `has_more`: more people matched than it returns.
+ */
+export type PersonSearchResult = {
+	persons: SearchPersonHit[];
+	has_partial: boolean;
+	has_more: boolean;
+};
 
 /**
  * Persons whose email or name match `q` — `GET /v1/search?include=persons` (2-100 characters, up to 20 hits).
  * `has_partial` travels with the hits: an empty list from a search that timed out is NOT "no one matches".
  */
-/** The most people one search returns; Go does not say whether more matched. */
-export const PERSON_SEARCH_LIMIT = 20;
+/** The most people one search returns. */
+const PERSON_SEARCH_LIMIT = 20;
 
 export async function searchPersons(q: string, signal?: AbortSignal): Promise<PersonSearchResult> {
 	const res = await omniSearch(
 		{ q: limitSearchBytes(q.trim()), include: 'persons', limit: PERSON_SEARCH_LIMIT },
 		signal
 	);
-	return { persons: res.persons, has_partial: res.has_partial };
+	return { persons: res.persons, has_partial: res.has_partial, has_more: res.persons_has_more };
 }
 
 /** Read a Person by ID — operator-scoped (platform.users.view). */

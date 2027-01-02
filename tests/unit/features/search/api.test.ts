@@ -8,10 +8,19 @@ afterEach(() => vi.unstubAllGlobals());
 describe('search gateway', () => {
 	it('sends q, limit and a single comma-joined include (search_http.go splitCSV)', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(
-			new Response(JSON.stringify({ persons: [], tenants: [], has_partial: false }), {
-				status: 200,
-				headers: { 'content-type': 'application/json' }
-			})
+			new Response(
+				JSON.stringify({
+					persons: [],
+					tenants: [],
+					has_partial: false,
+					persons_has_more: false,
+					tenants_has_more: false
+				}),
+				{
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				}
+			)
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const kinds = ['persons', 'tenants'];
