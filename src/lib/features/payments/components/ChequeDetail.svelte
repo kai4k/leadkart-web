@@ -5,9 +5,11 @@
 	 * when a deadline is five days away or past). The footer carries the cheque's ONE next step; the rest sit beside it.
 	 * Every step but logging needs the reconcile permission (the person who collected a cheque does not also clear it).
 	 */
-	import { createRowSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ConfirmButton from '#lib/components/feedback/ConfirmButton.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -16,13 +18,14 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { ApiError } from '#lib/api/api-errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { formatDate, formatMoney } from '#lib/utils/format.ts';
+	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { journeyStones } from '#lib/utils/journey-stones.ts';
 	import {
 		clearChequeMutation,
 		depositChequeMutation,
 		representChequeMutation,
 		settleChequeMutation,
+		undoChequeStepMutation,
 		chequeQuery
 	} from '../queries';
 	import type { ChequeDto } from '../schemas';
@@ -33,7 +36,9 @@
 		chequeStateView,
 		legalSteps,
 		legalStageLabel,
-		RETURN_REASON_LABELS
+		RETURN_REASON_LABELS,
+		UNDO_STEP_COPY,
+		type ChequeUndoStep
 	} from '../view-models';
 	import ChequeAllocateSheet from './ChequeAllocateSheet.svelte';
 	import ChequeAllocationRow from './ChequeAllocationRow.svelte';
@@ -62,6 +67,10 @@
 		deposit.isPending || clear.isPending || represent.isPending || settle.isPending
 	);
 
+	const undo = undoChequeStepMutation();
+	let undoing = $state<ChequeUndoStep>();
+	let undoOpen = $state(false);
+	const submitUndo = createCommandSubmit(undo, () => (undoOpen ? `${id}:${undoing}` : null));
 	let dialog = $state<'bounce' | 'return' | 'notice' | 'complaint' | null>(null);
 	let allocating = $state(false);
 	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
@@ -183,6 +192,22 @@
 				</section>
 			{/if}
 
+			{#if c.corrections.length}
+				<section
+					class="stack stack-tight"
+					aria-label="Corrections"
+					data-testid="cheque-corrections"
+				>
+					<h3 class="h6">Corrections</h3>
+					{#each c.corrections as x (x.corrected_at)}
+						<ListRow>
+							{#snippet title()}{UNDO_STEP_COPY[x.step].undone}{/snippet}
+							{#snippet sub()}{x.reason} · {formatDateTime(x.corrected_at)}{/snippet}
+						</ListRow>
+					{/each}
+				</section>
+			{/if}
+
 			{#if c.legal && c.legal.stage !== 'not_eligible'}
 				<section
 					class="stack stack-tight"
@@ -227,6 +252,18 @@
 		</DetailPane>
 
 		{#snippet chequeFooter()}
+			{#if steps.undo}
+				{@const step = steps.undo}
+				<Button
+					variant="ghost"
+					onclick={() => {
+						undoing = step;
+						undoOpen = true;
+					}}
+				>
+					{UNDO_STEP_COPY[step].label}
+				</Button>
+			{/if}
 			{#if steps.handBack}
 				<Button variant="ghost" onclick={() => (dialog = 'return')}>Hand back</Button>
 			{/if}
@@ -276,6 +313,34 @@
 				/>
 			{/if}
 		{/snippet}
+
+		{#if undoing}
+			<LazyComponent
+				load={loadReasonConfirmDialog}
+				when={undoOpen}
+				onerror={() => (undoOpen = false)}
+				props={{
+					open: undoOpen,
+					onOpenChange: (o: boolean) => (undoOpen = o),
+					title: `${UNDO_STEP_COPY[undoing].label}?`,
+					description: `${UNDO_STEP_COPY[undoing].effect} Give at least 10 characters.`,
+					variant: 'danger',
+					confirmLabel: UNDO_STEP_COPY[undoing].label,
+					reasonLabel: 'Reason (required, audited)',
+					reasonMinLength: 10,
+					reasonMaxLength: 1000,
+					messages: {
+						failed: 'This could not be undone. Try again.',
+						forbidden: "You don't have permission to change this cheque.",
+						notFound: "This cheque isn't in your view any more.",
+						conflict: 'This cheque has moved on and this step cannot be undone.'
+					},
+					onConfirm: async (reason: string) => {
+						await submitUndo({ id, step: undoing!, req: { reason } });
+					}
+				}}
+			/>
+		{/if}
 
 		<ChequeStepDialog cheque={c} kind={dialog} onClose={() => (dialog = null)} />
 		{#if canRecord}

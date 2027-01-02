@@ -15,12 +15,12 @@ import {
 import { PAYMENT_VIEWS } from '#lib/features/payments/views.ts';
 
 describe('the settled state and the stale and settled lists', () => {
-	it('a settled cheque is a finished one: green, listed under Settled, no timing, no step', () => {
+	it('a settled cheque is a finished one: green, listed under Settled, no timing, only undoing its settlement', () => {
 		expect(chequeStateView('settled')).toEqual({ label: 'Settled', variant: 'success' });
 		expect(chequeSection('settled')).toBe('settled');
 		const c = fakeCheque({ state: 'settled', days_to_stale: -5, legal: null });
 		expect(chequeTiming(c)).toBe('');
-		expect(Object.values(chequeSteps(c)).some(Boolean)).toBe(false);
+		expect(Object.values(chequeSteps(c)).filter(Boolean)).toEqual(['settlement']);
 		expect(canAllocate(c)).toBe(false);
 	});
 

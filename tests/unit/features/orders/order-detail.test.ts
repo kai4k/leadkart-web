@@ -63,6 +63,8 @@ const retries = vi.hoisted(() => {
 		cancel: step(),
 		confirm: step(),
 		restock: step(),
+		unwriteOff: step(),
+		unrefund: step(),
 		step
 	};
 });
@@ -83,6 +85,8 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	creditNotesQuery: () => q.creditNotes,
 	writeOffsQuery: () => q.writeOffs,
 	postWriteOffMutation: mutation,
+	reverseWriteOffMutation: () => retries.unwriteOff,
+	reverseRefundMutation: () => retries.unrefund,
 	confirmOrderMutation: () => retries.confirm,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
@@ -137,7 +141,7 @@ import {
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
 import { ApiError } from '#lib/api/api-errors.ts';
-import { drained } from '../../helpers/wait.ts';
+import { drained, until } from '../../helpers/wait.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // 10 packs at ₹125 and 18% GST: ₹1,475 in all (the bill's money is generated from its lines)
@@ -171,7 +175,9 @@ beforeEach(() => {
 		retries.reserve,
 		retries.cancel,
 		retries.confirm,
-		retries.restock
+		retries.restock,
+		retries.unwriteOff,
+		retries.unrefund
 	])
 		r.mutateAsync.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
@@ -901,5 +907,95 @@ describe('goods a credit note takes back', () => {
 		q.creditNotes = ready([note({ stalled: false, restocked_at: '2026-10-01T10:05:00Z' })]);
 		render();
 		expect(tray()).toBeNull();
+	});
+});
+
+describe('taking back money recorded by mistake', () => {
+	const button = (label: string) =>
+		[...document.querySelectorAll<HTMLButtonElement>('button')].filter(
+			(b) => b.textContent?.replace(/\s+/g, ' ').trim() === label
+		);
+	async function confirmWith(label: string, reason: string) {
+		await until(() => expect(document.querySelector('textarea[name="reason"]')).not.toBeNull());
+		const box = document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+		box.value = reason;
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		document
+			.querySelector('[role="alertdialog"]')!
+			.querySelectorAll('button')
+			.forEach((b) => b.textContent?.trim() === label && b.click());
+		flushSync();
+	}
+	const writeOff = (n: number, over: Parameters<typeof fakeWriteOff>[0] = {}) =>
+		fakeWriteOff({
+			id: U(n),
+			order_id: U(10),
+			reverses_id: undefined,
+			reversed_by_id: undefined,
+			...over
+		});
+
+	it('an approver reverses a standing write-off, never a reversal or a reversed one', async () => {
+		held.set.add(P.ordersWriteOffsApprove);
+		q.writeOffs = ready([
+			writeOff(41),
+			writeOff(42, { reversed_by_id: U(43) }),
+			writeOff(43, { reverses_id: U(42) })
+		]);
+		render();
+		expect(button('Reverse')).toHaveLength(1);
+		expect(text()).toContain('Write-off reversal');
+		expect(text()).toContain('Reversed');
+		button('Reverse')[0]!.click();
+		await confirmWith('Reverse write-off', 'Posted on the wrong order');
+		await until(() =>
+			expect(retries.unwriteOff.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				writeOffId: U(41),
+				req: { reason: 'Posted on the wrong order' },
+				commandId: expect.any(String)
+			})
+		);
+	});
+
+	it('is not offered without orders.write_offs.approve', () => {
+		q.writeOffs = ready([writeOff(41)]);
+		render();
+		expect(button('Reverse')).toHaveLength(0);
+	});
+
+	const refund = (n: number, over: Parameters<typeof fakePayment>[0] = {}) =>
+		fakePayment({
+			id: U(n),
+			order_id: U(10),
+			kind: 'refund',
+			method: 'card_offline',
+			reverses_payment_id: undefined,
+			...over
+		});
+
+	it('a recorder takes back a refund once, and a short reason is refused before it is sent', async () => {
+		held.set.add(P.ordersPaymentsRecord);
+		q.payments = ready([
+			refund(51),
+			refund(52),
+			refund(53, { kind: 'refund_reversal', reverses_payment_id: U(52) })
+		]);
+		render();
+		expect(button('Take back')).toHaveLength(1);
+		expect(text()).toContain('Refund taken back');
+		button('Take back')[0]!.click();
+		await confirmWith('Take back refund', 'short');
+		expect(retries.unrefund.mutateAsync).not.toHaveBeenCalled();
+		await confirmWith('Take back refund', 'The money was never paid');
+		await until(() =>
+			expect(retries.unrefund.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				paymentId: U(51),
+				req: { reason: 'The money was never paid' },
+				commandId: expect.any(String)
+			})
+		);
 	});
 });

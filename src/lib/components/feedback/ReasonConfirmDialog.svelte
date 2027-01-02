@@ -37,6 +37,8 @@
 		askReason?: boolean;
 		reasonRequired?: boolean;
 		reasonMaxLength?: number;
+		/** The API's floor, where it has one: a shorter reason is refused here, under the field. */
+		reasonMinLength?: number;
 		/** The API's limit in UTF-8 bytes, where it has one: a Hindi letter is 3, so characters alone do not hold it. */
 		reasonMaxBytes?: number;
 		/** Type-to-confirm: the button stays disabled until the typed text is exactly this. */
@@ -63,6 +65,7 @@
 		askReason = true,
 		reasonRequired = true,
 		reasonMaxLength = 500,
+		reasonMinLength,
 		reasonMaxBytes,
 		confirmText,
 		messages,
@@ -116,6 +119,10 @@
 
 	async function confirm() {
 		if (blocked || pending) return;
+		if (reasonMinLength !== undefined && reason.trim().length < reasonMinLength) {
+			reasonError = $_('form.errors.reasonTooShort');
+			return;
+		}
 		const mine = generation;
 		pending = true;
 		reasonError = null;

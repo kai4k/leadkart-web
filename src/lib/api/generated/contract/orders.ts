@@ -46,6 +46,8 @@ export { CreatedIdResponse } from './schema/CreatedIdResponse';
 export { PostWriteOffRequest } from './schema/PostWriteOffRequest';
 export { PostWriteOffResponse } from './schema/PostWriteOffResponse';
 export { WriteOffDto } from './schema/WriteOffDto';
+export { ReverseRefundRequest } from './schema/ReverseRefundRequest';
+export { ReverseWriteOffRequest } from './schema/ReverseWriteOffRequest';
 export { ListWriteOffsResponse } from './schema/ListWriteOffsResponse';
 export { BulkApproveRequest } from './schema/BulkApproveRequest';
 export { BulkApproveResponse } from './schema/BulkApproveResponse';
@@ -143,6 +145,8 @@ export { SetDepositSlipChequesRequest } from './schema/SetDepositSlipChequesRequ
 export { DepositSlipDayRequest } from './schema/DepositSlipDayRequest';
 export { ChequeAllocationDto } from './schema/ChequeAllocationDto';
 export { ChequeReturnDto } from './schema/ChequeReturnDto';
+export { ChequeCorrectionDto } from './schema/ChequeCorrectionDto';
+export { UndoChequeStepRequest } from './schema/UndoChequeStepRequest';
 export { ChequeLegalDto } from './schema/ChequeLegalDto';
 export { ChequeDto } from './schema/ChequeDto';
 export { ListChequesResponse } from './schema/ListChequesResponse';

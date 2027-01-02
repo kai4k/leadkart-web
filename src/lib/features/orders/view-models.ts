@@ -516,7 +516,8 @@ const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	full: 'Payment',
 	refund: 'Refund',
 	cheque_return: 'Cheque returned',
-	transfer_out: 'Kept as an advance'
+	transfer_out: 'Kept as an advance',
+	refund_reversal: 'Refund taken back'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
 

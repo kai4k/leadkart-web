@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { ChequeAllocationDto } from './ChequeAllocationDto';
+import { ChequeCorrectionDto } from './ChequeCorrectionDto';
 import { ChequeLegalDto } from './ChequeLegalDto';
 import { ChequeReturnDto } from './ChequeReturnDto';
 
@@ -44,6 +45,7 @@ export const ChequeDto = /*#__PURE__*/ z
 		unallocated_paise: /*#__PURE__*/ z.number().int(),
 		allocations: /*#__PURE__*/ z.array(ChequeAllocationDto),
 		returns: /*#__PURE__*/ z.array(ChequeReturnDto),
+		corrections: /*#__PURE__*/ z.array(ChequeCorrectionDto),
 		legal: /*#__PURE__*/ z.union([ChequeLegalDto, /*#__PURE__*/ z.null()])
 	})
 	.passthrough();

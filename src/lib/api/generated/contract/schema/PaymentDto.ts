@@ -10,7 +10,13 @@ export const PaymentDto = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
 		order_id: /*#__PURE__*/ z.string().uuid(),
-		kind: /*#__PURE__*/ z.enum(['full', 'refund', 'cheque_return', 'transfer_out']),
+		kind: /*#__PURE__*/ z.enum([
+			'full',
+			'refund',
+			'refund_reversal',
+			'cheque_return',
+			'transfer_out'
+		]),
 		method: /*#__PURE__*/ z.enum([
 			'upi',
 			'neft',
@@ -23,6 +29,7 @@ export const PaymentDto = /*#__PURE__*/ z
 		]),
 		amount_paise: /*#__PURE__*/ z.number().int(),
 		external_reference: /*#__PURE__*/ z.string().optional(),
-		received_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		received_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		reverses_payment_id: /*#__PURE__*/ z.string().uuid().optional()
 	})
 	.passthrough();

@@ -29,6 +29,7 @@ import {
 	listCustomerAccountsSchema,
 	listWriteOffsSchema,
 	postWriteOffResponseSchema,
+	recordPaymentResponseSchema,
 	type PostWriteOffResult,
 	type WriteOff,
 	invoiceOrderResponseSchema,
@@ -272,6 +273,34 @@ export const postWriteOff = (
 		`/v1/orders/orders/${seg(orderId)}/write-offs`,
 		req,
 		postWriteOffResponseSchema,
+		{ headers: commandHeader(commandId) }
+	);
+
+/** Take back a write-off posted by mistake: Go adds a reversing voucher; the invoice owes the amount again. */
+export const reverseWriteOff = (
+	orderId: string,
+	writeOffId: string,
+	req: { reason: string },
+	commandId: string
+) =>
+	api.postResource(
+		`/v1/orders/orders/${seg(orderId)}/write-offs/${seg(writeOffId)}/reversals`,
+		req,
+		createdIdResponseSchema,
+		{ headers: commandHeader(commandId) }
+	);
+
+/** Take back a refund recorded by mistake: Go adds a reversing payment row. */
+export const reverseRefund = (
+	orderId: string,
+	paymentId: string,
+	req: { reason: string },
+	commandId: string
+) =>
+	api.postResource(
+		`/v1/orders/orders/${seg(orderId)}/payments/${seg(paymentId)}/reversals`,
+		req,
+		recordPaymentResponseSchema,
 		{ headers: commandHeader(commandId) }
 	);
 

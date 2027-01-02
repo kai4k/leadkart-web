@@ -374,6 +374,9 @@ export type Operation =
 	| 'POST /v1/orders/cheques/{chequeId}/notices'
 	| 'POST /v1/orders/cheques/{chequeId}/complaints'
 	| 'POST /v1/orders/cheques/{chequeId}/settlements'
+	| 'POST /v1/orders/cheques/{chequeId}/deposit-reversals'
+	| 'POST /v1/orders/cheques/{chequeId}/clearance-reversals'
+	| 'POST /v1/orders/cheques/{chequeId}/settlement-reversals'
 	| 'GET /v1/orders/orders'
 	| 'POST /v1/orders/orders/export'
 	| 'GET /v1/orders/orders/{orderId}'
@@ -397,6 +400,8 @@ export type Operation =
 	| 'GET /v1/sales-targets/{membershipId}/{periodId}/history'
 	| 'GET /v1/orders/orders/{orderId}/write-offs'
 	| 'POST /v1/orders/orders/{orderId}/write-offs'
+	| 'POST /v1/orders/orders/{orderId}/payments/{paymentId}/reversals'
+	| 'POST /v1/orders/orders/{orderId}/write-offs/{writeOffId}/reversals'
 	| 'POST /v1/crm/leads/{leadId}/lose'
 	| 'POST /v1/crm/leads/{leadId}/reopen'
 	| 'GET /v1/crm/leads/{leadId}/contacts'
@@ -747,6 +752,7 @@ export const IMPERSONATION_REFUSED: ReadonlySet<Operation> = new Set<Operation>(
 	'POST /v1/orders/cheques/export',
 	'POST /v1/orders/orders/export',
 	'POST /v1/orders/orders/{orderId}/write-offs',
+	'POST /v1/orders/orders/{orderId}/write-offs/{writeOffId}/reversals',
 	'POST /v1/crm/reminders/export',
 	'POST /v1/people/daily-reports/export',
 	'POST /v1/purchase/suppliers/export',

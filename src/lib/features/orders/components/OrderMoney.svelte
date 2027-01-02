@@ -8,6 +8,8 @@
 	 */
 	import { resolve } from '$app/paths';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
@@ -19,11 +21,11 @@
 		receiptsList,
 		retryReceiptMutation
 	} from '#lib/features/credit/index.ts';
-	import { createRowSubmit } from '#lib/api/command-submit.ts';
+	import { createCommandSubmit, createRowSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
-	import type { paymentsQuery } from '../queries';
-	import type { OrderDto } from '../schemas';
+	import { reverseRefundMutation, type paymentsQuery } from '../queries';
+	import type { OrderDto, Payment } from '../schemas';
 	import { chargesNote, paymentKindLabel } from '../view-models';
 
 	type Props = {
@@ -65,6 +67,13 @@
 			/* said under the list by the mutation's error */
 		}
 	}
+	const reverse = reverseRefundMutation();
+	let reversing = $state<Payment>();
+	let reverseOpen = $state(false);
+	const submitReverse = createCommandSubmit(reverse, () => (reverseOpen ? reversing?.id : null));
+	/** A refund is taken back once: its reversing row names it. */
+	const takenBack = (id: string) => payments.data?.some((p) => p.reverses_payment_id === id);
+
 	const receiptPath = (receiptId: string) =>
 		resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'receipts', id: receiptId });
 </script>
@@ -157,6 +166,20 @@
 							? ` · ${p.external_reference}`
 							: ''}{/snippet}
 					{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
+					{#snippet trailing()}
+						{#if canRecord && p.kind === 'refund' && !takenBack(p.id)}
+							<Button
+								size="sm"
+								variant="ghost"
+								onclick={() => {
+									reversing = p;
+									reverseOpen = true;
+								}}
+							>
+								Take back
+							</Button>
+						{/if}
+					{/snippet}
 				</ListRow>
 			{:else}
 				{#if receipts.state === 'empty' && !order.stalled_receipts?.length}
@@ -166,3 +189,31 @@
 		{/snippet}
 	</QueryState>
 </section>
+
+{#if reversing}
+	<LazyComponent
+		load={loadReasonConfirmDialog}
+		when={reverseOpen}
+		onerror={() => (reverseOpen = false)}
+		props={{
+			open: reverseOpen,
+			onOpenChange: (o: boolean) => (reverseOpen = o),
+			title: 'Take back this refund?',
+			description: `Use this when the ${formatMoney(reversing.amount_paise)} was never paid out. Give at least 10 characters.`,
+			variant: 'danger',
+			confirmLabel: 'Take back refund',
+			reasonLabel: 'Reason (required, audited)',
+			reasonMinLength: 10,
+			reasonMaxLength: 1000,
+			messages: {
+				failed: 'The refund could not be taken back. Try again.',
+				forbidden: "You don't have permission to record payments.",
+				notFound: "This refund isn't in your view any more.",
+				conflict: 'This has already been taken back.'
+			},
+			onConfirm: async (reason: string) => {
+				await submitReverse({ id: order.id, paymentId: reversing!.id, req: { reason } });
+			}
+		}}
+	/>
+{/if}
