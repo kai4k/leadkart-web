@@ -2,7 +2,7 @@
  * The company's leads workbook as the book reader takes it (`book/book.ts`): a Read me of version 1, a Team sheet to
  * look names up in, the Leads sheet and the Follow-ups sheet that names its leads, and a Lists sheet of dropdown values
  * that is ignored. The sheets are `WORKBOOK_SHEETS.leads` and `.lead_follow_ups`; this file adds what the book does
- * once a sheet is read (`finish`): who owns a lead, who made a call, and a call's own key. Pure.
+ * once a sheet is read (`finish`): who owns a lead and who made a call. Pure.
  */
 import {
 	WORKBOOK_SHEETS,
@@ -10,7 +10,6 @@ import {
 	type BookSpec,
 	type FinishRow
 } from '../workbook/workbook-sheets.ts';
-import { followUpSourceKeys } from './follow-up-keys.ts';
 import { MORE_THAN_ONE, teamLookup } from './team.ts';
 
 const TEAM = 'Team';
@@ -66,16 +65,15 @@ const leadsFinish: BookFinish = (rows, { lookups }) => {
 	);
 };
 
-/** The Follow-ups sheet: a key per call, who called through Team, and a warning for a call on a lead the Leads sheet lacks. */
+/** The Follow-ups sheet: who called through Team, and a warning for a call on a lead the Leads sheet lacks. */
 const followUpsFinish: BookFinish = (rows, { lookups, sheets }) => {
 	const find = teamLookup(lookups.get(TEAM) ?? []);
-	const keys = followUpSourceKeys(rows.map((r) => r.row));
 	// the Leads sheet of this file, when it has one: a lead it does not hold may already be in LeadKart, so it only warns
 	const leads = sheets.get('leads');
 	const known = new Set((leads ?? []).map((lead) => lead.row.source_key));
-	return rows.map((row, i) => {
+	return rows.map((row) => {
 		const made = withMember(
-			{ ...row, row: { ...row.row, source_key: keys[i] ?? '' } },
+			row,
 			FOLLOW_UPS.sheet,
 			{ name: 'by_name', mobile: 'by_mobile', email: 'by_email' },
 			find

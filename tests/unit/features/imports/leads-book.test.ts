@@ -1,5 +1,5 @@
 /**
- * The leads workbook (W3-4 Task 8): its Team lookup, the follow-ups' made keys, the book reader over `LEADS_BOOK`, the
+ * The leads workbook (W3-4 Task 8): its Team lookup, the follow-ups' own keys, the book reader over `LEADS_BOOK`, the
  * Excel serial of a follow-up's moment, the kind registry and the contract's row members.
  */
 import type { CellObject } from 'xlsx';
@@ -8,7 +8,6 @@ import { FollowUpImportRow } from '#lib/api/generated/contract/schema/FollowUpIm
 import { LeadImportRow } from '#lib/api/generated/contract/schema/LeadImportRow.ts';
 import { readBook } from '#lib/features/imports/book/book.ts';
 import type { RawBook, RawSheet } from '#lib/features/imports/book/book-raw-cells.ts';
-import { followUpSourceKeys } from '#lib/features/imports/leads-book/follow-up-keys.ts';
 import { LEADS_BOOK } from '#lib/features/imports/leads-book/leads-book-layout.ts';
 import { teamLookup } from '#lib/features/imports/leads-book/team.ts';
 import { valueOf } from '#lib/features/imports/read-sheet.ts';
@@ -141,54 +140,25 @@ describe('the leads workbook read', () => {
 		expect(row.warnings.join(' ')).toContain('"Ghost" is not a member of the Team sheet');
 	});
 
-	it('a follow-up key is the lead, the minute of the call and a count only among calls at the same minute', () => {
-		const calls = [
-			{ lead_key: 'L1', date: '2026-12-10 11:00' },
-			{ lead_key: 'L1', date: '2026-12-10 16:30' },
-			{ lead_key: 'L2', date: '2026-12-10' },
-			{ lead_key: 'L1', date: '2026-12-12' },
-			{ lead_key: 'L1', date: '2026-12-10 11:00' }
-		];
-		const keys = followUpSourceKeys(calls);
-		expect(keys).toEqual([
-			'L1|2026-12-10 11:00|1',
-			'L1|2026-12-10 16:30|1',
-			'L2|2026-12-10|1',
-			'L1|2026-12-12|1',
-			'L1|2026-12-10 11:00|2'
-		]);
-		expect(followUpSourceKeys(calls)).toEqual(keys);
-	});
-
-	it('a call added between two others leaves the keys of the others as they were', () => {
-		const before = [
-			{ lead_key: 'L1', date: '2026-12-10 11:00' },
-			{ lead_key: 'L1', date: '2026-12-10 16:30' }
-		];
-		const after = [before[0]!, { lead_key: 'L1', date: '2026-12-10 12:00' }, before[1]!];
-		const was = followUpSourceKeys(before);
-		const now = followUpSourceKeys(after);
-		expect(now[0]).toBe(was[0]);
-		expect(now[2]).toBe(was[1]);
-		// the new call's key is its own: it is not one of the old ones
-		expect(was).not.toContain(now[1]);
-		// the same keys whatever the order of the rows
-		expect(followUpSourceKeys([...after].reverse()).sort()).toEqual([...now].sort());
-	});
-
-	it('the follow-ups carry their made key, the lead key and who called, by Team', () => {
+	it('a follow-up carries the key its row gives, the lead key and who called, by Team', () => {
 		const taken = read(
 			book([
 				teamSheet(),
 				rawSheet('leads', [{ 'Source key': 'L1', Name: 'Gupta Medical' }]),
 				rawSheet('lead_follow_ups', [
-					{ 'Lead key': 'L1', Date: '2026-12-10 11:00', Outcome: 'connected', By: 'Arjun Patel' }
+					{
+						'Source key': 'F7',
+						'Lead key': 'L1',
+						Date: '2026-12-10 11:00',
+						Outcome: 'connected',
+						By: 'Arjun Patel'
+					}
 				])
 			])
 		);
 		const call = taken.sheets[1]!.rows[0]!;
 		expect(call.row).toEqual({
-			source_key: 'L1|2026-12-10 11:00|1',
+			source_key: 'F7',
 			lead_key: 'L1',
 			date: '2026-12-10 11:00',
 			outcome: 'connected',
@@ -196,6 +166,21 @@ describe('the leads workbook read', () => {
 			by_email: 'arjun.patel@example.com'
 		});
 		expect(call.warnings).toEqual([]);
+	});
+
+	it('a follow-up with no Source key is given none: its place in the file is not an identity', () => {
+		// a sheet written before the column existed is still read, for the server to hold its rows
+		const taken = read(
+			book([
+				{
+					name: 'Follow-ups',
+					headers: ['Lead key', 'Date'],
+					rows: [{ number: 2, cells: ['L1', '2026-12-10'] }],
+					merges: []
+				}
+			])
+		);
+		expect(taken.sheets[0]!.rows[0]!.row).toEqual({ lead_key: 'L1', date: '2026-12-10' });
 	});
 
 	it('a follow-up to an unknown lead key warns', () => {
@@ -257,9 +242,9 @@ describe('the kinds', () => {
 		expect([...members].sort()).toEqual(Object.keys(LeadImportRow.shape).sort());
 	});
 
-	it("the follow-up row is the contract's members: three of them made by the book", () => {
+	it("the follow-up row is the contract's members: two of them made by the book", () => {
 		const members = kindColumns('lead_follow_ups').map((c) => c.member);
-		expect([...members, 'source_key', 'by_mobile', 'by_email'].sort()).toEqual(
+		expect([...members, 'by_mobile', 'by_email'].sort()).toEqual(
 			Object.keys(FollowUpImportRow.shape).sort()
 		);
 	});

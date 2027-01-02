@@ -24,10 +24,10 @@ const LEADS = [
 	['L2', 'Rao Pharma Agency', 'lost', '', '']
 ];
 const FOLLOW_UPS = [
-	['Lead key', 'Date', 'Outcome', 'By'],
-	['L1', '2026-12-10 11:00', 'connected', 'Meera Sharma'],
-	['L1', '2026-12-10 16:30', 'callback requested', 'Meera Sharma'],
-	['L2', '2026-12-05', 'not interested', '']
+	['Source key', 'Lead key', 'Date', 'Outcome', 'By'],
+	['F1', 'L1', '2026-12-10 11:00', 'connected', 'Meera Sharma'],
+	['F2', 'L1', '2026-12-10 16:30', 'callback requested', 'Meera Sharma'],
+	['F3', 'L2', '2026-12-05', 'not interested', '']
 ];
 const FILE = () =>
 	workbook({ Team: TEAM, Leads: LEADS, 'Follow-ups': FOLLOW_UPS, Lists: [['Stage'], ['new']] });
@@ -96,12 +96,8 @@ test.describe('Leads: import the workbook', () => {
 			owner_email: 'meera.sharma@example.com'
 		});
 		expect(commit('leads').rows[0]).not.toHaveProperty('owner_name');
-		// a call's key is made: the lead, the day and its order among that day's calls
-		expect(commit('follow-ups').rows.map((r) => r.source_key)).toEqual([
-			'L1|2026-12-10 11:00|1',
-			'L1|2026-12-10 16:30|1',
-			'L2|2026-12-05|1'
-		]);
+		// a call's key is the row's own
+		expect(commit('follow-ups').rows.map((r) => r.source_key)).toEqual(['F1', 'F2', 'F3']);
 		expect(commit('follow-ups').rows[0]).toMatchObject({
 			lead_key: 'L1',
 			by_mobile: '9876500001',

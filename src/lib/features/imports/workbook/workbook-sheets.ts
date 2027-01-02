@@ -744,9 +744,10 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 		title: 'follow-ups',
 		noun: 'follow-up',
 		kinds: [{ kind: 'lead_follow_ups', path: '/v1/crm/follow-ups/bulk', noun: 'follow-up' }],
-		// a call has no key of its own in the file: the book makes one (`followUpSourceKeys`)
+		// a sheet without its Source key column is still read, so its rows are held and not lost
 		requiredHeaders: ['Lead key', 'Date'],
 		columns: [
+			/*#__PURE__*/ sourceKey('Call key', 'Follow-up key'),
 			{ header: 'Lead key', member: 'lead_key', type: 'text', required: true, aliases: ['Lead'] },
 			{ header: 'Date', member: 'date', type: 'datetime', required: true, aliases: ['Called on'] },
 			{ header: 'Outcome', member: 'outcome', type: 'text', aliases: ['Result'] },
@@ -758,6 +759,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 			file: '/import-templates/leads.xlsx',
 			example: [
 				{
+					source_key: 'F001',
 					lead_key: 'L001',
 					date: '2026-12-10 11:00',
 					outcome: 'connected',
@@ -765,13 +767,20 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 					by_name: 'Meera Sharma'
 				},
 				{
+					source_key: 'F002',
 					lead_key: 'L001',
 					date: '2026-12-12 16:30',
 					outcome: 'callback requested',
 					notes: 'Call after the weekend.',
 					by_name: 'Meera Sharma'
 				},
-				{ lead_key: 'L002', date: '2026-12-05', outcome: 'not interested', by_name: 'Arjun Patel' }
+				{
+					source_key: 'F003',
+					lead_key: 'L002',
+					date: '2026-12-05',
+					outcome: 'not interested',
+					by_name: 'Arjun Patel'
+				}
 			]
 		}
 	},
