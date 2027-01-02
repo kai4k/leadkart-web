@@ -58688,7 +58688,10 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description The start of the name; finds entries past the listed 500. */
+					q?: string;
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -58766,6 +58769,7 @@ export interface paths {
 						'application/json': components['schemas']['PurchaseSupplierOptions'];
 					};
 				};
+				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				429: components['responses']['TooManyRequests'];
@@ -59883,7 +59887,10 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description The start of the name; finds entries past the listed 500. */
+					q?: string;
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -59961,6 +59968,7 @@ export interface paths {
 						'application/json': components['schemas']['PurchaseMaterialOptions'];
 					};
 				};
+				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				429: components['responses']['TooManyRequests'];
@@ -82630,6 +82638,8 @@ export interface components {
 			next_cursor?: string;
 		};
 		PurchaseSupplierOptions: {
+			/** @description More match than are listed; narrow them with `q`. */
+			truncated: boolean;
 			items: {
 				/** Format: uuid */
 				id: string;
@@ -82721,6 +82731,8 @@ export interface components {
 			next_cursor?: string;
 		};
 		PurchaseMaterialOptions: {
+			/** @description More match than are listed; narrow them with `q`. */
+			truncated: boolean;
 			items: {
 				/** Format: uuid */
 				id: string;

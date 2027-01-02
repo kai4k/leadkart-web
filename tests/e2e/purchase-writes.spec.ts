@@ -58,6 +58,7 @@ const supplierOptions = {
 	path: `${P}/suppliers/options`,
 	status: 200,
 	body: {
+		truncated: false,
 		items: [
 			{
 				id: SUPPLIER_ID,

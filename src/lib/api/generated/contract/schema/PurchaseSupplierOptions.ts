@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const PurchaseSupplierOptions = /*#__PURE__*/ z
 	.object({
+		truncated: /*#__PURE__*/ z.boolean(),
 		items: /*#__PURE__*/ z.array(
 			/*#__PURE__*/ z
 				.object({
