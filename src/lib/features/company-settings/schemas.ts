@@ -72,7 +72,18 @@ export type GstRateForm = z.output<typeof gstRateFormSchema>;
  */
 export type ScheduleClass = z.output<typeof CompanyScheduleClassDto>;
 export const listScheduleClassesSchema = CompanyScheduleClassesDto;
-export const scheduleClassFormSchema = z.object({ label: requiredText(40), reason: reasonField });
+/** The prescription schedules the law knows; a class that stands for one is what makes a sale need a prescription. */
+export const PRESCRIPTION_SCHEDULES = [
+	{ value: '', label: 'None' },
+	{ value: 'schedule_h', label: 'Schedule H' },
+	{ value: 'schedule_h1', label: 'Schedule H1' },
+	{ value: 'schedule_x', label: 'Schedule X' }
+];
+export const scheduleClassFormSchema = z.object({
+	label: requiredText(40),
+	prescription_schedule: z.string(),
+	reason: reasonField
+});
 export type ScheduleClassBody = z.output<typeof scheduleClassFormSchema>;
 
 export type CompanySettings = z.output<typeof CompanySettingsDto>;
