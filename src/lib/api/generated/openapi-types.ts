@@ -78232,7 +78232,7 @@ export interface components {
 		ImportNote: {
 			field: string;
 			/**
-			 * @description `no_member`: no current member holds the customer's `owner_mobile` or `owner_email` yet (`original` masked: `****NNNN`, `r***@domain`); the customer waits unowned and is assigned when one does. `owner_conflict`: `owner_mobile` names another member than `owner_email`, which won.
+			 * @description `mapped_to_other` (follow-ups): the outcome is none of the catalogue's; the call landed as other, `original` quoting it. `next_step_waiting_for_owner` (leads, staff import): the note or follow-up is written when the lead is given an owner. `defaulted` (leads): a lost row gave no reason and landed with a stand-in. `lead_terminal` (leads): a lost lead takes no follow-up. `no_member`: no current member holds the customer's `owner_mobile` or `owner_email` yet (`original` masked: `****NNNN`, `r***@domain`); the customer waits unowned and is assigned when one does. `owner_conflict`: `owner_mobile` names another member than `owner_email`, which won.
 			 * @enum {string}
 			 */
 			code:
@@ -78250,7 +78250,11 @@ export interface components {
 				| 'not_whole'
 				| 'not_applicable'
 				| 'no_member'
-				| 'owner_conflict';
+				| 'owner_conflict'
+				| 'mapped_to_other'
+				| 'next_step_waiting_for_owner'
+				| 'defaulted'
+				| 'lead_terminal';
 			/** @description The value as the file had it (absent for a value with invalid characters). */
 			original?: string;
 			/** @description `phone_shared_blanked`: the workbook row that kept the value (an earlier row of this import). Absent when a record kept it (`record_id`). */
