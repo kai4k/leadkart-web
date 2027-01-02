@@ -6,7 +6,7 @@
 	 */
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { FormDialog, TextareaField, TextField } from '#lib/components/form/index.ts';
+	import { FormDialog, Select, TextareaField, TextField } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
@@ -18,7 +18,7 @@
 		renameScheduleClassMutation,
 		setScheduleClassActiveMutation
 	} from '../queries';
-	import { scheduleClassFormSchema, type ScheduleClass } from '../schemas';
+	import { PRESCRIPTION_SCHEDULES, scheduleClassFormSchema, type ScheduleClass } from '../schemas';
 
 	const classes = allScheduleClassesQuery();
 	const add = addScheduleClassMutation();
@@ -26,7 +26,7 @@
 	const toggle = setScheduleClassActiveMutation();
 	const canManage = $derived(session.can(P.companySettingsTaxManage));
 
-	// the one dialog: a new class, or the class being renamed
+	// the one dialog: a new class, or the class being edited
 	let editing = $state<ScheduleClass | 'new' | null>(null);
 	const open = $derived(editing !== null);
 	const renaming = $derived(editing === 'new' ? null : editing);
@@ -40,7 +40,12 @@
 	intro="A product's drug schedule is picked from these. A schedule is deactivated, never removed."
 	query={classes}
 	noun="drug schedules"
-	rows={(list) => list.items.map((c) => ({ ...c, title: c.label, sub: '' }))}
+	rows={(list) =>
+		list.items.map((c) => ({
+			...c,
+			title: c.label,
+			sub: PRESCRIPTION_SCHEDULES.find((s) => s.value === c.prescription_schedule)?.label ?? ''
+		}))}
 	manage={canManage}
 	addLabel="Add schedule"
 	onAdd={() => (editing = 'new')}
@@ -54,13 +59,8 @@
 	})}
 >
 	{#snippet actions(row)}
-		<Button
-			size="sm"
-			variant="ghost"
-			aria-label="Rename {row.label}"
-			onclick={() => (editing = row)}
-		>
-			Rename
+		<Button size="sm" variant="ghost" aria-label="Edit {row.label}" onclick={() => (editing = row)}>
+			Edit
 		</Button>
 	{/snippet}
 </ActiveListSection>
@@ -70,13 +70,17 @@
 	onOpenChange={(o) => {
 		if (!o) editing = null;
 	}}
-	title={renaming ? `Rename ${renaming.label}` : 'Add a drug schedule'}
+	title={renaming ? `Edit ${renaming.label}` : 'Add a drug schedule'}
 	description={renaming
 		? 'Products that carry it show the new name. The reason goes on the record.'
 		: 'For example Schedule H1. The reason goes on the record.'}
-	submitLabel={renaming ? 'Save name' : 'Add schedule'}
+	submitLabel={renaming ? 'Save' : 'Add schedule'}
 	schema={scheduleClassFormSchema}
-	initial={() => ({ label: renaming?.label ?? '', reason: '' })}
+	initial={() => ({
+		label: renaming?.label ?? '',
+		prescription_schedule: renaming?.prescription_schedule ?? '',
+		reason: ''
+	})}
 	onSubmit={async (body) => {
 		if (renaming) await rename.mutateAsync({ id: renaming.id, body });
 		else await add.mutateAsync({ body });
@@ -92,6 +96,17 @@
 			required
 			bind:value={() => form.values.label ?? '', (v) => (form.values.label = v)}
 			error={form.errors.label}
+		/>
+		<Select
+			label="Prescription schedule"
+			name="prescription_schedule"
+			hint="The schedule in law that this class stands for."
+			options={PRESCRIPTION_SCHEDULES}
+			bind:value={
+				() => form.values.prescription_schedule ?? '',
+				(v) => (form.values.prescription_schedule = v)
+			}
+			error={form.errors.prescription_schedule}
 		/>
 		<TextareaField
 			label="Reason"
