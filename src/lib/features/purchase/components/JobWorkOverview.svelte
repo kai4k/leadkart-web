@@ -60,6 +60,7 @@
 						{ label: 'Sent', figure: true },
 						{ label: 'Returned', figure: true },
 						{ label: 'Consumed', figure: true },
+						{ label: 'Lost', figure: true },
 						{ label: 'Still out', figure: true },
 						{ label: 'Since' }
 					]}
@@ -69,6 +70,7 @@
 						r.qty_sent,
 						r.qty_returned,
 						r.qty_consumed,
+						r.qty_lost,
 						r.balance,
 						r.oldest_challan_date ? formatDate(r.oldest_challan_date) : ''
 					])}

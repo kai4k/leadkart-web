@@ -186,8 +186,8 @@ describe('changes: the answer is the detail', () => {
 
 	it('accepting a rate difference releases the bill: its detail is the answer, and the receipts and supplier re-read', async () => {
 		gw.acceptVariance.mockResolvedValue({ id: 'b1', review: 'ok' });
-		await run(acceptVarianceMutation, { id: 'b1', commandId: 'c1' });
-		expect(gw.acceptVariance).toHaveBeenCalledWith('b1', 'c1');
+		await run(acceptVarianceMutation, { id: 'b1', version: 4, commandId: 'c1' });
+		expect(gw.acceptVariance).toHaveBeenCalledWith('b1', 4, 'c1');
 		expect(detail('bill', 'b1')).toEqual({ id: 'b1', review: 'ok' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'receipt']);
 		expect(toast.success).toHaveBeenCalledWith('Rate difference accepted', undefined);

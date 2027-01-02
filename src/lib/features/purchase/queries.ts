@@ -619,11 +619,21 @@ export const cancelBillMutation = () =>
 		'Bill cancelled',
 		{ rereadOnError: true }
 	);
+export const reviseBillMutation = () =>
+	changing(
+		'bill',
+		(v: { id: string; body: Parameters<typeof api.reviseBill>[1]; commandId: string }) =>
+			api.reviseBill(v.id, v.body, v.commandId),
+		'Bill saved',
+		{ rereadOnError: true }
+	);
 export const acceptVarianceMutation = () =>
 	changing(
 		'bill',
-		(v: { id: string; commandId: string }) => api.acceptVariance(v.id, v.commandId),
-		'Rate difference accepted'
+		(v: { id: string; version: number; commandId: string }) =>
+			api.acceptVariance(v.id, v.version, v.commandId),
+		'Rate difference accepted',
+		{ rereadOnError: true }
 	);
 /** A supplier payment and the id of its submit: a resend of the same submit carries the same one. */
 export interface PaymentSubmit {

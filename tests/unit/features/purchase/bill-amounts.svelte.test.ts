@@ -244,7 +244,7 @@ describe('BillAmounts', () => {
 		];
 		await open();
 		expect(block()).toContain(
-			'Not in these totals: 1 line with no quantity, 2 charges with no amount or, for Other, no label.'
+			'Not in these totals: 1 line with no quantity or rate, 2 charges with no amount or, for Other, no label.'
 		);
 	});
 });
