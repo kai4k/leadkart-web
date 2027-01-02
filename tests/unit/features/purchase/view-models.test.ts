@@ -48,7 +48,8 @@ import {
 	toReceiptBody,
 	toSupplierBody,
 	varianceNote,
-	WARNING_COPY
+	WARNING_COPY,
+	LEDGER_LABEL
 } from '#lib/features/purchase/view-models.ts';
 import {
 	PurchaseChallanLine,
@@ -848,5 +849,12 @@ describe('receiptCancelView', () => {
 		);
 		expect(v.refusal).toBe('Not cancelled: 4 of batch B7 has already been used.');
 		expect(v.canCancel).toBe(true);
+	});
+});
+
+describe('the supplier ledger', () => {
+	it('names the reversal of a cancelled bill or payment', () => {
+		expect(LEDGER_LABEL.bill_cancellation).toBe('Bill cancelled');
+		expect(LEDGER_LABEL.payment_cancellation).toBe('Payment cancelled');
 	});
 });

@@ -43,7 +43,6 @@ import {
 	type AdjustBody,
 	type Ageing,
 	type Itc04Table,
-	type ReorderSuggestion,
 	type BillBody,
 	billPreviewSchema,
 	type BillPreview,
@@ -257,8 +256,25 @@ export const cancelBill = (
 			headers: commandHeader(commandId)
 		})
 	);
-export const acceptVariance = (id: string, commandId: string): Promise<PurchaseBillDto | null> =>
-	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, {}, billSchema, {
+/**
+ * Enter a held bill again: same supplier, receipt lines and quantities. `version` is the bill as the editor read it;
+ * 409 `version_conflict` once it changed. 200 the bill, 204 `null`.
+ */
+export const reviseBill = (
+	id: string,
+	body: BillBody & { version: number },
+	commandId: string
+): Promise<PurchaseBillDto | null> =>
+	api.putResource(`/v1/purchase/bills/${seg(id)}`, body, billSchema, {
+		headers: commandHeader(commandId)
+	});
+/** `version` is the bill the checker read: a difference they did not see is not accepted. */
+export const acceptVariance = (
+	id: string,
+	version: number,
+	commandId: string
+): Promise<PurchaseBillDto | null> =>
+	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, { version }, billSchema, {
 		headers: commandHeader(commandId)
 	});
 
@@ -379,9 +395,9 @@ export const askItc04Export = (from: string, to: string, table: Itc04Table) =>
 
 // ── Buying again ────────────────────────────────────────────────────
 
-/** What is under its reorder level and not on order, with its last supplier (the lowest stock first, 100 of each kind). */
-export const reorderSuggestions = async (signal?: AbortSignal): Promise<ReorderSuggestion[]> =>
-	(await api.get('/v1/purchase/reorder-suggestions', reorderSchema, { signal })).items;
+/** What is under its reorder level and not on order, with its last supplier (lowest stock first, 100 of each kind). */
+export const reorderSuggestions = (signal?: AbortSignal) =>
+	api.get('/v1/purchase/reorder-suggestions', reorderSchema, { signal });
 
 // ── Lists as files (ADR 0094): the list's own filters and the format; Go ignores the sort. ──
 

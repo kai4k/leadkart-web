@@ -262,7 +262,8 @@ export class ApiError extends Error {
 						twinRowOf(body),
 						flattenFieldErrors(body?.errors),
 						code === 'order_has_cheques_in_hand' ? chequesOf(body) : undefined,
-						numberHolderOf(body)
+						numberHolderOf(body),
+						code === 'user_already_member' ? body?.membership_id : undefined
 					);
 				}
 				break;
@@ -665,6 +666,8 @@ export class ConflictError extends ApiError {
 	readonly chequesInHand: readonly ChequeInHand[] | undefined;
 	/** 409 `contact_duplicate`: the contact or lead that already holds the number; else undefined. */
 	readonly numberHolder: NumberHolder | undefined;
+	/** 409 `user_already_member`: the membership the person already has in the company; else undefined. */
+	readonly memberId: string | undefined;
 
 	constructor(
 		copy?: string,
@@ -676,7 +679,8 @@ export class ConflictError extends ApiError {
 		twinRowId?: string,
 		fields: Record<string, string> = {},
 		chequesInHand?: readonly ChequeInHand[],
-		numberHolder?: NumberHolder
+		numberHolder?: NumberHolder,
+		memberId?: string
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -689,6 +693,7 @@ export class ConflictError extends ApiError {
 		this.fields = fields;
 		this.chequesInHand = chequesInHand;
 		this.numberHolder = numberHolder;
+		this.memberId = memberId;
 		this.message = copy ?? CONFLICT_COPY;
 	}
 }

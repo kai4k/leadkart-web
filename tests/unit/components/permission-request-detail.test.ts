@@ -1,7 +1,6 @@
 /**
  * One permission request in the detail pane (RW2-I11, M20, M24): it says who asked and what the permission allows,
- * and offers the decisions from Go's answers only (Deny for a pending request someone else submitted; Approve when the
- * queue's copy says `can_approve`; Cancel for the caller's own pending request).
+ * and offers the decisions from Go's answers only (Deny for a pending request someone else submitted; Approve when Go says `can_approve`; Cancel for the caller's own pending request).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -10,7 +9,6 @@ const ME = '00000000-0000-4000-8000-000000000777';
 const RAVI = '00000000-0000-4000-8000-000000000005';
 const h = vi.hoisted(() => ({
 	request: undefined as unknown,
-	queued: undefined as unknown,
 	namesAsked: [] as string[][]
 }));
 
@@ -46,11 +44,6 @@ vi.mock('#lib/features/permission-requests/queries.ts', () => ({
 		},
 		refetch: () => {}
 	}),
-	permissionRequestQueueItemQuery: () => ({
-		get data() {
-			return h.queued;
-		}
-	}),
 	approvePermissionRequestMutation: mutation,
 	denyPermissionRequestMutation: mutation,
 	cancelPermissionRequestMutation: mutation
@@ -74,7 +67,6 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
 	h.request = request();
-	h.queued = undefined;
 	h.namesAsked = [];
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -102,12 +94,12 @@ describe('the request', () => {
 		expect(target.textContent).toContain('crm.leads.read_all');
 	});
 
-	it('offers Deny to an approver, and Approve only when the queue says can_approve', () => {
+	it('offers Deny to an approver, and Approve only when Go says can_approve', () => {
 		open();
 		expect(buttons()).toContain('Deny');
 		expect(buttons()).not.toContain('Approve');
 		unmount(component!);
-		h.queued = { ...request(), can_approve: true };
+		h.request = request({ can_approve: true });
 		open();
 		expect(buttons()).toContain('Approve');
 	});

@@ -134,6 +134,8 @@
 		() => section,
 		() => rows.items
 	);
+	// Go lists 100 of each kind of reorder suggestion and says when there were more
+	const partlyListed = $derived((rows.meta as { truncated?: boolean } | undefined)?.truncated);
 	const canPick = $derived(section === 'reorder' && session.canAny(P.purchaseOrdersManage));
 	let reorderPlan = $state.raw<ReorderPlan>();
 	const bulkActions = [
@@ -308,6 +310,11 @@
 						: meta.empty}
 				>
 					{#snippet toolbar()}
+						{#if partlyListed}
+							<p class="caption text-muted-foreground" role="status">
+								More items need ordering than are listed here.
+							</p>
+						{/if}
 						{#if searchable || filterDefs.length > 0 || fileExport}
 							<ListToolbar
 								views={savedViews}

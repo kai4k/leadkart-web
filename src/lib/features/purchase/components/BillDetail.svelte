@@ -51,9 +51,12 @@
 	const submitAccept = createRowSubmit(accept, () => query.data);
 	const pay = createDialogState();
 	const giveBack = createDialogState();
+	const edit = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
+	// the version on screen when the checker was asked; one read since is refused by Go (409 version_conflict)
+	let askedVersion = 0;
 	// releasing a held bill is the checker's step: its own permission, and never the member who entered it (Go: 403
 	// own_bill)
 	const mayAccept = (b: PurchaseBillDto) =>
@@ -195,13 +198,17 @@
 			{#if live && mayManage}
 				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel bill</Button>
 			{/if}
+			{#if live && mayManage && b.review === 'needs_review'}
+				<Button variant="ghost" onclick={() => edit.show()}>Edit</Button>
+			{/if}
 			{#if canAccept}
 				<ConfirmButton
 					label="Accept the difference"
 					variant="secondary"
 					description="The bill is accepted as it was entered. This cannot be undone."
 					loading={accept.isPending}
-					onConfirm={() => void submitAccept({ id }).catch(() => {})}
+					onOpen={() => (askedVersion = b.version)}
+					onConfirm={() => void submitAccept({ id, version: askedVersion }).catch(() => {})}
 				/>
 			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
@@ -217,6 +224,12 @@
 			confirmLabel="Cancel bill"
 			conflict={codeCopy('bill_has_settlements')}
 			onConfirm={cancelBill}
+		/>
+		<LazyComponent
+			load={() => import('./BillFormSheet.svelte')}
+			when={edit.open}
+			onerror={() => (edit.open = false)}
+			props={{ open: edit.open, onOpenChange: edit.onOpenChange, bill: b }}
 		/>
 		<LazyComponent
 			load={() => import('./PaymentFormSheet.svelte')}

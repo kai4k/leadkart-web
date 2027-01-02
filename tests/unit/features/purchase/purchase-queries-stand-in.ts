@@ -60,6 +60,9 @@ const read = (key: string) => () => ({
 const list = (key: string) => () => {
 	const items = () => (world.data[key] as unknown[] | undefined) ?? [];
 	return {
+		get meta() {
+			return world.data.meta;
+		},
 		get items() {
 			return items();
 		},
@@ -177,6 +180,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'retryReceiptCancel',
 				'retryDebitNote',
 				'postBill',
+				'reviseBill',
 				'acceptVariance',
 				'recordPayment',
 				'issueDebitNote',
