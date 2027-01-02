@@ -43,7 +43,7 @@ describe('followUpRow', () => {
 			leadName: 'Sharma Medicos',
 			city: 'Indore',
 			phone: '+919812345678',
-			typeLabel: 'Mature lead',
+			typeLabel: 'Reorder follow-up',
 			ownerName: 'Neha Verma'
 		});
 	});

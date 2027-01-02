@@ -25,7 +25,7 @@ describe('myReminderRows', () => {
 		const second = reminder({ type: 'mature_lead', notes: 'Call back' }, 'b');
 		const rows = myReminderRows([first, second], ME, NOW);
 		expect(rows.map((r) => r.id)).toEqual([first.id, second.id]);
-		expect(rows.map((r) => r.kind)).toEqual(['Manual', 'Mature lead']);
+		expect(rows.map((r) => r.kind)).toEqual(['Manual', 'Reorder follow-up']);
 		expect(rows.map((r) => r.overdue)).toEqual([true, false]);
 		expect(rows[1]!.notes).toBe('Call back');
 	});
