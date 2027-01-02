@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import { shown, until } from '../helpers/wait.ts';
-import { RecordSearchResponse } from '#lib/api/generated/openapi-zod.ts';
+import { RecordSearchResponse, TenantDto } from '#lib/api/generated/openapi-zod.ts';
 import { fake } from '../../support/fake/vitest.ts';
 
 const who = vi.hoisted(() => ({ platform: false }));
@@ -128,9 +128,7 @@ describe('the command palette record search', () => {
 
 	it('says more matched than the directory search lists', async () => {
 		who.platform = true;
-		asked.tenants = [
-			{ id: 't1', display_name: 'Ravi Pharma', slug: 'ravi', legal_name: 'Ravi Pharma' }
-		];
+		asked.tenants = [fake(TenantDto, { id: 't1', display_name: 'Ravi Pharma' })];
 		await type('ravi');
 		await until(() => expect(text()).toContain('type more to narrow'));
 	});

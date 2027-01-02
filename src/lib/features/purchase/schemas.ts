@@ -59,7 +59,6 @@ export const supplierPageSchema = PurchaseSupplierPage;
 export type SupplierRow = z.output<typeof PurchaseSupplierPage>['items'][number];
 export const supplierOptionsSchema = PurchaseSupplierOptions;
 export type SupplierOptions = z.output<typeof PurchaseSupplierOptions>;
-export type SupplierOption = SupplierOptions['items'][number];
 export const ledgerPageSchema = PurchaseLedgerPage;
 export type LedgerEntry = z.output<typeof PurchaseLedgerPage>['items'][number];
 
