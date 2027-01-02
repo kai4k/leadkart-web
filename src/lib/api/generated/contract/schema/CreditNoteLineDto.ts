@@ -18,7 +18,7 @@ export const CreditNoteLineDto = /*#__PURE__*/ z
 			/*#__PURE__*/ z.literal(1800),
 			/*#__PURE__*/ z.literal(4000)
 		]),
-		taxable_value_paise: /*#__PURE__*/ z.number().int().gte(1),
+		taxable_value_paise: /*#__PURE__*/ z.number().int().gte(0),
 		cgst_paise: /*#__PURE__*/ z.number().int().gte(0),
 		sgst_paise: /*#__PURE__*/ z.number().int().gte(0),
 		igst_paise: /*#__PURE__*/ z.number().int().gte(0),
