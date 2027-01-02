@@ -18,6 +18,7 @@ import { StalledReceiptDto } from './StalledReceiptDto';
 
 export const OrderDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
 		number_display: /*#__PURE__*/ z.string(),

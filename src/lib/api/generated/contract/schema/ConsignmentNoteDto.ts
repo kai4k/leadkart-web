@@ -9,6 +9,7 @@ import { EwayBillDto } from './EwayBillDto';
 
 export const ConsignmentNoteDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
 		order_id: /*#__PURE__*/ z.string().uuid(),

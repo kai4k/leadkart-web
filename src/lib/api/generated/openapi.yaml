@@ -1269,7 +1269,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: "`forbidden` (no membership), `impersonation_not_allowed` or `tenant_scope_read_only`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '409': { description: "`view_name_taken` (a live view of yours on this list has the name, whatever the case)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-        '422': { description: "`unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large` or `too_many_views`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large`, `too_many_views` or `view_not_alertable`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/saved-views/{viewId}:
@@ -4260,7 +4260,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '409':
-          description: Another pending request already exists for this (membership, permission) tuple
+          description: Another pending request already exists for this (membership, permission) tuple, or the requester is no longer an active member (`permission_request_requester_inactive`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -6195,8 +6195,8 @@ paths:
         paginated with `cursor` and `page_size`.
         Every item carries its stock totals and earliest expiry
         (see `ProductDto`), read in the same statement as the page. Filters
-        narrow the result set and combine with AND. "Today" is the current
-        UTC date; a batch is expired when its expiry date is today or
+        narrow the result set and combine with AND. "Today" is the company\'s
+        business day; a batch is expired when its expiry date is today or
         earlier.
 
         Refusals this list adds to the shared ones: 400 `invalid_status_filter` (`status` is not active,
@@ -9442,6 +9442,7 @@ paths:
       summary: Change a recurring task
       description: |
         An absent field is left as it is. Tasks already raised do not change. 404 `series_not_found`.
+        409 `series_changed`: another edit moved its assignee or reviewer while this one was checked; read it again.
         Only the series creator, or `tasks.work_items.reassign` reach over an assignee other than the caller (403 `forbidden`).
       parameters:
         - { name: seriesId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -12042,8 +12043,9 @@ paths:
       tags: [orders]
       summary: One credit note
       description: |
-        A credit or cancellation note with the invoice it is against. The scope is that of the invoice's order: a
-        note outside the caller's lead scope, or that does not exist, is 404 `credit_note_not_found`. A malformed
+        A credit or cancellation note with the invoice or imported opening bill it is against. The scope is that of
+        the invoice's order (an opening bill: its customer): a note outside the caller's lead scope, or that does not
+        exist, is 404 `credit_note_not_found`. A malformed
         id is 400 `invalid_credit_note_id`. Gate `orders.invoices.read`.
       x-required-permissions: [orders.invoices.read]
       parameters:
@@ -18076,8 +18078,10 @@ paths:
       description: Every supplier by name, active first, at most 500. Gate `purchase.suppliers.read`.
       parameters:
         - $ref: '#/components/parameters/XTenantId'
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 2, maxLength: 100 }, description: 'The start of the name; finds entries past the listed 500.' }
       responses:
         '200': { description: The entries, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseSupplierOptions' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -18288,8 +18292,10 @@ paths:
       description: Every material by name, active first, at most 500. Gate `purchase.materials.read`.
       parameters:
         - $ref: '#/components/parameters/XTenantId'
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 2, maxLength: 100 }, description: 'The start of the name; finds entries past the listed 500.' }
       responses:
         '200': { description: The entries, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseMaterialOptions' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -19447,9 +19453,9 @@ paths:
       summary: What to order
       description: |
         Products under their reorder level counting sellable stock (the Inventory low-stock rule) and
-        packing material at or under its reorder level, less what is on order and not yet received, with
+        packing material under its reorder level, both counting what is on order and not yet received, with
         the quantity that takes each back to its level and its last supplier, rate and date. The lowest
-        stock first, at most 100 of each kind. Gate `purchase.orders.read`.
+        stock first, at most 100 of each kind (`truncated` says there were more). Gate `purchase.orders.read`.
       parameters:
         - name: as_of
           in: query
@@ -19463,8 +19469,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, truncated]
                 properties:
+                  truncated: { type: boolean, description: More items of a kind need ordering than the answer lists. }
                   items:
                     type: array
                     items:
@@ -21714,9 +21721,10 @@ components:
         email: { type: string }
     PrintBatch:
       type: object
-      required: [number, expiry_month, manufactured_on, mrp_paise, quantity]
+      required: [number, manufacturer, expiry_month, manufactured_on, mrp_paise, quantity]
       properties:
         number: { type: string }
+        manufacturer: { type: string }
         expiry_month: { type: string }
         manufactured_on: { type: string }
         mrp_paise: { type: integer, format: int64 }
@@ -23285,6 +23293,7 @@ components:
         id: { type: string, format: uuid, description: 'What a product stores; stable across renames.' }
         label: { type: string, maxLength: 40 }
         active: { type: boolean, description: 'false: the class cannot be newly set on a product; a product that already carries it keeps it (ADR 0073).' }
+        prescription_schedule: { type: string, enum: [schedule_h, schedule_h1, schedule_x], description: 'The prescription schedule the class stands for. Absent: none.' }
 
     CompanyScheduleClassesDto:
       type: object
@@ -23303,9 +23312,10 @@ components:
       description: |
         Refusals: `errors.label` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`, `invalid_characters`,
         `duplicate`, `too_many`), `errors.reason` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`,
-        `invalid_characters`).
+        `invalid_characters`), `errors.prescription_schedule` (`not_an_option`).
       properties:
         label: { type: string, maxLength: 40 }
+        prescription_schedule: { type: string, enum: ['', schedule_h, schedule_h1, schedule_x], description: 'Absent or empty: none.' }
         reason: { type: string, maxLength: 500 }
 
     PatchCompanyScheduleClassRequest:
@@ -23313,6 +23323,7 @@ components:
       required: [label, reason]
       properties:
         label: { type: string, maxLength: 40 }
+        prescription_schedule: { type: string, enum: ['', schedule_h, schedule_h1, schedule_x], description: 'Absent keeps what the class has; empty clears it.' }
         reason: { type: string, maxLength: 500 }
 
     CompanyScheduleClassStatusRequest:
@@ -23715,8 +23726,9 @@ components:
 
     SavedViewDto:
       type: object
-      required: [id, name, visibility, mine, is_default, payload, created_by_membership_id, updated_at]
+      required: [id, name, visibility, mine, is_default, payload, alerts, created_by_membership_id, updated_at]
       properties:
+        alerts: { type: boolean, description: "the owner is told about new rows that match" }
         id: { type: string, format: uuid }
         name: { type: string }
         visibility: { type: string, enum: [private, team] }
@@ -23737,6 +23749,7 @@ components:
       type: object
       required: [list_key, name, visibility, payload]
       properties:
+        alerts: { type: boolean, description: "only a marketplace view can ask for alerts" }
         list_key: { type: string }
         name: { type: string, maxLength: 60 }
         visibility: { type: string, enum: [private, team] }
@@ -23751,6 +23764,7 @@ components:
     UpdateSavedViewRequest:
       type: object
       properties:
+        alerts: { type: boolean }
         name: { type: string, maxLength: 60 }
         visibility: { type: string, enum: [private, team] }
         payload: { type: object, additionalProperties: true }
@@ -26186,6 +26200,7 @@ components:
         - exclusive
         - last_verified_at
         - verified_via
+        - quality_score
       properties:
         id:               { type: string, format: uuid }
         masked_name:      { type: string }
@@ -26210,6 +26225,7 @@ components:
         exclusive:        { type: boolean }
         last_verified_at: { type: string, format: date-time }
         verified_via:     { type: string }
+        quality_score:    { type: integer, minimum: 0, maximum: 100, description: 'How much is known and proven about the lead: drug licence, GSTIN, order value, buying time, product ranges' }
 
     BrowseMarketplaceResponse:
       type: object
@@ -26331,8 +26347,9 @@ components:
 
     PurchaseDto:
       type: object
-      required: [id, lead_id, state, pricing_mode, list_price_paisa, amount_paisa, failure_code, purchased_at, confirmed_at, failed_at, buyer_membership_id, crm_lead_id, crm_linked_existing, lead, stalled]
+      required: [id, lead_id, state, pricing_mode, list_price_paisa, amount_paisa, failure_code, purchased_at, confirmed_at, failed_at, buyer_membership_id, crm_lead_id, crm_linked_existing, lead, stalled, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:                       { type: string, format: uuid, description: 'Also the correlation id carried on the purchase events.' }
         lead_id:                  { type: string, format: uuid }
         state:                    { type: string, enum: [pending, confirmed, failed] }
@@ -27082,8 +27099,9 @@ components:
 
     StockChangeDto:
       type: object
-      required: [id, state, type, quantity, reason, batch, product, requested_by_name, requested_by_me, requested_at]
+      required: [id, state, type, quantity, reason, batch, product, requested_by_name, requested_by_me, requested_at, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:        { type: string, format: uuid }
         state:     { type: string, enum: [pending, approved, rejected, withdrawn] }
         type:      { type: string, enum: [inbound, outbound, write_off, adjustment, rebatch] }
@@ -27183,8 +27201,9 @@ components:
 
     StockCountDto:
       type: object
-      required: [id, state, line_count, counted_count, difference_count, started_by_name, started_at, submitted_by_me]
+      required: [id, state, line_count, counted_count, difference_count, started_by_name, started_at, submitted_by_me, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:                { type: string, format: uuid }
         state:             { type: string, enum: [open, submitted, posted, cancelled] }
         line_count:        { type: integer, format: int64 }
@@ -27242,8 +27261,9 @@ components:
     # ===== Tasks ===========================================================
     WorkItemDto:
       type: object
-      required: [id, tenant_id, type, priority, state, title, assigned_to_membership_id, assigned_by_membership_id, due_at, created_at, created_by_membership_id]
+      required: [id, tenant_id, type, priority, state, title, assigned_to_membership_id, assigned_by_membership_id, due_at, created_at, created_by_membership_id, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:                        { type: string, format: uuid }
         tenant_id:                 { type: string, format: uuid }
         type:                      { type: string, enum: [manual, follow_up, custom] }
@@ -27345,8 +27365,9 @@ components:
 
     TaskSeriesDto:
       type: object
-      required: [series_id, title, type, priority, assigned_to_membership_id, review_required, recurrence, due_minute, starts_on, next_on, active, created_by_membership_id, created_at]
+      required: [series_id, title, type, priority, assigned_to_membership_id, review_required, recurrence, due_minute, starts_on, next_on, active, created_by_membership_id, created_at, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         series_id:                 { type: string, format: uuid }
         title:                     { type: string, minLength: 1, maxLength: 200 }
         description:               { type: string }
@@ -27422,8 +27443,9 @@ components:
 
     ConsignmentNoteDto:
       type: object
-      required: [id, tenant_id, order_id, order_number_display, customer_name, status, carrier_name, box_count, weight_grams, packed_at, created_at, created_by_membership_id, eway_needed]
+      required: [id, tenant_id, order_id, order_number_display, customer_name, status, carrier_name, box_count, weight_grams, packed_at, created_at, created_by_membership_id, eway_needed, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:                       { type: string, format: uuid }
         tenant_id:                { type: string, format: uuid }
         order_id:                 { type: string, format: uuid }
@@ -27688,10 +27710,11 @@ components:
           description: Invoice lines only; the batches the line ships, whose quantities add up to `quantity`. Absent elsewhere.
           items:
             type: object
-            required: [batch_id, batch_number, expiry_month, mrp_paise, quantity]
+            required: [batch_id, batch_number, manufacturer_name, expiry_month, mrp_paise, quantity]
             properties:
               batch_id:        { type: string, format: uuid }
               batch_number:    { type: string }
+              manufacturer_name: { type: string, description: 'The maker recorded on the batch when it was reserved; empty when the batch records none.' }
               expiry_month:    { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
               manufactured_on: { type: string, format: date }
               mrp_paise:       { type: integer, format: int64 }
@@ -27816,8 +27839,9 @@ components:
     ApprovalDto:
       type: object
       description: A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off.
-      required: [id, kind, state, ref, customer_lead_id, customer_name, value, limit, requester_membership_id, requester_name, reason, created_at, can_decide, can_withdraw]
+      required: [id, kind, state, ref, customer_lead_id, customer_name, value, limit, requester_membership_id, requester_name, reason, created_at, can_decide, can_withdraw, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:                       { type: string, format: uuid }
         kind:                     { type: string, enum: [discount, write_off] }
         state:                    { type: string, enum: [pending, approved, rejected, withdrawn, superseded] }
@@ -28533,8 +28557,9 @@ components:
 
     OrderDto:
       type: object
-      required: [id, tenant_id, number_display, approved_quotation_id, customer_lead_id, customer_name, state, items, subtotal_paise, tax_paise, grand_total_paise, place_of_supply, company_state_code, cgst_paise, sgst_paise, igst_paise, round_off_paise, created_at, stock_state]
+      required: [id, tenant_id, number_display, approved_quotation_id, customer_lead_id, customer_name, state, items, subtotal_paise, tax_paise, grand_total_paise, place_of_supply, company_state_code, cgst_paise, sgst_paise, igst_paise, round_off_paise, created_at, stock_state, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id:                    { type: string, format: uuid }
         tenant_id:             { type: string, format: uuid }
         number_display:        { type: string, example: 'SO-1042', description: 'LB-8: the company''s sales-order number, gap-free, never reset; its own sequence, not the quotation''s' }
@@ -28923,8 +28948,9 @@ components:
 
     ReceiptRowDto:
       type: object
-      required: [id, number, customer_lead_id, customer_name, amount_paise, on_account_paise, refunded_paise, method, reference, received_on, earmark, stalled]
+      required: [id, number, customer_lead_id, customer_name, amount_paise, on_account_paise, refunded_paise, method, reference, received_on, earmark, stalled, version]
       properties:
+        version: { type: integer, format: int64, description: 'Counts the writes of the record: a changed value means it is no longer what was read.' }
         id: { type: string, format: uuid }
         number: { type: string, example: 'RCT-0001' }
         customer_lead_id: { type: string, format: uuid }
@@ -29920,7 +29946,7 @@ components:
               description: The document the note credits.
               required: [kind, id, number, date]
               properties:
-                kind:   { type: string, enum: [invoice] }
+                kind:   { type: string, enum: [invoice, opening_bill] }
                 id:     { type: string, format: uuid }
                 number: { type: string }
                 date:   { type: string, format: date-time }
@@ -30141,7 +30167,7 @@ components:
             Absent for a notice with no page (a manual one, or a source this list does not know yet).
           required: [kind]
           properties:
-            kind: { type: string, enum: [lead, leads, lead_batch, lead_handover, work_item, tasks, order, invoice, cheque, approval_request, targets, batch, product, purchase_order, purchase_bill, team, permission_requests, account, email_change_request, staff_email_change_request, team_member, opening_receivable, opening_payable, marketplace, job_work_challan, export, leave_request, attendance_correction, daily_report, performance_review, my_day, receipt, import, company_licences] }
+            kind: { type: string, enum: [lead, leads, lead_batch, lead_handover, work_item, tasks, order, invoice, cheque, approval_request, targets, batch, product, purchase_order, purchase_bill, team, permission_requests, account, email_change_request, staff_email_change_request, team_member, opening_receivable, opening_payable, marketplace, job_work_challan, export, leave_request, attendance_correction, daily_report, performance_review, my_day, receipt, import, company_licences, marketplace_lead] }
             id:   { type: string, format: uuid }
         created_at:         { type: string, format: date-time }
         read_at:            { type: string, format: date-time }
@@ -30306,8 +30332,9 @@ components:
 
     PurchaseSupplierOptions:
       type: object
-      required: [items]
+      required: [items, truncated]
       properties:
+        truncated: { type: boolean, description: "More match than are listed; narrow them with `q`." }
         items:
           type: array
           items:
@@ -30397,8 +30424,9 @@ components:
 
     PurchaseMaterialOptions:
       type: object
-      required: [items]
+      required: [items, truncated]
       properties:
+        truncated: { type: boolean, description: "More match than are listed; narrow them with `q`." }
         items:
           type: array
           items:

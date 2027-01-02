@@ -18,7 +18,12 @@ test.describe('Account settings frame', () => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await page.goto('/settings/account/security');
 		const nav = page.getByRole('navigation', { name: 'Account settings sections' });
-		await expect(nav.getByRole('link')).toHaveText(['Profile', 'Security', 'Sessions']);
+		await expect(nav.getByRole('link')).toHaveText([
+			'Profile',
+			'Security',
+			'Sessions',
+			'Notifications'
+		]);
 		await expect(nav.getByRole('link', { name: 'Security' })).toHaveAttribute(
 			'aria-current',
 			'page'

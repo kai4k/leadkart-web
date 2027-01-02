@@ -78,6 +78,7 @@ const item = fakeOrderLine(
 			{
 				batch_id: U(60),
 				batch_number: 'AB12',
+				manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
 				expiry_month: '2027-10',
 				mrp_paise: 15_000,
 				quantity: 10

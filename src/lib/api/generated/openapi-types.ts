@@ -1758,7 +1758,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large` or `too_many_views` */
+				/** @description `unknown_list`, `invalid_name`, `invalid_visibility`, `invalid_payload`, `payload_too_large`, `too_many_views` or `view_not_alertable` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -11341,7 +11341,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description Another pending request already exists for this (membership, permission) tuple */
+				/** @description Another pending request already exists for this (membership, permission) tuple, or the requester is no longer an active member (`permission_request_requester_inactive`) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16085,8 +16085,8 @@ export interface paths {
 		 *     paginated with `cursor` and `page_size`.
 		 *     Every item carries its stock totals and earliest expiry
 		 *     (see `ProductDto`), read in the same statement as the page. Filters
-		 *     narrow the result set and combine with AND. "Today" is the current
-		 *     UTC date; a batch is expired when its expiry date is today or
+		 *     narrow the result set and combine with AND. "Today" is the company\'s
+		 *     business day; a batch is expired when its expiry date is today or
 		 *     earlier.
 		 *
 		 *     Refusals this list adds to the shared ones: 400 `invalid_status_filter` (`status` is not active,
@@ -27040,6 +27040,7 @@ export interface paths {
 		/**
 		 * Change a recurring task
 		 * @description An absent field is left as it is. Tasks already raised do not change. 404 `series_not_found`.
+		 *     409 `series_changed`: another edit moved its assignee or reviewer while this one was checked; read it again.
 		 *     Only the series creator, or `tasks.work_items.reassign` reach over an assignee other than the caller (403 `forbidden`).
 		 */
 		patch: {
@@ -35901,8 +35902,9 @@ export interface paths {
 		};
 		/**
 		 * One credit note
-		 * @description A credit or cancellation note with the invoice it is against. The scope is that of the invoice's order: a
-		 *     note outside the caller's lead scope, or that does not exist, is 404 `credit_note_not_found`. A malformed
+		 * @description A credit or cancellation note with the invoice or imported opening bill it is against. The scope is that of
+		 *     the invoice's order (an opening bill: its customer): a note outside the caller's lead scope, or that does not
+		 *     exist, is 404 `credit_note_not_found`. A malformed
 		 *     id is 400 `invalid_credit_note_id`. Gate `orders.invoices.read`.
 		 */
 		get: {
@@ -58686,7 +58688,10 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description The start of the name; finds entries past the listed 500. */
+					q?: string;
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -58764,6 +58769,7 @@ export interface paths {
 						'application/json': components['schemas']['PurchaseSupplierOptions'];
 					};
 				};
+				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				429: components['responses']['TooManyRequests'];
@@ -59881,7 +59887,10 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description The start of the name; finds entries past the listed 500. */
+					q?: string;
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -59959,6 +59968,7 @@ export interface paths {
 						'application/json': components['schemas']['PurchaseMaterialOptions'];
 					};
 				};
+				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				429: components['responses']['TooManyRequests'];
@@ -65063,9 +65073,9 @@ export interface paths {
 		/**
 		 * What to order
 		 * @description Products under their reorder level counting sellable stock (the Inventory low-stock rule) and
-		 *     packing material at or under its reorder level, less what is on order and not yet received, with
+		 *     packing material under its reorder level, both counting what is on order and not yet received, with
 		 *     the quantity that takes each back to its level and its last supplier, rate and date. The lowest
-		 *     stock first, at most 100 of each kind. Gate `purchase.orders.read`.
+		 *     stock first, at most 100 of each kind (`truncated` says there were more). Gate `purchase.orders.read`.
 		 */
 		get: {
 			parameters: {
@@ -65147,6 +65157,8 @@ export interface paths {
 					};
 					content: {
 						'application/json': {
+							/** @description More items of a kind need ordering than the answer lists. */
+							truncated: boolean;
 							items: {
 								/** @enum {string} */
 								kind: 'product' | 'material';
@@ -72454,6 +72466,7 @@ export interface components {
 		};
 		PrintBatch: {
 			number: string;
+			manufacturer: string;
 			expiry_month: string;
 			manufactured_on: string;
 			/** Format: int64 */
@@ -74459,6 +74472,11 @@ export interface components {
 			label: string;
 			/** @description false: the class cannot be newly set on a product; a product that already carries it keeps it (ADR 0073). */
 			active: boolean;
+			/**
+			 * @description The prescription schedule the class stands for. Absent: none.
+			 * @enum {string}
+			 */
+			prescription_schedule?: 'schedule_h' | 'schedule_h1' | 'schedule_x';
 		};
 		CompanyScheduleClassesDto: {
 			/** @description `true` when the `page_size` bound cut the list */
@@ -74474,14 +74492,24 @@ export interface components {
 		/**
 		 * @description Refusals: `errors.label` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`, `invalid_characters`,
 		 *     `duplicate`, `too_many`), `errors.reason` (`required`, `too_long`, `too_many`, `too_small`, `out_of_range`, `invalid_kind`, `invalid_id`, `invalid_pincode_prefix`, `invalid_district`, `invalid_state`, `territory_needs_an_area`, `duplicate`,
-		 *     `invalid_characters`).
+		 *     `invalid_characters`), `errors.prescription_schedule` (`not_an_option`).
 		 */
 		CreateCompanyScheduleClassRequest: {
 			label: string;
+			/**
+			 * @description Absent or empty: none.
+			 * @enum {string}
+			 */
+			prescription_schedule?: '' | 'schedule_h' | 'schedule_h1' | 'schedule_x';
 			reason: string;
 		};
 		PatchCompanyScheduleClassRequest: {
 			label: string;
+			/**
+			 * @description Absent keeps what the class has; empty clears it.
+			 * @enum {string}
+			 */
+			prescription_schedule?: '' | 'schedule_h' | 'schedule_h1' | 'schedule_x';
 			reason: string;
 		};
 		CompanyScheduleClassStatusRequest: {
@@ -74832,6 +74860,8 @@ export interface components {
 			shortcuts: boolean;
 		};
 		SavedViewDto: {
+			/** @description the owner is told about new rows that match */
+			alerts: boolean;
 			/** Format: uuid */
 			id: string;
 			name: string;
@@ -74853,6 +74883,8 @@ export interface components {
 			items: components['schemas']['SavedViewDto'][];
 		};
 		CreateSavedViewRequest: {
+			/** @description only a marketplace view can ask for alerts */
+			alerts?: boolean;
 			list_key: string;
 			name: string;
 			/** @enum {string} */
@@ -74866,6 +74898,7 @@ export interface components {
 			id: string;
 		};
 		UpdateSavedViewRequest: {
+			alerts?: boolean;
 			name?: string;
 			/** @enum {string} */
 			visibility?: 'private' | 'team';
@@ -77415,6 +77448,8 @@ export interface components {
 			/** Format: date-time */
 			last_verified_at: string;
 			verified_via: string;
+			/** @description How much is known and proven about the lead: drug licence, GSTIN, order value, buying time, product ranges */
+			quality_score: number;
 		};
 		BrowseMarketplaceResponse: {
 			items: components['schemas']['MarketplaceLeadDto'][];
@@ -77538,6 +77573,11 @@ export interface components {
 			tier: string;
 		};
 		PurchaseDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/**
 			 * Format: uuid
 			 * @description Also the correlation id carried on the purchase events.
@@ -78498,6 +78538,11 @@ export interface components {
 			id: string;
 		};
 		StockChangeDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -78589,6 +78634,11 @@ export interface components {
 			moved: boolean;
 		};
 		StockCountDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -78650,6 +78700,11 @@ export interface components {
 			reason?: string;
 		};
 		WorkItemDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -78780,6 +78835,11 @@ export interface components {
 			ends_on?: string;
 		};
 		TaskSeriesDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			series_id: string;
 			title: string;
@@ -78854,6 +78914,11 @@ export interface components {
 			sort?: 'created:desc' | 'dispatched:desc' | 'expected_delivery:asc';
 		};
 		ConsignmentNoteDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -79189,6 +79254,8 @@ export interface components {
 				/** Format: uuid */
 				batch_id: string;
 				batch_number: string;
+				/** @description The maker recorded on the batch when it was reserved; empty when the batch records none. */
+				manufacturer_name: string;
 				expiry_month: string;
 				/** Format: date */
 				manufactured_on?: string;
@@ -79322,6 +79389,11 @@ export interface components {
 		};
 		/** @description A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off. */
 		ApprovalDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @enum {string} */
@@ -80074,6 +80146,11 @@ export interface components {
 			amount_paise?: number;
 		};
 		OrderDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -80606,6 +80683,11 @@ export interface components {
 			number: string;
 		};
 		ReceiptRowDto: {
+			/**
+			 * Format: int64
+			 * @description Counts the writes of the record: a changed value means it is no longer what was read.
+			 */
+			version: number;
 			/** Format: uuid */
 			id: string;
 			/** @example RCT-0001 */
@@ -82043,7 +82125,7 @@ export interface components {
 			/** @description The document the note credits. */
 			against: {
 				/** @enum {string} */
-				kind: 'invoice';
+				kind: 'invoice' | 'opening_bill';
 				/** Format: uuid */
 				id: string;
 				number: string;
@@ -82390,7 +82472,8 @@ export interface components {
 					| 'my_day'
 					| 'receipt'
 					| 'import'
-					| 'company_licences';
+					| 'company_licences'
+					| 'marketplace_lead';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -82570,6 +82653,8 @@ export interface components {
 			next_cursor?: string;
 		};
 		PurchaseSupplierOptions: {
+			/** @description More match than are listed; narrow them with `q`. */
+			truncated: boolean;
 			items: {
 				/** Format: uuid */
 				id: string;
@@ -82661,6 +82746,8 @@ export interface components {
 			next_cursor?: string;
 		};
 		PurchaseMaterialOptions: {
+			/** @description More match than are listed; narrow them with `q`. */
+			truncated: boolean;
 			items: {
 				/** Format: uuid */
 				id: string;

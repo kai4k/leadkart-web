@@ -14,6 +14,7 @@
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createResourceMutation } from '#lib/api/mutations.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api.ts';
 import type { NotificationDto } from './schemas.ts';
@@ -22,7 +23,8 @@ import { withAllRead, withNoticeState, type InboxPages } from './inbox-cache.ts'
 const notificationKeys = {
 	all: queryRoots.notifications,
 	count: () => [...queryRoots.notifications, 'unread-count'] as const,
-	list: () => [...queryRoots.notifications, 'list'] as const
+	list: () => [...queryRoots.notifications, 'list'] as const,
+	preferences: () => [...queryRoots.notifications, 'preferences'] as const
 };
 
 /** How often the badge asks again while the tab is open and visible. */
@@ -104,4 +106,19 @@ export function inboxMutations() {
 			withNoticeState(data, id, 'dismissed')
 		)
 	};
+}
+
+export function preferencesQuery() {
+	return createQuery(() => ({
+		queryKey: notificationKeys.preferences(),
+		queryFn: ({ signal }: { signal: AbortSignal }) => api.listNotificationPreferences(signal)
+	}));
+}
+
+/** One category off or on; 204, so the list is read again. */
+export function preferenceMutation() {
+	return createResourceMutation<{ category: string; muted: boolean }>({
+		fn: ({ category, muted }) => api.setNotificationPreference(category, muted),
+		invalidate: () => [notificationKeys.preferences()]
+	});
 }

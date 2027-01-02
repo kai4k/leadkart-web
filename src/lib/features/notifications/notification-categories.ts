@@ -111,6 +111,20 @@ const approval = (t: Target, n: NotificationDto): string => {
 	return resolve(route, { box, kind: 'discounts' });
 };
 
+/** Where each kind of finished import is listed, by the kind in Go's `import_done_<kind>` source type. */
+const IMPORT_PAGES: Readonly<Record<string, () => string>> = {
+	suppliers: () => resolve('/(app)/purchase/import/suppliers'),
+	products: () => resolve('/(app)/inventory/import/medicines'),
+	batches: () => resolve('/(app)/inventory/import/batches'),
+	users: () => resolve('/(app)/settings/users/import'),
+	customers: () => resolve('/(app)/payments/import/customers'),
+	leads: () => resolve('/(app)/leads/import'),
+	lead_follow_ups: () => resolve('/(app)/leads/import'),
+	customer_accounts: () => resolve('/(app)/payments/import/open-bills'),
+	opening_receivables: () => resolve('/(app)/payments/import/open-bills'),
+	opening_payables: () => resolve('/(app)/payments/import/open-bills')
+};
+
 /**
  * Where each kind of target opens, the one table. A batch is listed by the expiring view (a batch already expired on
  * hand is not: the expiring view holds sellable batches only, so that notice opens the whole catalogue, where its
@@ -160,6 +174,23 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 				view: 'bounced',
 				id: recordId(t)
 			}),
+		receipt: (t) =>
+			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
+				view: 'receipts',
+				id: recordId(t)
+			}),
+		company_licences: () => resolve('/(app)/settings/tenant/licences'),
+		// a lead that matched a saved search: the storefront's own page of it
+		marketplace_lead: (t) =>
+			resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', {
+				view: 'browse',
+				id: recordId(t)
+			}),
+		// the import's own id opens nothing: the page of its kind
+		import: (_t, n) => {
+			const kind = n.source_entity_type?.replace(/^import_done_/, '') ?? '';
+			return Object.hasOwn(IMPORT_PAGES, kind) ? (IMPORT_PAGES[kind]?.() ?? null) : null;
+		},
 		approval_request: approval,
 		targets: () => resolve('/(app)/reports/targets/[view=targetview]', { view: 'month' }),
 		batch: (_t, n) =>
@@ -292,7 +323,11 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	),
 	work_item_review: entry(ListTodo, 'notifications.category.work_item_review', 'work'),
 	work_item_returned: entry(ListTodo, 'notifications.category.work_item_returned', 'work'),
-	work_item_due_soon: entry(Clock, 'notifications.category.work_item_due_soon', 'work')
+	work_item_due_soon: entry(Clock, 'notifications.category.work_item_due_soon', 'work'),
+	new_lead: entry(UserPlus, 'notifications.category.new_lead', 'sales'),
+	payment_received: entry(Wallet, 'notifications.category.payment_received', 'money'),
+	import_done: entry(CircleCheck, 'notifications.category.import_done', 'work'),
+	licence_expiry: entry(ShieldCheck, 'notifications.category.licence_expiry', 'account')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */

@@ -9,6 +9,7 @@ import { TaskRecurrenceDto } from './TaskRecurrenceDto';
 
 export const TaskSeriesDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		series_id: /*#__PURE__*/ z.string().uuid(),
 		title: /*#__PURE__*/ z.string().min(1).max(200),
 		description: /*#__PURE__*/ z.string().optional(),

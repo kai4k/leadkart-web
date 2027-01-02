@@ -472,12 +472,19 @@
 			"showAll": "Show all"
 		},
 		"couldntLoad": "Couldn't load your notifications",
+		"preferences": {
+			"alwaysOn": "Always on, for your account's safety"
+		},
 		"empty": {
 			"title": "You're all caught up",
 			"description": "New notices from your team and your stock show up here."
 		},
 		"category": {
-			"lead_assigned": "New lead",
+			"lead_assigned": "Lead assigned",
+			"new_lead": "New lead",
+			"payment_received": "Payment received",
+			"import_done": "Import finished",
+			"licence_expiry": "Licence expiring",
 			"lead_converted": "Lead converted",
 			"order_confirmed": "Order confirmed",
 			"order_delivered": "Order delivered",
@@ -2198,7 +2205,8 @@
 			"tabs": {
 				"profile": "Profile",
 				"security": "Security",
-				"sessions": "Sessions"
+				"sessions": "Sessions",
+				"notifications": "Notifications"
 			}
 		},
 		"users": {

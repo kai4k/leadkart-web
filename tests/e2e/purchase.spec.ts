@@ -361,6 +361,7 @@ test.describe('Purchase', () => {
 				path: `${P}/suppliers/options`,
 				status: 200,
 				body: {
+					truncated: false,
 					items: [
 						{
 							id: SUPPLIER_ID,
@@ -457,6 +458,7 @@ test.describe('Purchase', () => {
 				path: `${P}/suppliers/options`,
 				status: 200,
 				body: {
+					truncated: false,
 					items: [
 						{
 							id: SUPPLIER_ID,

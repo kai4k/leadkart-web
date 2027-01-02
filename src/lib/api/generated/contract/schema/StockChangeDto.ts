@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const StockChangeDto = /*#__PURE__*/ z
 	.object({
+		version: /*#__PURE__*/ z.number().int(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		state: /*#__PURE__*/ z.enum(['pending', 'approved', 'rejected', 'withdrawn']),
 		type: /*#__PURE__*/ z.enum(['inbound', 'outbound', 'write_off', 'adjustment', 'rebatch']),
