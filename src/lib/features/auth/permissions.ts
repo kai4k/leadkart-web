@@ -103,6 +103,7 @@ export const P = {
 	crmLeadsManage: 'crm.leads.manage',
 	/** Import the company's leads and their follow-ups (admin tier). */
 	crmLeadsImport: 'crm.leads.import',
+	crmLeadSettingsManage: 'crm.lead_settings.manage',
 	crmLeadsExport: 'crm.leads.export',
 
 	// Marketplace (tenant plane since 2026-12-17: Go moved the routes out of /platform).

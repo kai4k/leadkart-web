@@ -204,6 +204,12 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 	{ name: 'crm.leads.assign', description: 'Assign leads to members', group: 'crm' },
 	{
+		name: 'crm.lead_settings.manage',
+		description: 'Change lead settings: custom fields and the web enquiry form',
+		group: 'crm'
+	},
+	{ name: 'crm.campaigns.manage', description: 'Run lead campaigns', group: 'crm' },
+	{
 		name: 'crm.leads.manage',
 		description: 'Move, call, convert and lose leads; set reminders',
 		group: 'crm'

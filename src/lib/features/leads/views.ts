@@ -28,7 +28,7 @@ export function leadSectionViews(
 	return listViews(
 		'leads',
 		lists,
-		['leadsCalls', 'leadsImportInbox', 'leadsRules'],
+		['leadsCalls', 'leadsImportInbox', 'leadsRules', 'leadsSettings'],
 		caps,
 		inTenantContext
 	);
