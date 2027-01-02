@@ -63,6 +63,9 @@ export const openingReceivableSchema = GoOpeningReceivable;
 
 export const openingCreditNoteResponseSchema = MintCreditNoteResponse;
 
+const billedHasValue = (l: { supply: 'billed' | 'free'; unit_value_rupees: number }) =>
+	l.supply === 'free' || l.unit_value_rupees > 0;
+
 /** A return against an opening bill: there is no invoice to read, so each line names the batch and its value. */
 export const openingReturnFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000),
@@ -81,7 +84,7 @@ export const openingReturnFormSchema = z.object({
 					// a select holds text: empty until the rate printed on the old bill is chosen
 					gst_rate: z.string().refine((v) => billSlabFromText(v) !== undefined, 'form.required')
 				})
-				.refine((l) => l.supply === 'free' || l.unit_value_rupees > 0, {
+				.refine(billedHasValue, {
 					path: ['unit_value_rupees'],
 					message: 'form.required'
 				})
