@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { PrintDocument, PrintInvoice } from '#lib/api/generated/contract/documents.ts';
+import {
+	PrintBatch,
+	PrintDocument,
+	PrintInvoice,
+	PrintLine
+} from '#lib/api/generated/contract/documents.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 import { printView } from '#lib/features/documents/print.ts';
 import { printOrder } from '../../../support/print-order.ts';
@@ -26,5 +31,16 @@ describe('the printed sheet', () => {
 			fake(PrintInvoice, { meta: { kind: 'invoice' }, cancelled: true })
 		);
 		expect(printView(invoice).banner).toBe('Cancelled');
+	});
+});
+
+describe('the printed invoice', () => {
+	it('names the maker of each batch (Drugs Rules 65(5))', () => {
+		const invoice = fake(PrintInvoice, { meta: { kind: 'invoice' } });
+		const line = fake(PrintLine, {
+			batches: [fake(PrintBatch, { number: 'LOT-1', manufacturer: 'Acme', manufactured_on: '' })]
+		});
+		const sheet = printView(PrintDocument.parse({ ...invoice, lines: [line] }));
+		expect(sheet.tables[0]?.rows[0]).toContain('LOT-1\nMfr Acme');
 	});
 });

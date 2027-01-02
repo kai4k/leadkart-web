@@ -131,7 +131,11 @@ function invoice(d: z.output<typeof PrintInvoice>): PrintView {
 					l.hsn,
 					(l.batches ?? [])
 						.map((b) =>
-							lines(b.number, b.manufactured_on && `Mfg ${day(b.manufactured_on)}`).join('\n')
+							lines(
+								b.number,
+								b.manufacturer && `Mfr ${b.manufacturer}`,
+								b.manufactured_on && `Mfg ${day(b.manufactured_on)}`
+							).join('\n')
 						)
 						.join('\n'),
 					(l.batches ?? []).map((b) => month(b.expiry_month)).join('\n'),
