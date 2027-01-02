@@ -58,11 +58,7 @@ import { formEmailField, mobileField, optionalMobileField } from '#lib/api/form-
 
 // ── The lead ────────────────────────────────────────────────────────
 
-// shortcut: Go's openapi.yaml leaves `channel` and `campaign` out, so they are added here; drop when it has them
-export const crmLeadDtoSchema = CrmLeadDto.extend({
-	channel: z.string().optional(),
-	campaign: z.string().optional()
-});
+export const crmLeadDtoSchema = CrmLeadDto;
 export type CrmLeadDto = z.output<typeof crmLeadDtoSchema>;
 
 export const listLeadsResponseSchema = ListLeadsResponse;

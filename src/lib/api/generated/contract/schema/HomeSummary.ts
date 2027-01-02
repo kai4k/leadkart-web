@@ -34,7 +34,7 @@ export const HomeSummary = /*#__PURE__*/ z
 			.object({
 				orders_month: /*#__PURE__*/ z
 					.object({
-						drill: /*#__PURE__*/ HomeDrill.optional(),
+						drill: HomeDrill,
 						period: /*#__PURE__*/ z.string(),
 						total: /*#__PURE__*/ z.number().int(),
 						by_state: /*#__PURE__*/ z.array(
@@ -211,7 +211,7 @@ export const HomeSummary = /*#__PURE__*/ z
 					.passthrough(),
 				top_products: /*#__PURE__*/ z
 					.object({
-						drill: /*#__PURE__*/ HomeDrill.optional(),
+						drill: HomeDrill,
 						period: /*#__PURE__*/ z.string(),
 						items: /*#__PURE__*/ z
 							.array(
@@ -232,7 +232,7 @@ export const HomeSummary = /*#__PURE__*/ z
 					.passthrough(),
 				team_performance: /*#__PURE__*/ z
 					.object({
-						drill: /*#__PURE__*/ HomeDrill.optional(),
+						drill: HomeDrill,
 						period: /*#__PURE__*/ z.string(),
 						items: /*#__PURE__*/ z
 							.array(
@@ -250,7 +250,7 @@ export const HomeSummary = /*#__PURE__*/ z
 					.passthrough(),
 				sales_target: /*#__PURE__*/ z
 					.object({
-						drill: /*#__PURE__*/ HomeDrill.optional(),
+						drill: HomeDrill,
 						period: /*#__PURE__*/ z.string(),
 						day: /*#__PURE__*/ z.number().int(),
 						days: /*#__PURE__*/ z.number().int(),
@@ -262,7 +262,7 @@ export const HomeSummary = /*#__PURE__*/ z
 					.passthrough(),
 				target: /*#__PURE__*/ z
 					.object({
-						drill: /*#__PURE__*/ HomeDrill.optional(),
+						drill: HomeDrill,
 						period: /*#__PURE__*/ z.string(),
 						sold_paise: /*#__PURE__*/ z.number().int(),
 						target_paise: /*#__PURE__*/ z.number().int(),
@@ -275,7 +275,6 @@ export const HomeSummary = /*#__PURE__*/ z
 						members: /*#__PURE__*/ z.array(HomeMemberFigure),
 						drill: HomeDrill
 					})
-					.partial()
 					.passthrough(),
 				lead_load: /*#__PURE__*/ z
 					.object({
@@ -283,16 +282,14 @@ export const HomeSummary = /*#__PURE__*/ z
 						members: /*#__PURE__*/ z.array(HomeMemberFigure),
 						drill: HomeDrill
 					})
-					.partial()
 					.passthrough(),
 				lead_pool: /*#__PURE__*/ z
 					.object({
 						count: /*#__PURE__*/ z.number().int(),
 						new_today: /*#__PURE__*/ z.number().int(),
-						oldest_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+						oldest_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 						drill: HomeDrill
 					})
-					.partial()
 					.passthrough(),
 				hot_not_called: /*#__PURE__*/ z
 					.object({
@@ -302,16 +299,14 @@ export const HomeSummary = /*#__PURE__*/ z
 								.object({
 									id: /*#__PURE__*/ z.string(),
 									name: /*#__PURE__*/ z.string(),
-									city: /*#__PURE__*/ z.string(),
+									city: /*#__PURE__*/ z.string().optional(),
 									stage: /*#__PURE__*/ z.string(),
-									last_contacted_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+									last_contacted_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 								})
-								.partial()
 								.passthrough()
 						),
 						drill: HomeDrill
 					})
-					.partial()
 					.passthrough(),
 				pipeline: /*#__PURE__*/ z
 					.object({
@@ -322,26 +317,22 @@ export const HomeSummary = /*#__PURE__*/ z
 									count: /*#__PURE__*/ z.number().int(),
 									drill: HomeDrill
 								})
-								.partial()
 								.passthrough()
 						),
 						converted: /*#__PURE__*/ z
 							.object({ count: /*#__PURE__*/ z.number().int(), drill: HomeDrill })
-							.partial()
 							.passthrough(),
 						lost: /*#__PURE__*/ z.number().int()
 					})
-					.partial()
 					.passthrough(),
 				leaderboard: /*#__PURE__*/ z
 					.object({
 						metric: /*#__PURE__*/ z.string(),
 						entries: /*#__PURE__*/ z.array(HomePlace),
-						me: HomePlace,
+						me: /*#__PURE__*/ HomePlace.optional(),
 						of: /*#__PURE__*/ z.number().int(),
 						drill: HomeDrill
 					})
-					.partial()
 					.passthrough(),
 				team_activity: /*#__PURE__*/ z
 					.object({
@@ -354,12 +345,10 @@ export const HomeSummary = /*#__PURE__*/ z
 									connected: /*#__PURE__*/ z.number().int(),
 									drill: HomeDrill
 								})
-								.partial()
 								.passthrough()
 						),
 						drill: HomeDrill
 					})
-					.partial()
 					.passthrough(),
 				recent_activity: /*#__PURE__*/ z
 					.object({
@@ -449,7 +438,7 @@ export const HomeSummary = /*#__PURE__*/ z
 					.passthrough(),
 				collections: /*#__PURE__*/ z
 					.object({
-						drill: /*#__PURE__*/ HomeDrill.optional(),
+						drill: HomeDrill,
 						today_paise: /*#__PURE__*/ z.number().int(),
 						week_paise: /*#__PURE__*/ z.number().int(),
 						days: /*#__PURE__*/ z
@@ -458,8 +447,8 @@ export const HomeSummary = /*#__PURE__*/ z
 									.object({ date: /*#__PURE__*/ z.string(), paise: /*#__PURE__*/ z.number().int() })
 									.passthrough()
 							)
-							.min(7)
-							.max(7)
+							.min(1)
+							.max(366)
 					})
 					.passthrough(),
 				cheques: /*#__PURE__*/ z

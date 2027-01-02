@@ -9,14 +9,12 @@ import { z } from 'zod';
 export const HomeDrill = /*#__PURE__*/ z
 	.object({
 		app: /*#__PURE__*/ z.string(),
-		filters: /*#__PURE__*/ z.record(
-			/*#__PURE__*/ z.string(),
-			/*#__PURE__*/ z.array(/*#__PURE__*/ z.string())
-		),
+		filters: /*#__PURE__*/ z
+			.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()))
+			.optional(),
 		page_state: /*#__PURE__*/ z
 			.object({ members: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()) })
-			.partial()
 			.passthrough()
+			.optional()
 	})
-	.partial()
 	.passthrough();

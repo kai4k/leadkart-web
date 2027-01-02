@@ -99,7 +99,7 @@ describe('channel and campaign', () => {
 	});
 
 	it('are sent on an edit only when changed, and "" clears', () => {
-		const lead = { ...fakeLead({}), channel: 'phone', campaign: 'Old' };
+		const lead = { ...fakeLead({}), channel: 'phone' as const, campaign: 'Old' };
 		const same = leadPatch({ ...values, channel: 'phone', campaign: 'Old' }, lead);
 		expect(same).not.toHaveProperty('channel');
 		expect(same).not.toHaveProperty('campaign');

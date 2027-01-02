@@ -698,6 +698,7 @@ import { PurchaseBillVersionRequest } from './contract/schema/PurchaseBillVersio
 import { PurchaseReasonRequest } from './contract/schema/PurchaseReasonRequest';
 import { PurchaseOrderLineRequest } from './contract/schema/PurchaseOrderLineRequest';
 import { PurchaseOrderRequest } from './contract/schema/PurchaseOrderRequest';
+import { PurchaseOrderEditRequest } from './contract/schema/PurchaseOrderEditRequest';
 import { PurchaseOrderLine } from './contract/schema/PurchaseOrderLine';
 import { PurchaseOrder } from './contract/schema/PurchaseOrder';
 import { PurchaseOrderRow } from './contract/schema/PurchaseOrderRow';
@@ -1440,6 +1441,7 @@ export {
 	PurchaseReasonRequest,
 	PurchaseOrderLineRequest,
 	PurchaseOrderRequest,
+	PurchaseOrderEditRequest,
 	PurchaseOrderLine,
 	PurchaseOrder,
 	PurchaseOrderRow,
