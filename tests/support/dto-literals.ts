@@ -62,6 +62,32 @@ const isRequest = (keys: ReadonlySet<string>): boolean =>
 		(r) => r.required.every((k) => keys.has(k)) && [...keys].every((k) => r.all.includes(k))
 	);
 
+/** The keys of each field the contract declares as an unnamed object (`OrderDto.stock_release`), by field name. */
+function inlineFields(): Map<string, ReadonlySet<string>> {
+	const named = new Set<unknown>(Object.values(contract));
+	const out = new Map<string, ReadonlySet<string>>();
+	for (const schema of named) {
+		if (!(schema instanceof z.ZodObject)) continue;
+		for (const [key, field] of Object.entries(schema.shape)) {
+			let inner = field as z.ZodType;
+			while (inner instanceof z.ZodOptional || inner instanceof z.ZodNullable)
+				inner = inner.unwrap() as z.ZodType;
+			if (inner instanceof z.ZodObject && !named.has(inner))
+				out.set(key, new Set(Object.keys(inner.shape)));
+		}
+	}
+	return out;
+}
+
+const INLINE = inlineFields();
+
+/** A literal under an inline field is that field's value, however alike a named record is. */
+function isInlineFieldValue(node: ts.Node, keys: ReadonlySet<string>): boolean {
+	const p = node.parent;
+	const fields = ts.isPropertyAssignment(p) ? INLINE.get(keyName(p.name) ?? '') : undefined;
+	return !!fields && [...keys].every((k) => fields.has(k));
+}
+
 /** Whether a literal with these keys is a whole record of the shape: four of the keys Go requires, or all of a small one. */
 const isRecordOf = (shape: Shape, keys: ReadonlySet<string>): boolean => {
 	const named = shape.required.filter((k) => keys.has(k)).length;
@@ -112,7 +138,10 @@ export function findDtoLiterals(file: string, source: string): DtoLiteral[] {
 						: []
 				)
 			);
-			const shape = isRequest(keys) ? undefined : SHAPES.find((s) => isRecordOf(s, keys));
+			const shape =
+				isRequest(keys) || isInlineFieldValue(node, keys)
+					? undefined
+					: SHAPES.find((s) => isRecordOf(s, keys));
 			if (shape)
 				found.push({
 					line: sf.getLineAndCharacterOfPosition(node.getStart()).line + 1,

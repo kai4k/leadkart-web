@@ -107,4 +107,12 @@ describe('hand-written DTO literals in the browser suites', () => {
 		expect(findDtoLiterals('c.ts', viaFactory)).toEqual([]);
 		expect(findDtoLiterals('d.ts', expected)).toEqual([]);
 	});
+
+	it('leaves a field the contract declares inline to that field, not to a DTO of the same shape', () => {
+		const wait = `{ requested_at: '2026-12-01T10:00:00Z', stalled: false }`;
+		const inline = `const a = { stock_release: ${wait} };`;
+		const named = `const b = { restock: ${wait} };`;
+		expect(findDtoLiterals('a.ts', inline)).toEqual([]);
+		expect(findDtoLiterals('b.ts', named).map((l) => l.dto)).toEqual(['CreditNoteRestockDto']);
+	});
 });
