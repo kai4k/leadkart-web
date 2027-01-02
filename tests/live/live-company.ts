@@ -7,6 +7,7 @@
  * No Playwright import: plain HTTP through `Api` (api.ts), unit-tested in tests/unit/live/live-company.test.ts.
  */
 import { answered, asRecord, retryOptions, type Api, type RetryOptions } from './api.ts';
+import { runId } from './diagnostics.ts';
 import { GST_STATE_OPTIONS } from '../../src/lib/utils/gst-states.ts';
 import { newPassword } from './people.ts';
 
@@ -18,6 +19,9 @@ export const COMPANY = 'Acme Pharma';
 
 /** The second company of multi-company.live.spec.ts: one person works with both (ADR 0079). Provisioned by the global setup. */
 export const SECOND_COMPANY = 'Bravo Pharma';
+
+/** This run's company for lead-list-filters.live.spec.ts: a new one, so its lead list holds only that file's leads. */
+export const filtersCompany = (): string => `Lead filters ${runId()}`;
 
 /** The company's slug: lowercase letters and digits, one hyphen between words (`Acme Pharma` is `acme-pharma`). */
 export const slugOf = (name: string): string =>

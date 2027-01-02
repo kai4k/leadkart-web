@@ -131,6 +131,36 @@ describe('reviewRows: a strict kind’s warnings', () => {
 	});
 });
 
+describe('reviewRows: Go’s lead and follow-up notes', () => {
+	it('each note code says what happened to the value, never the generic line', async () => {
+		const { draft } = await reviewing();
+		const codes = [
+			'mapped_to_other',
+			'next_step_waiting_for_owner',
+			'defaulted',
+			'lead_terminal'
+		] as const;
+		draft.setVerdicts(
+			new Map([
+				[
+					0,
+					{
+						state: 'ready',
+						warnings: [],
+						notes: codes.map((code) => ({ field: 'unheld', code, original: 'Rang twice' }))
+					}
+				]
+			])
+		);
+		expect(reviewRows(draft)[0]!.notes).toEqual([
+			'"Rang twice" is not a call outcome in the list, so it is recorded as Other.',
+			'The note or follow-up is added when this lead is given an owner.',
+			'No reason was given, so “Not given (imported)” is recorded.',
+			'A lost lead takes no follow-up, so it is left out.'
+		]);
+	});
+});
+
 describe('doneSummary', () => {
 	it('counts created, left out and not imported', async () => {
 		const { draft } = await reviewing();

@@ -63,7 +63,13 @@ const NOTE_COPY: Record<string, (label: string, original?: string, field?: strin
 	not_applicable: (label) => `${label} left out: an on-account entry has none.`,
 	// a fractional opening stock (lane LN, BFF 5ac): the batch lands incomplete with no stock, never rounded
 	not_whole: (_, original) =>
-		`The file said ${original ?? 'a fraction'}, which is not a whole count: the batch takes no stock until it is counted in.`
+		`The file said ${original ?? 'a fraction'}, which is not a whole count: the batch takes no stock until it is counted in.`,
+	mapped_to_other: (_, original) =>
+		`"${original ?? ''}" is not a call outcome in the list, so it is recorded as Other.`,
+	next_step_waiting_for_owner: () =>
+		'The note or follow-up is added when this lead is given an owner.',
+	defaulted: () => 'No reason was given, so “Not given (imported)” is recorded.',
+	lead_terminal: () => 'A lost lead takes no follow-up, so it is left out.'
 };
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';
