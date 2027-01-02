@@ -334,30 +334,28 @@ test.describe('the inbox', () => {
 			.toEqual([`${NOTIFICATIONS}/00000000-0000-4000-8000-000000000701/read`]);
 	});
 
-	test('the kind chips narrow the loaded notices, by keyboard too, and read nothing more', async ({
-		page
-	}) => {
+	test('the kind chips ask Go for one kind of notice, by keyboard too', async ({ page }) => {
+		const stock = notice(2, { category: 'stock_expiring', title: 'Stock is expiring' });
 		await signedIn(page, [
 			unreadCount(2),
 			inboxPage([
 				notice(1, { category: 'lead_assigned', title: 'A new lead was assigned to you' }),
-				notice(2, { category: 'stock_expiring', title: 'Stock is expiring' })
-			])
+				stock
+			]),
+			// the mock matches the first of the repeated `category` parameters
+			{ ...inboxPage([stock]), query: { category: 'stock_expiring' } }
 		]);
 		await bell(page).click();
 		const chips = inbox(page).getByRole('group', { name: 'Filter notifications by kind' });
 		const rows = inbox(page).getByRole('listitem');
 		await expect(rows).toHaveCount(2);
-		const reads = await listReads();
 		await chips.getByText('Stock').click();
 		await expect(rows).toHaveCount(1);
 		await expect(rows).toContainText('Stock is expiring');
 		// back to All from the keyboard: the chips are one tab stop, arrows move between them
-		await page.keyboard.press('ArrowLeft');
-		await page.keyboard.press('ArrowLeft');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
 		await page.keyboard.press('Space');
 		await expect(rows).toHaveCount(2);
-		expect(await listReads()).toBe(reads);
 	});
 });
 
