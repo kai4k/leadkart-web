@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * A new task: what, who and when (a day and a time on the business clock). Picking someone else searches the members
-	 * Go lets this person hand work to (`tasks.work_items.reassign`); without it the task is the caller's own.
+	 * Go lets this person give work to: themself, their reports and colleagues, and with
+	 * `tasks.work_items.assign_outside_team` anyone.
 	 */
 	import { Alert, DescriptionList } from '#lib/components/ui/index.ts';
 	import {
@@ -38,7 +39,7 @@
 	const submit = createCommandSubmit(mutation, () => open);
 	const picker = createMemberPicker('task');
 	const me = $derived(session.principal?.membershipId ?? '');
-	const canPick = $derived(session.canAny(...ACTION.taskReassign));
+	const canPick = $derived(session.canAny(...ACTION.taskGive));
 </script>
 
 <FormSheet

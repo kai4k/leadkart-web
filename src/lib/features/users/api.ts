@@ -363,7 +363,8 @@ export async function listReportingHistory(
 
 /**
  * Who the picker is for: a LEAD's owner (Go's default, gated by `crm.leads.assign`) or a TASK's owner (gated by
- * `tasks.work_items.reassign`, bounded by the tasks scope: an own-scope reassigner may only target themself).
+ * `tasks.work_items.manage` or `reassign`, bounded by Go's target rule: self, reports and colleagues unless the
+ * caller holds `tasks.work_items.assign_outside_team` or reads all tasks).
  */
 export type MemberSearchPurpose = 'lead' | 'task';
 
