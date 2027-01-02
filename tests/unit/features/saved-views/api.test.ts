@@ -37,7 +37,7 @@ describe('saved views gateway', () => {
 		vi.stubGlobal('fetch', fetchMock);
 
 		const views = await listSavedViews('orders.orders');
-		expect(views[0]?.payload.url).toEqual({ stock: ['short'] });
+		expect(views[0]?.payload?.url).toEqual({ stock: ['short'] });
 		await createSavedView({
 			list_key: 'orders.orders',
 			name: 'x',
@@ -61,11 +61,11 @@ describe('saved views gateway', () => {
 		});
 	});
 
-	it('reads a payload it does not understand as an empty view', async () => {
+	it('marks a payload it does not understand as unreadable, never as an empty view', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn().mockResolvedValue(json({ items: [{ ...item, payload: { v: 9 } }], has_more: false }))
 		);
-		expect((await listSavedViews('orders.orders'))[0]?.payload).toEqual({ v: 1, layout: 'list' });
+		expect((await listSavedViews('orders.orders'))[0]?.payload).toBeNull();
 	});
 });

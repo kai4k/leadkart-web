@@ -32,10 +32,14 @@
 	let current = '';
 
 	$effect(() => {
-		// What the person typed stays as typed (a trailing space is not deleted under them); the box only
-		// follows the page when the page searches for something else.
-		if (untrack(() => draft).trim() !== value.trim()) draft = value;
-		current = value.trim();
+		// An echo of what was last sent changes nothing: the person may be typing past it. Anything else is the
+		// page's own change, which also ends the pause still pending for the old text.
+		const next = value.trim();
+		if (next === current) return;
+		current = next;
+		clearTimeout(timer);
+		// What the person typed stays as typed (a trailing space is not deleted under them).
+		if (untrack(() => draft).trim() !== next) draft = value;
 	});
 	$effect(() => () => clearTimeout(timer));
 

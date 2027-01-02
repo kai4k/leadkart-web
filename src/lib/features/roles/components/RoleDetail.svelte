@@ -270,15 +270,19 @@
 									</Card.Description>
 								</Card.Header>
 								<Card.Content class="stack stack-relaxed">
-									<Select
-										label="Parent role"
-										name="parent_role_id"
-										bind:value={parent.value}
-										options={[
-											{ value: '', label: '— No parent —' },
-											...parentCandidates.map((r) => ({ value: r.id, label: r.name }))
-										]}
-									/>
+									<QueryState query={rolesQuery} noun="roles">
+										{#snippet children()}
+											<Select
+												label="Parent role"
+												name="parent_role_id"
+												bind:value={parent.value}
+												options={[
+													{ value: '', label: '— No parent —' },
+													...parentCandidates.map((r) => ({ value: r.id, label: r.name }))
+												]}
+											/>
+										{/snippet}
+									</QueryState>
 								</Card.Content>
 								<Card.Footer>
 									<Button

@@ -16,6 +16,7 @@ import {
 	createPreferences,
 	type Preferences
 } from '#lib/features/preferences/index.ts';
+import { toast } from '#lib/components/ui/index.ts';
 import PreferencesSyncHost from '../stubs/PreferencesSyncHost.svelte';
 
 const SAVED = {
@@ -63,9 +64,14 @@ async function settle() {
 
 function render(opts: { serverCopy?: boolean; cookie?: Preferences; holdFirstGet?: boolean } = {}) {
 	const cookie = opts.cookie ?? DEFAULT_PREFERENCES;
+	// as the real cookie: what is read back is what was last written
+	let jar = cookie;
 	const prefs = createPreferences(cookie, {
-		read: () => cookie,
-		write: (p: Preferences) => void writes.push(p)
+		read: () => jar,
+		write: (p: Preferences) => {
+			jar = p;
+			writes.push(p);
+		}
 	});
 	if (opts.holdFirstGet)
 		fetchMock.mockImplementationOnce(
@@ -196,5 +202,70 @@ describe('PreferencesSync', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(prefs.mode).toBe('dark');
+	});
+
+	it('a look that could not be read is read again before a change is saved over it', async () => {
+		fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 500 })));
+		const prefs = render();
+		await settle();
+		expect(puts()).toHaveLength(0);
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await settle();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(prefs.palette).toBe('ocean');
+		expect(prefs.mode).toBe('auto');
+		expect(puts()).toHaveLength(1);
+		expect(JSON.parse(String((puts()[0]![1] as RequestInit).body))).toMatchObject({
+			mode: 'auto',
+			palette: 'ocean',
+			density: 'compact'
+		});
+	});
+
+	it('while the saved look stays unreadable nothing is written over it', async () => {
+		fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 500 })));
+		const prefs = render();
+		await settle();
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await settle();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(prefs.mode).toBe('auto');
+		expect(puts()).toHaveLength(0);
+	});
+
+	it('a second change while the re-read is in flight keeps the saved look on the untouched axes', async () => {
+		fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 500 })));
+		const prefs = render();
+		await settle();
+		fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (holdGet = r)));
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await settle();
+		prefs.set({ dock: 'side' });
+		flushSync();
+		holdGet!(json(SAVED));
+		await settle();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(puts()).toHaveLength(1);
+		expect(JSON.parse(String((puts()[0]![1] as RequestInit).body))).toMatchObject({
+			mode: 'auto',
+			dock: 'side',
+			palette: 'ocean',
+			density: 'compact'
+		});
+	});
+
+	it('a change that cannot be saved because the saved look stays unreadable is said', async () => {
+		const said = vi.spyOn(toast, 'error');
+		fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 500 })));
+		const prefs = render();
+		await settle();
+		expect(said).not.toHaveBeenCalled();
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await settle();
+		expect(said).toHaveBeenCalledTimes(1);
 	});
 });

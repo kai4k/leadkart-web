@@ -29,7 +29,8 @@ export interface SavedView {
 	is_default: boolean;
 	/** the owner is told about new rows that match */
 	alerts: boolean;
-	payload: SavedViewPayload;
+	/** null: saved in a form this web cannot read, so it cannot be applied */
+	payload: SavedViewPayload | null;
 }
 
 /** What one list lets a saved view keep (`ListConfig.saved`), and what it holds now. */

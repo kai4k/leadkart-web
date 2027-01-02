@@ -5,7 +5,6 @@
 	import { oneShot } from '#lib/utils/one-shot.ts';
 	import { _ } from 'svelte-i18n';
 	import type { z } from 'zod';
-	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { Combobox, FormSheet, TextareaField, TextField } from '#lib/components/form/index.ts';
@@ -54,11 +53,6 @@
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
-	// the banner on screen says "this person is a member already": read from the line shown now, never from a
-	// flag an earlier refusal left behind
-	const saysReturning = (banner: string | null) =>
-		banner !== null && banner === codeCopy('user_already_member');
-
 	async function onSubmit(values: z.output<typeof createUserRequestSchema>): Promise<Added> {
 		return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
 	}
@@ -87,7 +81,7 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		{#if onReturning && saysReturning(form.bannerError)}
+		{#if onReturning && form.bannerCode === 'user_already_member'}
 			<div class="cluster">
 				<Button type="button" variant="secondary" onclick={() => onReturning(form.values.email)}>
 					Find them in Team
