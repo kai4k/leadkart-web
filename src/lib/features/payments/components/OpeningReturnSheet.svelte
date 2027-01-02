@@ -15,18 +15,19 @@
 	import { batchName, createProductPicker, listAllBatches } from '#lib/features/inventory/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatDate } from '#lib/utils/format.ts';
-	import { GST_SLAB_OPTIONS, slabFromText, type GstSlabBps } from '#lib/utils/gst-slabs.ts';
-	import { rupeesToPaise } from '#lib/utils/money.ts';
+	import { billSlabOptions } from '#lib/utils/gst-slabs.ts';
 	import { mintOpeningCreditNoteMutation } from '../queries';
 	import { openingReturnFormSchema, type OpeningReturnForm } from '../schemas';
+	import { toOpeningReturnBody } from '../view-models';
 
 	type Props = {
 		id: string;
 		billNumber: string;
+		billDate: string;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 	};
-	let { id, billNumber, open = $bindable(false), onOpenChange }: Props = $props();
+	let { id, billNumber, billDate, open = $bindable(false), onOpenChange }: Props = $props();
 
 	const mutation = mintOpeningCreditNoteMutation();
 	useResetOnChange(() => open, mutation);
@@ -41,7 +42,7 @@
 	}));
 
 	type Line = OpeningReturnForm['lines'][number];
-	const columns: LineColumn<Line>[] = [
+	const columns: LineColumn<Line>[] = $derived([
 		{ key: 'qty', label: 'Packs returned', kind: 'integer', min: 1 },
 		{
 			key: 'condition',
@@ -53,14 +54,28 @@
 				{ value: 'damaged', label: 'Damaged' }
 			]
 		},
-		{ key: 'unit_value_rupees', label: 'Value of one pack, before GST', kind: 'money' },
+		{
+			key: 'supply',
+			label: 'Charged or free',
+			kind: 'select',
+			options: [
+				{ value: 'billed', label: 'Charged' },
+				{ value: 'free', label: 'Free' }
+			]
+		},
+		{
+			key: 'unit_value_rupees',
+			label: 'Value of one pack, before GST',
+			kind: 'money',
+			when: (l) => l.supply !== 'free'
+		},
 		{
 			key: 'gst_rate',
 			label: 'GST rate on the bill',
 			kind: 'select',
-			options: [{ value: '', label: 'Choose a rate' }, ...GST_SLAB_OPTIONS]
+			options: [{ value: '', label: 'Choose a rate' }, ...billSlabOptions(billDate)]
 		}
-	];
+	]);
 </script>
 
 <FormSheet
@@ -74,20 +89,7 @@
 	initial={() => ({ reason: '', lines: [] })}
 	onSubmit={async (v) => {
 		try {
-			await submit({
-				id,
-				req: {
-					reason: v.reason,
-					lines: v.lines.map((l) => ({
-						product_id: l.product_id,
-						batch_id: l.batch_id,
-						qty: l.qty,
-						condition: l.condition,
-						unit_taxable_paise: rupeesToPaise(l.unit_value_rupees),
-						gst_rate_bps: slabFromText(l.gst_rate) as GstSlabBps
-					}))
-				}
-			});
+			await submit({ id, req: toOpeningReturnBody(v) });
 		} catch (e) {
 			throw onLines(e, 'lines');
 		}
@@ -144,6 +146,7 @@
 													label: `${product.name} · batch ${batchName(b)}`,
 													qty: 1,
 													condition: 'saleable',
+													supply: 'billed',
 													unit_value_rupees: 0,
 													gst_rate: ''
 												}
