@@ -10,6 +10,7 @@ export const customerAccountFormSchema = z.object({
 	terms_days: z.number().int().min(0).max(365).optional(),
 	limit_rupees: z.number().min(0).max(100_000_000).optional(),
 	hold: z.enum(['auto', 'on', 'off']),
+	price_tier: z.enum(['ptr', 'pts']),
 	hold_reason: z.string().max(300).optional(),
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)
 });

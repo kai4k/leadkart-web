@@ -150,7 +150,9 @@ export const lineTableRows = (items: readonly LineItem[]): TableCell[][] =>
 		// free units: Go sends them as shipped quantity less a discount, or named apart (`pricing.scheme_valuation`)
 		i.display_quantity ??
 			(i.free_quantity ? `${i.quantity} + ${i.free_quantity} free` : i.quantity),
-		formatMoney(i.unit_sale_paise),
+		i.pts_rate_missing
+			? { text: formatMoney(i.unit_sale_paise), sub: 'No PTS rate for this customer' }
+			: formatMoney(i.unit_sale_paise),
 		formatBps(i.gst_rate_bps),
 		i.scheme_discount_paise
 			? {

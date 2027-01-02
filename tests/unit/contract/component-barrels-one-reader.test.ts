@@ -123,6 +123,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			'src/lib/features/orders/**',
 			'src/lib/features/payments/**',
 			'src/lib/features/purchase/**',
+			'src/lib/features/price-lists/**',
 			'src/lib/features/schemes/**',
 			DEV
 		]

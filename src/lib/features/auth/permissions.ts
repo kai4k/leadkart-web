@@ -138,6 +138,8 @@ export const P = {
 	// Type a quotation line's rate instead of a discount, where the company allows it (pricing.rate_override).
 	ordersQuotationsOverrideRate: 'orders.quotations.override_rate',
 	ordersSchemesManage: 'orders.schemes.manage',
+	ordersPriceListsRead: 'orders.price_lists.read',
+	ordersPriceListsWrite: 'orders.price_lists.write',
 	ordersQuotationsExport: 'orders.quotations.export',
 	ordersCreditManage: 'orders.credit.manage',
 	ordersCreditOverride: 'orders.credit.override',

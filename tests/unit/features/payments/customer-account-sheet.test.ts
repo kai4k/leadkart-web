@@ -101,6 +101,7 @@ describe('the credit sheet', () => {
 				hold: 'auto',
 				hold_reason: undefined,
 				reason: 'Review',
+				price_tier: 'ptr',
 				expected_version: 7
 			}
 		});
