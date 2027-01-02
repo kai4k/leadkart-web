@@ -22,7 +22,8 @@ const KIND: Readonly<Record<StockChange['type'], string>> = {
 	outbound: 'Stock out',
 	write_off: 'Stock write-off',
 	adjustment: 'Stock adjustment',
-	rebatch: 'Batch correction'
+	rebatch: 'Batch correction',
+	reversal: 'Reversal'
 };
 
 export const stockChangeKind = (c: Pick<StockChange, 'type'>): string => KIND[c.type];

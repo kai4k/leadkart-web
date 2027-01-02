@@ -25,7 +25,8 @@ import {
 	AddBatchResponse,
 	CreateProductResponse,
 	LogMovementResponse,
-	CreatedStockChangeResponse
+	CreatedStockChangeResponse,
+	ReverseMovementResponse
 } from '#lib/api/generated/contract/inventory.ts';
 import {
 	fefoBatchesResponseSchema,
@@ -343,3 +344,12 @@ export async function listCategories(signal?: AbortSignal): Promise<string[]> {
 export function listScheduleClasses(signal?: AbortSignal): Promise<ScheduleClasses> {
 	return api.get('/v1/company/drug-schedule-classes', scheduleClassesSchema, { signal });
 }
+
+/** Answers `request_id` while a second person has to approve it, else `movement_id` (done at once). */
+export const reverseMovement = (movementId: string, reason: string, commandId: string) =>
+	api.postJson(
+		`/v1/inventory/movements/${encodeURIComponent(movementId)}/reversals`,
+		{ reason },
+		ReverseMovementResponse,
+		{ headers: commandHeader(commandId) }
+	);

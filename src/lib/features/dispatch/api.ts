@@ -11,9 +11,11 @@ import {
 	bulkDispatchResponseSchema,
 	consignmentNoteSchema,
 	listConsignmentNotesResponseSchema,
+	type AmendShipmentBody,
 	type BulkDispatchResult,
 	type BulkDispatchRow,
 	type ConsignmentNote,
+	type CorrectStatusBody,
 	type ListNotesParams,
 	type RecordEwayBillBody
 } from './schemas';
@@ -73,6 +75,34 @@ export function redispatch(
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/redispatch`,
 		{ docket_number: docketNumber },
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
+	);
+}
+
+/** Corrects the carrier or docket of a consignment that has left; audited, with the reason. */
+export function amendShipment(
+	id: string,
+	body: AmendShipmentBody,
+	commandId: string
+): Promise<ConsignmentNote | null> {
+	return api.postResource(
+		`/v1/dispatch/consignment-notes/${seg(id)}/shipment-amendments`,
+		body,
+		consignmentNoteSchema,
+		{ headers: commandHeader(commandId) }
+	);
+}
+
+/** Takes a wrongly marked status back one step; Go answers 409 once goods are back on a credit note. */
+export function correctStatus(
+	id: string,
+	body: CorrectStatusBody,
+	commandId: string
+): Promise<ConsignmentNote | null> {
+	return api.postResource(
+		`/v1/dispatch/consignment-notes/${seg(id)}/status-corrections`,
+		body,
 		consignmentNoteSchema,
 		{ headers: commandHeader(commandId) }
 	);

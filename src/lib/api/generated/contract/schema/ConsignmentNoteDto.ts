@@ -35,6 +35,7 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 		delivered_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		failed_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		failure_reason: /*#__PURE__*/ z.string().optional(),
+		correction_reason: /*#__PURE__*/ z.string().optional(),
 		dispatch_requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		stalled: /*#__PURE__*/ z.boolean().optional(),
 		dispatch_failure: /*#__PURE__*/ z

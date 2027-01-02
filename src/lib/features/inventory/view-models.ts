@@ -307,7 +307,8 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 	rebatch_in: { label: 'Moved from another batch', variant: 'neutral' },
 	customer_return: { label: 'Returned by a customer', variant: 'success' },
 	customer_return_quarantine: { label: 'Returned, held back', variant: 'warning' },
-	maker_return_reversal: { label: 'Return cancelled', variant: 'neutral' }
+	maker_return_reversal: { label: 'Return cancelled', variant: 'neutral' },
+	reversal: { label: 'Reversed', variant: 'neutral' }
 };
 
 /** Every movement type as a filter option, in the order of the table above. */
@@ -370,6 +371,10 @@ const OUTFLOW: ReadonlySet<MovementType> = new Set([
 const INFLOW: ReadonlySet<MovementType> = new Set(['inbound', 'rebatch_in', 'customer_return']);
 const MINUS = '−';
 
+/** A ledger line's type in words; one this build does not know yet is shown as Go sends it. */
+export const movementLabel = (type: string): string =>
+	MOVEMENT[type as MovementType]?.label ?? type;
+
 export interface MovementLineVm {
 	id: string;
 	/** the number of the line's batch, on the product-wide ledger (a batch's own ledger does not say) */
@@ -397,7 +402,10 @@ export function movementLine(
 			? `${MINUS}${size}`
 			: m.type === 'adjustment'
 				? `${m.direction === 'down' ? MINUS : '+'}${size}`
-				: size;
+				: // a reversal row is signed: it moves the stock back whichever way the original took it
+					m.type === 'reversal'
+					? `${m.quantity < 0 ? MINUS : '+'}${size}`
+					: size;
 	return {
 		id: m.id,
 		batchNumber: m.batch_number,

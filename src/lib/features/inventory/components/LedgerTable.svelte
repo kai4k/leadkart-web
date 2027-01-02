@@ -2,15 +2,20 @@
 	/**
 	 * The stock ledger as a table, newest first: when, what happened (with who did it and why) and the change with
 	 * the stock left on the batch. One component serves a product's whole ledger (`showBatch`: each line names its
-	 * batch) and a single batch's. The ledger is append-only; nothing here edits it.
+	 * batch) and a single batch's. The ledger is append-only: a line made in error is reversed by a new one.
 	 */
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
+	import RowActionsMenu from '#lib/components/data/RowActionsMenu.svelte';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
-	import { ScrollText } from '#lib/icons/index.ts';
+	import { ScrollText, RotateCcw } from '#lib/icons/index.ts';
 	import type { InfiniteList } from '#lib/hooks/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
+	import { reverseMovementMutation } from '../queries';
 	import type { Movement } from '../schemas';
 	import { movementLine, type MovementLineVm } from '../view-models';
 
@@ -30,6 +35,10 @@
 		)
 	);
 	const lineOf = (m: T): MovementLineVm => lines.get(m.id) ?? movementLine(m, () => '—');
+
+	const reversal = reverseMovementMutation();
+	let reversing = $state<T | null>(null);
+	const submitReversal = createCommandSubmit(reversal, () => reversing !== null);
 
 	const columns: DataTableColumn<T>[] = [
 		{ id: 'at', header: 'When', accessor: (m) => formatDateTime(m.occurred_at), primary: true },
@@ -64,6 +73,17 @@
 	</div>
 {/snippet}
 
+{#snippet rowActions(m: T)}
+	{#if m.reversible}
+		<RowActionsMenu
+			label={`${lineOf(m).label} ${lineOf(m).change}`}
+			actions={[
+				{ id: 'reverse', label: 'Reverse', icon: RotateCcw, onSelect: () => (reversing = m) }
+			]}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet empty()}
 	<EmptyState
 		icon={ScrollText}
@@ -80,4 +100,25 @@
 	{caption}
 	{empty}
 	pagination={{ mode: 'cursor', list }}
+	rowActions={session.canAny(P.inventoryStockManage) ? rowActions : undefined}
+/>
+
+<ReasonConfirmDialog
+	open={reversing !== null}
+	onOpenChange={(o) => {
+		if (!o) reversing = null;
+	}}
+	title="Reverse this stock change"
+	description="A new line undoes it and both stay on record. Where the change needed approval, so does its reversal."
+	confirmLabel="Reverse"
+	reasonLabel="Reason (required, audited)"
+	messages={{
+		failed: 'The change could not be reversed. Try again.',
+		forbidden: 'You cannot reverse stock changes.',
+		notFound: 'This stock change is no longer available to you.',
+		conflict: 'This change cannot be reversed now. Reload the ledger.'
+	}}
+	onConfirm={async (reason) => {
+		if (reversing) await submitReversal({ movementId: reversing.id, reason });
+	}}
 />

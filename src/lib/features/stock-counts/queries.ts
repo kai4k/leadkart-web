@@ -83,3 +83,12 @@ export const returnStockCountMutation = () =>
 		(v: { id: string; reason: string }) => api.returnStockCount(v.id, v.reason),
 		'Sent back for a recount'
 	);
+
+export const reverseStockCountMutation = () =>
+	createResourceMutation({
+		fn: (v: { id: string; reason: string; commandId: string }) =>
+			api.reverseStockCount(v.id, v.reason, v.commandId),
+		invalidate: (v) => [keys.detail(v.id), keys.lists(), queryRoots.stockChanges],
+		successToast: 'Reversal sent for approval',
+		inlineErrors: true
+	});

@@ -344,6 +344,22 @@ export function requestStockChangeMutation() {
 	});
 }
 
+/** A movement made in error is taken back: at once, or as a request for a second person. */
+export function reverseMovementMutation() {
+	return createResourceMutation({
+		fn: (v: { movementId: string; reason: string; commandId: string }) =>
+			api.reverseMovement(v.movementId, v.reason, v.commandId),
+		invalidate: () => [
+			queryRoots.inventory,
+			queryRoots.stockChanges,
+			queryRoots.stockCounts,
+			queryRoots.home
+		],
+		successToast: (_v, r) => (r.request_id ? 'Reversal sent for approval' : 'Reversed'),
+		inlineErrors: true
+	});
+}
+
 /** A movement answers the new balances, not the batch: everything that shows this product's stock is re-read. */
 export function logMovementMutation() {
 	return createResourceMutation({

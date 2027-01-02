@@ -9,6 +9,7 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	createdStockCountSchema,
 	listStockCountsSchema,
+	reverseStockCountSchema,
 	stockCountSchema,
 	type StockCount
 } from './schemas';
@@ -59,3 +60,9 @@ export const stepStockCount = (
 /** Sends a submitted count back to be recounted. */
 export const returnStockCount = (id: string, reason: string): Promise<StockCount | null> =>
 	api.postResource(`${one(id)}/reject`, { reason }, stockCountSchema);
+
+/** Asks to take back everything an approved count posted: one request per line, approved like any stock change. */
+export const reverseStockCount = (id: string, reason: string, commandId: string) =>
+	api.postJson(`${one(id)}/reversals`, { reason }, reverseStockCountSchema, {
+		headers: commandHeader(commandId)
+	});

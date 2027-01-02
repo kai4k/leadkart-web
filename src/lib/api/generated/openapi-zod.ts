@@ -471,6 +471,9 @@ import { ListMovementRegisterResponse } from './contract/schema/ListMovementRegi
 import { ListProductMovementsResponse } from './contract/schema/ListProductMovementsResponse';
 import { LogMovementRequest } from './contract/schema/LogMovementRequest';
 import { RequestStockChangeRequest } from './contract/schema/RequestStockChangeRequest';
+import { ReverseRequest } from './contract/schema/ReverseRequest';
+import { ReverseMovementResponse } from './contract/schema/ReverseMovementResponse';
+import { ReverseStockCountResponse } from './contract/schema/ReverseStockCountResponse';
 import { RejectStockChangeRequest } from './contract/schema/RejectStockChangeRequest';
 import { CreatedStockChangeResponse } from './contract/schema/CreatedStockChangeResponse';
 import { StockChangeDto } from './contract/schema/StockChangeDto';
@@ -509,6 +512,8 @@ import { CreateConsignmentNoteResponse } from './contract/schema/CreateConsignme
 import { BulkDispatchRequest } from './contract/schema/BulkDispatchRequest';
 import { BulkDispatchResponse } from './contract/schema/BulkDispatchResponse';
 import { MarkDispatchedRequest } from './contract/schema/MarkDispatchedRequest';
+import { AmendShipmentRequest } from './contract/schema/AmendShipmentRequest';
+import { CorrectStatusRequest } from './contract/schema/CorrectStatusRequest';
 import { MarkFailedRequest } from './contract/schema/MarkFailedRequest';
 import { CreateSchemeRequest } from './contract/schema/CreateSchemeRequest';
 import { CreateSchemeResponse } from './contract/schema/CreateSchemeResponse';
@@ -1208,6 +1213,9 @@ export {
 	ListProductMovementsResponse,
 	LogMovementRequest,
 	RequestStockChangeRequest,
+	ReverseRequest,
+	ReverseMovementResponse,
+	ReverseStockCountResponse,
 	RejectStockChangeRequest,
 	CreatedStockChangeResponse,
 	StockChangeDto,
@@ -1246,6 +1254,8 @@ export {
 	BulkDispatchRequest,
 	BulkDispatchResponse,
 	MarkDispatchedRequest,
+	AmendShipmentRequest,
+	CorrectStatusRequest,
 	MarkFailedRequest,
 	CreateSchemeRequest,
 	CreateSchemeResponse,
@@ -1775,6 +1785,16 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	},
 	{
 		method: 'post',
+		path: '/api/v1/dispatch/consignment-notes/:consignmentNoteId/shipment-amendments',
+		response: ConsignmentNoteDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/dispatch/consignment-notes/:consignmentNoteId/status-corrections',
+		response: ConsignmentNoteDto
+	},
+	{
+		method: 'post',
 		path: '/api/v1/dispatch/consignment-notes/dispatches',
 		response: BulkDispatchResponse
 	},
@@ -1910,6 +1930,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	},
 	{ method: 'get', path: '/api/v1/inventory/movements', response: ListMovementRegisterResponse },
 	{
+		method: 'post',
+		path: '/api/v1/inventory/movements/:movementId/reversals',
+		response: ReverseMovementResponse
+	},
+	{
 		method: 'get',
 		path: '/api/v1/inventory/product-categories',
 		response: ListProductCategoriesResponse
@@ -2002,6 +2027,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		method: 'post',
 		path: '/api/v1/inventory/stock-counts/:countId/reject',
 		response: StockCountDto
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/stock-counts/:countId/reversals',
+		response: ReverseStockCountResponse
 	},
 	{
 		method: 'post',

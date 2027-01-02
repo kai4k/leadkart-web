@@ -218,6 +218,8 @@ const CODES = [
 	'batch_expired',
 	'product_inactive',
 	'insufficient_quarantined',
+	'movement_not_reversible',
+	'movement_already_reversed',
 	'invalid_movement_type',
 	'product_has_live_stock',
 	// Dispatch gate (orders/ports/errcodes.go, dispatch/ports/errcodes.go; Go ADR 0072)
