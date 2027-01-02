@@ -8,7 +8,7 @@ declare global {
 	var __receiptError: unknown;
 	var __batches: unknown;
 	var __batchReads: unknown[];
-	var __batchRead: Promise<unknown> | undefined;
+	var __batchRead: unknown;
 	var __registerPages: unknown[];
 	var __batchesPending: boolean | undefined;
 	var __batchesError: unknown;

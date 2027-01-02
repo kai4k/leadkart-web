@@ -32,7 +32,6 @@ const SUPPLIER_ID = U(0xc1);
 const MAKER_ID = U(0xc2);
 const PRODUCT = 1;
 const BATCH_HELD = 11;
-const BATCH_FREE = 12;
 const P = '/api/v1/purchase';
 const INV = '/api/v1/inventory';
 
@@ -379,16 +378,23 @@ test.describe('Purchase writes', () => {
 			},
 			{
 				method: 'GET',
-				path: `${INV}/products/${stockId(PRODUCT)}/batches`,
+				path: `${INV}/batches`,
 				status: 200,
-				body: listOf(
-					stockBatch(BATCH_HELD, PRODUCT, {
-						batch_number: 'PCM-2211',
-						quantity_quarantined: 40,
-						purchase_price_paise: 3100
-					}),
-					stockBatch(BATCH_FREE, PRODUCT, { batch_number: 'PCM-2300', quantity_quarantined: 0 })
-				)
+				// Go's register filters by product and status: it answers with the held batch only
+				body: {
+					items: [
+						{
+							...stockBatch(BATCH_HELD, PRODUCT, {
+								batch_number: 'PCM-2211',
+								quantity_quarantined: 40,
+								purchase_price_paise: 3100
+							}),
+							product_name: 'Paracip 500'
+						}
+					],
+					has_more: false,
+					sort: 'expiry'
+				}
 			}
 		]);
 	};
@@ -403,9 +409,13 @@ test.describe('Purchase writes', () => {
 		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
 		await sheet.getByRole('combobox', { name: 'Medicine to return' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
+		const asked = page.waitForRequest((r) => new URL(r.url()).pathname === `${INV}/batches`);
 		await page.getByRole('option', { name: /Paracip 500/ }).click();
+		const query = new URL((await asked).url()).searchParams;
+		expect(query.get('product_id')).toBe(stockId(PRODUCT));
+		expect(query.get('status')).toBe('quarantined');
 		const batches = sheet.getByLabel('Batch of Paracip 500');
-		// the placeholder and the one batch with units held back; the batch with none is not offered
+		// the placeholder and the one batch with units held back
 		await expect(batches.locator('option')).toHaveCount(2);
 		await expect(batches.locator('option').nth(1)).toContainText('PCM-2211');
 		await expect(batches.locator('option').nth(1)).toContainText('40 held back');
