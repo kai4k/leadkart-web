@@ -43586,7 +43586,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is blocked, inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
+				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is blocked, inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `tax_basis_changed` — the company's or the customer's GST state is no longer the one the quotation was taxed on; no number is taken (put the state back, or cancel the order and quote again). `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -44578,8 +44578,9 @@ export interface paths {
 		 *     condition. The order must be dispatched (`409 goods_not_dispatched`). The units of a batch returned
 		 *     on a line, earlier notes included, never pass the units shipped from it (`422
 		 *     return_exceeds_shipped`); a batch the line did not ship from is `422 batch_not_on_line`. Both point
-		 *     at `lines[i].returns[j].<field>`. Omit `taxable_value_paise` to credit the returned units' share of
-		 *     the line (billed and free units together). Saleable units go back to their batch; expired or damaged
+		 *     at `lines[i].returns[j].<field>`. The units carry their own value, their share of the line (billed
+		 *     and free units together), which is zero when price corrections already took the line's value back;
+		 *     a `taxable_value_paise` beside `returns` is `422 credit_note_invalid`. Saleable units go back to their batch; expired or damaged
 		 *     ones, and any past the printed expiry, go to quarantine, a moment after the note (by event).
 		 */
 		post: {
@@ -81208,7 +81209,7 @@ export interface components {
 				line: number;
 				/**
 				 * Format: int64
-				 * @description taxable value credited on the line, before tax; at most what the line still stands for. Required without `returns`; with them, omit to credit the returned units' share of the line
+				 * @description taxable value credited on the line, before tax; at most what the line still stands for. Required without `returns`; with them, omit: the returned units carry their own value
 				 */
 				taxable_value_paise?: number;
 				/** @description goods coming back; omit for a price correction */
