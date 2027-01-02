@@ -38,6 +38,13 @@ const framework = (
 	]
 });
 
+const itcSummary = framework(
+	'reports.itc-summary',
+	[],
+	'month taxable eligible_cgst eligible_sgst eligible_igst reversed_cgst reversed_sgst reversed_igst net_itc held_itc',
+	'taxable eligible_cgst eligible_sgst eligible_igst reversed_cgst reversed_sgst reversed_igst net_itc held_itc'
+);
+
 const toggle = (key: string, label: string): FilterBarField => ({ key, label, type: 'boolean' });
 
 type Extra = Pick<ReportEntry, 'key' | 'route' | 'defaultPreset'> &
@@ -116,6 +123,13 @@ const sales = {
 		{ key: 'customer_id', label: 'Customer' },
 		{ key: 'seller_id', label: 'Sales person' }
 	]
+} satisfies Partial<ReportEntry>;
+
+/** The day book is the sales register over one day. */
+const register = {
+	...sales,
+	framework: salesRegister.framework,
+	filters: [...sales.filters, ...salesRegister.grouping]
 } satisfies Partial<ReportEntry>;
 
 const supplier = [{ key: 'supplier_id', label: 'Supplier' }];
@@ -489,14 +503,19 @@ export const REPORTS: Record<ReportKey, ReportEntry> = {
 		)
 	),
 	'sales-register': {
-		...sales,
-		framework: salesRegister.framework,
-		filters: [...sales.filters, ...salesRegister.grouping],
+		...register,
 		key: 'sales-register',
 		route: 'reportsSalesRegister',
 		defaultPreset: 'this-month'
 	},
-	'day-book': { ...sales, key: 'day-book', route: 'reportsDayBook', defaultPreset: 'today' },
+	'day-book': {
+		...register,
+		// no list key: the register's default saved view would replace the day book's "today"
+		framework: { ...register.framework, listKey: undefined },
+		key: 'day-book',
+		route: 'reportsDayBook',
+		defaultPreset: 'today'
+	},
 	'gstr-1': {
 		...gst,
 		key: 'gstr-1',
@@ -550,6 +569,8 @@ export const REPORTS: Record<ReportKey, ReportEntry> = {
 		route: 'reportsItcSummary',
 		path: '/v1/purchase/reports/itc-summaries',
 		presets: ['this-fy', 'last-fy', 'this-quarter', 'last-quarter'],
-		defaultPreset: 'this-fy'
+		defaultPreset: 'this-fy',
+		sortable: true,
+		framework: itcSummary.framework
 	}
 };

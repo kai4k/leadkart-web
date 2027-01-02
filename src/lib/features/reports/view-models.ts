@@ -76,10 +76,10 @@ export interface ReportEntry {
 	filters: FilterBarField[];
 	/** people and parties: page state, never the URL; the route injects each picker */
 	pickers?: { key: string; label: string }[];
-	/** false where Go's order is the answer (GSTR-3B boxes, ITC months) */
+	/** false where Go's order is the answer (GSTR-3B boxes) */
 	sortable?: boolean;
-	/** report contract v1: Go sorts, groups and compares; views are saved under `listKey` */
-	framework?: { listKey: string; columns: string[]; totals: string[] };
+	/** report contract v1: Go sorts, groups and compares; views are saved under `listKey`, where Go has one */
+	framework?: { listKey?: string; columns: string[]; totals: string[] };
 }
 
 export const periodField = (entry: ReportEntry): FilterBarField => ({

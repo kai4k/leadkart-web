@@ -54,9 +54,9 @@ describe('report view model', () => {
 		});
 		expect(read('group=customer&sort=date:asc')).not.toHaveProperty('sort');
 		expect(read('sort=:asc')).not.toHaveProperty('sort');
-		// day-book is the same read without the framework
+		// GSTR-3B's boxes are not a framework table
 		expect(
-			reportParams(REPORTS['day-book'], new URLSearchParams('sort=date:asc'), {}, '2026-12-25')
+			reportParams(REPORTS['gstr-3b'], new URLSearchParams('sort=date:asc'), {}, '2026-12-25')
 		).not.toHaveProperty('sort');
 	});
 

@@ -120,4 +120,23 @@ describe('ReportPage', () => {
 		expect(list?.textContent).toContain('₹1,500.00');
 		expect(list?.textContent).not.toContain('18 Nov 2026');
 	});
+
+	it('offers the two files Go writes: paper comes from Print', async () => {
+		render(
+			{ data: salesReport() },
+			{ ...entry, framework: { columns: ['total'], totals: ['total'] } }
+		);
+		const trigger = [...document.body.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Export'
+		)!;
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await vi.waitFor(() =>
+			expect(document.body.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(0)
+		);
+		const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((item) =>
+			item.textContent?.trim()
+		);
+		expect(names).toHaveLength(2);
+		expect(names.join()).not.toContain('PDF');
+	});
 });

@@ -15603,7 +15603,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Stock summary
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -15788,7 +15788,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Stock on a day
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -15975,7 +15975,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Near expiry stock
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -22020,7 +22020,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Lead funnel
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -22189,7 +22189,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Lost reasons
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -22361,7 +22361,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Lead ageing
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -22531,7 +22531,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Calls by hour
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -27989,7 +27989,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Dispatch register
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -33896,6 +33896,84 @@ export interface paths {
 					to: string;
 					/** @description `summary` when absent */
 					section?: components['schemas']['Gstr1Section'];
+					/** @description A column of the table `section` names (`400 invalid_sort`). The export ignores it. */
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'section:asc'
+							| 'section:desc'
+							| 'documents:asc'
+							| 'documents:desc'
+							| 'taxable:asc'
+							| 'taxable:desc'
+							| 'igst:asc'
+							| 'igst:desc'
+							| 'cgst:asc'
+							| 'cgst:desc'
+							| 'sgst:asc'
+							| 'sgst:desc'
+							| 'gstin:asc'
+							| 'gstin:desc'
+							| 'name:asc'
+							| 'name:desc'
+							| 'number:asc'
+							| 'number:desc'
+							| 'date:asc'
+							| 'date:desc'
+							| 'invoice_value:asc'
+							| 'invoice_value:desc'
+							| 'place_of_supply:asc'
+							| 'place_of_supply:desc'
+							| 'reverse_charge:asc'
+							| 'reverse_charge:desc'
+							| 'applicable_rate:asc'
+							| 'applicable_rate:desc'
+							| 'invoice_type:asc'
+							| 'invoice_type:desc'
+							| 'ecommerce_gstin:asc'
+							| 'ecommerce_gstin:desc'
+							| 'rate:asc'
+							| 'rate:desc'
+							| 'cess:asc'
+							| 'cess:desc'
+							| 'type:asc'
+							| 'type:desc'
+							| 'note_type:asc'
+							| 'note_type:desc'
+							| 'supply_type:asc'
+							| 'supply_type:desc'
+							| 'note_value:asc'
+							| 'note_value:desc'
+							| 'ur_type:asc'
+							| 'ur_type:desc'
+							| 'description:asc'
+							| 'description:desc'
+							| 'nil_rated:asc'
+							| 'nil_rated:desc'
+							| 'exempted:asc'
+							| 'exempted:desc'
+							| 'non_gst:asc'
+							| 'non_gst:desc'
+							| 'hsn:asc'
+							| 'hsn:desc'
+							| 'uqc:asc'
+							| 'uqc:desc'
+							| 'quantity:asc'
+							| 'quantity:desc'
+							| 'value:asc'
+							| 'value:desc'
+							| 'nature:asc'
+							| 'nature:desc'
+							| 'from:asc'
+							| 'from:desc'
+							| 'to:asc'
+							| 'to:desc'
+							| 'total:asc'
+							| 'total:desc'
+							| 'cancelled:asc'
+							| 'cancelled:desc'
+							| 'net:asc'
+							| 'net:desc'
+						);
 				};
 				header?: never;
 				path?: never;
@@ -33912,15 +33990,7 @@ export interface paths {
 						'application/json': components['schemas']['Report'];
 					};
 				};
-				/** @description `invalid_period` or `invalid_filter` */
-				400: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				/** @description `gstin_mismatch` (the period's invoices name more than one GSTIN) or `company_not_gst_registered` */
@@ -34069,6 +34139,24 @@ export interface paths {
 					to: string;
 					/** @description `3.1` when absent */
 					section?: '3.1' | '3.2';
+					/** @description A column of the table `section` names (`400 invalid_sort`). The export ignores it. */
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'supply:asc'
+							| 'supply:desc'
+							| 'taxable:asc'
+							| 'taxable:desc'
+							| 'igst:asc'
+							| 'igst:desc'
+							| 'cgst:asc'
+							| 'cgst:desc'
+							| 'sgst:asc'
+							| 'sgst:desc'
+							| 'cess:asc'
+							| 'cess:desc'
+							| 'place_of_supply:asc'
+							| 'place_of_supply:desc'
+						);
 				};
 				header?: never;
 				path?: never;
@@ -34085,15 +34173,7 @@ export interface paths {
 						'application/json': components['schemas']['Report'];
 					};
 				};
-				/** @description `invalid_period` or `invalid_filter` */
-				400: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				/** @description `gstin_mismatch` or `company_not_gst_registered` */
@@ -34341,9 +34421,9 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export the sales register
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094), with a totals row. Takes the report's
-		 *     query (`group`, `compare` and the screen's `sort=<key>:<dir>` included) and `format`. A PDF, and a sorted or grouped file, is capped at
-		 *     5,000 rows (PDF 2,000). Never an impersonation session. Every call leaves one `api.export` audit row.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query (`group`, `compare` and the screen's `sort=<key>:<dir>` included) and `format`. A sorted or grouped file is capped at
+		 *     5,000 rows. Never an impersonation session. Every call leaves one `api.export` audit row.
 		 */
 		post: {
 			parameters: {
@@ -34572,7 +34652,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Sales lines
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -34773,7 +34853,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Sales by batch
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -34981,7 +35061,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Scheduled drug sales (Rule 65)
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -35183,7 +35263,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Collections
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -35387,7 +35467,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Outstanding ageing
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -35591,7 +35671,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Discounts and write-offs
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -35799,7 +35879,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Cheque bounces
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -65705,9 +65785,9 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export the purchase register
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094), with a totals row. Takes the report's
-		 *     query (`group`, `compare` and the screen's `sort=<key>:<dir>` included) and `format`. A PDF, and a sorted or grouped file, is capped at
-		 *     5,000 rows (PDF 2,000). Never an impersonation session. Every call leaves one `api.export` audit row.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query (`group`, `compare` and the screen's `sort=<key>:<dir>` included) and `format`. A sorted or grouped file is capped at
+		 *     5,000 rows. Never an impersonation session. Every call leaves one `api.export` audit row.
 		 */
 		post: {
 			parameters: {
@@ -65902,9 +65982,9 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export the purchase lines
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094), with a totals row. Takes the report's
-		 *     query (`group`, `compare` and the screen's `sort=<key>:<dir>` included) and `format`. A PDF, and a sorted or grouped file, is capped at
-		 *     5,000 rows (PDF 2,000). Never an impersonation session. Every call leaves one `api.export` audit row.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094), with a totals row. Takes the report's
+		 *     query (`group`, `compare` and the screen's `sort=<key>:<dir>` included) and `format`. A sorted or grouped file is capped at
+		 *     5,000 rows. Never an impersonation session. Every call leaves one `api.export` audit row.
 		 */
 		post: {
 			parameters: {
@@ -66086,7 +66166,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export MSME outstanding (43B(h))
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -66189,6 +66269,30 @@ export interface paths {
 				query: {
 					from: string;
 					to: string;
+					/** @description One of the report's columns (`400 invalid_sort`). */
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'month:asc'
+							| 'month:desc'
+							| 'taxable:asc'
+							| 'taxable:desc'
+							| 'eligible_cgst:asc'
+							| 'eligible_cgst:desc'
+							| 'eligible_sgst:asc'
+							| 'eligible_sgst:desc'
+							| 'eligible_igst:asc'
+							| 'eligible_igst:desc'
+							| 'reversed_cgst:asc'
+							| 'reversed_cgst:desc'
+							| 'reversed_sgst:asc'
+							| 'reversed_sgst:desc'
+							| 'reversed_igst:asc'
+							| 'reversed_igst:desc'
+							| 'net_itc:asc'
+							| 'net_itc:desc'
+							| 'held_itc:asc'
+							| 'held_itc:desc'
+						);
 				};
 				header?: never;
 				path?: never;
@@ -66205,15 +66309,7 @@ export interface paths {
 						'application/json': components['schemas']['Report'];
 					};
 				};
-				/** @description `invalid_period` or `invalid_filter` */
-				400: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
 				/** @description `period_too_long` (over 366 days) or `report_too_large` (with `max_rows`, 5,000) */
@@ -71579,7 +71675,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Follow-up compliance
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -71914,7 +72010,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Rep activity
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -72224,7 +72320,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Lead source ROI
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
@@ -72535,7 +72631,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Export Marketplace ROI
-		 * @description The report's rows as a CSV, XLSX or PDF file built by a job (ADR 0094). Takes the report's query and `format`.
+		 * @description The report's rows as a CSV or XLSX file built by a job (ADR 0094). Takes the report's query and `format`.
 		 */
 		post: {
 			parameters: {
