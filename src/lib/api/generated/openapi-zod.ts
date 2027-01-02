@@ -527,6 +527,8 @@ import { CreatedIdResponse } from './contract/schema/CreatedIdResponse';
 import { PostWriteOffRequest } from './contract/schema/PostWriteOffRequest';
 import { PostWriteOffResponse } from './contract/schema/PostWriteOffResponse';
 import { WriteOffDto } from './contract/schema/WriteOffDto';
+import { ReverseRefundRequest } from './contract/schema/ReverseRefundRequest';
+import { ReverseWriteOffRequest } from './contract/schema/ReverseWriteOffRequest';
 import { ListWriteOffsResponse } from './contract/schema/ListWriteOffsResponse';
 import { BulkApproveRequest } from './contract/schema/BulkApproveRequest';
 import { BulkApproveResponse } from './contract/schema/BulkApproveResponse';
@@ -645,6 +647,8 @@ import { DocumentSettingsDto } from './contract/schema/DocumentSettingsDto';
 import { SaveDocumentSettingsRequest } from './contract/schema/SaveDocumentSettingsRequest';
 import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
 import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
+import { ChequeCorrectionDto } from './contract/schema/ChequeCorrectionDto';
+import { UndoChequeStepRequest } from './contract/schema/UndoChequeStepRequest';
 import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
 import { ChequeDto } from './contract/schema/ChequeDto';
 import { ListChequesResponse } from './contract/schema/ListChequesResponse';
@@ -1260,6 +1264,8 @@ export {
 	PostWriteOffRequest,
 	PostWriteOffResponse,
 	WriteOffDto,
+	ReverseRefundRequest,
+	ReverseWriteOffRequest,
 	ListWriteOffsResponse,
 	BulkApproveRequest,
 	BulkApproveResponse,
@@ -1378,6 +1384,8 @@ export {
 	SaveDocumentSettingsRequest,
 	ChequeAllocationDto,
 	ChequeReturnDto,
+	ChequeCorrectionDto,
+	UndoChequeStepRequest,
 	ChequeLegalDto,
 	ChequeDto,
 	ListChequesResponse,
@@ -2054,12 +2062,27 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	{ method: 'get', path: '/api/v1/orders/cheques/:chequeId', response: ChequeDto },
 	{ method: 'put', path: '/api/v1/orders/cheques/:chequeId/allocations', response: ChequeDto },
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/bounces', response: ChequeDto },
+	{
+		method: 'post',
+		path: '/api/v1/orders/cheques/:chequeId/clearance-reversals',
+		response: ChequeDto
+	},
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/clearances', response: ChequeDto },
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/complaints', response: ChequeDto },
+	{
+		method: 'post',
+		path: '/api/v1/orders/cheques/:chequeId/deposit-reversals',
+		response: ChequeDto
+	},
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/deposits', response: ChequeDto },
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/notices', response: ChequeDto },
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/representations', response: ChequeDto },
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/returns', response: ChequeDto },
+	{
+		method: 'post',
+		path: '/api/v1/orders/cheques/:chequeId/settlement-reversals',
+		response: ChequeDto
+	},
 	{ method: 'post', path: '/api/v1/orders/cheques/:chequeId/settlements', response: ChequeDto },
 	{
 		method: 'post',
@@ -2230,6 +2253,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/orders/:orderId/payments/:paymentId/reversals',
+		response: RecordPaymentResponse
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/orders/:orderId/stock-releases/retry',
 		response: OrderDto
 	},
@@ -2243,6 +2271,11 @@ export const endpoints: readonly GeneratedEndpoint[] = [
 		method: 'post',
 		path: '/api/v1/orders/orders/:orderId/write-offs',
 		response: PostWriteOffResponse
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/orders/:orderId/write-offs/:writeOffId/reversals',
+		response: CreatedIdResponse
 	},
 	{
 		method: 'post',

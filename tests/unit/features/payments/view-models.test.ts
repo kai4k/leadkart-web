@@ -202,6 +202,7 @@ describe('cheques', () => {
 			deposit: false,
 			clear: false,
 			bounce: true,
+			undo: 'clearance',
 			represent: false,
 			handBack: false,
 			notice: false,

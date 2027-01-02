@@ -15,6 +15,8 @@ export const WriteOffDto = /*#__PURE__*/ z
 		amount_paise: /*#__PURE__*/ z.number().int(),
 		reason: /*#__PURE__*/ z.string(),
 		approval_request_id: /*#__PURE__*/ z.string().uuid().optional(),
-		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		reverses_id: /*#__PURE__*/ z.string().uuid().optional(),
+		reversed_by_id: /*#__PURE__*/ z.string().uuid().optional()
 	})
 	.passthrough();

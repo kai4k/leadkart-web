@@ -178,6 +178,8 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			// the reason-asking dialog's loader (revoking a share link)
 			'src/lib/features/documents/**',
 			'src/lib/features/inventory/**',
+			// the reason-asking dialog's loader (reversing a write-off, taking back a refund)
+			'src/lib/features/orders/**',
 			'src/lib/features/leads/**',
 			'src/lib/features/payments/**',
 			'src/lib/features/purchase/**',

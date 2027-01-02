@@ -6,6 +6,7 @@
  * (ADR 0074): those return `T | null`. A record outside the caller's lead scope is 404 on reads AND writes
  * (ADR 0075/0076), before any 409 or 422.
  */
+import type { ChequeUndoStep } from './view-models.ts';
 import { commandHeader } from '#lib/api/command-header.ts';
 import { api, type CreatedId } from '#lib/api/bff-client.ts';
 import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
@@ -189,6 +190,26 @@ export const representCheque = (id: string, commandId: string): Promise<ChequeDt
 	api.postResource(`/v1/orders/cheques/${seg(id)}/representations`, {}, chequeSchema, {
 		headers: commandHeader(commandId)
 	});
+/** Take back a deposit, clearance or settlement recorded by mistake: Go keeps the row and records why. */
+export const undoChequeStep = (
+	id: string,
+	step: ChequeUndoStep,
+	req: { reason: string },
+	commandId: string
+): Promise<ChequeDto | null> =>
+	api.postResource(
+		// one literal path per step, so the route contract test reads all three
+		step === 'deposit'
+			? `/v1/orders/cheques/${seg(id)}/deposit-reversals`
+			: step === 'clearance'
+				? `/v1/orders/cheques/${seg(id)}/clearance-reversals`
+				: `/v1/orders/cheques/${seg(id)}/settlement-reversals`,
+		req,
+		chequeSchema,
+		{
+			headers: commandHeader(commandId)
+		}
+	);
 export const bounceCheque = (
 	id: string,
 	req: BounceChequeBody,

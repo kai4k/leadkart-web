@@ -5,6 +5,7 @@
  * the cheque's own cache entry (`writes`), re-reads it on a 204, and invalidates the lists that show it. A clearance also
  * writes payments on the orders it paid, so it invalidates the orders and the receivables too.
  */
+import type { ChequeUndoStep } from './view-models.ts';
 import { createQuery, skipToken } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { fetchEveryPage, MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
@@ -419,6 +420,13 @@ export const settleChequeMutation = () =>
 		(v: { id: string; commandId: string }) => api.settleCheque(v.id, v.commandId),
 		'Marked as settled',
 		{ inlineErrors: false }
+	);
+export const undoChequeStepMutation = () =>
+	chequeWrite(
+		(v: { id: string; step: ChequeUndoStep; req: { reason: string }; commandId: string }) =>
+			api.undoChequeStep(v.id, v.step, v.req, v.commandId),
+		'Step undone',
+		{ money: true }
 	);
 export const bounceChequeMutation = () =>
 	chequeWrite(

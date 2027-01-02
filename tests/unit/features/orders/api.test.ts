@@ -17,6 +17,8 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
+	reverseRefund,
+	reverseWriteOff,
 	requestDiscountApproval,
 	retryRestock,
 	retryStockReservation
@@ -120,6 +122,16 @@ describe('discount approvals and write-offs', () => {
 		await expect(
 			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' }, 'c1')
 		).resolves.toBeNull();
+	});
+
+	it('reverses a write-off and takes back a refund with the reason', async () => {
+		let f = answer(fake(CreatedIdResponse, { id: U(22) }), 201);
+		await reverseWriteOff(U(1), U(2), { reason: 'Posted by mistake' }, 'c1');
+		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs/${U(2)}/reversals`);
+		expect(bodyOf(f)).toEqual({ reason: 'Posted by mistake' });
+		f = answer(null, 204);
+		await expect(reverseRefund(U(1), U(3), { reason: 'Never paid out' }, 'c2')).resolves.toBeNull();
+		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/payments/${U(3)}/reversals`);
 	});
 
 	it("reads the caller's own pricing rules (APR-I8)", async () => {

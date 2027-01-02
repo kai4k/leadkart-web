@@ -586,7 +586,36 @@ export interface ChequeStepsVm {
 	settle: boolean;
 	/** The Section 138 complaint: only once the notice was served and the drawer's days to pay are over. */
 	complaint: boolean;
+	/** The step that brought the cheque where it is, recorded by mistake, taken back. */
+	undo: ChequeUndoStep | null;
 }
+
+export type ChequeUndoStep = 'deposit' | 'clearance' | 'settlement';
+const UNDOABLE: Partial<Record<ChequeDto['state'], ChequeUndoStep>> = {
+	deposited: 'deposit',
+	cleared: 'clearance',
+	settled: 'settlement'
+};
+export const UNDO_STEP_COPY: Record<
+	ChequeUndoStep,
+	{ label: string; undone: string; effect: string }
+> = {
+	deposit: {
+		label: 'Undo deposit',
+		undone: 'Deposit undone',
+		effect: 'The cheque is in hand again.'
+	},
+	clearance: {
+		label: 'Undo clearance',
+		undone: 'Clearance undone',
+		effect: 'The cheque is in clearing again and the customer owes the money.'
+	},
+	settlement: {
+		label: 'Undo settlement',
+		undone: 'Settlement undone',
+		effect: 'The cheque is bounced again.'
+	}
+};
 
 /** Change what the cheque pays; after clearance only its unallocated rest (needs the record permission, not reconcile). */
 export const canAllocate = (c: Pick<ChequeDto, 'state' | 'unallocated_paise'>): boolean =>
@@ -609,7 +638,8 @@ export function chequeSteps(c: ChequeDto): ChequeStepsVm {
 		handBack: c.state === 'in_hand',
 		notice: c.state === 'bounced' && Boolean(open || c.legal?.stage === 'payment_window'),
 		settle: c.state === 'bounced' && Boolean(running),
-		complaint: c.state === 'bounced' && c.legal?.stage === 'complaint_window'
+		complaint: c.state === 'bounced' && c.legal?.stage === 'complaint_window',
+		undo: UNDOABLE[c.state] ?? null
 	};
 }
 

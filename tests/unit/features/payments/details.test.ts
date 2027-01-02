@@ -1161,3 +1161,56 @@ describe('credit on an opening receivable', () => {
 		});
 	});
 });
+
+describe('undoing a cheque step recorded by mistake', () => {
+	it.each<['deposited' | 'cleared' | 'settled', string, string]>([
+		['deposited', 'Undo deposit', 'deposit'],
+		['cleared', 'Undo clearance', 'clearance'],
+		['settled', 'Undo settlement', 'settlement']
+	])('a %s cheque offers "%s", with a reason', async (status, label, step) => {
+		held.set = new Set([P.ordersChequesReconcile]);
+		state.cheque = fakeCheque({ id: ID, state: status, corrections: [] });
+		render(ChequeDetail);
+		click(label);
+		await until(() => expect(document.querySelector('textarea[name="reason"]')).not.toBeNull());
+		const box = document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+		box.value = 'Recorded on the wrong cheque';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		confirm(label);
+		await until(() =>
+			expect(muts.undoChequeStep.mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				step,
+				req: { reason: 'Recorded on the wrong cheque' },
+				commandId: expect.any(String)
+			})
+		);
+	});
+
+	it('is not offered without orders.cheques.reconcile', () => {
+		state.cheque = fakeCheque({ id: ID, state: 'cleared', corrections: [] });
+		render(ChequeDetail);
+		expect(button('Undo clearance')).toBeUndefined();
+	});
+
+	it('lists the steps already undone, with why', () => {
+		state.cheque = fakeCheque({
+			id: ID,
+			state: 'in_hand',
+			corrections: [
+				{
+					step: 'deposit',
+					presentation: 1,
+					undone_date: '2026-12-01',
+					reason: 'Slip was never sent',
+					corrected_by_membership_id: U(3),
+					corrected_at: '2026-12-02T10:00:00Z'
+				}
+			]
+		});
+		render(ChequeDetail);
+		expect(text()).toContain('Deposit undone');
+		expect(text()).toContain('Slip was never sent');
+	});
+});

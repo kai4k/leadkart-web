@@ -419,6 +419,26 @@ export function postWriteOffMutation() {
 	});
 }
 
+export function reverseWriteOffMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; writeOffId: string; req: { reason: string }; commandId: string }) =>
+			api.reverseWriteOff(v.id, v.writeOffId, v.req, v.commandId),
+		invalidate: (v) => [...orderRecords(v.id), queryRoots.approvals],
+		successToast: 'Write-off reversed',
+		inlineErrors: true
+	});
+}
+
+export function reverseRefundMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; paymentId: string; req: { reason: string }; commandId: string }) =>
+			api.reverseRefund(v.id, v.paymentId, v.req, v.commandId),
+		invalidate: (v) => orderRecords(v.id),
+		successToast: 'Refund taken back',
+		inlineErrors: true
+	});
+}
+
 /** Ask for the quotation's discount to be approved: the quotation (its approval state) and the boxes refresh. */
 export function requestDiscountApprovalMutation() {
 	return createResourceMutation({
