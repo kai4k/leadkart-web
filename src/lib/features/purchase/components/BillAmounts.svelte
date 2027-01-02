@@ -32,8 +32,10 @@
 		/** the form's own values: the fields here write into them */
 		values: z.output<typeof billFormSchema>;
 		errors: Readonly<Record<string, string | undefined>>;
+		/** a held bill being entered again keeps its lines and quantities */
+		held?: boolean;
 	};
-	let { values = $bindable(), errors }: Props = $props();
+	let { values = $bindable(), errors, held = false }: Props = $props();
 
 	const preview = createBillPreview(() => toBillPreviewBody(values));
 	const amounts = $derived(preview.amounts);
@@ -100,9 +102,9 @@
 		return text && outdated ? `Out of date: ${text}` : text;
 	}
 
-	const COLUMNS: LineColumn<BillLineForm>[] = [
-		{ key: 'qty', label: 'Quantity billed', kind: 'integer', min: 1 },
-		{ key: 'rate_rupees', label: "Supplier's rate", kind: 'money' },
+	const COLUMNS: LineColumn<BillLineForm>[] = $derived([
+		{ key: 'qty', label: 'Quantity billed', kind: 'integer', min: 1, readonly: held },
+		{ key: 'rate_rupees', label: "Supplier's rate", kind: 'money', zeroIsBlank: true },
 		// taken off in this order: trade, then scheme, then cash
 		{
 			key: 'trade_discount_pct',
@@ -119,7 +121,7 @@
 			max: 100,
 			zeroIsBlank: true
 		}
-	];
+	]);
 	const CHARGE_COLUMNS: LineColumn<BillChargeForm>[] = [
 		{
 			key: 'kind',
@@ -142,6 +144,7 @@
 <LineItemsEditor
 	bind:lines={values.lines}
 	columns={COLUMNS}
+	removable={!held}
 	label="Bill lines"
 	title={(l) => l.label}
 	sub={lineFigures}

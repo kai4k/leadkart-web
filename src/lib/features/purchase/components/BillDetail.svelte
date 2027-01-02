@@ -51,6 +51,7 @@
 	const submitAccept = createRowSubmit(accept, () => query.data);
 	const pay = createDialogState();
 	const giveBack = createDialogState();
+	const edit = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
@@ -195,13 +196,16 @@
 			{#if live && mayManage}
 				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel bill</Button>
 			{/if}
+			{#if live && mayManage && b.review === 'needs_review'}
+				<Button variant="ghost" onclick={() => edit.show()}>Edit</Button>
+			{/if}
 			{#if canAccept}
 				<ConfirmButton
 					label="Accept the difference"
 					variant="secondary"
 					description="The bill is accepted as it was entered. This cannot be undone."
 					loading={accept.isPending}
-					onConfirm={() => void submitAccept({ id }).catch(() => {})}
+					onConfirm={() => void submitAccept({ id, version: b.version }).catch(() => {})}
 				/>
 			{:else if live && mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
@@ -217,6 +221,12 @@
 			confirmLabel="Cancel bill"
 			conflict={codeCopy('bill_has_settlements')}
 			onConfirm={cancelBill}
+		/>
+		<LazyComponent
+			load={() => import('./BillFormSheet.svelte')}
+			when={edit.open}
+			onerror={() => (edit.open = false)}
+			props={{ open: edit.open, onOpenChange: edit.onOpenChange, bill: b }}
 		/>
 		<LazyComponent
 			load={() => import('./PaymentFormSheet.svelte')}

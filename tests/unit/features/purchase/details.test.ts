@@ -319,7 +319,7 @@ describe('supplier bill', () => {
 	});
 
 	it('a bill held for its rate says why, cannot be paid, and is released by the checker', () => {
-		world.data.bill = bill({ review: 'needs_review' });
+		world.data.bill = bill({ review: 'needs_review', version: 4 });
 		hold(P.purchasePaymentsRecord, P.purchaseBillsManage, P.purchaseBillsAcceptVariance);
 		const root = mountIn(BillDetail, { id: ID });
 		expect(root.querySelector('[data-testid="bill-variance"]')?.textContent).toContain(
@@ -334,7 +334,16 @@ describe('supplier bill', () => {
 			document.querySelector<HTMLElement>('[role="alertdialog"]')!,
 			'Accept the difference'
 		)!.click();
-		expect(sentTo('acceptVariance')).toEqual([{ id: ID }]);
+		expect(sentTo('acceptVariance')).toEqual([{ id: ID, version: 4 }]);
+	});
+
+	it('a held bill can be edited by one who manages bills; a released one cannot', () => {
+		hold(P.purchaseBillsManage);
+		world.data.bill = bill({ review: 'needs_review' });
+		expect(button(mountIn(BillDetail, { id: ID }), 'Edit')).toBeDefined();
+		cleanup();
+		world.data.bill = bill({ review: 'ok' });
+		expect(button(mountIn(BillDetail, { id: ID }), 'Edit')).toBeUndefined();
 	});
 
 	it('never the member who entered the bill (Go answers 403 own_bill)', () => {
@@ -1278,6 +1287,7 @@ describe('job work overview', () => {
 					qty_sent: 10,
 					qty_returned: 2,
 					qty_consumed: 3,
+					qty_lost: 7,
 					balance: 5,
 					oldest_challan_date: '2026-11-01'
 				}
@@ -1287,6 +1297,8 @@ describe('job work overview', () => {
 		const table = root.querySelector('[data-testid="job-work-balances"]')!;
 		expect(table.textContent).toContain('Beta Works');
 		expect(table.textContent).toContain('Foil (KGS)');
+		expect(table.textContent).toContain('Lost');
+		expect(table.textContent).toContain('7');
 	});
 
 	it('the buttons wait for a whole period', () => {

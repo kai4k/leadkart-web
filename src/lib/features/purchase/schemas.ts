@@ -202,6 +202,8 @@ export const LINE_KINDS = [
 // ── Forms: money in rupees, dates as typed calendar dates ───────────
 
 const rupees = z.number().min(0, 'form.required').max(100_000_000);
+/** a rate Go takes only above nothing; the editor keeps a blank one as 0 */
+const positiveRate = z.number().min(0.01, 'form.required').max(100_000_000);
 const optionalRupees = z.number().min(0).max(100_000_000).optional();
 const qty = z.number().int().min(1, 'form.required').max(10_000_000);
 const optionalDate = z.string().optional();
@@ -276,7 +278,7 @@ const orderLineFormSchema = z.object({
 	label: z.string(),
 	ordered_qty: qty,
 	free_qty: z.number().int().min(0).max(10_000_000),
-	rate_rupees: rupees
+	rate_rupees: positiveRate
 });
 export type OrderLineForm = z.output<typeof orderLineFormSchema>;
 
@@ -329,6 +331,9 @@ export const receiptFormSchema = z
 		lines: z.array(receiptLineFormSchema).min(1, 'form.required')
 	})
 	.superRefine((v, ctx) => {
+		// goods taken in are paid for at a rate; a line only rejected or free has none
+		if (v.lines.some((l) => l.received_qty > 0 && !(l.rate_rupees > 0)))
+			ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.lineRate' });
 		if (v.lines.every(batchComplete)) return;
 		ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.batchLine' });
 	});
@@ -340,7 +345,7 @@ const billLineFormSchema = z.object({
 	grn_line_no: z.number().int().min(1),
 	label: z.string(),
 	qty,
-	rate_rupees: rupees,
+	rate_rupees: positiveRate,
 	trade_discount_pct: discountPct,
 	scheme_discount_rupees: z.number().min(0).max(100_000_000),
 	cash_discount_pct: discountPct

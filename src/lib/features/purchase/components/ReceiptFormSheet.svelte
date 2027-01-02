@@ -97,7 +97,7 @@
 			optional: true,
 			when: lineNeedsBatch
 		},
-		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' },
+		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money', zeroIsBlank: true },
 		{ key: 'received_qty', label: 'Received', kind: 'integer' },
 		{ key: 'free_qty', label: 'Free', kind: 'integer', optional: true },
 		{ key: 'rejected_qty', label: 'Rejected', kind: 'integer', optional: true }
