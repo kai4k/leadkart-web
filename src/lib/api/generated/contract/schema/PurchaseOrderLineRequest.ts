@@ -12,6 +12,6 @@ export const PurchaseOrderLineRequest = /*#__PURE__*/ z
 		item_id: /*#__PURE__*/ z.string().uuid(),
 		ordered_qty: /*#__PURE__*/ z.number().int().gte(1),
 		free_qty: /*#__PURE__*/ z.number().int().gte(0).optional(),
-		rate_paise: /*#__PURE__*/ z.number().int().gte(0)
+		rate_paise: /*#__PURE__*/ z.number().int().gte(1)
 	})
 	.passthrough();

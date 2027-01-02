@@ -63384,7 +63384,134 @@ export interface paths {
 				500: components['responses']['InternalServerError'];
 			};
 		};
-		put?: never;
+		/**
+		 * Edit a held bill
+		 * @description Gate `purchase.bills.manage`. Only a bill held as `needs_review` can be edited (409 `bill_not_held`); it
+		 *     keeps its number, supplier, receipt lines and quantities (`supplier_id` is not read), and every line states its
+		 *     `rate_paise` (422 without it). The totals are
+		 *     checked as when posting, and the bill stays held only if a rate still varies. Nobody who ever edited it can
+		 *     release it (403 `own_bill`). `version` is the bill's version as read: a bill changed since is refused 409
+		 *     `version_conflict`. To reject a held bill, cancel it.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					billId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PurchaseBillRequest'] &
+						components['schemas']['PurchaseBillVersionRequest'];
+				};
+			};
+			responses: {
+				/** @description The bill as GET returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseBill'];
+					};
+				};
+				/** @description Written; the caller may not read bills */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				404: components['responses']['NotFound'];
+				409: components['responses']['Conflict'];
+				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -63404,8 +63531,9 @@ export interface paths {
 		/**
 		 * Accept a bill's rate variance
 		 * @description Releases a bill held as `needs_review`; a held bill takes no payment. Maker-checker: gate
-		 *     `purchase.bills.accept_variance` (seeded to managers only), and the member who entered the bill is
-		 *     refused 403 `own_bill`.
+		 *     `purchase.bills.accept_variance` (seeded to managers only), and whoever entered or edited the bill is
+		 *     refused 403 `own_bill`. `version` is the bill's version as read: a bill changed since is refused 409
+		 *     `version_conflict`.
 		 */
 		post: {
 			parameters: {
@@ -63488,7 +63616,11 @@ export interface paths {
 				};
 				cookie?: never;
 			};
-			requestBody?: never;
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PurchaseBillVersionRequest'];
+				};
+			};
 			responses: {
 				/** @description The bill as GET returns it */
 				200: {
@@ -63510,7 +63642,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `no_variance_to_accept`, `bill_cancelled` */
+				/** @description `no_variance_to_accept`, `bill_cancelled`, `version_conflict` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -63519,6 +63651,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
+				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -82680,10 +82813,17 @@ export interface components {
 		PurchaseLedgerPage: {
 			items: {
 				/**
-				 * @description `opening_bill` is an opening payable: owed at the cut-over (credit) or an advance paid (debit); its `number` is the old books' number, empty for a bill imported without one. `opening_on_account` is an on-account payment of the old books (label it On-account payment): money paid the supplier that was never set against a bill (debit); its `number` is the voucher's, maybe empty.
+				 * @description A cancelled bill or payment stays, and its `*_cancellation` row reverses it on the day it was cancelled (same number and document id). `opening_bill` is an opening payable: owed at the cut-over (credit) or an advance paid (debit); its `number` is the old books' number, empty for a bill imported without one. `opening_on_account` is an on-account payment of the old books (label it On-account payment): money paid the supplier that was never set against a bill (debit); its `number` is the voucher's, maybe empty.
 				 * @enum {string}
 				 */
-				kind: 'bill' | 'payment' | 'debit_note' | 'opening_bill' | 'opening_on_account';
+				kind:
+					| 'bill'
+					| 'payment'
+					| 'debit_note'
+					| 'bill_cancellation'
+					| 'payment_cancellation'
+					| 'opening_bill'
+					| 'opening_on_account';
 				/** Format: uuid */
 				document_id: string;
 				number: string;
@@ -82792,6 +82932,13 @@ export interface components {
 			}[];
 			has_more: boolean;
 			next_cursor?: string;
+		};
+		PurchaseBillVersionRequest: {
+			/**
+			 * Format: int64
+			 * @description The bill's `version` as read.
+			 */
+			version: number;
 		};
 		PurchaseReasonRequest: {
 			reason: string;
@@ -82907,7 +83054,7 @@ export interface components {
 			mrp_paise?: number;
 			/**
 			 * Format: int64
-			 * @description Empty against an order takes the order's rate
+			 * @description Empty against an order takes the order's rate; above 0 where `received_qty` is
 			 */
 			rate_paise?: number;
 			/**
@@ -83045,7 +83192,7 @@ export interface components {
 			qty: number;
 			/**
 			 * Format: int64
-			 * @description Absent takes the receipt's rate; 0 bills the line free
+			 * @description Absent takes the receipt's rate
 			 */
 			rate_paise?: number;
 			/**
@@ -83925,6 +84072,8 @@ export interface components {
 				qty_returned: number;
 				/** Format: int64 */
 				qty_consumed: number;
+				/** Format: int64 */
+				qty_lost: number;
 				/** Format: int64 */
 				balance: number;
 				/** Format: date */

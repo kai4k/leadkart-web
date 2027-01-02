@@ -40,7 +40,7 @@
 	const canFill = $derived(session.canAny(P.ordersCustomersImport));
 	const fill = fillOpeningBillNumberMutation();
 	let paying = $state(false);
-	const canReturn = $derived(session.canAny(P.ordersOrdersManage));
+	const canReturn = $derived(session.canAny(P.ordersWriteOffsApprove));
 	const returning = createDialogState();
 	const apply = createDialogState();
 	const canReadPayments = $derived(session.canAny(P.ordersPaymentsRead));

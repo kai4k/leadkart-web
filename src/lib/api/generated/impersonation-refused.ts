@@ -548,6 +548,7 @@ export type Operation =
 	| 'POST /v1/purchase/bills/export'
 	| 'POST /v1/purchase/bill-previews'
 	| 'GET /v1/purchase/bills/{billId}'
+	| 'PUT /v1/purchase/bills/{billId}'
 	| 'POST /v1/purchase/bills/{billId}/variance-acceptances'
 	| 'POST /v1/purchase/bills/{billId}/cancellations'
 	| 'POST /v1/purchase/payments'
