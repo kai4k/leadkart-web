@@ -7,10 +7,11 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { batchName, listBatches } from '#lib/features/inventory/index.ts';
+	import { batchName, listBatchRegister } from '#lib/features/inventory/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
+	import { fetchEveryPage, MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { purchaseKeys } from '../queries';
 	import ItemAdder from './ItemAdder.svelte';
@@ -33,13 +34,21 @@
 	let product = $state<{ id: string; name: string; hsn?: string; gstRateBps?: number } | null>(
 		null
 	);
+	// every page: Go walks its batch index under a budget, so a page can be short or empty with more to come
 	const batches = createQuery(() => ({
 		queryKey: [...purchaseKeys.all, 'batches-of', product?.id ?? ''],
-		queryFn: async ({ signal }) =>
-			product ? (await listBatches(product.id, { page_size: 100 }, signal)).items : [],
+		queryFn: ({ signal }) =>
+			fetchEveryPage(
+				(cursor) =>
+					listBatchRegister(
+						{ product_id: product?.id, status: 'quarantined', cursor, page_size: MAX_PAGE_SIZE },
+						signal
+					),
+				{ signal }
+			),
 		enabled: product !== null
 	}));
-	const held = $derived((batches.data ?? []).filter((b) => b.quantity_quarantined > 0));
+	const held = $derived(batches.data ?? []);
 
 	function choose(batchId: string) {
 		const b = held.find((x) => x.id === batchId);

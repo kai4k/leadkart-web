@@ -61,6 +61,7 @@
 				title: h.name,
 				sub: `${formatDate(h.on_date)} · ${h.kind === 'public' ? 'Public' : 'Optional'}`
 			}))}
+		cut={(data) => data.has_more}
 		manage={canManage}
 		addLabel="Add holiday"
 		onAdd={() => (adding = true)}

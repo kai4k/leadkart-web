@@ -261,7 +261,7 @@ describe('cheques', () => {
 		});
 	});
 
-	it('the orders waiting for a token are the customer approved quotations, one page of fifty', async () => {
+	it('the orders waiting for a token are the customer approved quotations, every page', async () => {
 		const f = answer({ items: [fakeOrder({ id: ID })], sort: 'date:desc', has_more: false });
 		await expect(gw.listTokenOrders(LEAD)).resolves.toMatchObject([{ id: ID }]);
 		const u = new URL(urlOf(f), 'http://x');
@@ -269,8 +269,27 @@ describe('cheques', () => {
 		expect(Object.fromEntries(u.searchParams)).toEqual({
 			status: 'quotation_approved',
 			customer_lead_id: LEAD,
-			page_size: '50'
+			page_size: '200'
 		});
+	});
+
+	it('follows the cursor, so no order that still needs its token is left out', async () => {
+		const f = vi
+			.fn()
+			.mockResolvedValueOnce(
+				Response.json({
+					items: [fakeOrder()],
+					sort: 'date:desc',
+					has_more: true,
+					next_cursor: 'c2'
+				})
+			)
+			.mockResolvedValueOnce(
+				Response.json({ items: [fakeOrder()], sort: 'date:desc', has_more: false })
+			);
+		vi.stubGlobal('fetch', f);
+		await expect(gw.listTokenOrders(LEAD)).resolves.toHaveLength(2);
+		expect(String(f.mock.calls[1]![0])).toContain('cursor=c2');
 	});
 });
 

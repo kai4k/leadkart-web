@@ -7,6 +7,7 @@
  */
 import { createQuery, skipToken } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { fetchEveryPage, MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -138,8 +139,15 @@ export function customerDuesQuery(getLeadId: () => string) {
 		const lead = getLeadId();
 		return {
 			queryKey: [...paymentsKeys.receivableLists(), 'of-customer', lead] as const,
-			queryFn: async ({ signal }: { signal: AbortSignal }) =>
-				(await api.listReceivables({ customer_lead_id: lead, page_size: 50 }, signal)).items,
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				fetchEveryPage(
+					(cursor) =>
+						api.listReceivables(
+							{ customer_lead_id: lead, page_size: MAX_PAGE_SIZE, cursor },
+							signal
+						),
+					{ signal }
+				),
 			enabled: Boolean(lead),
 			...whileOpen
 		};
@@ -165,8 +173,12 @@ export function customerChequesQuery(getLeadId: () => string) {
 		const lead = getLeadId();
 		return {
 			queryKey: [...paymentsKeys.chequeLists(), 'of-customer', lead] as const,
-			queryFn: async ({ signal }: { signal: AbortSignal }) =>
-				(await api.listCheques({ customer_lead_id: lead, page_size: 100 }, signal)).items,
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				fetchEveryPage(
+					(cursor) =>
+						api.listCheques({ customer_lead_id: lead, page_size: MAX_PAGE_SIZE, cursor }, signal),
+					{ signal }
+				),
 			enabled: Boolean(lead),
 			...whileOpen
 		};

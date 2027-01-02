@@ -149,7 +149,20 @@ describe('the one-record reads wait for an id', () => {
 });
 
 describe('what the Record cheque sheet allocates against is read once while the sheet is open', () => {
-	it('the customer dues: the customer once, a page of fifty, never refetched under the person', async () => {
+	it('a customer with more than one page has every due and every cheque offered', async () => {
+		gw.listReceivables
+			.mockResolvedValueOnce({ items: [fakeReceivable()], has_more: true, next_cursor: 'c2' })
+			.mockResolvedValueOnce({ items: [fakeReceivable()], has_more: false });
+		q.customerDuesQuery(() => LEAD);
+		await expect(opts().queryFn({ signal })).resolves.toHaveLength(2);
+		gw.listCheques
+			.mockResolvedValueOnce({ items: [fakeCheque()], has_more: true, next_cursor: 'c2' })
+			.mockResolvedValueOnce({ items: [fakeCheque()], has_more: false });
+		q.customerChequesQuery(() => LEAD);
+		await expect(opts().queryFn({ signal })).resolves.toHaveLength(2);
+	});
+
+	it('the customer dues: the customer once, never refetched under the person', async () => {
 		gw.listReceivables.mockResolvedValue({ items: [fakeReceivable()], has_more: false });
 		q.customerDuesQuery(() => LEAD);
 		const o = opts();
@@ -158,7 +171,7 @@ describe('what the Record cheque sheet allocates against is read once while the 
 		expect(o.refetchOnWindowFocus).toBe(false);
 		await expect(o.queryFn({ signal })).resolves.toHaveLength(1);
 		expect(gw.listReceivables).toHaveBeenCalledWith(
-			{ customer_lead_id: LEAD, page_size: 50 },
+			{ customer_lead_id: LEAD, page_size: 200, cursor: undefined },
 			signal
 		);
 	});
@@ -174,7 +187,10 @@ describe('what the Record cheque sheet allocates against is read once while the 
 		q.customerChequesQuery(() => LEAD);
 		expect(opts().queryKey).toEqual(['payments', 'cheque-list', 'of-customer', LEAD]);
 		await opts().queryFn({ signal });
-		expect(gw.listCheques).toHaveBeenCalledWith({ customer_lead_id: LEAD, page_size: 100 }, signal);
+		expect(gw.listCheques).toHaveBeenCalledWith(
+			{ customer_lead_id: LEAD, page_size: 200, cursor: undefined },
+			signal
+		);
 	});
 
 	it('none of the three asks Go for "every customer" once the sheet has closed (a blank id)', () => {

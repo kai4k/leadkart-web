@@ -9,6 +9,7 @@ import {
 	deactivateProduct,
 	fillBatch,
 	getProduct,
+	listAllBatches,
 	listBatchMovements,
 	listBatches,
 	listCategories,
@@ -135,6 +136,30 @@ describe('products', () => {
 });
 
 describe('batches and stock movements', () => {
+	it('reads every page of a product’s batches, so a picker loses none', async () => {
+		const pages = [
+			{ items: [batch()], has_more: true, next_cursor: 'c1' },
+			{ items: [batch({ id: U(9) })], has_more: false }
+		];
+		const f = vi.fn().mockImplementation(() =>
+			Promise.resolve(
+				new Response(JSON.stringify(pages.shift()), {
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+		);
+		vi.stubGlobal('fetch', f);
+		const all = await listAllBatches(U(1), { include_expired: true });
+		expect(all.items).toHaveLength(2);
+		expect(all.truncated).toBe(false);
+		const second = new URL(String(f.mock.calls[1]![0]), 'http://x');
+		expect(Object.fromEntries(second.searchParams)).toEqual({
+			include_expired: 'true',
+			cursor: 'c1',
+			page_size: '200'
+		});
+	});
+
 	it('lists the batches of a product; expired ones only when asked for', async () => {
 		const f = answer({ items: [batch()], has_more: false });
 		await listBatches(U(1), { include_expired: true });

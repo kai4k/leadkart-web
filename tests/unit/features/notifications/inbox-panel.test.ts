@@ -133,6 +133,15 @@ describe('the inbox panel', () => {
 		expect(h.onMore).toHaveBeenCalledTimes(1);
 	});
 
+	it('says a kind filter covers only the notices loaded, while older ones are not', () => {
+		const note = 'Only the notices loaded so far are filtered';
+		render({ hasMore: true });
+		expect(target.textContent).not.toContain(note);
+		[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Work')!.click();
+		flushSync();
+		expect(target.textContent).toContain(note);
+	});
+
 	it('says an empty inbox is empty, and a loading one is loading', () => {
 		render({ groups: [], phase: 'empty', unread: 0 });
 		expect(target.textContent).toContain("You're all caught up");

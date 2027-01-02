@@ -11,7 +11,8 @@
 	import { FormSheet, Select, TextareaField, type LineColumn } from '#lib/components/form/index.ts';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
-	import { batchName, createProductPicker, listBatches } from '#lib/features/inventory/index.ts';
+	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { batchName, createProductPicker, listAllBatches } from '#lib/features/inventory/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';
@@ -34,10 +35,7 @@
 	let product = $state<{ id: string; name: string } | null>(null);
 	const batches = createQuery(() => ({
 		queryKey: [...queryRoots.inventory, 'batches-of', product?.id ?? '', 'with-expired'],
-		queryFn: async ({ signal }) =>
-			product
-				? (await listBatches(product.id, { page_size: 100, include_expired: true }, signal)).items
-				: [],
+		queryFn: ({ signal }) => listAllBatches(product?.id ?? '', { include_expired: true }, signal),
 		enabled: product !== null
 	}));
 
@@ -113,33 +111,40 @@
 						}}
 					/>
 					{#if product}
-						<Select
-							label="Batch of {product.name}"
-							placeholder={batches.isPending ? 'Loading batches…' : 'Choose a batch'}
-							options={(batches.data ?? []).map((b) => ({
-								value: b.id,
-								label: `${batchName(b)} · exp ${formatDate(b.expiry_date)}`
-							}))}
-							bind:value={
-								() => '',
-								(batchId) => {
-									const b = batches.data?.find((x) => x.id === batchId);
-									if (!b || !product) return;
-									form.values.lines = [
-										...form.values.lines,
-										{
-											product_id: product.id,
-											batch_id: b.id,
-											label: `${product.name} · batch ${batchName(b)}`,
-											qty: 1,
-											condition: 'saleable',
-											unit_value_rupees: 0
+						<QueryState query={batches} noun="batches">
+							{#snippet children()}
+								<Select
+									label="Batch of {product?.name}"
+									placeholder="Choose a batch"
+									hint={batches.data?.truncated
+										? 'This medicine has more batches than are listed here.'
+										: undefined}
+									options={(batches.data?.items ?? []).map((b) => ({
+										value: b.id,
+										label: `${batchName(b)} · exp ${formatDate(b.expiry_date)}`
+									}))}
+									bind:value={
+										() => '',
+										(batchId) => {
+											const b = batches.data?.items.find((x) => x.id === batchId);
+											if (!b || !product) return;
+											form.values.lines = [
+												...form.values.lines,
+												{
+													product_id: product.id,
+													batch_id: b.id,
+													label: `${product.name} · batch ${batchName(b)}`,
+													qty: 1,
+													condition: 'saleable',
+													unit_value_rupees: 0
+												}
+											];
+											product = null;
 										}
-									];
-									product = null;
-								}
-							}
-						/>
+									}
+								/>
+							{/snippet}
+						</QueryState>
 					{/if}
 				</div>
 			{/snippet}

@@ -12,7 +12,7 @@ vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 vi.mock('#lib/features/inventory/queries.ts', () => ({
-	batchesList: () => ({ items: [] }),
+	allBatchesQuery: () => ({ data: undefined }),
 	logMovementMutation: () => ({
 		isPending: false,
 		get isError() {

@@ -15,11 +15,11 @@ describe('permission approver queue list', () => {
 		expect(PERMISSION_QUEUE_LIST.page?.requester?.member).toBe(true);
 	});
 
-	it('sends the sort and filters, at most 25 requesters', () => {
+	it('sends the sort and filters, and every requester picked (the picker holds the cap)', () => {
 		const requester = Array.from({ length: 30 }, (_, i) => `m${i}`);
 		expect(requestListParams({ created_from: '2026-12-01' }, requester, 'created:desc')).toEqual({
 			sort: 'created:desc',
-			requester: requester.slice(0, 25),
+			requester,
 			created_from: '2026-12-01'
 		});
 	});

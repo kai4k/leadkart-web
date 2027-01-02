@@ -6,9 +6,13 @@
  * `createMemberPicker` (`createTypeahead`), so a `Combobox` binds either. Call it while a component initialises (it
  * creates a query).
  */
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
+import type { Page } from '#lib/api/pagination.ts';
 import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import { directorySearchQuery } from './queries';
 import { memberFilterOptions } from './view-models-lifecycle';
+import type { UserStatusCounts } from './api';
 import type { UserDto, UserStatusFilter } from './types';
 
 export interface DirectoryPickerOptions {
@@ -18,13 +22,20 @@ export interface DirectoryPickerOptions {
 	keep?: (member: UserDto) => boolean;
 }
 
+type DirectoryOption = { value: string; label: string; disabled?: boolean };
+
 export function createDirectoryPicker(opts: () => DirectoryPickerOptions = () => ({})) {
 	return createTypeahead(() => ({
 		search: (typed) => directorySearchQuery(typed, () => opts().status ?? 'active'),
-		rows: (data: UserDto[]) => data,
+		rows: (data: Page<UserDto, UserStatusCounts>) => data.items,
 		keep: opts().keep,
-		// a member who left reads "(left)", as every member pick-list does
-		toOptions: memberFilterOptions,
+		// a member who left reads "(left)", as every member pick-list does; a cut search says so in a line of its own
+		toOptions: (rows, data): DirectoryOption[] => [
+			...memberFilterOptions(rows),
+			...(data?.has_more
+				? [{ value: '', label: get(_)('common.morePeopleMatch'), disabled: true }]
+				: [])
+		],
 		noMatch: 'No team member matches'
 	}));
 }

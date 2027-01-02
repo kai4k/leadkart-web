@@ -202,6 +202,7 @@
 		"loading": "Loading…",
 		"typeAName": "Type a name…",
 		"typeAtLeastTwo": "Type at least two characters",
+		"morePeopleMatch": "More people match: type more of the name",
 		"changedElsewhere": {
 			"title": "This {noun} was changed elsewhere",
 			"body": "Someone saved a change while you were editing. Saving now replaces it with yours.",
@@ -469,6 +470,7 @@
 			"money": "Money",
 			"account": "Account",
 			"none": "No notices of this kind",
+			"loadedOnly": "Only the notices loaded so far are filtered: show older ones to see more.",
 			"showAll": "Show all"
 		},
 		"couldntLoad": "Couldn't load your notifications",
@@ -2167,6 +2169,7 @@
 			"description": "What LeadKart staff did inside companies, and the reason they gave."
 		},
 		"platformUsers": {
+			"searchCut": "A search lists at most {count} people: if the person is not here, type more of the email address or the name.",
 			"searchSlow": {
 				"title": "The search took too long",
 				"description": "Some people may be missing from this list. Try again, or type more of the email address or the name."

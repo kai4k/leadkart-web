@@ -1,5 +1,6 @@
 /** Cursor pagination as Go implements it: ?cursor=&page_size= (users_http.go:73-79, crm/ports/http.go:119-129),
  * envelope { <items|users|events|requests>, has_more, next_cursor? } — next_cursor is omitted on the last page. */
+import { ApiError } from './api-errors.ts';
 import type { QueryParams } from './bff-client.ts';
 
 export const MAX_PAGE_SIZE = 200;
@@ -144,4 +145,17 @@ export async function fetchAllPages<T>(
 	}
 	signal?.throwIfAborted();
 	return { items, truncated: true };
+}
+
+/**
+ * Every row of a list somebody picks from or totals: no page cap, and never part of it. A repeated cursor (the one way
+ * the read can stop early) is an error, which the screen shows as a failed read.
+ */
+export async function fetchEveryPage<T>(
+	fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
+	opts: { signal?: AbortSignal } = {}
+): Promise<T[]> {
+	const { items, truncated } = await fetchAllPages(fetchPage, { ...opts, maxPages: Infinity });
+	if (truncated) throw new ApiError(undefined, undefined, 'pagination_repeated');
+	return items;
 }

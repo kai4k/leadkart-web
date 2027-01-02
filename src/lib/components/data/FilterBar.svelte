@@ -24,6 +24,8 @@
 	export interface MemberFieldProps {
 		label: string;
 		multiple: boolean;
+		/** Go's cap on how many ids it filters by at once. */
+		max?: number;
 		value: string[];
 		onValueChange: (value: string[]) => void;
 		onName?: (value: string, name: string) => void;
@@ -54,7 +56,7 @@
 		/** `date-range`: the two URL keys where Go names them differently (default `{key}_from` / `{key}_to`) */
 		urlKeys?: { from: string; to: string };
 		/** `member`: the feature's field, rendered from the bar's `pageFilters` (never the URL) */
-		member?: { component: Component<MemberFieldProps>; multiple: boolean };
+		member?: { component: Component<MemberFieldProps>; multiple: boolean; max?: number };
 	}
 
 	/** A paise amount in the URL: a whole number from 0. */
@@ -342,6 +344,7 @@
 						<MemberField
 							label={field.label}
 							multiple={field.member.multiple}
+							max={field.member.max}
 							value={membersOf(field.key)}
 							onValueChange={(ids) => setMembers(field, ids)}
 							onName={(id, name) => pageFilters.name(id, name)}

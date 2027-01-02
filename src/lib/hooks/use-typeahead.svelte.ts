@@ -22,8 +22,8 @@ export interface TypeaheadOptions<Data, Row, Option> {
 	rows: (data: NonNullable<Data>) => Row[];
 	/** Narrows the rows to the ones the form may offer. */
 	keep?: (row: Row) => boolean;
-	/** How the offered rows read as options. */
-	toOptions: (rows: Row[]) => Option[];
+	/** How the offered rows read as options; `data` is the whole answer, absent before one. */
+	toOptions: (rows: Row[], data: Data | undefined) => Option[];
 	/** What to say when a search of enough characters finds nothing ("No lead matches"). */
 	noMatch: string;
 }
@@ -38,7 +38,7 @@ export function createTypeahead<Data, Row, Option>(
 		const found = search.data == null ? [] : rows(search.data as NonNullable<Data>);
 		return keep ? found.filter(keep) : found;
 	});
-	const options = $derived(opts().toOptions(hits));
+	const options = $derived(opts().toOptions(hits, search.data));
 	return {
 		setQuery(q: string): void {
 			typed = q;

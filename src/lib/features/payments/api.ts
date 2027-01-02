@@ -9,7 +9,14 @@
 import { commandHeader } from '#lib/api/command-header.ts';
 import { api, type CreatedId } from '#lib/api/bff-client.ts';
 import { requestExport, type ExportFormat } from '#lib/api/export-jobs.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	fetchEveryPage,
+	MAX_PAGE_SIZE,
+	toPage,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	type ListDepositSlipsParams,
@@ -215,15 +222,25 @@ export const fileChequeComplaint = (
 	api.postResource(`/v1/orders/cheques/${seg(id)}/complaints`, req, chequeSchema);
 
 /** The orders of a customer that have not paid their token yet: what a token cheque can be allocated to. */
-export async function listTokenOrders(
+export function listTokenOrders(
 	customerLeadId: string,
 	signal?: AbortSignal
 ): Promise<OrderOfCustomer[]> {
-	const res = await api.get('/v1/orders/orders', listOrdersResponseSchema, {
-		query: { status: 'quotation_approved', customer_lead_id: customerLeadId, page_size: 50 },
-		signal
-	});
-	return res.items;
+	return fetchEveryPage(
+		async (cursor) =>
+			toPage(
+				await api.get('/v1/orders/orders', listOrdersResponseSchema, {
+					query: {
+						status: 'quotation_approved',
+						customer_lead_id: customerLeadId,
+						...cursorQuery({ cursor, page_size: MAX_PAGE_SIZE })
+					},
+					signal
+				}),
+				'items'
+			),
+		{ signal }
+	);
 }
 
 // ── Deposit slips (accounts' own documents: `orders.cheques.reconcile`) ──

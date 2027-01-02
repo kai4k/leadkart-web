@@ -54,7 +54,8 @@ export function createImportManagerPicker(file: () => readonly FileRow[]) {
 				? []
 				: [{ value: m.email, label: `${labels[i]?.label ?? m.email} · ${m.email}` }]
 		);
-		return [...inFile, ...members];
+		// the directory's own line about more matches travels with its members
+		return [...inFile, ...members, ...directory.options.filter((o) => o.disabled)];
 	});
 	return {
 		setQuery(q: string): void {

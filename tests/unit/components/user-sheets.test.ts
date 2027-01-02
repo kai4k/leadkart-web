@@ -44,7 +44,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 				const isSearch = () => (options().queryKey as unknown[]).includes('search');
 				return {
 					get data() {
-						return isSearch() ? h.directory : (h.live.v ?? h.detail);
+						return isSearch() ? { items: h.directory, has_more: false } : (h.live.v ?? h.detail);
 					},
 					isFetching: false,
 					get isPending() {

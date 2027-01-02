@@ -1,4 +1,5 @@
 /** Gateway for the company's workday rules and holiday calendar (`/v1/people`). HTTP shape and parse only. */
+import { MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 import { api, type LoadTransport } from '#lib/api/bff-client.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -25,13 +26,17 @@ export function patchWorkdayPolicy(body: PatchWorkdayPolicy): Promise<WorkdayPol
 	return api.patchResource(RULES, body, workdayPolicySchema);
 }
 
-// shortcut: one page of 100, a year has far fewer holidays; page it if `has_more` ever comes back true
+/** Go pages this list by size only (no cursor): the most it gives, and the screen says when there are more. */
 export function listHolidays(
 	year: number,
 	signal?: AbortSignal,
 	via?: LoadTransport
 ): Promise<HolidayList> {
-	return api.get(HOLIDAYS, holidayListSchema, { query: { year, page_size: 100 }, signal, via });
+	return api.get(HOLIDAYS, holidayListSchema, {
+		query: { year, page_size: MAX_PAGE_SIZE },
+		signal,
+		via
+	});
 }
 
 export const addHoliday = (body: HolidayBody) => api.post(HOLIDAYS, body);

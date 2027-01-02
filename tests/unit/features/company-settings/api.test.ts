@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	addBankAccount,
 	getCompanySettings,
+	listBankAccounts,
 	patchCompanySettings,
 	updateBankAccount
 } from '#lib/features/company-settings/api.ts';
 import { ConflictError } from '#lib/api/api-errors.ts';
 import { settingsFixture } from './company-settings-fixtures.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import { BankAccountDto } from '#lib/api/generated/contract/schema/BankAccountDto.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -75,6 +78,28 @@ describe('company settings gateway', () => {
 		await expect(addBankAccount(body)).resolves.toEqual({ id });
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 		await expect(addBankAccount(body)).resolves.toBeNull();
+	});
+
+	it('lists every bank account, following the cursor', async () => {
+		const account = (id: string) => fake(BankAccountDto, { id });
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(
+				Response.json({
+					items: [account('00000000-0000-4000-8000-000000000001')],
+					has_more: true,
+					next_cursor: 'c2'
+				})
+			)
+			.mockResolvedValueOnce(
+				Response.json({
+					items: [account('00000000-0000-4000-8000-000000000002')],
+					has_more: false
+				})
+			);
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(listBankAccounts()).resolves.toHaveLength(2);
+		expect(String(fetchMock.mock.calls[1]![0])).toContain('cursor=c2');
 	});
 
 	it('an account is changed with a PUT of the whole record, the number typed again (RCV-M17)', async () => {

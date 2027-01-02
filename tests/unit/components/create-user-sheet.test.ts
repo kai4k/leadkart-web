@@ -20,7 +20,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 		{
 			createQuery: () => ({
 				get data() {
-					return h.roster;
+					return { items: h.roster, has_more: false };
 				},
 				isPending: false
 			})

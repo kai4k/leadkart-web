@@ -10,7 +10,7 @@ import type { Operation } from '#lib/api/impersonation-offered-actions.ts';
 import { createQuery, skipToken, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
-import { nextCursor, type Page } from '#lib/api/pagination.ts';
+import { fetchEveryPage, MAX_PAGE_SIZE, type Page } from '#lib/api/pagination.ts';
 import { getExport, type ExportJob } from '#lib/api/export-jobs.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
 import { creditKey } from '#lib/features/credit/index.ts';
@@ -297,10 +297,6 @@ export const challanQuery = detail('challan', api.getChallan);
 /** A payables row of the old books (`kind: opening_bill`): its own resource, never a bill. */
 export const openingPayableQuery = detail('openingPayable', api.getOpeningPayable);
 
-/** The most pages a form follows for one supplier (50 a page by default): a supplier with more is a warning sign, not a form. */
-const SUPPLIER_PAGES_MAX = 20;
-const SUPPLIER_PAGE_SIZE = 200;
-
 /**
  * What a form offers from one supplier: its open purchase orders, the receipts not yet billed, the bills still owing, all
  * its bills. Every page is read (`has_more` is followed), so a supplier with many open documents loses none; only while a
@@ -322,20 +318,15 @@ function ofSupplier<T>(
 			const supplier = getSupplier();
 			return {
 				queryKey: purchaseKeys.list(name, { supplier, ...extra }),
-				queryFn: async ({ signal }: { signal: AbortSignal }): Promise<T[]> => {
-					const items: T[] = [];
-					let cursor: string | undefined;
-					for (let n = 0; n < SUPPLIER_PAGES_MAX; n++) {
-						const page = await fetchPage(
-							{ supplier_id: supplier, page_size: SUPPLIER_PAGE_SIZE, cursor, ...extra },
-							signal
-						);
-						items.push(...page.items);
-						cursor = nextCursor(page);
-						if (!cursor) break;
-					}
-					return items;
-				},
+				queryFn: ({ signal }: { signal: AbortSignal }): Promise<T[]> =>
+					fetchEveryPage(
+						(cursor) =>
+							fetchPage(
+								{ supplier_id: supplier, page_size: MAX_PAGE_SIZE, cursor, ...extra },
+								signal
+							),
+						{ signal }
+					),
 				enabled: enabled() && Boolean(supplier)
 			};
 		});

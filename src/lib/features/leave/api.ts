@@ -1,6 +1,6 @@
 /** Gateway for leave types, requests and balances (`/v1/people`). HTTP shape and parse only. */
 import { api, type LoadTransport } from '#lib/api/bff-client.ts';
-import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
+import { cursorQuery, MAX_PAGE_SIZE, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	balanceRegisterSchema,
@@ -22,9 +22,9 @@ import {
 const TYPES = '/v1/people/leave-types';
 const REQUESTS = '/v1/people/leave-requests';
 
-// shortcut: one page of 100, a company has a handful of leave types; page it if `has_more` ever comes back true
+/** Go pages this list by size only (no cursor): the most it gives, and the screen says when there are more. */
 export const listTypes = (signal?: AbortSignal, via?: LoadTransport) =>
-	api.get(TYPES, typeListSchema, { query: { page_size: 100 }, signal, via });
+	api.get(TYPES, typeListSchema, { query: { page_size: MAX_PAGE_SIZE }, signal, via });
 
 export const createType = (body: LeaveTypeBody) => api.post(TYPES, body);
 export const patchType = (id: string, body: LeaveTypeBody) =>

@@ -106,6 +106,12 @@ describe('holidays', () => {
 			]
 		});
 
+	it('says the list was cut when Go has more', async () => {
+		h.reads['/v1/people/holidays'] = { ...listed(true), has_more: true };
+		show(HolidaysPanel);
+		await shown('[data-testid="holidays"]', 'there are more');
+	});
+
 	it('renames one', async () => {
 		h.reads['/v1/people/holidays'] = listed(true);
 		show(HolidaysPanel);

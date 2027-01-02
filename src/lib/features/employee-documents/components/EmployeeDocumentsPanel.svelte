@@ -112,6 +112,11 @@
 					</li>
 				{/each}
 			</ul>
+			{#if data.has_more}
+				<Alert variant="tray" tone="info">
+					Only the newest {data.items.length} documents are listed: there are more.
+				</Alert>
+			{/if}
 		{/snippet}
 	</QueryState>
 </section>
