@@ -719,6 +719,7 @@
 			"missing_field": "A record this needs is missing a field. Fill it in, then try again.",
 			"state_code_invalid": "Pick the state from the list.",
 			"credit_note_exceeds_invoice": "That is more than the invoice, or a line of it, still stands for. Lower the value credited.",
+			"tax_basis_changed": "A GST state, yours or the customer's, changed after this quotation was made, so its tax no longer applies. Cancel this order and quote again.",
 			"credit_note_invalid": "Credit each line of the invoice once, with a value above zero.",
 			"return_exceeds_shipped": "More than was shipped from this batch and not yet returned. Lower the packs.",
 			"batch_not_on_line": "That batch was not shipped on this line.",

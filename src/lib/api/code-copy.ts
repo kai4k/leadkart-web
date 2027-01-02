@@ -367,6 +367,8 @@ const CODES = [
 	'state_code_invalid',
 	'credit_note_exceeds_invoice',
 	'credit_note_invalid',
+	// an invoice is refused when a GST state changed after the quotation
+	'tax_basis_changed',
 	// goods returned against a credit note
 	'return_exceeds_shipped',
 	'batch_not_on_line',

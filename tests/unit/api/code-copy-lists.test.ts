@@ -59,3 +59,9 @@ describe('saved view and bulk approve refusals', () => {
 		expect(codeCopy(code)?.trim()).toBeTruthy();
 	});
 });
+
+describe('invoice refusals', () => {
+	it('a GST state changed since the quotation has its own line', () => {
+		expect(codeCopy('tax_basis_changed')?.trim()).toBeTruthy();
+	});
+});

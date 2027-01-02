@@ -4374,7 +4374,7 @@ export interface paths {
 		 *
 		 *     A person who was a member of THIS company before (an inactive membership) is not added
 		 *     again: `409 user_already_member`, reactivate them (`POST /users/{userId}/reactivate`)
-		 *     instead (re-review 2 OOS-A).
+		 *     instead (re-review 2 OOS-A). The answer carries `membership_id` and `membership_status`.
 		 *
 		 *     Limited per ACTING person (`rate_limit.create_user`, 2 a minute, burst 20, by default):
 		 *     `429` with `Retry-After` (re-review 2 OOS-C), spent after the authority check and before the
@@ -11370,7 +11370,7 @@ export interface paths {
 		/**
 		 * Get a single permission request
 		 * @description Returns the request to the requester and to anyone who may decide it (the same eligibility
-		 *     as deny, ADR 0069); every other caller, and a missing id, get the same 404 per ADR 0044
+		 *     as deny, ADR 0069), with `can_approve`; every other caller, and a missing id, get the same 404 per ADR 0044
 		 *     enumeration-safety canon.
 		 */
 		get: {
@@ -33098,13 +33098,14 @@ export interface paths {
 		 * Credit note for goods returned against an opening bill
 		 * @description Goods billed before the books began here came back. An opening bill has no invoice lines, so each
 		 *     line names the product, its batch, the units, their condition and the taxable value credited per
-		 *     unit. The line is taxed on the product's HSN and GST rate and the states recorded now; the note
+		 *     unit. The line is taxed at the GST rate the old bill charged (`gst_rate_bps`) on the states recorded now, with
+		 *     the product's HSN; the note
 		 *     takes a number in the credit-note series. The notes on one bill never add up to more than its
 		 *     `bill_amount_paise`, or `open_paise` when the old books had no bill amount. The goods go back to
 		 *     stock: saleable units to their batch, expired or damaged ones (and any past the printed expiry) to
 		 *     quarantine. The note reduces what the bill still owes and is listed on the opening receivable
 		 *     (`credit_notes`); it has no printed document and `GET /orders/credit-notes/{id}` answers 404.
-		 *     Outside the caller's lead scope: 404 `opening_receivable_not_found`. Gate `orders.orders.manage`.
+		 *     Outside the caller's lead scope: 404 `opening_receivable_not_found`. The value and rate are typed from the old books, so the gate is `orders.write_offs.approve`.
 		 */
 		post: {
 			parameters: {
@@ -43586,7 +43587,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is blocked, inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
+				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is blocked, inside the company's no-sale window or past its printed expiry; ask for other batches (`POST .../stock-reservations`) or cancel. `order_stock_not_held` — nothing is held for the packed order; no number is taken. `tax_basis_changed` — the company's or the customer's GST state is no longer the one the quotation was taxed on; no number is taken (put the state back, or cancel the order and quote again). `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -44578,8 +44579,9 @@ export interface paths {
 		 *     condition. The order must be dispatched (`409 goods_not_dispatched`). The units of a batch returned
 		 *     on a line, earlier notes included, never pass the units shipped from it (`422
 		 *     return_exceeds_shipped`); a batch the line did not ship from is `422 batch_not_on_line`. Both point
-		 *     at `lines[i].returns[j].<field>`. Omit `taxable_value_paise` to credit the returned units' share of
-		 *     the line (billed and free units together). Saleable units go back to their batch; expired or damaged
+		 *     at `lines[i].returns[j].<field>`. The units carry their own value, their share of the line (billed
+		 *     and free units together), which is zero when price corrections already took the line's value back;
+		 *     a `taxable_value_paise` beside `returns` is `422 credit_note_invalid`. Saleable units go back to their batch; expired or damaged
 		 *     ones, and any past the printed expiry, go to quarantine, a moment after the note (by event).
 		 */
 		post: {
@@ -74198,9 +74200,14 @@ export interface components {
 			current_version?: number;
 			/**
 			 * Format: uuid
-			 * @description Only on `409 target_version_conflict`, `404 member_not_found` and `422 member_not_eligible` of the two `PUT /sales-targets` saves, and `404 member_not_found` and `409 version_conflict` of `PUT /analytics/activity-targets/{periodId}`: the member whose plan is at fault.
+			 * @description Only on `409 target_version_conflict`, `404 member_not_found` and `422 member_not_eligible` of the two `PUT /sales-targets` saves, and `404 member_not_found` and `409 version_conflict` of `PUT /analytics/activity-targets/{periodId}`: the member whose plan is at fault. Also on `409 user_already_member` of `POST /users`, when the membership is a current one: the person to open and reactivate.
 			 */
 			membership_id?: string;
+			/**
+			 * @description Only with `membership_id` on `409 user_already_member`: where that membership stands.
+			 * @enum {string}
+			 */
+			membership_status?: 'active' | 'inactive';
 			/**
 			 * @description Only on `409 target_version_conflict` of the two `PUT /sales-targets` saves: the month of the stale plan.
 			 * @example 2026-12
@@ -76643,7 +76650,7 @@ export interface components {
 			created_at: string;
 			/** Format: date-time */
 			updated_at: string;
-			/** @description Present only on the approver queue (`role=approver`): whether approving this request as asked would pass for the caller. Approve succeeds iff true (barring a change since the list was read). */
+			/** @description Present on the approver queue (`role=approver`) and on one request's read: whether approving this request as asked would pass for the caller. Approve succeeds iff true (barring a change since it was read); false once the request is decided and for the requester. */
 			can_approve?: boolean;
 		};
 		ListPermissionRequestsResponse: {
@@ -81341,7 +81348,7 @@ export interface components {
 				line: number;
 				/**
 				 * Format: int64
-				 * @description taxable value credited on the line, before tax; at most what the line still stands for. Required without `returns`; with them, omit to credit the returned units' share of the line
+				 * @description taxable value credited on the line, before tax; at most what the line still stands for. Required without `returns`; with them, omit: the returned units carry their own value
 				 */
 				taxable_value_paise?: number;
 				/** @description goods coming back; omit for a price correction */
@@ -81367,6 +81374,12 @@ export interface components {
 				 * @description taxable value credited per unit, before tax
 				 */
 				unit_taxable_paise: number;
+				/**
+				 * Format: int32
+				 * @description GST rate the old bill charged, in basis points
+				 * @enum {integer}
+				 */
+				gst_rate_bps: 0 | 500 | 1800 | 4000;
 			}[];
 		};
 		CreditNoteReturnDto: {

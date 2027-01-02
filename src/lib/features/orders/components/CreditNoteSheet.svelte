@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * Issue a credit note on an order's invoice (GOR-I6), a return or a value correction: the invoice lines it credits and,
-	 * for each, the value before GST. A return names the shipped batch, the packs and their condition (Go puts saleable
-	 * packs back into stock and holds expired or damaged ones). Go works out each line's CGST, SGST or IGST on the
+	 * Issue a credit note on an order's invoice (GOR-I6), a return or a value correction. A return names the shipped
+	 * batch, the packs and their condition (Go values the units, puts saleable packs back into stock and holds expired or
+	 * damaged ones); a correction types the value before GST. Go works out each line's CGST, SGST or IGST on the
 	 * invoice's place of supply and stamps its HSN and rate; the browser never works out tax. What each line still
 	 * stands for is the invoice less the notes already issued, so lines are offered only once BOTH are read (loading,
 	 * failed with a retry, or no invoice, each said as such). A line past what it still stands for, or named twice, is
@@ -46,13 +46,13 @@
 	useResetOnChange(() => open, mutation);
 	const submit = createCommandSubmit(mutation, () => open);
 
-	// the value first: the packs fill it as they are left, and a field never takes a value while it has focus
 	const columns: LineColumn<CreditNoteLineForm>[] = [
 		{
 			key: 'value_rupees',
 			label: 'Value credited, before GST',
 			kind: 'money',
-			max: (l) => paiseToRupees(l.open_paise)
+			max: (l) => paiseToRupees(l.open_paise),
+			when: (l) => !l.batch_id
 		},
 		{
 			key: 'packs',
@@ -61,9 +61,7 @@
 			min: 1,
 			max: (l) => l.qty,
 			when: (l) => Boolean(l.batch_id),
-			hint: "Fills the value at the line's sale rate",
-			// returned packs at the line's sale rate are the value credited; a correction is typed as the value
-			onChange: (l) => (l.value_rupees = paiseToRupees((l.packs ?? 0) * l.rate_paise))
+			hint: 'Valued at what the invoice charged for these units'
 		},
 		{
 			key: 'condition',
@@ -77,7 +75,8 @@
 			]
 		}
 	];
-	const subOf = (l: CreditNoteLineForm) => `${formatMoney(l.open_paise)} left to credit`;
+	const subOf = (l: CreditNoteLineForm) =>
+		l.batch_id ? `${l.qty} packs can be returned` : `${formatMoney(l.open_paise)} left to credit`;
 	const beforeGst = (lines: readonly CreditNoteLineForm[]) =>
 		lines.reduce((sum, l) => sum + rupeesToPaise(l.value_rupees), 0);
 </script>
@@ -87,7 +86,7 @@
 	{onOpenChange}
 	size="lg"
 	title="Credit note or return"
-	description="Credits lines of the invoice by their value before GST, for goods returned or a correction. The GST on each line is worked out on the invoice's place of supply."
+	description="Takes back returned goods, or credits a line's value before GST as a correction. The GST on each line is worked out on the invoice's place of supply."
 	submitLabel="Issue credit note"
 	schema={creditNoteFormSchema}
 	initial={() => ({ reason: '', lines: [] })}
@@ -125,10 +124,11 @@
 								<LineAdder
 									label="Add a line of the invoice"
 									placeholder="Choose an invoice line"
-									options={choices.filter(
-										(c) =>
-											c.batch_id || !form.values.lines.some((l) => !l.batch_id && l.line === c.line)
-									)}
+									options={choices.filter((c) => {
+										// a line is either returned or corrected, and corrected once
+										const rows = form.values.lines.filter((l) => l.line === c.line);
+										return c.batch_id ? rows.every((l) => l.batch_id) : rows.length === 0;
+									})}
 									onAdd={(picked) => {
 										const c = choices.find((x) => x.value === picked);
 										if (c) form.values.lines = [...form.values.lines, creditLineForm(c)];
@@ -136,9 +136,9 @@
 								/>
 							{/snippet}
 							{#snippet summary()}
-								{#if form.values.lines.length > 0}
+								{#if form.values.lines.some((l) => !l.batch_id)}
 									<p class="flex justify-between text-sm font-semibold">
-										<span>Value before GST</span>
+										<span>Value corrected, before GST</span>
 										<span class="tabular-nums">{formatMoney(beforeGst(form.values.lines))}</span>
 									</p>
 								{/if}
